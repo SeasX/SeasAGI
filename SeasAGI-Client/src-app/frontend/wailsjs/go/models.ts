@@ -131,10 +131,27 @@ export namespace config {
 		    return a;
 		}
 	}
+	export class ResponseCacheConfig {
+	    enabled: boolean;
+	    ttl_seconds: number;
+	    max_entries: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ResponseCacheConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.ttl_seconds = source["ttl_seconds"];
+	        this.max_entries = source["max_entries"];
+	    }
+	}
 	export class SecurityConfig {
 	    pii_masking_enabled: boolean;
 	    prompt_injection_action: string;
 	    error_sanitize_enabled: boolean;
+	    guardrail_overrides?: Record<string, string>;
 	
 	    static createFrom(source: any = {}) {
 	        return new SecurityConfig(source);
@@ -145,6 +162,7 @@ export namespace config {
 	        this.pii_masking_enabled = source["pii_masking_enabled"];
 	        this.prompt_injection_action = source["prompt_injection_action"];
 	        this.error_sanitize_enabled = source["error_sanitize_enabled"];
+	        this.guardrail_overrides = source["guardrail_overrides"];
 	    }
 	}
 	export class ChannelRateLimit {
@@ -387,6 +405,7 @@ export namespace config {
 	    default_combo_name?: string;
 	    rate_limit?: RateLimitConfig;
 	    security?: SecurityConfig;
+	    response_cache?: ResponseCacheConfig;
 	    mitm_routing?: MITMRoutingConfig;
 	    selected_grant_id?: string;
 	    selected_grant_relay_url?: string;
@@ -419,6 +438,7 @@ export namespace config {
 	        this.default_combo_name = source["default_combo_name"];
 	        this.rate_limit = this.convertValues(source["rate_limit"], RateLimitConfig);
 	        this.security = this.convertValues(source["security"], SecurityConfig);
+	        this.response_cache = this.convertValues(source["response_cache"], ResponseCacheConfig);
 	        this.mitm_routing = this.convertValues(source["mitm_routing"], MITMRoutingConfig);
 	        this.selected_grant_id = source["selected_grant_id"];
 	        this.selected_grant_relay_url = source["selected_grant_relay_url"];
@@ -541,6 +561,7 @@ export namespace config {
 	
 	
 	
+	
 
 }
 
@@ -562,6 +583,35 @@ export namespace discovery {
 	        this.model_id = source["model_id"];
 	        this.model_name = source["model_name"];
 	        this.discovered_at = source["discovered_at"];
+	    }
+	}
+
+}
+
+export namespace gateway {
+	
+	export class ResponseCacheStats {
+	    enabled: boolean;
+	    hit_count: number;
+	    miss_count: number;
+	    hit_rate: number;
+	    saved_tokens: number;
+	    saved_cost_micro: number;
+	    entries: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ResponseCacheStats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.hit_count = source["hit_count"];
+	        this.miss_count = source["miss_count"];
+	        this.hit_rate = source["hit_rate"];
+	        this.saved_tokens = source["saved_tokens"];
+	        this.saved_cost_micro = source["saved_cost_micro"];
+	        this.entries = source["entries"];
 	    }
 	}
 
@@ -723,6 +773,28 @@ export namespace mcp {
 	        this.description = source["description"];
 	    }
 	}
+	export class ToolCallRecord {
+	    server: string;
+	    tool: string;
+	    duration_ms: number;
+	    success: boolean;
+	    error?: string;
+	    timestamp: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ToolCallRecord(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.server = source["server"];
+	        this.tool = source["tool"];
+	        this.duration_ms = source["duration_ms"];
+	        this.success = source["success"];
+	        this.error = source["error"];
+	        this.timestamp = source["timestamp"];
+	    }
+	}
 
 }
 
@@ -794,6 +866,37 @@ export namespace prompts {
 	        this.target_app = source["target_app"];
 	        this.is_default = source["is_default"];
 	        this.description = source["description"];
+	    }
+	}
+
+}
+
+export namespace security {
+	
+	export class Finding {
+	    rule: string;
+	    hook: string;
+	    stage: string;
+	    severity: string;
+	    mode: string;
+	    count: number;
+	    sample?: string;
+	    at: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Finding(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rule = source["rule"];
+	        this.hook = source["hook"];
+	        this.stage = source["stage"];
+	        this.severity = source["severity"];
+	        this.mode = source["mode"];
+	        this.count = source["count"];
+	        this.sample = source["sample"];
+	        this.at = source["at"];
 	    }
 	}
 
@@ -963,10 +1066,35 @@ export namespace sync {
 
 export namespace usage {
 	
+	export class AgentUsage {
+	    agent_id: string;
+	    session_id: string;
+	    requests: number;
+	    input_tokens: number;
+	    output_tokens: number;
+	    cost_micro: number;
+	    cost_usd: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentUsage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.agent_id = source["agent_id"];
+	        this.session_id = source["session_id"];
+	        this.requests = source["requests"];
+	        this.input_tokens = source["input_tokens"];
+	        this.output_tokens = source["output_tokens"];
+	        this.cost_micro = source["cost_micro"];
+	        this.cost_usd = source["cost_usd"];
+	    }
+	}
 	export class ChannelUsage {
 	    requests: number;
 	    input_tokens: number;
 	    output_tokens: number;
+	    cost_micro: number;
 	    cost_usd: number;
 	
 	    static createFrom(source: any = {}) {
@@ -978,6 +1106,7 @@ export namespace usage {
 	        this.requests = source["requests"];
 	        this.input_tokens = source["input_tokens"];
 	        this.output_tokens = source["output_tokens"];
+	        this.cost_micro = source["cost_micro"];
 	        this.cost_usd = source["cost_usd"];
 	    }
 	}
@@ -986,6 +1115,7 @@ export namespace usage {
 	    total_requests: number;
 	    total_input_tokens: number;
 	    total_output_tokens: number;
+	    total_cost_micro: number;
 	    total_cost_usd: number;
 	    by_channel: Record<string, ChannelUsage>;
 	
@@ -999,6 +1129,7 @@ export namespace usage {
 	        this.total_requests = source["total_requests"];
 	        this.total_input_tokens = source["total_input_tokens"];
 	        this.total_output_tokens = source["total_output_tokens"];
+	        this.total_cost_micro = source["total_cost_micro"];
 	        this.total_cost_usd = source["total_cost_usd"];
 	        this.by_channel = this.convertValues(source["by_channel"], ChannelUsage, true);
 	    }
@@ -1023,8 +1154,15 @@ export namespace usage {
 	}
 	export class ModelPricing {
 	    model: string;
-	    input_price_per_1m: number;
-	    output_price_per_1m: number;
+	    input_micro_per_1m: number;
+	    output_micro_per_1m: number;
+	    cache_read_micro_per_1m?: number;
+	    cache_write_5m_micro_per_1m?: number;
+	    cache_write_1h_micro_per_1m?: number;
+	    image_micro_per_1m?: number;
+	    audio_micro_per_1m?: number;
+	    reasoning_micro_per_1m?: number;
+	    request_fixed_micro?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new ModelPricing(source);
@@ -1033,8 +1171,15 @@ export namespace usage {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.model = source["model"];
-	        this.input_price_per_1m = source["input_price_per_1m"];
-	        this.output_price_per_1m = source["output_price_per_1m"];
+	        this.input_micro_per_1m = source["input_micro_per_1m"];
+	        this.output_micro_per_1m = source["output_micro_per_1m"];
+	        this.cache_read_micro_per_1m = source["cache_read_micro_per_1m"];
+	        this.cache_write_5m_micro_per_1m = source["cache_write_5m_micro_per_1m"];
+	        this.cache_write_1h_micro_per_1m = source["cache_write_1h_micro_per_1m"];
+	        this.image_micro_per_1m = source["image_micro_per_1m"];
+	        this.audio_micro_per_1m = source["audio_micro_per_1m"];
+	        this.reasoning_micro_per_1m = source["reasoning_micro_per_1m"];
+	        this.request_fixed_micro = source["request_fixed_micro"];
 	    }
 	}
 

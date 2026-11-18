@@ -1167,6 +1167,28 @@ func migrate() error {
 				`DROP TABLE IF EXISTS provider_health_metrics`,
 			},
 		},
+		{
+			version: "2026-11-18-034-model-catalog-price-micro",
+			// ENH-1 T3：目录价格统一为整数微美元/1M token。
+			// 先加列并回填，再删除旧的 float 列，避免同时存在两套价格口径。
+			sqls: []string{
+				`ALTER TABLE model_catalog ADD COLUMN input_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE model_catalog ADD COLUMN output_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE model_catalog ADD COLUMN cache_read_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE model_catalog ADD COLUMN cache_write_5m_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE model_catalog ADD COLUMN cache_write_1h_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE model_catalog ADD COLUMN image_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE model_catalog ADD COLUMN audio_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE model_catalog ADD COLUMN reasoning_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE model_catalog ADD COLUMN request_fixed_price_micro INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE model_catalog ADD COLUMN endpoints TEXT NOT NULL DEFAULT '[]'`,
+				`ALTER TABLE model_catalog ADD COLUMN aliases TEXT NOT NULL DEFAULT '[]'`,
+				`ALTER TABLE model_catalog ADD COLUMN deprecated_at TEXT NOT NULL DEFAULT ''`,
+				`UPDATE model_catalog SET input_price_micro_per_1m = ROUND(COALESCE(input_price_usd_per_1m, 0) * 1000000), output_price_micro_per_1m = ROUND(COALESCE(output_price_usd_per_1m, 0) * 1000000)`,
+				`ALTER TABLE model_catalog DROP COLUMN input_price_usd_per_1m`,
+				`ALTER TABLE model_catalog DROP COLUMN output_price_usd_per_1m`,
+			},
+		},
 	}
 
 	if _, err := DB.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)`); err != nil {

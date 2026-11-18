@@ -127,3 +127,33 @@ func TestCloseIsIdempotent(t *testing.T) {
 		t.Fatalf("second close failed: %v", err)
 	}
 }
+
+// 旧目录的美元单价必须换算为微单位，供 relay 的模型列表继续展示。
+func TestCatalogModelNormalizedPricing(t *testing.T) {
+	m := catalogModel{InputPriceUSDPer1M: 2.5, OutputPriceUSDPer1M: 10}
+	p := m.normalizedPricing()
+	if p.InputMicroPer1M != 2500000 || p.OutputMicroPer1M != 10000000 {
+		t.Fatalf("legacy price not converted: %+v", p)
+	}
+	// 新格式优先，不做二次换算。
+	m2 := catalogModel{
+		Pricing:            catalogPricing{InputMicroPer1M: 123},
+		InputPriceUSDPer1M: 9,
+	}
+	if got := m2.normalizedPricing().InputMicroPer1M; got != 123 {
+		t.Fatalf("expected micro pricing to win, got %d", got)
+	}
+}
+
+// metadata.endpoints 逗号字符串需升级为 endpoints 列表。
+func TestCatalogModelNormalizedEndpoints(t *testing.T) {
+	m := catalogModel{Metadata: map[string]string{"endpoints": "chat/completions, responses"}}
+	eps := m.normalizedEndpoints()
+	if len(eps) != 2 || eps[0] != "chat/completions" || eps[1] != "responses" {
+		t.Fatalf("unexpected endpoints: %v", eps)
+	}
+	m2 := catalogModel{Endpoints: []string{"embeddings"}, Metadata: map[string]string{"endpoints": "chat/completions"}}
+	if got := m2.normalizedEndpoints(); len(got) != 1 || got[0] != "embeddings" {
+		t.Fatalf("explicit endpoints must win, got %v", got)
+	}
+}

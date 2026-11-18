@@ -454,7 +454,7 @@ func TestListPricing_ReturnsPricing(t *testing.T) {
 func TestSavePricing_UpdatesPricing(t *testing.T) {
 	svc := newTestService(t)
 	newPricing := []ModelPricing{
-		{Model: "custom-model", InputPricePer1M: 1.0, OutputPricePer1M: 2.0},
+		USDPricing("custom-model", 1.0, 2.0),
 	}
 	err := svc.SavePricing(newPricing)
 	if err != nil {
@@ -467,11 +467,11 @@ func TestSavePricing_UpdatesPricing(t *testing.T) {
 	if pricing[0].Model != "custom-model" {
 		t.Errorf("expected model custom-model, got %s", pricing[0].Model)
 	}
-	if pricing[0].InputPricePer1M != 1.0 {
-		t.Errorf("expected input price 1.0, got %.4f", pricing[0].InputPricePer1M)
+	if got := pricing[0].InputPriceUSDPer1M(); got != 1.0 {
+		t.Errorf("expected input price 1.0, got %.4f", got)
 	}
-	if pricing[0].OutputPricePer1M != 2.0 {
-		t.Errorf("expected output price 2.0, got %.4f", pricing[0].OutputPricePer1M)
+	if got := pricing[0].OutputPriceUSDPer1M(); got != 2.0 {
+		t.Errorf("expected output price 2.0, got %.4f", got)
 	}
 }
 

@@ -47,6 +47,12 @@ func (s *Service) ServeGatewayRequest(path string, body []byte, token string) (i
 		s.handleChatCompletions(rec, req)
 	case "/v1/models":
 		s.handleListModels(rec, req)
+	case "/v1/rerank":
+		s.handleRerank(rec, req)
+	case "/v1/embeddings":
+		s.handleEmbeddings(rec, req)
+	case "/v1/images/generations":
+		s.handleImageGenerations(rec, req)
 	default:
 		return http.StatusNotFound, []byte(`{"error":{"message":"unsupported websocket message type"}}`)
 	}

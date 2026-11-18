@@ -126,9 +126,13 @@ type usageMeta struct {
 	ChannelID   string
 	ChannelName string
 	Model       string
-	Headers     http.Header
+	// Provider 是实际命中渠道的厂商类型，用于选择缓存 token 语义。
+	Provider string
+	Headers  http.Header
 	// Always 为 true 时，即使响应中没有 usage 字段也记录一次请求计数。
 	Always bool
+	// FallbackInputTokens 在响应无 usage 时作为输入 token 的兜底估算（如 rerank 的文档 token）。
+	FallbackInputTokens int64
 }
 
 // recordUsage 将采集到的用量写入记账服务；仅在成功响应（状态码 < 400）时记录。
@@ -161,31 +165,37 @@ func (c *usageCapture) recordUsage(svc *usage.Service, meta usageMeta) (int64, f
 		LatencyMs:   latencyMs,
 	}
 	if usageObj != nil {
-		detail.InputTokens = tokenValue(usageObj, "prompt_tokens", "input_tokens")
-		detail.OutputTokens = tokenValue(usageObj, "completion_tokens", "output_tokens")
-		cacheRead, cacheWrite, reasoning, unclassified := usage.ParseTokenBreakdown(usageObj)
-		detail.CacheReadTokens = cacheRead
-		detail.CacheWriteTokens = cacheWrite
-		detail.ReasoningTokens = reasoning
-		detail.UnclassifiedTokens = unclassified
-		// 归一不同厂商的缓存语义，保证 inputTotal 不变量成立：
-		// OpenAI 的 prompt_tokens 含缓存命中（cached_tokens 是其子集），
-		// Anthropic 的 input_tokens 不含缓存，总输入需叠加缓存读写。
-		if isAnthropicUsage(usageObj) {
-			detail.UncachedInputTokens = detail.InputTokens
-			detail.InputTokens += cacheRead + cacheWrite
-		} else if uncached := detail.InputTokens - cacheRead; uncached > 0 {
-			detail.UncachedInputTokens = uncached
+		raw := usage.UsageRaw{
+			InputTokens:  tokenValue(usageObj, "prompt_tokens", "input_tokens"),
+			OutputTokens: tokenValue(usageObj, "completion_tokens", "output_tokens"),
 		}
-		if detail.OutputTokens > reasoning {
-			detail.NonReasoningOutput = detail.OutputTokens - reasoning
-		}
+		raw.CacheReadTokens, raw.CacheWriteTokens, raw.ReasoningTokens, _ = usage.ParseTokenBreakdown(usageObj)
+		raw.CacheWrite5mTokens, raw.CacheWrite1hTokens = usage.ParseCacheWriteTTL(usageObj)
 		if st, ok := usageObj["service_tier"].(string); ok {
-			detail.ServiceTier = st
+			raw.ServiceTier = st
 		}
+		// 以实际使用的渠道厂商判定缓存语义：OpenAI 的 prompt_tokens 含缓存命中，
+		// Anthropic 的 input_tokens 不含缓存；归一化逻辑集中在一个函数里。
+		provider := meta.Provider
+		if provider == "" && isAnthropicUsage(usageObj) {
+			provider = "anthropic"
+		}
+		detail = usage.NormalizeUsage(provider, raw)
+		detail.ChannelID = meta.ChannelID
+		detail.ChannelName = meta.ChannelName
+		detail.Model = meta.Model
+		detail.TTFTMs = ttftMs
+		detail.LatencyMs = latencyMs
+	} else if meta.FallbackInputTokens > 0 {
+		detail.InputTokens = meta.FallbackInputTokens
 	}
 
 	detail.RateLimitRemaining, detail.RateLimitLimit, detail.RateLimitReset = usage.ExtractRateLimitHeaders(meta.Headers)
+	// ENH-9 T4：Agent / 会话归因，供按 Agent 聚合用量与成本。
+	if meta.Headers != nil {
+		detail.AgentID = strings.TrimSpace(meta.Headers.Get("X-Agent-Id"))
+		detail.SessionID = strings.TrimSpace(meta.Headers.Get("X-Session-Id"))
+	}
 	costUSD := svc.RecordUsageV2(detail)
 	return detail.InputTokens + detail.OutputTokens, costUSD
 }

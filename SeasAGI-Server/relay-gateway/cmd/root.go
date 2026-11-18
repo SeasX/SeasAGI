@@ -166,6 +166,7 @@ func BuildRouter() (*gin.Engine, error) {
 	{
 		relayGroup.POST("/chat/completions", relay.ChatCompletions)
 		relayGroup.POST("/embeddings", relay.Embeddings)
+		relayGroup.POST("/rerank", relay.Rerank)
 		relayGroup.POST("/images/generations", relay.CreateImage)
 		relayGroup.POST("/audio/speech", relay.CreateSpeech)
 		relayGroup.POST("/audio/transcriptions", relay.CreateTranscription)

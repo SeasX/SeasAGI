@@ -211,6 +211,7 @@ func BuildRouter() (*gin.Engine, error) {
 			adminGroup.POST("/channels/seed", admin.SeedChannel)
 			adminGroup.POST("/channels/:id/models", admin.SeedChannelModels)
 			adminGroup.POST("/models/sync", modelcatalog.SyncCatalog)
+			adminGroup.PUT("/models/:name", modelcatalog.UpdateModel)
 			adminGroup.GET("/channels", channel.ListChannels)
 			adminGroup.POST("/channels", channel.CreateChannel)
 			adminGroup.PUT("/channels/:id", channel.UpdateChannel)

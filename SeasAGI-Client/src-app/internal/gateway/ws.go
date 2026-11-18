@@ -12,6 +12,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/httpguard"
+	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 )
 
 const (
@@ -90,6 +91,13 @@ func (wb *WSBridge) HandleWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
+	// ENH-8 T3：记录 realtime 会话时长与消息数，计入用量观测。
+	sessionStart := time.Now()
+	messageCount := 0
+	defer func() {
+		logging.Infof("ws realtime session closed: duration_ms=%d messages=%d", time.Since(sessionStart).Milliseconds(), messageCount)
+	}()
+
 	wb.mu.Lock()
 	wb.conns[conn] = token
 	wb.mu.Unlock()
@@ -134,6 +142,7 @@ func (wb *WSBridge) HandleWS(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			break
 		}
+		messageCount++
 
 		var msg WSMessage
 		if err := json.Unmarshal(msgBytes, &msg); err != nil {

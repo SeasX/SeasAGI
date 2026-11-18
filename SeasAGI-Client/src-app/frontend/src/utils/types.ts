@@ -181,6 +181,44 @@ export interface AuthState {
   email: string | null;
 }
 
+// SecurityConfig 对应客户端内容治理配置（ENH-5）。
+export interface SecurityConfig {
+  pii_masking_enabled: boolean;
+  prompt_injection_action: "off" | "log" | "block" | string;
+  error_sanitize_enabled: boolean;
+  guardrail_overrides?: Record<string, string>;
+}
+
+// GuardrailHit 是最近一次内容治理命中（已脱敏）。
+export interface GuardrailHit {
+  rule: string;
+  hook: string;
+  stage: string;
+  severity: string;
+  mode: string;
+  count: number;
+  sample: string;
+  at: number;
+}
+
+// ResponseCacheConfig 对应客户端响应缓存配置（ENH-6）。
+export interface ResponseCacheConfig {
+  enabled: boolean;
+  ttl_seconds: number;
+  max_entries: number;
+}
+
+// ResponseCacheStats 对应客户端响应缓存命中统计（ENH-6）。
+export interface ResponseCacheStats {
+  enabled: boolean;
+  hit_count: number;
+  miss_count: number;
+  hit_rate: number;
+  saved_tokens: number;
+  saved_cost_micro: number;
+  entries: number;
+}
+
 export interface OAuthProvider {
   name: string;
   client_id: string;

@@ -63,6 +63,11 @@ func (a *App) GetTotalUsage() map[string]interface{} {
 	return a.usageSvc.GetTotalUsage()
 }
 
+// GetAgentUsage 返回按 Agent/Session 聚合的用量（ENH-9 T4）。
+func (a *App) GetAgentUsage() []usage.AgentUsage {
+	return a.usageSvc.GetAgentUsage()
+}
+
 func (a *App) RecordUsage(channelID, channelName, model string, inputTokens, outputTokens int64) {
 	a.usageSvc.RecordUsage(channelID, channelName, model, inputTokens, outputTokens)
 }
@@ -75,12 +80,23 @@ func (a *App) SaveModelPricing(pricing []usage.ModelPricing) error {
 	return a.usageSvc.SavePricing(pricing)
 }
 
+// GetUnknownModelPolicy 返回未知模型的计费策略：fallback（兜底价）或 reject（拒绝计费）。
+func (a *App) GetUnknownModelPolicy() string {
+	return string(a.usageSvc.UnknownModelPolicy())
+}
+
+// SetUnknownModelPolicy 设置未知模型计费策略；非法值返回错误且不修改当前策略。
+func (a *App) SetUnknownModelPolicy(policy string) error {
+	return a.usageSvc.SetUnknownModelPolicy(usage.UnknownModelPolicy(policy))
+}
+
 func (a *App) GetUsageSummary() map[string]any {
 	summary := a.usageSvc.GetUsageSummary()
 	return map[string]any{
 		"month_requests":      summary.MonthRequests,
 		"month_input_tokens":  summary.MonthInputTokens,
 		"month_output_tokens": summary.MonthOutputTokens,
+		"month_cost_micro":    summary.MonthCostMicro,
 		"month_cost_usd":      summary.MonthCostUSD,
 	}
 }

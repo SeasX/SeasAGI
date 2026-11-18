@@ -227,6 +227,12 @@ func (s *Service) checkChannelRateLimit(w http.ResponseWriter, channelID string)
 // recordUsageAndTokens 落账用量，并把 token 消耗回填到限流器的全局与 channel 窗口。
 func (s *Service) recordUsageAndTokens(c *usageCapture, meta usageMeta) {
 	tokens, costUSD := c.recordUsage(s.currentUsageService(), meta)
+	// ENH-5 post_call：对非流式响应体做响应侧内容检测（只记录，不改写）。
+	if s.security != nil {
+		if _, _, _, body := c.usageSnapshot(); len(body) > 0 {
+			s.security.governResponse(s.configSvc.GetSecurityConfig(), string(body))
+		}
+	}
 	if tokens <= 0 {
 		return
 	}

@@ -14,15 +14,17 @@ models:
     modality: "chat"
     context_window: 128000
     max_output_tokens: 16384
-    input_price_usd_per_1m: 2.5
-    output_price_usd_per_1m: 10
     input_modalities: ["text", "image", "audio"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "tools", "structured_outputs", "reasoning"]
     supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions,responses"
+    pricing:
+      input_micro_per_1m: 2500000
+      output_micro_per_1m: 10000000
+    endpoints: ["chat/completions", "responses"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "gpt-4o-mini"
     display_name: "GPT-4o mini"
     description: "Affordable and intelligent small model for fast tasks"
@@ -32,15 +34,17 @@ models:
     modality: "chat"
     context_window: 128000
     max_output_tokens: 16384
-    input_price_usd_per_1m: 0.15
-    output_price_usd_per_1m: 0.6
     input_modalities: ["text", "image"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "tools", "structured_outputs"]
     supported_parameters: ["temperature", "tools", "response_format"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions,responses"
+    pricing:
+      input_micro_per_1m: 150000
+      output_micro_per_1m: 600000
+    endpoints: ["chat/completions", "responses"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "gpt-4.1"
     display_name: "GPT-4.1"
     description: "Frontier model for complex coding and reasoning tasks"
@@ -50,15 +54,17 @@ models:
     modality: "chat"
     context_window: 1047576
     max_output_tokens: 32768
-    input_price_usd_per_1m: 2
-    output_price_usd_per_1m: 8
     input_modalities: ["text", "image"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "tools", "structured_outputs", "reasoning"]
     supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions,responses"
+    pricing:
+      input_micro_per_1m: 2000000
+      output_micro_per_1m: 8000000
+    endpoints: ["chat/completions", "responses"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "gpt-4.1-mini"
     display_name: "GPT-4.1 mini"
     description: "Balanced model for everyday coding and text tasks"
@@ -68,15 +74,17 @@ models:
     modality: "chat"
     context_window: 1047576
     max_output_tokens: 32768
-    input_price_usd_per_1m: 0.4
-    output_price_usd_per_1m: 1.6
     input_modalities: ["text", "image"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "tools", "structured_outputs"]
     supported_parameters: ["temperature", "tools", "response_format"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions,responses"
+    pricing:
+      input_micro_per_1m: 400000
+      output_micro_per_1m: 1600000
+    endpoints: ["chat/completions", "responses"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "o3"
     display_name: "OpenAI o3"
     description: "Advanced reasoning model for complex problem-solving"
@@ -86,15 +94,17 @@ models:
     modality: "chat"
     context_window: 200000
     max_output_tokens: 100000
-    input_price_usd_per_1m: 10
-    output_price_usd_per_1m: 40
     input_modalities: ["text", "image"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "reasoning", "tools"]
     supported_parameters: ["temperature", "tools", "reasoning"]
+    pricing:
+      input_micro_per_1m: 10000000
+      output_micro_per_1m: 40000000
+    endpoints: ["chat/completions", "responses"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
     metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions,responses"
       reasoning_default: "true"
   - name: "text-embedding-3-small"
     display_name: "Text Embedding 3 Small"
@@ -105,15 +115,17 @@ models:
     modality: "embedding"
     context_window: 8191
     max_output_tokens: 0
-    input_price_usd_per_1m: 0.02
-    output_price_usd_per_1m: 0
     input_modalities: ["text"]
     output_modalities: ["embedding"]
     capabilities: ["embeddings"]
     supported_parameters: []
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "embeddings"
+    pricing:
+      input_micro_per_1m: 20000
+      output_micro_per_1m: 0
+    endpoints: ["embeddings"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "text-embedding-3-large"
     display_name: "Text Embedding 3 Large"
     description: "High-quality embedding model for advanced similarity search"
@@ -123,15 +135,17 @@ models:
     modality: "embedding"
     context_window: 8191
     max_output_tokens: 0
-    input_price_usd_per_1m: 0.13
-    output_price_usd_per_1m: 0
     input_modalities: ["text"]
     output_modalities: ["embedding"]
     capabilities: ["embeddings"]
     supported_parameters: []
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "embeddings"
+    pricing:
+      input_micro_per_1m: 130000
+      output_micro_per_1m: 0
+    endpoints: ["embeddings"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "dall-e-3"
     display_name: "DALL-E 3"
     description: "Image generation model for creative content"
@@ -141,15 +155,17 @@ models:
     modality: "image"
     context_window: 4000
     max_output_tokens: 0
-    input_price_usd_per_1m: 0
-    output_price_usd_per_1m: 0
     input_modalities: ["text"]
     output_modalities: ["image"]
     capabilities: ["image"]
     supported_parameters: ["size", "quality", "style"]
+    pricing:
+      input_micro_per_1m: 0
+      output_micro_per_1m: 0
+    endpoints: ["images/generations"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
     metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "images/generations"
       price_per_image: "0.04"
   - name: "tts-1"
     display_name: "TTS-1"
@@ -160,15 +176,17 @@ models:
     modality: "tts"
     context_window: 4096
     max_output_tokens: 0
-    input_price_usd_per_1m: 15
-    output_price_usd_per_1m: 0
     input_modalities: ["text"]
     output_modalities: ["audio"]
     capabilities: ["tts"]
     supported_parameters: ["voice", "speed", "response_format"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "audio/speech"
+    pricing:
+      input_micro_per_1m: 15000000
+      output_micro_per_1m: 0
+    endpoints: ["audio/speech"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "whisper-1"
     display_name: "Whisper-1"
     description: "Speech-to-text model for audio transcription"
@@ -178,15 +196,57 @@ models:
     modality: "stt"
     context_window: 0
     max_output_tokens: 0
-    input_price_usd_per_1m: 6
-    output_price_usd_per_1m: 0
     input_modalities: ["audio"]
     output_modalities: ["text"]
     capabilities: ["stt"]
     supported_parameters: ["language", "response_format"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "audio/transcriptions"
+    pricing:
+      input_micro_per_1m: 6000000
+      output_micro_per_1m: 0
+    endpoints: ["audio/transcriptions"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
+  - name: "rerank-v3.5"
+    display_name: "Cohere Rerank v3.5"
+    description: "Cross-encoder reranking for search results"
+    category: "cohere"
+    family: "rerank"
+    provider: "cohere"
+    modality: "rerank"
+    context_window: 4096
+    max_output_tokens: 0
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["rerank"]
+    supported_parameters: ["top_n", "return_documents"]
+    pricing:
+      input_micro_per_1m: 2000000
+      output_micro_per_1m: 0
+    endpoints: ["rerank"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-19"
+    metadata: {}
+  - name: "jina-reranker-v2-base-multilingual"
+    display_name: "Jina Reranker v2"
+    description: "Multilingual reranking model"
+    category: "jina"
+    family: "rerank"
+    provider: "jina"
+    modality: "rerank"
+    context_window: 8192
+    max_output_tokens: 0
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["rerank"]
+    supported_parameters: ["top_n"]
+    pricing:
+      input_micro_per_1m: 500000
+      output_micro_per_1m: 0
+    endpoints: ["rerank"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-19"
+    metadata: {}
 
   # ---- Anthropic ----
   - name: "claude-sonnet-4-5"
@@ -198,15 +258,17 @@ models:
     modality: "chat"
     context_window: 200000
     max_output_tokens: 64000
-    input_price_usd_per_1m: 3
-    output_price_usd_per_1m: 15
     input_modalities: ["text", "image"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs"]
     supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions,anthropic"
+    pricing:
+      input_micro_per_1m: 3000000
+      output_micro_per_1m: 15000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "claude-3-5-haiku"
     display_name: "Claude 3.5 Haiku"
     description: "Fast and affordable model for everyday tasks"
@@ -216,15 +278,17 @@ models:
     modality: "chat"
     context_window: 200000
     max_output_tokens: 8192
-    input_price_usd_per_1m: 0.8
-    output_price_usd_per_1m: 4
     input_modalities: ["text", "image"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "tools", "structured_outputs"]
     supported_parameters: ["temperature", "tools", "response_format"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions,anthropic"
+    pricing:
+      input_micro_per_1m: 800000
+      output_micro_per_1m: 4000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
 
   # ---- Google Gemini ----
   - name: "gemini-2.5-pro"
@@ -236,15 +300,17 @@ models:
     modality: "chat"
     context_window: 1048576
     max_output_tokens: 65536
-    input_price_usd_per_1m: 1.25
-    output_price_usd_per_1m: 10
     input_modalities: ["text", "image", "audio", "video"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs"]
     supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions,gemini"
+    pricing:
+      input_micro_per_1m: 1250000
+      output_micro_per_1m: 10000000
+    endpoints: ["chat/completions", "gemini"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "gemini-2.0-flash"
     display_name: "Gemini 2.0 Flash"
     description: "Fast and versatile multimodal model for everyday tasks"
@@ -254,15 +320,17 @@ models:
     modality: "chat"
     context_window: 1048576
     max_output_tokens: 8192
-    input_price_usd_per_1m: 0.1
-    output_price_usd_per_1m: 0.4
     input_modalities: ["text", "image", "audio", "video"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "tools", "structured_outputs"]
     supported_parameters: ["temperature", "tools", "response_format"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions,gemini"
+    pricing:
+      input_micro_per_1m: 100000
+      output_micro_per_1m: 400000
+    endpoints: ["chat/completions", "gemini"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
 
   # ---- DeepSeek ----
   - name: "deepseek-chat"
@@ -274,15 +342,17 @@ models:
     modality: "chat"
     context_window: 64000
     max_output_tokens: 8192
-    input_price_usd_per_1m: 0.27
-    output_price_usd_per_1m: 1.1
     input_modalities: ["text"]
     output_modalities: ["text"]
     capabilities: ["chat", "tools", "structured_outputs"]
     supported_parameters: ["temperature", "tools", "response_format"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions"
+    pricing:
+      input_micro_per_1m: 270000
+      output_micro_per_1m: 1100000
+    endpoints: ["chat/completions"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "deepseek-reasoner"
     display_name: "DeepSeek Reasoner"
     description: "Reasoning model with chain-of-thought for complex problems"
@@ -292,15 +362,17 @@ models:
     modality: "chat"
     context_window: 64000
     max_output_tokens: 8192
-    input_price_usd_per_1m: 0.55
-    output_price_usd_per_1m: 2.19
     input_modalities: ["text"]
     output_modalities: ["text"]
     capabilities: ["chat", "reasoning"]
     supported_parameters: ["temperature", "reasoning"]
+    pricing:
+      input_micro_per_1m: 550000
+      output_micro_per_1m: 2190000
+    endpoints: ["chat/completions"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
     metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions"
       reasoning_default: "true"
 
   # ---- Qwen ----
@@ -313,15 +385,17 @@ models:
     modality: "chat"
     context_window: 131072
     max_output_tokens: 8192
-    input_price_usd_per_1m: 0.4
-    output_price_usd_per_1m: 1.2
     input_modalities: ["text", "image"]
     output_modalities: ["text"]
     capabilities: ["chat", "vision", "tools", "structured_outputs"]
     supported_parameters: ["temperature", "tools", "response_format"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions"
+    pricing:
+      input_micro_per_1m: 400000
+      output_micro_per_1m: 1200000
+    endpoints: ["chat/completions"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}
   - name: "qwen-turbo"
     display_name: "Qwen Turbo"
     description: "Fast and affordable model for high-throughput tasks"
@@ -331,12 +405,14 @@ models:
     modality: "chat"
     context_window: 1000000
     max_output_tokens: 8192
-    input_price_usd_per_1m: 0.05
-    output_price_usd_per_1m: 0.2
     input_modalities: ["text"]
     output_modalities: ["text"]
     capabilities: ["chat", "tools", "structured_outputs"]
     supported_parameters: ["temperature", "tools", "response_format"]
-    metadata:
-      source: "seasagi-standard-catalog"
-      endpoints: "chat/completions"
+    pricing:
+      input_micro_per_1m: 50000
+      output_micro_per_1m: 200000
+    endpoints: ["chat/completions"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-11-18"
+    metadata: {}

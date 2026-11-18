@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/auth"
+	"github.com/SeasAGI/SeasAGI-Client/internal/cache"
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
@@ -67,6 +68,36 @@ type Service struct {
 	// HTTP client for grant relay routing
 	grantHTTPClient     *http.Client
 	grantHTTPClientOnce sync.Once
+	// ENH-6 响应缓存（仅非流式文本 chat）
+	cacheMu          sync.Mutex
+	responseCacheMgr *cache.Manager
+	responseCacheCfg config.ResponseCacheConfig
+	cacheHits        int64
+	cacheMisses      int64
+	cacheSavedMicro  int64
+	cacheSavedTokens int64
+	// ENH-8 本地批量任务（并发封装 + 内存 job 状态 + 结果下载）
+	batchMgr *batchManager
+	// ENH-9 T1：上游 MCP 工具注入（返回 OpenAI tool 定义）。
+	mcpToolProvider func() []map[string]any
+	mcpMu           sync.RWMutex
+}
+
+// SetMCPToolProvider 注册上游 MCP 工具提供者。
+func (s *Service) SetMCPToolProvider(fn func() []map[string]any) {
+	s.mcpMu.Lock()
+	s.mcpToolProvider = fn
+	s.mcpMu.Unlock()
+}
+
+func (s *Service) mcpTools() []map[string]any {
+	s.mcpMu.RLock()
+	fn := s.mcpToolProvider
+	s.mcpMu.RUnlock()
+	if fn == nil {
+		return nil
+	}
+	return fn()
 }
 
 func NewService(
@@ -149,6 +180,7 @@ func NewService(
 		keyQuota:        config.NewPersistentKeyQuota(config.DefaultQuotaPath()),
 		// Grant 中继 HTTP 客户端在构造期初始化，避免首批并发请求懒初始化产生数据竞争（CL-09）。
 		grantHTTPClient: &http.Client{Timeout: 300 * time.Second},
+		batchMgr:        newBatchManager(),
 	}
 
 	// Start auto-save if state store is available
@@ -233,6 +265,9 @@ func (s *Service) Start(ctx context.Context) error {
 	mux.HandleFunc("/v1/images/generations", s.handleImageGenerations)
 	mux.HandleFunc("/v1/audio/speech", s.handleTTS)
 	mux.HandleFunc("/v1/audio/transcriptions", s.handleSTT)
+	mux.HandleFunc("/v1/rerank", s.handleRerank)
+	mux.HandleFunc("/v1/batches", s.handleBatchRoot)
+	mux.HandleFunc("/v1/batches/", s.handleBatchSub)
 
 	// WebSocket bridge（与 HTTP 主链路共用治理逻辑）
 	if s.wsBridge == nil {

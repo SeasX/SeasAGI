@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -1127,7 +1128,7 @@ func TestEnsureSecurityConfigFillsMissingAction(t *testing.T) {
 
 func TestGetSecurityConfigNilReturnsDefault(t *testing.T) {
 	svc := &Service{config: AppConfig{}}
-	if got := svc.GetSecurityConfig(); got != defaultSecurityConfig() {
+	if got := svc.GetSecurityConfig(); !reflect.DeepEqual(got, defaultSecurityConfig()) {
 		t.Errorf("nil security config should return defaults, got %+v", got)
 	}
 }

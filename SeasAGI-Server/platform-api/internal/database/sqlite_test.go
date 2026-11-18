@@ -34,6 +34,57 @@ func tableExists(t *testing.T, name string) bool {
 	return count > 0
 }
 
+func columnExists(t *testing.T, table, column string) bool {
+	t.Helper()
+	rows, err := DB.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		t.Fatalf("pragma table_info %s failed: %v", table, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notNull, pk int
+		var dflt any
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dflt, &pk); err != nil {
+			t.Fatalf("scan table_info failed: %v", err)
+		}
+		if name == column {
+			return true
+		}
+	}
+	return false
+}
+
+// ENH-1：目录价格必须完成「加列 → 回填 → 删旧列」，不再保留 float 单价列。
+func TestModelCatalogPriceMicroMigration(t *testing.T) {
+	initTempDB(t)
+
+	for _, col := range []string{
+		"input_price_micro_per_1m",
+		"output_price_micro_per_1m",
+		"cache_read_price_micro_per_1m",
+		"cache_write_5m_price_micro_per_1m",
+		"cache_write_1h_price_micro_per_1m",
+		"image_price_micro_per_1m",
+		"audio_price_micro_per_1m",
+		"reasoning_price_micro_per_1m",
+		"request_fixed_price_micro",
+		"endpoints",
+		"aliases",
+		"deprecated_at",
+	} {
+		if !columnExists(t, "model_catalog", col) {
+			t.Fatalf("expected model_catalog.%s to exist", col)
+		}
+	}
+	for _, col := range []string{"input_price_usd_per_1m", "output_price_usd_per_1m"} {
+		if columnExists(t, "model_catalog", col) {
+			t.Fatalf("legacy float column model_catalog.%s must be dropped", col)
+		}
+	}
+}
+
 // 查询索引必须随初始化幂等创建。
 func TestInitCreatesQueryIndexes(t *testing.T) {
 	initTempDB(t)

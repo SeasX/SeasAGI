@@ -5,30 +5,31 @@ import (
 )
 
 type AppConfig struct {
-	ListenPort            int                 `json:"listen_port"`
-	DefaultModel          string              `json:"default_model"`
-	DefaultChannelID      string              `json:"default_channel_id"`
-	RoutingStrategy       string              `json:"routing_strategy"`
-	StickyChannelUse      int                 `json:"sticky_channel_use"`
-	AutoLaunch            bool                `json:"auto_launch"`
-	AutoUpdate            bool                `json:"auto_update"`
-	LogRetentionDays      int                 `json:"log_retention_days"`
-	AnalyticsEnabled      bool                `json:"analytics_enabled"`
-	Locale                string              `json:"locale"`
-	RTKEnabled            bool                `json:"rtk_enabled"`
-	RTKMaxOutputChars     int                 `json:"rtk_max_output_chars"`
-	CavemanEnabled        bool                `json:"caveman_enabled"`
-	CavemanStyle          string              `json:"caveman_style"`
-	ModelCombos           []ModelCombo        `json:"model_combos,omitempty"`
-	ComboTemplates        []ModelCombo        `json:"combo_templates,omitempty"`
-	Optimizations         *OptimizationConfig `json:"optimizations,omitempty"`
-	PlatformAPIBaseURL    string              `json:"platform_api_base_url,omitempty"`
-	DefaultComboName      string              `json:"default_combo_name,omitempty"`
-	RateLimit             *RateLimitConfig    `json:"rate_limit,omitempty"`
-	Security              *SecurityConfig     `json:"security,omitempty"`
-	MITMRouting           *MITMRoutingConfig  `json:"mitm_routing,omitempty"`
-	SelectedGrantID       string              `json:"selected_grant_id,omitempty"`
-	SelectedGrantRelayURL string              `json:"selected_grant_relay_url,omitempty"`
+	ListenPort            int                  `json:"listen_port"`
+	DefaultModel          string               `json:"default_model"`
+	DefaultChannelID      string               `json:"default_channel_id"`
+	RoutingStrategy       string               `json:"routing_strategy"`
+	StickyChannelUse      int                  `json:"sticky_channel_use"`
+	AutoLaunch            bool                 `json:"auto_launch"`
+	AutoUpdate            bool                 `json:"auto_update"`
+	LogRetentionDays      int                  `json:"log_retention_days"`
+	AnalyticsEnabled      bool                 `json:"analytics_enabled"`
+	Locale                string               `json:"locale"`
+	RTKEnabled            bool                 `json:"rtk_enabled"`
+	RTKMaxOutputChars     int                  `json:"rtk_max_output_chars"`
+	CavemanEnabled        bool                 `json:"caveman_enabled"`
+	CavemanStyle          string               `json:"caveman_style"`
+	ModelCombos           []ModelCombo         `json:"model_combos,omitempty"`
+	ComboTemplates        []ModelCombo         `json:"combo_templates,omitempty"`
+	Optimizations         *OptimizationConfig  `json:"optimizations,omitempty"`
+	PlatformAPIBaseURL    string               `json:"platform_api_base_url,omitempty"`
+	DefaultComboName      string               `json:"default_combo_name,omitempty"`
+	RateLimit             *RateLimitConfig     `json:"rate_limit,omitempty"`
+	Security              *SecurityConfig      `json:"security,omitempty"`
+	ResponseCache         *ResponseCacheConfig `json:"response_cache,omitempty"`
+	MITMRouting           *MITMRoutingConfig   `json:"mitm_routing,omitempty"`
+	SelectedGrantID       string               `json:"selected_grant_id,omitempty"`
+	SelectedGrantRelayURL string               `json:"selected_grant_relay_url,omitempty"`
 	// MarketNode 是 A 端节点（Inbound Relay）配置；共享密钥只存系统钥匙串，不落配置文件。
 	MarketNode *MarketNodeConfig `json:"market_node,omitempty"`
 }
@@ -75,6 +76,16 @@ type SecurityConfig struct {
 	PIIMaskingEnabled     bool   `json:"pii_masking_enabled"`     // 对请求 messages 做 PII/DLP 脱敏（默认关闭）
 	PromptInjectionAction string `json:"prompt_injection_action"` // off | log | block（默认 log）
 	ErrorSanitizeEnabled  bool   `json:"error_sanitize_enabled"`  // 对外错误信息脱敏（默认开启）
+	// GuardrailOverrides 按规则覆盖处置方式：injection / pii_dlp / response_pii → off|warn|mask|block。
+	GuardrailOverrides map[string]string `json:"guardrail_overrides,omitempty"`
+}
+
+// ResponseCacheConfig 是客户端响应缓存配置（ENH-6）。
+// 仅缓存非流式文本 chat；敏感请求、tools、图片、音频永不缓存。
+type ResponseCacheConfig struct {
+	Enabled    bool `json:"enabled"`
+	TTLSeconds int  `json:"ttl_seconds"`
+	MaxEntries int  `json:"max_entries"`
 }
 
 // MITM 路由动作。

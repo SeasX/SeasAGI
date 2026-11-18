@@ -26,6 +26,10 @@ export function BindMCPDataSource() {
   return window['go']['main']['App']['BindMCPDataSource']();
 }
 
+export function CallMCPUpstreamTool(arg1, arg2) {
+  return window['go']['main']['App']['CallMCPUpstreamTool'](arg1, arg2);
+}
+
 export function ChatCompletion(arg1, arg2) {
   return window['go']['main']['App']['ChatCompletion'](arg1, arg2);
 }
@@ -154,6 +158,14 @@ export function FetchModelsFromURL(arg1, arg2) {
   return window['go']['main']['App']['FetchModelsFromURL'](arg1, arg2);
 }
 
+export function GetAgentOnboardingConfigs() {
+  return window['go']['main']['App']['GetAgentOnboardingConfigs']();
+}
+
+export function GetAgentUsage() {
+  return window['go']['main']['App']['GetAgentUsage']();
+}
+
 export function GetAppConfig() {
   return window['go']['main']['App']['GetAppConfig']();
 }
@@ -202,6 +214,10 @@ export function GetEvalScorecard(arg1) {
   return window['go']['main']['App']['GetEvalScorecard'](arg1);
 }
 
+export function GetGuardrailHits(arg1) {
+  return window['go']['main']['App']['GetGuardrailHits'](arg1);
+}
+
 export function GetIntentScenarioStats() {
   return window['go']['main']['App']['GetIntentScenarioStats']();
 }
@@ -228,6 +244,10 @@ export function GetMCPAuditLog() {
 
 export function GetMCPGatewayTools() {
   return window['go']['main']['App']['GetMCPGatewayTools']();
+}
+
+export function GetMCPToolCallLog(arg1) {
+  return window['go']['main']['App']['GetMCPToolCallLog'](arg1);
 }
 
 export function GetMITMEnterpriseRules() {
@@ -326,8 +346,20 @@ export function GetRecommendedCombos() {
   return window['go']['main']['App']['GetRecommendedCombos']();
 }
 
+export function GetResponseCacheConfig() {
+  return window['go']['main']['App']['GetResponseCacheConfig']();
+}
+
+export function GetResponseCacheStats() {
+  return window['go']['main']['App']['GetResponseCacheStats']();
+}
+
 export function GetRuntimeStatus() {
   return window['go']['main']['App']['GetRuntimeStatus']();
+}
+
+export function GetSecurityConfig() {
+  return window['go']['main']['App']['GetSecurityConfig']();
 }
 
 export function GetSelectedGrant() {
@@ -364,6 +396,10 @@ export function GetTunnelStatus() {
 
 export function GetTunnelURL() {
   return window['go']['main']['App']['GetTunnelURL']();
+}
+
+export function GetUnknownModelPolicy() {
+  return window['go']['main']['App']['GetUnknownModelPolicy']();
 }
 
 export function GetUsageSummary() {
@@ -428,6 +464,10 @@ export function ListLogsFiltered(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
 
 export function ListMCPServers() {
   return window['go']['main']['App']['ListMCPServers']();
+}
+
+export function ListMCPUpstreamTools() {
+  return window['go']['main']['App']['ListMCPUpstreamTools']();
 }
 
 export function ListModelCombos() {
@@ -534,6 +574,10 @@ export function ResetLocalAccessToken() {
   return window['go']['main']['App']['ResetLocalAccessToken']();
 }
 
+export function ResetResponseCache() {
+  return window['go']['main']['App']['ResetResponseCache']();
+}
+
 export function RunDiagnostics() {
   return window['go']['main']['App']['RunDiagnostics']();
 }
@@ -638,8 +682,20 @@ export function SetRateLimitConfig(arg1) {
   return window['go']['main']['App']['SetRateLimitConfig'](arg1);
 }
 
+export function SetResponseCacheConfig(arg1) {
+  return window['go']['main']['App']['SetResponseCacheConfig'](arg1);
+}
+
+export function SetSecurityConfig(arg1) {
+  return window['go']['main']['App']['SetSecurityConfig'](arg1);
+}
+
 export function SetSelectedGrant(arg1, arg2) {
   return window['go']['main']['App']['SetSelectedGrant'](arg1, arg2);
+}
+
+export function SetUnknownModelPolicy(arg1) {
+  return window['go']['main']['App']['SetUnknownModelPolicy'](arg1);
 }
 
 export function ShowMessage(arg1, arg2) {

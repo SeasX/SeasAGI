@@ -309,7 +309,7 @@ func modelTier(model string) int {
 // only a legacy fallback for models not present in that table.
 func modelCost(model string) float64 {
 	if p, ok := usage.LookupPricing(model); ok {
-		return p.OutputPricePer1M
+		return p.OutputPriceUSDPer1M()
 	}
 	if cost, ok := modelCostMap[model]; ok {
 		return cost

@@ -67,6 +67,7 @@ type App struct {
 	mitmMgr         *mitm.Manager
 	logRotator      *logging.LogRotator
 	mcpServer       *mcp.GatewayServer
+	mcpUpstream     *mcp.Manager
 	perfAuditor     *perf.Auditor
 }
 
@@ -88,7 +89,7 @@ func NewApp(
 	configioSvc *configio.Service,
 	localTokenStore *localtoken.Store,
 ) *App {
-	return &App{
+	app := &App{
 		authSvc:         authSvc,
 		configSvc:       configSvc,
 		gatewaySvc:      gatewaySvc,
@@ -107,8 +108,17 @@ func NewApp(
 		configioSvc:     configioSvc,
 		localTokenStore: localTokenStore,
 		mcpServer:       mcp.NewGatewayServer(),
+		mcpUpstream:     mcp.NewManager(),
 		perfAuditor:     perf.NewAuditor(),
 	}
+	// ENH-9 T1：把上游 MCP 工具注入能力接入网关。
+	if gatewaySvc != nil {
+		gatewaySvc.SetMCPToolProvider(func() []map[string]any {
+			app.mcpUpstream.SetServers(app.mcpSvc.ListServers())
+			return app.mcpUpstream.AggregatedTools(context.Background())
+		})
+	}
+	return app
 }
 
 func (a *App) startup(ctx context.Context) {

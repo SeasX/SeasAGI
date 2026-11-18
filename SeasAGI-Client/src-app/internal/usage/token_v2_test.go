@@ -90,6 +90,87 @@ func TestParseTokenBreakdownNil(t *testing.T) {
 	}
 }
 
+// OpenAI 语义：prompt_tokens 含缓存命中，未缓存输入 = input - cacheRead - cacheWrite。
+func TestNormalizeUsageOpenAIInclusive(t *testing.T) {
+	d := NormalizeUsage("openai", UsageRaw{
+		InputTokens:     100,
+		OutputTokens:    20,
+		CacheReadTokens: 40,
+		ReasoningTokens: 5,
+	})
+	if d.InputTokens != 100 || d.UncachedInputTokens != 60 || d.CacheReadTokens != 40 {
+		t.Fatalf("unexpected input split: %+v", d)
+	}
+	if d.NonReasoningOutput != 15 || d.ReasoningTokens != 5 {
+		t.Fatalf("unexpected output split: %+v", d)
+	}
+}
+
+// Anthropic 语义：input_tokens 不含缓存，总量需要叠加缓存读写。
+func TestNormalizeUsageAnthropicIndependent(t *testing.T) {
+	d := NormalizeUsage("anthropic", UsageRaw{
+		InputTokens:      100,
+		OutputTokens:     20,
+		CacheReadTokens:  40,
+		CacheWriteTokens: 10,
+	})
+	if d.UncachedInputTokens != 100 {
+		t.Fatalf("expected uncached 100, got %d", d.UncachedInputTokens)
+	}
+	if d.InputTokens != 150 {
+		t.Fatalf("expected total input 150, got %d", d.InputTokens)
+	}
+}
+
+// TTL 拆分优先于总量，并回填 CacheWriteTokens。
+func TestNormalizeUsageCacheWriteTTL(t *testing.T) {
+	d := NormalizeUsage("anthropic", UsageRaw{
+		InputTokens:        100,
+		CacheWrite5mTokens: 6,
+		CacheWrite1hTokens: 4,
+	})
+	if d.CacheWriteTokens != 10 || d.CacheWrite5mTokens != 6 || d.CacheWrite1hTokens != 4 {
+		t.Fatalf("unexpected cache write split: %+v", d)
+	}
+	if d.InputTokens != 110 || d.UncachedInputTokens != 100 {
+		t.Fatalf("unexpected input total: %+v", d)
+	}
+}
+
+// 上游仅返回部分明细时，未缓存输入不能为负。
+func TestNormalizeUsageClampsNegativeUncached(t *testing.T) {
+	d := NormalizeUsage("openai", UsageRaw{
+		InputTokens:     10,
+		CacheReadTokens: 50,
+	})
+	if d.UncachedInputTokens != 0 {
+		t.Fatalf("expected uncached 0, got %d", d.UncachedInputTokens)
+	}
+}
+
+// 未知 provider 与旧网关行为一致：按缓存包含语义处理。
+func TestNormalizeUsageUnknownProviderIsInclusive(t *testing.T) {
+	d := NormalizeUsage("", UsageRaw{InputTokens: 100, CacheReadTokens: 40})
+	if d.UncachedInputTokens != 60 {
+		t.Fatalf("expected inclusive semantics, got uncached=%d", d.UncachedInputTokens)
+	}
+}
+
+func TestParseCacheWriteTTL(t *testing.T) {
+	ttl5m, ttl1h := ParseCacheWriteTTL(map[string]any{
+		"cache_creation": map[string]any{
+			"ephemeral_5m_input_tokens": float64(7),
+			"ephemeral_1h_input_tokens": float64(3),
+		},
+	})
+	if ttl5m != 7 || ttl1h != 3 {
+		t.Fatalf("got (5m=%d 1h=%d), want (7,3)", ttl5m, ttl1h)
+	}
+	if a, b := ParseCacheWriteTTL(nil); a != 0 || b != 0 {
+		t.Fatalf("nil usage should yield zeros, got (%d,%d)", a, b)
+	}
+}
+
 func TestExtractRateLimitHeaders(t *testing.T) {
 	headers := map[string][]string{
 		"X-RateLimit-Remaining": {"42"},

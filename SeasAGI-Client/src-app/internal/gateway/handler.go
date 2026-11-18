@@ -26,19 +26,39 @@ func (s *Service) handleListModels(w http.ResponseWriter, r *http.Request) {
 
 	channels, _ := s.configSvc.ListChannels()
 	seen := map[string]struct{}{}
-	data := make([]map[string]any, 0)
+	endpoints := map[string][]string{}
+	order := make([]string, 0)
+	owner := map[string]string{}
 	for _, ch := range channels {
 		for _, model := range ch.Models {
-			if _, exists := seen[model]; exists {
-				continue
+			if _, exists := seen[model]; !exists {
+				seen[model] = struct{}{}
+				owner[model] = ch.ProviderType
+				order = append(order, model)
 			}
-			seen[model] = struct{}{}
-			data = append(data, map[string]any{
-				"id":       model,
-				"object":   "model",
-				"owned_by": ch.ProviderType,
-			})
+			for _, ep := range endpointsForModalities(ch.SupportedModalities) {
+				endpoints[model] = appendUnique(endpoints[model], ep)
+			}
 		}
+	}
+
+	// 可选按端点过滤：/v1/models?endpoint=/v1/rerank
+	filter := strings.TrimSpace(r.URL.Query().Get("endpoint"))
+	data := make([]map[string]any, 0, len(order))
+	for _, model := range order {
+		eps := endpoints[model]
+		if len(eps) == 0 {
+			eps = []string{"/v1/chat/completions"}
+		}
+		if filter != "" && !containsString(eps, filter) {
+			continue
+		}
+		data = append(data, map[string]any{
+			"id":        model,
+			"object":    "model",
+			"owned_by":  owner[model],
+			"endpoints": eps,
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -46,6 +66,48 @@ func (s *Service) handleListModels(w http.ResponseWriter, r *http.Request) {
 		"object": "list",
 		"data":   data,
 	})
+}
+
+// endpointsForModalities 把渠道声明的模态映射为对外端点（ENH-8 T4）。
+func endpointsForModalities(modalities []string) []string {
+	out := make([]string, 0, 6)
+	for _, m := range modalities {
+		switch strings.ToLower(strings.TrimSpace(m)) {
+		case "chat":
+			for _, ep := range []string{"/v1/chat/completions", "/v1/messages", "/v1/responses", "/v1beta"} {
+				out = appendUnique(out, ep)
+			}
+		case "embeddings":
+			out = appendUnique(out, "/v1/embeddings")
+		case "image":
+			out = appendUnique(out, "/v1/images/generations")
+		case "tts":
+			out = appendUnique(out, "/v1/audio/speech")
+		case "stt":
+			out = appendUnique(out, "/v1/audio/transcriptions")
+		case "rerank":
+			out = appendUnique(out, "/v1/rerank")
+		}
+	}
+	return out
+}
+
+func appendUnique(list []string, v string) []string {
+	for _, item := range list {
+		if item == v {
+			return list
+		}
+	}
+	return append(list, v)
+}
+
+func containsString(list []string, v string) bool {
+	for _, item := range list {
+		if item == v {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
@@ -141,12 +203,27 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
+	// ENH-9 T1：请求显式声明 X-SeasAGI-MCP: 1 时，把上游 MCP 工具以
+	// server__tool 命名空间注入 tools；未声明的请求保持原有行为。
+	if rawBody != nil && r.Header.Get("X-SeasAGI-MCP") == "1" {
+		if tools := s.mcpTools(); len(tools) > 0 {
+			existing, _ := rawBody["tools"].([]any)
+			for _, tool := range tools {
+				existing = append(existing, tool)
+			}
+			rawBody["tools"] = existing
+			if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
+				bodyBytes = remarshaled
+			}
+		}
+	}
+
 	// 脱敏会原地改写 rawBody 中的 messages；命中后重新序列化请求体，确保 BYOK 与
 	// Grant 中继两条转发路径都拿到脱敏后的内容。
 	secCfg := s.configSvc.GetSecurityConfig()
 	injection := injectionFinding{}
+	maskedHits := 0
 	if rawBody != nil {
-		var maskedHits int
 		injection, maskedHits = s.security.governRequestBody(secCfg, rawBody)
 		if maskedHits > 0 {
 			if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
@@ -172,6 +249,26 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	w = capture
 
 	req.Messages = flattenMessagesContent(req.Messages)
+
+	// ENH-6：响应缓存。仅缓存非流式文本 chat；敏感请求（PII/注入命中）、
+	// tools、多模态与流式请求永不读写缓存。命中时直接回写并标记响应头。
+	cacheKey, cacheable := s.cacheKeyFor(r, req, rawBody, req.Model, maskedHits > 0 || injection.Detected)
+	if cacheable {
+		w.Header().Set("X-SeasAGI-Cache", "miss")
+		if cached, hit := s.cacheLookup(cacheKey, req.Model); hit {
+			w.Header().Set("X-SeasAGI-Cache", "hit")
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(cached)
+			return
+		}
+		defer func() {
+			status, _, _, body := capture.usageSnapshot()
+			if status < http.StatusBadRequest && len(body) > 0 {
+				s.cacheStore(cacheKey, body)
+			}
+		}()
+	}
 
 	cfg := s.configSvc.GetConfig()
 
@@ -314,6 +411,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	var errMessage *string
 	selectedChannelID := ""
 	selectedChannelName := ""
+	selectedProvider := ""
 	selectedUpstreamModel := ""
 	var routeSteps []logs.RouteStep
 	routeTrace := summarizeRoutePlan(plan)
@@ -384,14 +482,15 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			ChannelID:   selectedChannelID,
 			ChannelName: selectedChannelName,
 			Model:       req.Model,
+			Provider:    selectedProvider,
 			Headers:     w.Header(),
 			Always:      true,
 		})
 	}()
 
-	// 提示注入处置：block 直接拦截（HTTP 4xx，用量不记账），log 仅告警后放行。
+	// 提示注入处置：block 直接拦截（HTTP 4xx，用量不记账），warn 仅告警后放行。
 	if injection.Detected {
-		if secCfg.PromptInjectionAction == config.PromptInjectionBlock {
+		if injection.Block {
 			status = "failure"
 			code := "prompt_injection_blocked"
 			message := "Request blocked by security policy: potential prompt injection detected"
@@ -488,6 +587,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	if usedStep != nil {
 		selectedChannelID = usedStep.Channel.ChannelID
 		selectedChannelName = usedStep.Channel.DisplayName
+		selectedProvider = usedStep.Channel.ProviderType
 		selectedUpstreamModel = usedStep.UpstreamModel
 	}
 	// 按实际命中的渠道/上游模型判断是否需要 reasoning 处理，避免回退后仍按首选渠道判定（CL-14）。

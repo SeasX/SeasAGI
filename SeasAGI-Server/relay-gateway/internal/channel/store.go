@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -177,6 +178,9 @@ func (s *Store) openDB() {
 		upstream_model TEXT NOT NULL,
 		PRIMARY KEY(logical_model, channel_id)
 	)`)
+	// model_catalog 是可从 data/model-catalog.yaml 重建的派生缓存，
+	// 启动时直接重建，避免为价格列演进维护一套本地迁移。
+	_, _ = s.db.Exec(`DROP TABLE IF EXISTS model_catalog`)
 	_, _ = s.db.Exec(`CREATE TABLE IF NOT EXISTS model_catalog (
 		model_id TEXT PRIMARY KEY,
 		display_name TEXT NOT NULL DEFAULT '',
@@ -187,8 +191,18 @@ func (s *Store) openDB() {
 		modality TEXT NOT NULL DEFAULT 'chat',
 		context_window INTEGER NOT NULL DEFAULT 0,
 		max_output_tokens INTEGER NOT NULL DEFAULT 0,
-		input_price_usd_per_1m REAL NOT NULL DEFAULT 0,
-		output_price_usd_per_1m REAL NOT NULL DEFAULT 0,
+		input_price_micro_per_1m INTEGER NOT NULL DEFAULT 0,
+		output_price_micro_per_1m INTEGER NOT NULL DEFAULT 0,
+		cache_read_price_micro_per_1m INTEGER NOT NULL DEFAULT 0,
+		cache_write_5m_price_micro_per_1m INTEGER NOT NULL DEFAULT 0,
+		cache_write_1h_price_micro_per_1m INTEGER NOT NULL DEFAULT 0,
+		image_price_micro_per_1m INTEGER NOT NULL DEFAULT 0,
+		audio_price_micro_per_1m INTEGER NOT NULL DEFAULT 0,
+		reasoning_price_micro_per_1m INTEGER NOT NULL DEFAULT 0,
+		request_fixed_price_micro INTEGER NOT NULL DEFAULT 0,
+		endpoints TEXT NOT NULL DEFAULT '[]',
+		aliases TEXT NOT NULL DEFAULT '[]',
+		deprecated_at TEXT NOT NULL DEFAULT '',
 		capabilities TEXT NOT NULL DEFAULT '[]',
 		input_modalities TEXT NOT NULL DEFAULT '[]',
 		output_modalities TEXT NOT NULL DEFAULT '[]',
@@ -561,6 +575,19 @@ func (s *Store) ResolveChannel(logicalModel string) (*Channel, string) {
 	return &cp, logicalModel
 }
 
+// catalogPricing 是目录 YAML 中的多维价格，单位：微美元/1M token。
+type catalogPricing struct {
+	InputMicroPer1M        int64 `yaml:"input_micro_per_1m"`
+	OutputMicroPer1M       int64 `yaml:"output_micro_per_1m"`
+	CacheReadMicroPer1M    int64 `yaml:"cache_read_micro_per_1m"`
+	CacheWrite5mMicroPer1M int64 `yaml:"cache_write_5m_micro_per_1m"`
+	CacheWrite1hMicroPer1M int64 `yaml:"cache_write_1h_micro_per_1m"`
+	ImageMicroPer1M        int64 `yaml:"image_micro_per_1m"`
+	AudioMicroPer1M        int64 `yaml:"audio_micro_per_1m"`
+	ReasoningMicroPer1M    int64 `yaml:"reasoning_micro_per_1m"`
+	RequestFixedMicro      int64 `yaml:"request_fixed_micro"`
+}
+
 type catalogModel struct {
 	Name                string            `yaml:"name"`
 	DisplayName         string            `yaml:"display_name"`
@@ -571,13 +598,59 @@ type catalogModel struct {
 	Modality            string            `yaml:"modality"`
 	ContextWindow       int64             `yaml:"context_window"`
 	MaxOutputTokens     int64             `yaml:"max_output_tokens"`
-	InputPriceUSDPer1M  float64           `yaml:"input_price_usd_per_1m"`
-	OutputPriceUSDPer1M float64           `yaml:"output_price_usd_per_1m"`
 	InputModalities     []string          `yaml:"input_modalities"`
 	OutputModalities    []string          `yaml:"output_modalities"`
 	Capabilities        []string          `yaml:"capabilities"`
 	SupportedParameters []string          `yaml:"supported_parameters"`
 	Metadata            map[string]string `yaml:"metadata"`
+	Pricing             catalogPricing    `yaml:"pricing"`
+	Endpoints           []string          `yaml:"endpoints"`
+	DeprecatedAt        string            `yaml:"deprecated_at"`
+	Aliases             []string          `yaml:"aliases"`
+
+	// 旧目录只有美元单价，读取时换算为微单位。
+	InputPriceUSDPer1M  float64 `yaml:"input_price_usd_per_1m"`
+	OutputPriceUSDPer1M float64 `yaml:"output_price_usd_per_1m"`
+}
+
+func (m catalogModel) normalizedPricing() catalogPricing {
+	p := m.Pricing
+	if p.InputMicroPer1M == 0 && m.InputPriceUSDPer1M != 0 {
+		p.InputMicroPer1M = int64(m.InputPriceUSDPer1M*1000000 + 0.5)
+	}
+	if p.OutputMicroPer1M == 0 && m.OutputPriceUSDPer1M != 0 {
+		p.OutputMicroPer1M = int64(m.OutputPriceUSDPer1M*1000000 + 0.5)
+	}
+	return p
+}
+
+func (m catalogModel) normalizedEndpoints() []string {
+	if len(m.Endpoints) > 0 {
+		return m.Endpoints
+	}
+	if m.Metadata == nil {
+		return nil
+	}
+	raw := strings.TrimSpace(m.Metadata["endpoints"])
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	endpoints := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if v := strings.TrimSpace(part); v != "" {
+			endpoints = append(endpoints, v)
+		}
+	}
+	return endpoints
+}
+
+// orEmptyStrings 把 nil 切片归一为空切片，避免 JSON 序列化后写成 null。
+func orEmptyStrings(v []string) []string {
+	if v == nil {
+		return []string{}
+	}
+	return v
 }
 
 type catalogFile struct {
@@ -618,18 +691,32 @@ func (s *Store) LoadModelCatalog() error {
 	}
 
 	for _, m := range cat.Models {
-		caps, _ := json.Marshal(m.Capabilities)
-		inMods, _ := json.Marshal(m.InputModalities)
-		outMods, _ := json.Marshal(m.OutputModalities)
-		params, _ := json.Marshal(m.SupportedParameters)
+		caps, _ := json.Marshal(orEmptyStrings(m.Capabilities))
+		inMods, _ := json.Marshal(orEmptyStrings(m.InputModalities))
+		outMods, _ := json.Marshal(orEmptyStrings(m.OutputModalities))
+		params, _ := json.Marshal(orEmptyStrings(m.SupportedParameters))
 		meta, _ := json.Marshal(m.Metadata)
+		if m.Metadata == nil {
+			meta = []byte("{}")
+		}
+		endpoints, _ := json.Marshal(orEmptyStrings(m.normalizedEndpoints()))
+		aliases, _ := json.Marshal(orEmptyStrings(m.Aliases))
+		p := m.normalizedPricing()
 		_, _ = s.db.Exec(`INSERT OR REPLACE INTO model_catalog
 			(model_id, display_name, description, category, family, provider, modality,
-			 context_window, max_output_tokens, input_price_usd_per_1m, output_price_usd_per_1m,
+			 context_window, max_output_tokens,
+			 input_price_micro_per_1m, output_price_micro_per_1m,
+			 cache_read_price_micro_per_1m, cache_write_5m_price_micro_per_1m, cache_write_1h_price_micro_per_1m,
+			 image_price_micro_per_1m, audio_price_micro_per_1m, reasoning_price_micro_per_1m, request_fixed_price_micro,
+			 endpoints, aliases, deprecated_at,
 			 capabilities, input_modalities, output_modalities, supported_parameters, metadata)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			m.Name, m.DisplayName, m.Description, m.Category, m.Family, m.Provider, m.Modality,
-			m.ContextWindow, m.MaxOutputTokens, m.InputPriceUSDPer1M, m.OutputPriceUSDPer1M,
+			m.ContextWindow, m.MaxOutputTokens,
+			p.InputMicroPer1M, p.OutputMicroPer1M,
+			p.CacheReadMicroPer1M, p.CacheWrite5mMicroPer1M, p.CacheWrite1hMicroPer1M,
+			p.ImageMicroPer1M, p.AudioMicroPer1M, p.ReasoningMicroPer1M, p.RequestFixedMicro,
+			string(endpoints), string(aliases), m.DeprecatedAt,
 			string(caps), string(inMods), string(outMods), string(params), string(meta))
 	}
 
@@ -643,38 +730,66 @@ func (s *Store) GetModelMetadata(modelID string) map[string]interface{} {
 	}
 	var displayName, description, category, family, provider, modality string
 	var contextWindow, maxOutputTokens int64
-	var inputPrice, outputPrice float64
+	var inputMicro, outputMicro, cacheReadMicro, cacheWrite5mMicro, cacheWrite1hMicro int64
+	var imageMicro, audioMicro, reasoningMicro, requestFixedMicro int64
+	var endpointsJSON, aliasesJSON, deprecatedAt string
 	var capsJSON, inModJSON, outModJSON, paramsJSON, metaJSON string
 	err := s.db.QueryRow(`SELECT display_name, description, category, family, provider, modality,
-		context_window, max_output_tokens, input_price_usd_per_1m, output_price_usd_per_1m,
+		context_window, max_output_tokens,
+		input_price_micro_per_1m, output_price_micro_per_1m,
+		cache_read_price_micro_per_1m, cache_write_5m_price_micro_per_1m, cache_write_1h_price_micro_per_1m,
+		image_price_micro_per_1m, audio_price_micro_per_1m, reasoning_price_micro_per_1m, request_fixed_price_micro,
+		endpoints, aliases, deprecated_at,
 		capabilities, input_modalities, output_modalities, supported_parameters, metadata
 		FROM model_catalog WHERE model_id = ?`, modelID).Scan(
 		&displayName, &description, &category, &family, &provider, &modality,
-		&contextWindow, &maxOutputTokens, &inputPrice, &outputPrice,
+		&contextWindow, &maxOutputTokens,
+		&inputMicro, &outputMicro,
+		&cacheReadMicro, &cacheWrite5mMicro, &cacheWrite1hMicro,
+		&imageMicro, &audioMicro, &reasoningMicro, &requestFixedMicro,
+		&endpointsJSON, &aliasesJSON, &deprecatedAt,
 		&capsJSON, &inModJSON, &outModJSON, &paramsJSON, &metaJSON)
 	if err != nil {
 		return nil
 	}
 
-	var capabilities, inputModalities, outputModalities, supportedParameters []string
+	var capabilities, inputModalities, outputModalities, supportedParameters, endpoints, aliases []string
 	var metadata map[string]string
 	json.Unmarshal([]byte(capsJSON), &capabilities)
 	json.Unmarshal([]byte(inModJSON), &inputModalities)
 	json.Unmarshal([]byte(outModJSON), &outputModalities)
 	json.Unmarshal([]byte(paramsJSON), &supportedParameters)
+	json.Unmarshal([]byte(endpointsJSON), &endpoints)
+	json.Unmarshal([]byte(aliasesJSON), &aliases)
 	json.Unmarshal([]byte(metaJSON), &metadata)
 
 	return map[string]interface{}{
-		"display_name":            displayName,
-		"description":             description,
-		"category":                category,
-		"family":                  family,
-		"provider":                provider,
-		"modality":                modality,
-		"context_window":          contextWindow,
-		"max_output_tokens":       maxOutputTokens,
-		"input_price_usd_per_1m":  inputPrice,
-		"output_price_usd_per_1m": outputPrice,
+		"display_name":      displayName,
+		"description":       description,
+		"category":          category,
+		"family":            family,
+		"provider":          provider,
+		"modality":          modality,
+		"context_window":    contextWindow,
+		"max_output_tokens": maxOutputTokens,
+		"pricing": map[string]int64{
+			"input_micro_per_1m":          inputMicro,
+			"output_micro_per_1m":         outputMicro,
+			"cache_read_micro_per_1m":     cacheReadMicro,
+			"cache_write_5m_micro_per_1m": cacheWrite5mMicro,
+			"cache_write_1h_micro_per_1m": cacheWrite1hMicro,
+			"image_micro_per_1m":          imageMicro,
+			"audio_micro_per_1m":          audioMicro,
+			"reasoning_micro_per_1m":      reasoningMicro,
+			"request_fixed_micro":         requestFixedMicro,
+		},
+		"input_micro_per_1m":      inputMicro,
+		"output_micro_per_1m":     outputMicro,
+		"input_price_usd_per_1m":  float64(inputMicro) / 1000000,
+		"output_price_usd_per_1m": float64(outputMicro) / 1000000,
+		"endpoints":               endpoints,
+		"aliases":                 aliases,
+		"deprecated_at":           deprecatedAt,
 		"capabilities":            capabilities,
 		"input_modalities":        inputModalities,
 		"output_modalities":       outputModalities,

@@ -82,6 +82,37 @@ func (s *Service) SetSecurityConfig(cfg SecurityConfig) error {
 	return s.saveLocked()
 }
 
+// GetResponseCacheConfig 返回响应缓存配置；默认关闭。
+func (s *Service) GetResponseCacheConfig() ResponseCacheConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.config.ResponseCache == nil {
+		return ResponseCacheConfig{Enabled: false, TTLSeconds: 300, MaxEntries: 1000}
+	}
+	cfg := *s.config.ResponseCache
+	if cfg.TTLSeconds <= 0 {
+		cfg.TTLSeconds = 300
+	}
+	if cfg.MaxEntries <= 0 {
+		cfg.MaxEntries = 1000
+	}
+	return cfg
+}
+
+// SetResponseCacheConfig 持久化响应缓存配置。
+func (s *Service) SetResponseCacheConfig(cfg ResponseCacheConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if cfg.TTLSeconds <= 0 {
+		cfg.TTLSeconds = 300
+	}
+	if cfg.MaxEntries <= 0 {
+		cfg.MaxEntries = 1000
+	}
+	s.config.ResponseCache = &cfg
+	return s.saveLocked()
+}
+
 // GetMITMRoutingConfig 返回 MITM 路由映射配置。未配置时返回 passthrough 默认值。
 func (s *Service) GetMITMRoutingConfig() MITMRoutingConfig {
 	s.mu.RLock()

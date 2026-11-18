@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppStore } from "../stores/appStore";
-import { getCloudUsage, getCloudBilling, getUsageSummary, getOverageUsage, getInvoices } from "../utils/commands";
-import type { CloudUsage, CloudBilling, UsageSummary, OverageRecord, Invoice } from "../utils/types";
+import { getCloudUsage, getCloudBilling, getUsageSummary, getOverageUsage, getInvoices, getResponseCacheStats } from "../utils/commands";
+import type { CloudUsage, CloudBilling, UsageSummary, OverageRecord, Invoice, ResponseCacheStats } from "../utils/types";
 import { useTranslation } from "../i18n";
 
 export function UsagePage() {
@@ -13,6 +13,7 @@ export function UsagePage() {
   const [cloudUsage, setCloudUsage] = useState<CloudUsage | null>(null);
   const [billing, setBilling] = useState<CloudBilling | null>(null);
   const [localSummary, setLocalSummary] = useState<UsageSummary | null>(null);
+  const [cacheStats, setCacheStats] = useState<ResponseCacheStats | null>(null);
   const [overage, setOverage] = useState<OverageRecord | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,6 +33,7 @@ export function UsagePage() {
         setCloudUsageStore(cu);
         if (cb) setCloudBilling(cb);
         setLocalSummary(ls);
+        getResponseCacheStats().then(setCacheStats).catch(() => undefined);
 
         // 超额用量由 Go 后端代理平台请求，前端不直接持有并外发平台 Token
         const ov = await getOverageUsage().catch(() => null);
@@ -254,6 +256,33 @@ export function UsagePage() {
             <span style={{ color: "var(--green)" }}>■ {t("usage.localByok")}</span> — {t("usage.localByokDesc")} &nbsp;
             <span style={{ color: "var(--accent)" }}>■ {t("usage.platform")}</span> — {t("usage.platformDesc")} &nbsp;
             <span style={{ color: "var(--orange)" }}>■ {t("usage.relay")}</span> — {t("usage.relayDesc")}
+          </div>
+        </div>
+      )}
+
+      {cacheStats && cacheStats.enabled && (
+        <div className="section section-card">
+          <div className="section-heading">
+            <h2>{t("usage.cacheTitle")}</h2>
+            <p className="hint">{t("usage.cacheHint")}</p>
+          </div>
+          <div className="stats-grid">
+            <div className="stat-card">
+              <div className="stat-label">{t("usage.cacheHitRate")}</div>
+              <div className="stat-value blue">{cacheStats.hit_rate.toFixed(1)}%</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">{t("usage.cacheHits")}</div>
+              <div className="stat-value">{cacheStats.hit_count.toLocaleString()}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">{t("usage.cacheSavedTokens")}</div>
+              <div className="stat-value">{cacheStats.saved_tokens.toLocaleString()}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">{t("usage.cacheSavedCost")}</div>
+              <div className="stat-value green">${(cacheStats.saved_cost_micro / 1_000_000).toFixed(4)}</div>
+            </div>
           </div>
         </div>
       )}

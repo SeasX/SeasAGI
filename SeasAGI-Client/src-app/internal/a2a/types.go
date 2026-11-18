@@ -36,11 +36,11 @@ type AgentMetadata struct {
 
 // Task A2A 任务
 type Task struct {
-	ID        string                 `json:"id"`
-	Status    string                 `json:"status"` // pending / working / completed / failed / canceled
-	Input     map[string]any         `json:"input,omitempty"`
-	Output    map[string]any         `json:"output,omitempty"`
-	Error     string                 `json:"error,omitempty"`
+	ID     string         `json:"id"`
+	Status string         `json:"status"` // pending / working / completed / failed / canceled
+	Input  map[string]any `json:"input,omitempty"`
+	Output map[string]any `json:"output,omitempty"`
+	Error  string         `json:"error,omitempty"`
 }
 
 // SendTaskParams tasks/send 参数

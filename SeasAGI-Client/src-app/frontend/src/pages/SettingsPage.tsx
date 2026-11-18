@@ -5,7 +5,7 @@ import * as cmd from "../utils/commands";
 import { useTranslation } from "../i18n";
 import { SUPPORTED_LOCALES, type Locale } from "../i18n/index";
 import { getErrorMessage } from "../utils/errors";
-import type { MITMStatus } from "../utils/types";
+import type { MITMStatus, GuardrailHit, SecurityConfig, ResponseCacheConfig, ResponseCacheStats } from "../utils/types";
 import { MITMRoutingPanel } from "../components/MITMRoutingPanel";
 
 export function SettingsPage() {
@@ -16,7 +16,7 @@ export function SettingsPage() {
   const { t, locale, setLocale } = useTranslation();
 
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<"account" | "routing" | "rtk" | "caveman" | "mitm" | "rate-limit" | "performance" | "mcp-gateway" | "market-node" | "advanced">("account");
+  const [activeTab, setActiveTab] = useState<"account" | "routing" | "rtk" | "caveman" | "mitm" | "rate-limit" | "performance" | "mcp-gateway" | "market-node" | "security" | "advanced">("account");
   const [routingStrategy, setRoutingStrategy] = useState(appConfig?.routing_strategy || "fallback");
   const [stickyUses, setStickyUses] = useState(appConfig?.sticky_channel_use || 3);
   const [platformApiURL, setPlatformApiURL] = useState("");
@@ -57,7 +57,7 @@ export function SettingsPage() {
   // P3-16：支持 ?tab=mitm 深链（从日志页「创建映射规则」跳转）。
   useEffect(() => {
     const tab = searchParams.get("tab");
-    const valid = ["account", "routing", "rtk", "caveman", "mitm", "rate-limit", "performance", "mcp-gateway", "market-node", "advanced"];
+    const valid = ["account", "routing", "rtk", "caveman", "mitm", "rate-limit", "performance", "mcp-gateway", "market-node", "security", "advanced"];
     if (tab && valid.includes(tab)) {
       setActiveTab(tab as typeof activeTab);
     }
@@ -160,6 +160,7 @@ export function SettingsPage() {
         <button className={activeTab === "performance" ? "active" : ""} onClick={() => setActiveTab("performance")}>{t("settings.performance")}</button>
         <button className={activeTab === "mcp-gateway" ? "active" : ""} onClick={() => setActiveTab("mcp-gateway")}>{t("settings.mcpGateway")}</button>
         <button className={activeTab === "market-node" ? "active" : ""} onClick={() => setActiveTab("market-node")}>{t("settings.marketNode")}</button>
+        <button className={activeTab === "security" ? "active" : ""} onClick={() => setActiveTab("security")}>{t("settings.securityTab")}</button>
         <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>{t("settings.advanced")}</button>
       </div>
 
@@ -650,6 +651,12 @@ export function SettingsPage() {
       {activeTab === "market-node" && (
         <div className="settings-stack">
           <MarketNodePanel />
+        </div>
+      )}
+
+      {activeTab === "security" && (
+        <div className="settings-stack">
+          <SecurityPanel />
         </div>
       )}
 
@@ -1320,6 +1327,260 @@ function MarketNodePanel() {
           <li>{t("settings.marketNodeTip3")}</li>
         </ul>
       </div>
+    </>
+  );
+}
+
+// SecurityPanel 汇总内容治理（ENH-5）与响应缓存（ENH-6）配置与命中可视化。
+function SecurityPanel() {
+  const { t } = useTranslation();
+  const [security, setSecurity] = useState<SecurityConfig | null>(null);
+  const [cache, setCache] = useState<ResponseCacheConfig | null>(null);
+  const [hits, setHits] = useState<GuardrailHit[]>([]);
+  const [cacheStats, setCacheStats] = useState<ResponseCacheStats | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
+
+  const load = async () => {
+    try {
+      const [sec, ccfg, cstats, hitList] = await Promise.all([
+        cmd.getSecurityConfig(),
+        cmd.getResponseCacheConfig(),
+        cmd.getResponseCacheStats(),
+        cmd.getGuardrailHits(20),
+      ]);
+      setSecurity(sec);
+      setCache(ccfg);
+      setCacheStats(cstats);
+      setHits(hitList || []);
+    } catch (e) {
+      setError(getErrorMessage(e, t("settings.saveFailed")));
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const persistSecurity = async (next: SecurityConfig) => {
+    setSaving(true);
+    setSuccess(false);
+    setError("");
+    try {
+      await cmd.setSecurityConfig(next);
+      setSecurity(next);
+      setSuccess(true);
+    } catch (e) {
+      setError(getErrorMessage(e, t("settings.saveFailed")));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const persistCache = async (next: ResponseCacheConfig) => {
+    setSaving(true);
+    setSuccess(false);
+    setError("");
+    try {
+      await cmd.setResponseCacheConfig(next);
+      setCache(next);
+      setCacheStats(await cmd.getResponseCacheStats());
+      setSuccess(true);
+    } catch (e) {
+      setError(getErrorMessage(e, t("settings.saveFailed")));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetCache = async () => {
+    try {
+      await cmd.resetResponseCache();
+      setCacheStats(await cmd.getResponseCacheStats());
+      setHits([]);
+      void load();
+    } catch (e) {
+      setError(getErrorMessage(e, t("settings.saveFailed")));
+    }
+  };
+
+  if (!security || !cache) {
+    return (
+      <div className="tab-content section-card">
+        <p className="hint">{t("common.loading")}</p>
+      </div>
+    );
+  }
+
+  const injectionAction = security.prompt_injection_action || "log";
+  const hitRate = cacheStats ? cacheStats.hit_rate.toFixed(1) : "0.0";
+  const savedUSD = cacheStats ? (cacheStats.saved_cost_micro / 1_000_000).toFixed(4) : "0.0000";
+
+  return (
+    <>
+      <div className="tab-content section-card">
+        <div className="section-heading">
+          <h2>{t("settings.guardrailTitle")}</h2>
+          <p className="hint">{t("settings.guardrailHint")}</p>
+        </div>
+
+        <div className={`settings-toggle-card settings-toggle-card-selectable${security.pii_masking_enabled ? " is-active" : ""}`}>
+          <div>
+            <div className="settings-toggle-title">{t("settings.guardrailPII")}</div>
+            <div className="hint">{t("settings.guardrailPIIHint")}</div>
+          </div>
+          <div className="form-checkbox" style={{ marginBottom: 0 }}>
+            <input
+              type="checkbox"
+              id="piiMasking"
+              checked={security.pii_masking_enabled}
+              disabled={saving}
+              onChange={(e) => void persistSecurity({ ...security, pii_masking_enabled: e.target.checked })}
+            />
+            <label htmlFor="piiMasking">{t("settings.enable")}</label>
+          </div>
+        </div>
+
+        <div className="settings-toggle-card">
+          <div>
+            <div className="settings-toggle-title">{t("settings.guardrailInjection")}</div>
+            <div className="hint">{t("settings.guardrailInjectionHint")}</div>
+          </div>
+          <select
+            value={injectionAction}
+            disabled={saving}
+            onChange={(e) => void persistSecurity({ ...security, prompt_injection_action: e.target.value })}
+          >
+            <option value="off">{t("settings.guardrailActionOff")}</option>
+            <option value="log">{t("settings.guardrailActionLog")}</option>
+            <option value="block">{t("settings.guardrailActionBlock")}</option>
+          </select>
+        </div>
+
+        <div className={`settings-toggle-card settings-toggle-card-selectable${security.error_sanitize_enabled ? " is-active" : ""}`}>
+          <div>
+            <div className="settings-toggle-title">{t("settings.guardrailSanitize")}</div>
+            <div className="hint">{t("settings.guardrailSanitizeHint")}</div>
+          </div>
+          <div className="form-checkbox" style={{ marginBottom: 0 }}>
+            <input
+              type="checkbox"
+              id="errorSanitize"
+              checked={security.error_sanitize_enabled}
+              disabled={saving}
+              onChange={(e) => void persistSecurity({ ...security, error_sanitize_enabled: e.target.checked })}
+            />
+            <label htmlFor="errorSanitize">{t("settings.enable")}</label>
+          </div>
+        </div>
+      </div>
+
+      <div className="tab-content section-card">
+        <div className="section-heading">
+          <h2>{t("settings.guardrailHitsTitle")}</h2>
+          <p className="hint">{t("settings.guardrailHitsHint")}</p>
+        </div>
+        {hits.length === 0 ? (
+          <p className="hint">{t("settings.guardrailHitsEmpty")}</p>
+        ) : (
+          <ul className="hint" style={{ margin: 0, paddingLeft: 0, listStyle: "none", lineHeight: 1.9 }}>
+            {hits.map((h, idx) => (
+              <li key={`${h.rule}-${h.at}-${idx}`} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <span className="badge badge-blue">{h.stage}</span>
+                <strong>{h.rule}</strong>
+                <span className="badge badge-green">{h.mode}</span>
+                <span style={{ opacity: 0.7 }}>{new Date(h.at).toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="tab-content section-card">
+        <div className="section-heading">
+          <h2>{t("settings.responseCacheTitle")}</h2>
+          <p className="hint">{t("settings.responseCacheHint")}</p>
+        </div>
+
+        <div className={`settings-toggle-card settings-toggle-card-selectable${cache.enabled ? " is-active" : ""}`}>
+          <div>
+            <div className="settings-toggle-title">{t("settings.responseCacheEnable")}</div>
+            <div className="hint">{t("settings.responseCacheEnableHint")}</div>
+          </div>
+          <div className="form-checkbox" style={{ marginBottom: 0 }}>
+            <input
+              type="checkbox"
+              id="responseCache"
+              checked={cache.enabled}
+              disabled={saving}
+              onChange={(e) => void persistCache({ ...cache, enabled: e.target.checked })}
+            />
+            <label htmlFor="responseCache">{t("settings.enable")}</label>
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label>{t("settings.responseCacheTTL")}</label>
+          <input
+            type="number"
+            className="form-input"
+            min={1}
+            value={cache.ttl_seconds}
+            disabled={saving}
+            onChange={(e) => setCache({ ...cache, ttl_seconds: Number(e.target.value) || 0 })}
+            onBlur={() => void persistCache(cache)}
+          />
+        </div>
+
+        <div className="form-group">
+          <label>{t("settings.responseCacheMaxEntries")}</label>
+          <input
+            type="number"
+            className="form-input"
+            min={1}
+            value={cache.max_entries}
+            disabled={saving}
+            onChange={(e) => setCache({ ...cache, max_entries: Number(e.target.value) || 0 })}
+            onBlur={() => void persistCache(cache)}
+          />
+        </div>
+
+        <div className="settings-inline-actions">
+          <button className="btn-danger btn-sm" onClick={handleResetCache} disabled={saving}>
+            {t("settings.responseCacheReset")}
+          </button>
+        </div>
+      </div>
+
+      {cacheStats && (
+        <div className="tab-content section-card">
+          <div className="section-heading">
+            <h2>{t("settings.responseCacheStatsTitle")}</h2>
+          </div>
+          <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+            <div>
+              <div className="stat-label hint">{t("settings.responseCacheHitRate")}</div>
+              <strong style={{ fontSize: 20 }}>{hitRate}%</strong>
+            </div>
+            <div>
+              <div className="stat-label hint">{t("settings.responseCacheHits")}</div>
+              <strong style={{ fontSize: 20 }}>{cacheStats.hit_count}</strong>
+            </div>
+            <div>
+              <div className="stat-label hint">{t("settings.responseCacheSavedTokens")}</div>
+              <strong style={{ fontSize: 20 }}>{cacheStats.saved_tokens.toLocaleString()}</strong>
+            </div>
+            <div>
+              <div className="stat-label hint">{t("settings.responseCacheSavedCost")}</div>
+              <strong style={{ fontSize: 20 }}>${savedUSD}</strong>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {error && <div className="form-error" style={{ marginTop: 8 }}>{error}</div>}
+      {success && !error && <div className="form-success" style={{ marginTop: 8 }}>{t("settings.saved")}</div>}
     </>
   );
 }

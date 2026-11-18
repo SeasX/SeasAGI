@@ -1,4 +1,4 @@
-import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider } from "../utils/types";
+import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats } from "../utils/types";
 
 export type LocalTokenStatus = { present: boolean; masked: string };
 
@@ -143,6 +143,13 @@ type WailsAppApi = {
   RegisterMarketNode(nodeURL: string, models: string[], protocols: string[]): Promise<Record<string, any>>;
   GetMarketNodeStatus(): Promise<Record<string, any>>;
   DisableMarketNode(): Promise<void>;
+  GetSecurityConfig(): Promise<SecurityConfig>;
+  SetSecurityConfig(cfg: SecurityConfig): Promise<void>;
+  GetGuardrailHits(limit: number): Promise<GuardrailHit[]>;
+  GetResponseCacheConfig(): Promise<ResponseCacheConfig>;
+  SetResponseCacheConfig(cfg: ResponseCacheConfig): Promise<void>;
+  GetResponseCacheStats(): Promise<ResponseCacheStats>;
+  ResetResponseCache(): Promise<void>;
 };
 
 function getAppApi(): WailsAppApi {
@@ -824,4 +831,32 @@ export async function getMarketNodeStatus(): Promise<Record<string, any>> {
 
 export async function disableMarketNode(): Promise<void> {
   return getAppApi().DisableMarketNode();
+}
+
+export async function getSecurityConfig(): Promise<SecurityConfig> {
+  return getAppApi().GetSecurityConfig();
+}
+
+export async function setSecurityConfig(cfg: SecurityConfig): Promise<void> {
+  return getAppApi().SetSecurityConfig(cfg);
+}
+
+export async function getGuardrailHits(limit: number): Promise<GuardrailHit[]> {
+  return getAppApi().GetGuardrailHits(limit);
+}
+
+export async function getResponseCacheConfig(): Promise<ResponseCacheConfig> {
+  return getAppApi().GetResponseCacheConfig();
+}
+
+export async function setResponseCacheConfig(cfg: ResponseCacheConfig): Promise<void> {
+  return getAppApi().SetResponseCacheConfig(cfg);
+}
+
+export async function getResponseCacheStats(): Promise<ResponseCacheStats> {
+  return getAppApi().GetResponseCacheStats();
+}
+
+export async function resetResponseCache(): Promise<void> {
+  return getAppApi().ResetResponseCache();
 }

@@ -2,6 +2,9 @@ package relay
 
 import (
 	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +15,7 @@ import (
 	"time"
 
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/telemetry"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/timeutil"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
 	"github.com/gin-gonic/gin"
@@ -48,24 +52,56 @@ func SetChannelStore(s *channel.Store) {
 }
 
 func recordTrace(traceID, tenantID, userID, deviceID, channelID, model, method, path string, statusCode, latencyMs int, clientIP string) {
-	s := trace.GetStore()
-	if s == nil {
-		return
+	if s := trace.GetStore(); s != nil {
+		s.Insert(trace.Record{
+			TraceID:    traceID,
+			UserID:     userID,
+			DeviceID:   deviceID,
+			TenantID:   tenantID,
+			ChannelID:  channelID,
+			Model:      model,
+			Method:     method,
+			Path:       path,
+			StatusCode: statusCode,
+			LatencyMs:  latencyMs,
+			ClientIP:   clientIP,
+			CreatedAt:  timeutil.NowSQLite(),
+		})
 	}
-	s.Insert(trace.Record{
-		TraceID:    traceID,
-		UserID:     userID,
-		DeviceID:   deviceID,
-		TenantID:   tenantID,
-		ChannelID:  channelID,
-		Model:      model,
-		Method:     method,
-		Path:       path,
-		StatusCode: statusCode,
-		LatencyMs:  latencyMs,
-		ClientIP:   clientIP,
-		CreatedAt:  timeutil.NowSQLite(),
+	// ENH-7：OTLP 旁路导出；社区版不解析上游 usage，token/成本留空。
+	end := time.Now()
+	telemetry.Export(telemetry.Span{
+		TraceID: traceID,
+		SpanID:  newSpanID(),
+		Name:    "gateway.request",
+		Start:   end.Add(-time.Duration(latencyMs) * time.Millisecond),
+		End:     end,
+		Error:   statusCode >= 400,
+		Attributes: map[string]any{
+			"gen_ai.system":        "seasagi",
+			"gen_ai.request.model": model,
+			"seasagi.channel_id":   channelID,
+			"seasagi.tenant_hash":  shortHash(tenantID),
+			"seasagi.user_hash":    shortHash(userID),
+			"http.status_code":     statusCode,
+		},
 	})
+}
+
+func shortHash(v string) string {
+	if v == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(v))
+	return hex.EncodeToString(sum[:8])
+}
+
+func newSpanID() string {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return fmt.Sprintf("%016x", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(b)
 }
 
 // readJSONBody 读取 JSON 请求体并施加大小上限；失败时已写入响应，调用方直接返回。
@@ -278,6 +314,11 @@ func Embeddings(c *gin.Context) {
 	relayJSON(c, "/v1/embeddings", "embeddings")
 }
 
+// Rerank 转发 rerank 请求（ENH-8 T1）。
+func Rerank(c *gin.Context) {
+	relayJSON(c, "/v1/rerank", "rerank")
+}
+
 func CreateImage(c *gin.Context) {
 	relayJSON(c, "/v1/images/generations", "image")
 }
@@ -310,7 +351,10 @@ func relayJSON(c *gin.Context, upstreamPath, capability string) {
 
 	upstreamURL, apiKey, resolvedModel, resolvedChannelID := resolveUpstream(channelID, req.Model, upstreamPath)
 	if upstreamURL == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("no available upstream channel for model: %s", req.Model)})
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": fmt.Sprintf("no available upstream channel for model: %s", req.Model),
+			"code":  "unsupported_endpoint",
+		})
 		return
 	}
 	c.Set("channel_id", resolvedChannelID)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 
@@ -189,3 +190,37 @@ func (d *appMCPDataSource) TestCombo(comboID string) (map[string]interface{}, er
 }
 
 var _ mcp.DataSource = (*appMCPDataSource)(nil)
+
+// === ENH-9：上游 MCP 网关 ===
+
+// ListMCPUpstreamTools 返回聚合后的上游 MCP 工具（server__tool 命名空间）。
+func (a *App) ListMCPUpstreamTools() []map[string]any {
+	if a.mcpUpstream == nil || a.mcpSvc == nil {
+		return nil
+	}
+	a.mcpUpstream.SetServers(a.mcpSvc.ListServers())
+	return a.mcpUpstream.AggregatedTools(context.Background())
+}
+
+// CallMCPUpstreamTool 调用命名空间工具；argsJSON 为 JSON 对象字符串。
+func (a *App) CallMCPUpstreamTool(name string, argsJSON string) (map[string]any, error) {
+	if a.mcpUpstream == nil {
+		return nil, fmt.Errorf("mcp upstream not initialized")
+	}
+	if argsJSON == "" {
+		argsJSON = "{}"
+	}
+	raw, err := a.mcpUpstream.CallTool(context.Background(), name, json.RawMessage(argsJSON))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"result": json.RawMessage(raw)}, nil
+}
+
+// GetMCPToolCallLog 返回最近的上游 MCP 工具调用审计。
+func (a *App) GetMCPToolCallLog(limit int) []mcp.ToolCallRecord {
+	if a.mcpUpstream == nil {
+		return nil
+	}
+	return a.mcpUpstream.RecentToolCalls(limit)
+}

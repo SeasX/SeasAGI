@@ -115,6 +115,49 @@ func TestUsageCaptureStreamParsesAnthropicUsage(t *testing.T) {
 	}
 }
 
+// 渠道厂商为 Anthropic 时，即使响应里出现 prompt_tokens 也按独立缓存语义归一。
+func TestUsageCaptureUsesProviderSemantics(t *testing.T) {
+	svc := newUsageTestService(t)
+	rec := httptest.NewRecorder()
+	c := newUsageCapture(rec, false)
+	c.WriteHeader(http.StatusOK)
+	c.Write([]byte(`{"usage":{"prompt_tokens":100,"completion_tokens":10,` +
+		`"cache_creation_input_tokens":20,"cache_read_input_tokens":30}}`))
+	c.recordUsage(svc, usageMeta{Model: "claude-4-sonnet", Provider: "anthropic"})
+
+	records := svc.GetAllRecords()
+	if len(records) != 1 {
+		t.Fatalf("expected 1 record, got %d", len(records))
+	}
+	r := records[0]
+	if r.InputTokens != 150 || r.UncachedInputTokens != 100 {
+		t.Fatalf("anthropic semantics not applied: %+v", r)
+	}
+	if r.CacheWriteTokens != 20 || r.CacheReadTokens != 30 {
+		t.Fatalf("unexpected cache tokens: %+v", r)
+	}
+}
+
+// cache_creation TTL 明细应进入记录，供分档计价。
+func TestUsageCaptureParsesCacheWriteTTL(t *testing.T) {
+	svc := newUsageTestService(t)
+	rec := httptest.NewRecorder()
+	c := newUsageCapture(rec, false)
+	c.WriteHeader(http.StatusOK)
+	c.Write([]byte(`{"usage":{"input_tokens":10,"output_tokens":2,` +
+		`"cache_creation":{"ephemeral_5m_input_tokens":4,"ephemeral_1h_input_tokens":6}}}`))
+	c.recordUsage(svc, usageMeta{Model: "claude-4-sonnet", Provider: "anthropic"})
+
+	records := svc.GetAllRecords()
+	if len(records) != 1 {
+		t.Fatalf("expected 1 record, got %d", len(records))
+	}
+	r := records[0]
+	if r.CacheWrite5mTokens != 4 || r.CacheWrite1hTokens != 6 || r.CacheWriteTokens != 10 {
+		t.Fatalf("unexpected cache write ttl split: %+v", r)
+	}
+}
+
 func TestUsageCaptureSkipsErrorStatus(t *testing.T) {
 	svc := newUsageTestService(t)
 	rec := httptest.NewRecorder()
