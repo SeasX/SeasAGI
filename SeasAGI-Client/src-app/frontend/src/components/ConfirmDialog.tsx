@@ -13,8 +13,8 @@ interface ConfirmDialogProps {
 }
 
 /**
- * 简洁二次确认弹窗：用于资金/合约等不可逆操作。
- * pending 期间禁用两个按钮，避免重复提交。
+ * Minimal secondary confirmation dialog: for irreversible actions such as payments/contracts.
+ * Both buttons are disabled while pending to prevent duplicate submissions.
  */
 export function ConfirmDialog({
   open,

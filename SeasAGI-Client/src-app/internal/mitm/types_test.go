@@ -34,7 +34,7 @@ func TestStatusJSONLastErrorOmit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	// last_error 为空时应被 omitempty 省略
+	// An empty last_error should be omitted by omitempty
 	var m map[string]any
 	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatalf("unmarshal to map: %v", err)

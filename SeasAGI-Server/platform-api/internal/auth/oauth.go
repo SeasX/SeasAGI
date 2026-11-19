@@ -23,18 +23,18 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// oauthProviderConfig 描述一个 OAuth 提供方的端点与凭证（凭证只保存在服务端）。
+// oauthProviderConfig describes an OAuth provider's endpoints and credentials (credentials are stored server-side only).
 type oauthProviderConfig struct {
 	Name         string
 	ClientID     string
 	ClientSecret string
-	AuthorizeURL string // 第三方授权页（浏览器 302 跳转目标）
+	AuthorizeURL string // Third-party authorize page (browser 302 redirect target)
 	TokenURL     string
 	UserInfoURL  string
-	EmailsURL    string // 仅 GitHub 需要（用户主邮箱兜底）
+	EmailsURL    string // Only needed by GitHub (fallback for the user's primary email)
 }
 
-// OAuthProviderInfo 下发给客户端的 provider 概要（不含密钥）。
+// OAuthProviderInfo is the provider summary sent to the client (without secrets).
 type OAuthProviderInfo struct {
 	Name     string `json:"name"`
 	ClientID string `json:"client_id"`
@@ -47,23 +47,23 @@ type oauthUserInfo struct {
 
 const oauthHTTPTimeout = 15 * time.Second
 
-// oauthCallbackPath / oauthStartPath 是服务端对外暴露的 OAuth 回调与跳转页路径。
+// oauthCallbackPath / oauthStartPath are the externally exposed OAuth callback and redirect page paths.
 const (
 	oauthCallbackPath = "/api/v1/auth/oauth/callback"
 	oauthStartPath    = "/api/v1/auth/oauth/start"
 )
 
-// GetOAuthProviders 返回服务端已配置的第三方登录方式（供客户端动态渲染按钮）。
+// GetOAuthProviders returns the third-party login methods configured on the server (for the client to render buttons dynamically).
 func GetOAuthProviders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"providers": listConfiguredProviders()})
 }
 
-// oauthSession 一次第三方登录会话：客户端先创建会话，浏览器完成授权后由客户端轮询取回结果。
+// oauthSession is one third-party login session: the client first creates a session, and after the browser completes authorization the client polls for the result.
 type oauthSession struct {
 	SessionID    string
 	Provider     string
 	State        string
-	CodeVerifier string // Google 在服务端做 PKCE；GitHub OAuth App 不支持
+	CodeVerifier string // Google performs PKCE server-side; GitHub OAuth App does not support it
 	Status       string // pending | completed | failed
 	AccessToken  string
 	RefreshToken string
@@ -132,8 +132,8 @@ func cleanupExpiredOAuthSessions() {
 	}
 }
 
-// AuthorizeOAuth 创建一次第三方登录会话，返回浏览器要打开的授权跳转地址。
-// 客户端流程：POST /auth/oauth/authorize -> 打开 authorize_url -> 授权完成后轮询 /auth/oauth/poll。
+// AuthorizeOAuth creates a third-party login session and returns the authorize redirect URL the browser should open.
+// Client flow: POST /auth/oauth/authorize -> open authorize_url -> after authorization, poll /auth/oauth/poll.
 func AuthorizeOAuth(c *gin.Context) {
 	var req struct {
 		Provider string `json:"provider" binding:"required"`
@@ -163,7 +163,7 @@ func AuthorizeOAuth(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": i18n.TFromContext(c, "auth.tokenGenerationFailed")})
 		return
 	}
-	// Google 使用服务端 PKCE（S256）保护授权码；GitHub OAuth App 不支持 PKCE。
+	// Google uses server-side PKCE (S256) to protect the authorization code; GitHub OAuth App does not support PKCE.
 	codeVerifier := ""
 	if cfg.Name == "google" {
 		if codeVerifier, err = randomHex(32); err != nil {
@@ -186,7 +186,7 @@ func AuthorizeOAuth(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"session_id": sessionID, "authorize_url": authorizeURL})
 }
 
-// StartOAuth 是浏览器打开的授权跳转页：校验会话后 302 到第三方授权页。
+// StartOAuth is the authorize redirect page opened by the browser: after validating the session it 302s to the third-party authorize page.
 func StartOAuth(c *gin.Context) {
 	sessionID := c.Query("session_id")
 	sess, ok := getOAuthSession(sessionID)
@@ -220,7 +220,7 @@ func StartOAuth(c *gin.Context) {
 	c.Redirect(http.StatusFound, cfg.AuthorizeURL+"?"+params.Encode())
 }
 
-// OAuthCallback 是第三方授权完成后的回调：服务端换取用户信息、落库并签发平台 JWT。
+// OAuthCallback is the callback after third-party authorization completes: the server exchanges for user info, persists it, and issues the platform JWT.
 func OAuthCallback(c *gin.Context) {
 	sess := findOAuthSessionByState(c.Query("state"))
 	if sess == nil {
@@ -287,7 +287,7 @@ func OAuthCallback(c *gin.Context) {
 		[]byte(oauthPageHTML(i18n.TFromContext(c, "auth.oauthPageSuccess"))))
 }
 
-// PollOAuth 供客户端轮询登录结果：pending / completed（带平台 JWT）/ failed（带原因）。
+// PollOAuth lets the client poll the login result: pending / completed (with platform JWT) / failed (with reason).
 func PollOAuth(c *gin.Context) {
 	var req struct {
 		SessionID string `json:"session_id" binding:"required"`
@@ -318,7 +318,7 @@ func PollOAuth(c *gin.Context) {
 	}
 }
 
-// resolveProvider 根据名称返回 provider 配置与凭证（来自环境变量）。
+// resolveProvider returns the provider config and credentials (from environment variables) by name.
 func resolveProvider(name string) (*oauthProviderConfig, bool) {
 	switch strings.ToLower(name) {
 	case "google":
@@ -344,7 +344,7 @@ func resolveProvider(name string) (*oauthProviderConfig, bool) {
 	return nil, false
 }
 
-// listConfiguredProviders 返回 client_id 与 client_secret 均已配置的 provider。
+// listConfiguredProviders returns providers with both client_id and client_secret configured.
 func listConfiguredProviders() []OAuthProviderInfo {
 	providers := []OAuthProviderInfo{}
 	for _, name := range []string{"google", "github"} {
@@ -355,7 +355,7 @@ func listConfiguredProviders() []OAuthProviderInfo {
 	return providers
 }
 
-// publicBaseURL 返回服务端对外可达的基础地址（用于拼接回调与授权跳转页）。
+// publicBaseURL returns the externally reachable base URL of the server (used to build the callback and authorize redirect page).
 func publicBaseURL() string {
 	base := strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL"))
 	if base == "" {
@@ -367,13 +367,13 @@ func publicBaseURL() string {
 	return strings.TrimRight(base, "/")
 }
 
-// oauthS256CodeChallenge 计算 PKCE S256 code_challenge。
+// oauthS256CodeChallenge computes the PKCE S256 code_challenge.
 func oauthS256CodeChallenge(verifier string) string {
 	sum := sha256.Sum256([]byte(verifier))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-// exchangeAuthorizationCode 用授权码向 provider 换取 access_token。
+// exchangeAuthorizationCode exchanges the authorization code for an access_token from the provider.
 func exchangeAuthorizationCode(cfg *oauthProviderConfig, code, redirectURI, codeVerifier string) (string, error) {
 	form := url.Values{
 		"grant_type":    {"authorization_code"},
@@ -420,7 +420,7 @@ func exchangeAuthorizationCode(cfg *oauthProviderConfig, code, redirectURI, code
 	return tokenResp.AccessToken, nil
 }
 
-// fetchUserInfo 拉取 provider 用户信息，返回稳定的 provider_user_id 与邮箱。
+// fetchUserInfo fetches provider user info and returns a stable provider_user_id and email.
 func fetchUserInfo(cfg *oauthProviderConfig, accessToken string) (*oauthUserInfo, error) {
 	body, err := oauthGetJSON(cfg.UserInfoURL, accessToken)
 	if err != nil {
@@ -472,7 +472,7 @@ func fetchUserInfo(cfg *oauthProviderConfig, accessToken string) (*oauthUserInfo
 	return info, nil
 }
 
-// fetchGitHubPrimaryEmail 从 /user/emails 兜底获取主邮箱。
+// fetchGitHubPrimaryEmail falls back to fetching the primary email from /user/emails.
 func fetchGitHubPrimaryEmail(cfg *oauthProviderConfig, accessToken string) (string, error) {
 	body, err := oauthGetJSON(cfg.EmailsURL, accessToken)
 	if err != nil {
@@ -519,7 +519,7 @@ func oauthGetJSON(endpoint, accessToken string) ([]byte, error) {
 	return body, nil
 }
 
-// findOrCreateUserByIdentity 按 identity 复用 -> email 绑定 -> 新建用户的顺序解析平台账号。
+// findOrCreateUserByIdentity resolves the platform account in order: reuse by identity -> bind by email -> create new user.
 func findOrCreateUserByIdentity(provider, providerUserID, email string) (string, error) {
 	if database.DB == nil {
 		return "", fmt.Errorf("database not initialized")
@@ -538,7 +538,7 @@ func findOrCreateUserByIdentity(provider, providerUserID, email string) (string,
 		return userID, nil
 	}
 
-	// 已有同邮箱的平台账号则绑定 identity，不新建。
+	// If a platform account with the same email already exists, bind the identity instead of creating a new one.
 	err = database.DB.QueryRow(`SELECT user_id FROM users WHERE email = ?`, email).Scan(&userID)
 	if err == nil {
 		if _, err := database.DB.Exec(
@@ -550,7 +550,7 @@ func findOrCreateUserByIdentity(provider, providerUserID, email string) (string,
 		return userID, nil
 	}
 
-	// 新用户：随机占位密码（无法用密码登录，只能走 OAuth）。
+	// New user: random placeholder password (cannot log in with a password, only via OAuth).
 	newUserID := fmt.Sprintf("user_%d", time.Now().UnixNano())
 	placeholder, err := randomHex(32)
 	if err != nil {
@@ -583,7 +583,7 @@ func randomHex(n int) (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-// oauthPageHTML 生成授权结果提示页（浏览器关闭前给用户的反馈）。
+// oauthPageHTML generates the authorization result page (feedback to the user before the browser closes).
 func oauthPageHTML(message string) string {
 	return `<!doctype html><html><head><meta charset="utf-8">` +
 		`<title>SeasAGI</title>` +

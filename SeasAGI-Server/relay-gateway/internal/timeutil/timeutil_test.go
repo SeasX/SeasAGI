@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// 写入格式必须是 UTC 的 "2006-01-02 15:04:05"，与 SQLite CURRENT_TIMESTAMP 一致。
+// The write format must be UTC "2006-01-02 15:04:05", consistent with SQLite CURRENT_TIMESTAMP.
 func TestFormatSQLiteNormalizesToUTC(t *testing.T) {
 	zone := time.FixedZone("UTC+8", 8*3600)
 	got := FormatSQLite(time.Date(2026, 10, 25, 8, 0, 0, 0, zone))
@@ -14,7 +14,7 @@ func TestFormatSQLiteNormalizesToUTC(t *testing.T) {
 	}
 }
 
-// 读取时必须兼容 RFC3339 与空格格式，并统一输出为空格格式。
+// Reading must be compatible with RFC3339 and space-separated formats, and output is normalized to the space-separated format.
 func TestNormalizeAcceptsRFC3339AndSQLite(t *testing.T) {
 	cases := []struct {
 		in   string
@@ -33,7 +33,7 @@ func TestNormalizeAcceptsRFC3339AndSQLite(t *testing.T) {
 	}
 }
 
-// NowSQLite 必须可被 SQLiteLayout 解析，且不含 "T"。
+// NowSQLite must be parsable by SQLiteLayout and must not contain "T".
 func TestNowSQLiteMatchesLayout(t *testing.T) {
 	now := NowSQLite()
 	if _, err := time.Parse(SQLiteLayout, now); err != nil {

@@ -8,9 +8,9 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
 
-// === UI-Batch 7: 设置页增强 ===
+// === UI-Batch 7: Settings page enhancements ===
 
-// GetLogRotationConfig 获取日志轮转配置。
+// GetLogRotationConfig returns the log rotation config.
 func (a *App) GetLogRotationConfig() map[string]any {
 	if a.logRotator == nil {
 		return map[string]any{
@@ -30,7 +30,7 @@ func (a *App) GetLogRotationConfig() map[string]any {
 	}
 }
 
-// SetLogRotationConfig 设置日志轮转配置（单位与 GetLogRotationConfig 一致）。
+// SetLogRotationConfig sets the log rotation config (units match GetLogRotationConfig).
 func (a *App) SetLogRotationConfig(cfg map[string]any) error {
 	if a.logRotator == nil {
 		return fmt.Errorf("log rotator not initialized")
@@ -50,7 +50,7 @@ func (a *App) SetLogRotationConfig(cfg map[string]any) error {
 	return nil
 }
 
-// SetLogRotator 注入日志轮转器。
+// SetLogRotator injects the log rotator.
 func (a *App) SetLogRotator(r *logging.LogRotator) {
 	a.logRotator = r
 }
@@ -63,7 +63,7 @@ func (a *App) GetTotalUsage() map[string]interface{} {
 	return a.usageSvc.GetTotalUsage()
 }
 
-// GetAgentUsage 返回按 Agent/Session 聚合的用量（ENH-9 T4）。
+// GetAgentUsage returns usage aggregated by Agent/Session (ENH-9 T4).
 func (a *App) GetAgentUsage() []usage.AgentUsage {
 	return a.usageSvc.GetAgentUsage()
 }
@@ -80,12 +80,12 @@ func (a *App) SaveModelPricing(pricing []usage.ModelPricing) error {
 	return a.usageSvc.SavePricing(pricing)
 }
 
-// GetUnknownModelPolicy 返回未知模型的计费策略：fallback（兜底价）或 reject（拒绝计费）。
+// GetUnknownModelPolicy returns the billing policy for unknown models: fallback (fallback price) or reject (refuse to bill).
 func (a *App) GetUnknownModelPolicy() string {
 	return string(a.usageSvc.UnknownModelPolicy())
 }
 
-// SetUnknownModelPolicy 设置未知模型计费策略；非法值返回错误且不修改当前策略。
+// SetUnknownModelPolicy sets the unknown model billing policy; an invalid value returns an error and leaves the current policy unchanged.
 func (a *App) SetUnknownModelPolicy(policy string) error {
 	return a.usageSvc.SetUnknownModelPolicy(usage.UnknownModelPolicy(policy))
 }
@@ -101,7 +101,7 @@ func (a *App) GetUsageSummary() map[string]any {
 	}
 }
 
-// GetRateLimitConfig 获取速率限制配置。
+// GetRateLimitConfig returns the rate limit config.
 func (a *App) GetRateLimitConfig() map[string]any {
 	cfg := a.configSvc.GetRateLimitConfig()
 	return map[string]any{
@@ -116,7 +116,7 @@ func (a *App) GetRateLimitConfig() map[string]any {
 	}
 }
 
-// SetRateLimitConfig 设置速率限制配置。
+// SetRateLimitConfig sets the rate limit config.
 func (a *App) SetRateLimitConfig(cfg map[string]any) error {
 	parsed := config.RateLimitConfig{}
 	if v, ok := cfg["enabled"]; ok {
@@ -166,8 +166,8 @@ func (a *App) SetRateLimitConfig(cfg map[string]any) error {
 	return a.configSvc.SetRateLimitConfig(parsed)
 }
 
-// GetKeyQuotaStatus 返回本地访问令牌的月度配额状态。
-// 配额状态持久化在 ~/.seasagi/key_quotas.json，重启后已用量不会归零。
+// GetKeyQuotaStatus returns the monthly quota status of the local access token.
+// The quota status is persisted in ~/.seasagi/key_quotas.json, so used amount does not reset after a restart.
 func (a *App) GetKeyQuotaStatus() map[string]any {
 	limit, used, configured := a.gatewaySvc.KeyQuotaStatus()
 	return map[string]any{
@@ -177,7 +177,7 @@ func (a *App) GetKeyQuotaStatus() map[string]any {
 	}
 }
 
-// SetKeyQuota 设置本地访问令牌的月度美元配额（0 表示不限）。
+// SetKeyQuota sets the monthly USD quota of the local access token (0 means unlimited).
 func (a *App) SetKeyQuota(monthlyLimitUSD float64) error {
 	if monthlyLimitUSD < 0 {
 		return fmt.Errorf("monthly_limit_usd must be >= 0")
@@ -186,7 +186,7 @@ func (a *App) SetKeyQuota(monthlyLimitUSD float64) error {
 	return nil
 }
 
-// RemoveKeyQuota 删除本地访问令牌的配额限制。
+// RemoveKeyQuota removes the quota limit of the local access token.
 func (a *App) RemoveKeyQuota() error {
 	a.gatewaySvc.RemoveKeyQuota()
 	return nil

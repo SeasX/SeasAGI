@@ -2,29 +2,29 @@ package protocol
 
 import "encoding/json"
 
-// ResponsesRequest OpenAI Responses API 请求格式
+// ResponsesRequest is the OpenAI Responses API request format
 type ResponsesRequest struct {
-	Model           string          `json:"model"`
-	Input           json.RawMessage `json:"input"`            // string | []ResponseInputItem
-	Instructions    string          `json:"instructions,omitempty"`
-	Stream          bool            `json:"stream,omitempty"`
-	Temperature     *float64        `json:"temperature,omitempty"`
-	MaxOutputTokens *int            `json:"max_output_tokens,omitempty"`
-	TopP            *float64        `json:"top_p,omitempty"`
-	Tools           []any           `json:"tools,omitempty"`
-	PreviousResponseID string       `json:"previous_response_id,omitempty"`
+	Model              string          `json:"model"`
+	Input              json.RawMessage `json:"input"` // string | []ResponseInputItem
+	Instructions       string          `json:"instructions,omitempty"`
+	Stream             bool            `json:"stream,omitempty"`
+	Temperature        *float64        `json:"temperature,omitempty"`
+	MaxOutputTokens    *int            `json:"max_output_tokens,omitempty"`
+	TopP               *float64        `json:"top_p,omitempty"`
+	Tools              []any           `json:"tools,omitempty"`
+	PreviousResponseID string          `json:"previous_response_id,omitempty"`
 }
 
-// ResponseInputItem Responses API 输入条目
+// ResponseInputItem is a Responses API input item
 type ResponseInputItem struct {
 	Type    string `json:"type"`
 	Role    string `json:"role,omitempty"`
 	Content any    `json:"content,omitempty"`
 }
 
-// ResponseOutputItem Responses API 输出条目
+// ResponseOutputItem is a Responses API output item
 //
-// function_call 条目使用 CallID/Name/Arguments；message 条目使用 Role/Content。
+// function_call items use CallID/Name/Arguments; message items use Role/Content.
 type ResponseOutputItem struct {
 	Type      string `json:"type"`
 	ID        string `json:"id,omitempty"`
@@ -43,18 +43,18 @@ type ResponsesUsage struct {
 	TotalTokens  int `json:"total_tokens"`
 }
 
-// ResponsesResponse OpenAI Responses API 响应格式
+// ResponsesResponse is the OpenAI Responses API response format
 type ResponsesResponse struct {
-	ID        string              `json:"id"`
-	Object    string              `json:"object"` // "response"
-	Status    string              `json:"status"` // "completed"
-	Model     string              `json:"model"`
+	ID        string               `json:"id"`
+	Object    string               `json:"object"` // "response"
+	Status    string               `json:"status"` // "completed"
+	Model     string               `json:"model"`
 	Output    []ResponseOutputItem `json:"output"`
-	Usage     ResponsesUsage      `json:"usage"`
-	CreatedAt int64               `json:"created_at"`
+	Usage     ResponsesUsage       `json:"usage"`
+	CreatedAt int64                `json:"created_at"`
 }
 
-// IsResponsesRequest 检查是否为 Responses API 请求
+// IsResponsesRequest checks whether the request is a Responses API request
 func IsResponsesRequest(body map[string]any) bool {
 	if body == nil {
 		return false
@@ -63,7 +63,7 @@ func IsResponsesRequest(body map[string]any) bool {
 	return hasInput
 }
 
-// ParseResponsesRequest 从 JSON body 解析 Responses API 请求
+// ParseResponsesRequest parses a Responses API request from a JSON body
 func ParseResponsesRequest(body []byte) (*ResponsesRequest, error) {
 	var req ResponsesRequest
 	if err := json.Unmarshal(body, &req); err != nil {

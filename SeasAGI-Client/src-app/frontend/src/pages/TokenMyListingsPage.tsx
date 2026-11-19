@@ -25,7 +25,7 @@ export function TokenMyListingsPage() {
       const data = asPlatformRecord(resp.body);
       setMyListings((data.data || []) as typeof myListings);
 
-      // 获取已售出上架的结算信息
+      // Fetch settlement info for sold listings
       const soldListings = ((data.data || []) as any[]).filter((l: any) => l.status === "sold");
       if (soldListings.length > 0) {
         const settlementsResp = await platformRequest("GET", "/token-market/settlements");
@@ -57,7 +57,7 @@ export function TokenMyListingsPage() {
         const errData = asPlatformRecord(resp.body);
         throw new Error(String(errData.error || `HTTP ${resp.status}`));
       }
-      // 更新本地状态
+      // Update local state
       setMyListings(myListings.map((l) => l.listing_id === listingId ? { ...l, status: "cancelled" } : l));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

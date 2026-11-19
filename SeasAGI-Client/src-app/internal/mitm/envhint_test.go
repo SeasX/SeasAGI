@@ -56,7 +56,7 @@ func TestDetectShellUnknown(t *testing.T) {
 	}
 	t.Setenv("SHELL", "/usr/bin/unknownshell")
 	hint := DetectShellEnv("127.0.0.1:8080")
-	// 未知 shell 应回退到 bash 语法
+	// An unknown shell should fall back to bash syntax
 	if hint.Shell != "bash" {
 		t.Errorf("expected fallback to bash, got %s", hint.Shell)
 	}

@@ -1,6 +1,6 @@
 package plugin
 
-// HookEvent Hook 事件类型。
+// HookEvent is a hook event type.
 type HookEvent string
 
 const (
@@ -20,7 +20,7 @@ const (
 	HookOnUninstall     HookEvent = "onUninstall"
 )
 
-// BuiltinEvents 内置事件列表（14 个）。
+// BuiltinEvents is the list of built-in events (14).
 var BuiltinEvents = []HookEvent{
 	HookOnRequest,
 	HookOnResponse,
@@ -38,7 +38,7 @@ var BuiltinEvents = []HookEvent{
 	HookOnUninstall,
 }
 
-// PluginContext 插件上下文（传递给 hook handler）。
+// PluginContext is the plugin context (passed to hook handlers).
 type PluginContext struct {
 	RequestID  string
 	Body       interface{}
@@ -48,7 +48,7 @@ type PluginContext struct {
 	Metadata   map[string]interface{}
 }
 
-// BlockingResult 阻塞式 hook 的返回结果。
+// BlockingResult is the return value of a blocking hook.
 type BlockingResult struct {
 	Blocked  bool
 	Response interface{}
@@ -56,10 +56,10 @@ type BlockingResult struct {
 	Metadata map[string]interface{}
 }
 
-// HookHandler hook 处理函数类型。
+// HookHandler is the hook handler function type.
 type HookHandler func(ctx *PluginContext) *BlockingResult
 
-// Plugin 插件接口。
+// Plugin is the plugin interface.
 type Plugin struct {
 	Name     string
 	Priority int
@@ -81,7 +81,7 @@ type Plugin struct {
 	OnUninstall     HookHandler
 }
 
-// HookRegistration hook 注册记录。
+// HookRegistration is a hook registration record.
 type HookRegistration struct {
 	PluginName string
 	Handler    HookHandler

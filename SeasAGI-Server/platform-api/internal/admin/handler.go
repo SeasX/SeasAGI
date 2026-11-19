@@ -20,8 +20,8 @@ func Middleware() gin.HandlerFunc {
 		logging.Fatal("ADMIN_SECRET environment variable is required. Set it in production!")
 	}
 	return func(c *gin.Context) {
-		// 优先使用 HttpOnly 会话 Cookie（浏览器管理后台）；会话缺失或过期时
-		// 回退到 Bearer ADMIN_SECRET，保持 CLI / 自动化脚本兼容。
+		// Prefer the HttpOnly session Cookie (browser admin console); when the session is
+		// missing or expired, fall back to Bearer ADMIN_SECRET to keep CLI / automation scripts compatible.
 		if sessionToken, err := c.Cookie(sessionCookieName); err == nil && sessionToken != "" {
 			if adminID, ok := resolveSession(sessionToken); ok {
 				c.Set("admin_id", adminID)
@@ -189,8 +189,8 @@ func GetUsageStats(c *gin.Context) {
 	userID := c.Query("user_id")
 	period := c.DefaultQuery("period", "month")
 
-	// usage_records.recorded_at 由 CURRENT_TIMESTAMP 写入（UTC）；
-	// 统一按 UTC 计算起点并使用 datetime() 比较，修复当天统计恒 0、周月漏首日。
+	// usage_records.recorded_at is written by CURRENT_TIMESTAMP (UTC);
+	// compute the start in UTC uniformly and compare using datetime(), fixing same-day stats that were always 0 and weekly/monthly windows missing the first day.
 	periodStart := periodStartUTC(time.Now(), period)
 
 	var query string
@@ -306,7 +306,7 @@ func ListUserCustomChannels(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"object": "list", "data": items})
 }
 
-// periodStartUTC 返回统计周期起点（UTC），与 usage_records 的 UTC 时间语义一致。
+// periodStartUTC returns the stats period start (UTC), consistent with the UTC semantics of usage_records.
 func periodStartUTC(now time.Time, period string) time.Time {
 	now = now.UTC()
 	switch period {
@@ -323,7 +323,7 @@ func periodStartUTC(now time.Time, period string) time.Time {
 	}
 }
 
-// sqliteTimestamp 统一时间参数格式，与 SQLite CURRENT_TIMESTAMP 保持一致。
+// sqliteTimestamp normalizes the time parameter format to match SQLite CURRENT_TIMESTAMP.
 func sqliteTimestamp(t time.Time) string {
 	return timeutil.FormatSQLite(t)
 }

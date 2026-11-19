@@ -25,7 +25,7 @@ func initTestDB(t *testing.T) {
 	t.Cleanup(database.Close)
 }
 
-// 用量上报入口必须真正写入 usage_records，避免统计恒为 0。
+// The usage reporting endpoint must actually write to usage_records, avoiding stats that are always 0.
 func TestIngestUsageWritesRecords(t *testing.T) {
 	initTestDB(t)
 
@@ -55,7 +55,7 @@ func TestIngestUsageWritesRecords(t *testing.T) {
 	}
 }
 
-// 单个事件对象也应被接受。
+// A single event object should also be accepted.
 func TestIngestUsageAcceptsSingleObject(t *testing.T) {
 	initTestDB(t)
 
@@ -80,7 +80,7 @@ func TestIngestUsageAcceptsSingleObject(t *testing.T) {
 	}
 }
 
-// 同一 request_id 重投只保留首行；成本字段不再被接收后丢弃。
+// Re-delivering the same request_id keeps only the first row; cost fields are no longer discarded after being received.
 func TestIngestUsageIsIdempotentAndPersistsCost(t *testing.T) {
 	initTestDB(t)
 
@@ -127,7 +127,7 @@ func TestIngestUsageIsIdempotentAndPersistsCost(t *testing.T) {
 	}
 }
 
-// 缺少 request_id 会导致统计无法去重，必须整批拒绝而不是静默丢弃。
+// A missing request_id would make stats non-deduplicable, so the whole batch must be rejected rather than silently dropped.
 func TestIngestUsageRejectsMissingRequestID(t *testing.T) {
 	initTestDB(t)
 
@@ -149,7 +149,7 @@ func TestIngestUsageRejectsMissingRequestID(t *testing.T) {
 	}
 }
 
-// 内部上报入口必须鉴权：未配置 503、令牌错误 401、正确令牌放行。
+// The internal reporting endpoint must authenticate: 503 when not configured, 401 on a wrong token, and pass with the correct token.
 func TestInternalAuthProtectsIngestRoute(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -186,9 +186,9 @@ func TestInternalAuthProtectsIngestRoute(t *testing.T) {
 	}
 }
 
-// 周期起点必须按 UTC 计算，保证当天/周/月统计不漏首日。
+// The period start must be computed in UTC, ensuring same-day/weekly/monthly stats do not miss the first day.
 func TestPeriodStartUTC(t *testing.T) {
-	// 2026-10-25 是周日；UTC 当天起点应为 00:00:00。
+	// 2026-10-25 is a Sunday; the UTC same-day start should be 00:00:00.
 	now := time.Date(2026, 10, 25, 23, 59, 59, 0, time.UTC)
 
 	day := periodStartUTC(now, "day")
@@ -206,7 +206,7 @@ func TestPeriodStartUTC(t *testing.T) {
 		t.Fatalf("month start = %v, want %v", month, want)
 	}
 
-	// 本地时区输入也应换算到 UTC。
+	// A local timezone input should also be converted to UTC.
 	local := time.Date(2026, 10, 26, 7, 0, 0, 0, time.FixedZone("UTC+8", 8*3600))
 	if got := periodStartUTC(local, "day"); !got.Equal(time.Date(2026, 10, 25, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("local day start = %v, want 2026-10-25 UTC", got)

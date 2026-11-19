@@ -11,9 +11,9 @@ import (
 // then move to the next. This is useful for rolling-window quota management
 // (e.g., Pro accounts with message limits).
 type fillFirstState struct {
-	mu      sync.Mutex
-	active  map[string]string // key → active channel ID
-	counts  map[string]int    // key → request count for current active channel
+	mu     sync.Mutex
+	active map[string]string // key → active channel ID
+	counts map[string]int    // key → request count for current active channel
 }
 
 func newFillFirstState() *fillFirstState {

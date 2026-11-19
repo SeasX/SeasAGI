@@ -38,7 +38,7 @@ func TestParseCatalogValid(t *testing.T) {
 	}
 }
 
-// 旧目录只有美元单价与 metadata.endpoints，解析时必须自动升级到新结构。
+// The legacy catalog has only USD unit prices and metadata.endpoints; parsing must automatically upgrade it to the new structure.
 func TestParseCatalogLegacyFormat(t *testing.T) {
 	legacy := `
 version: 1
@@ -136,7 +136,7 @@ func modelYAML(name string, extra ...string) string {
 	return b.String()
 }
 
-// 仓库内实际交付的目录必须能通过启动校验。
+// The catalog actually shipped in the repository must pass startup validation.
 func TestShippedCatalogIsValid(t *testing.T) {
 	path, err := findCatalogFile()
 	if err != nil {

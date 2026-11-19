@@ -3,7 +3,7 @@ package mitm
 import "testing"
 
 func TestResolveTarget(t *testing.T) {
-	// 已知目标
+	// Known target
 	zed := ResolveTarget("api.zed.dev")
 	if zed == nil {
 		t.Fatal("应能解析 api.zed.dev")
@@ -12,7 +12,7 @@ func TestResolveTarget(t *testing.T) {
 		t.Fatalf("目标 ID 应为 zed，实际 %s", zed.ID)
 	}
 
-	// 大小写不敏感
+	// Case-insensitive
 	zedUpper := ResolveTarget("API.ZED.DEV")
 	if zedUpper == nil {
 		t.Fatal("应能大小写不敏感解析")
@@ -21,26 +21,26 @@ func TestResolveTarget(t *testing.T) {
 		t.Fatal("大写解析结果不正确")
 	}
 
-	// 未知主机
+	// Unknown host
 	unknown := ResolveTarget("api.unknown.com")
 	if unknown != nil {
 		t.Fatal("未知主机应返回 nil")
 	}
 
-	// 空字符串
+	// Empty string
 	if ResolveTarget("") != nil {
 		t.Fatal("空字符串应返回 nil")
 	}
 }
 
 func TestRouteConnection(t *testing.T) {
-	// bypass list 优先
+	// bypass list takes priority
 	route := RouteConnection("api.zed.dev", []string{"api.zed.dev"})
 	if route.Kind != "bypass" {
 		t.Fatal("bypass list 中的主机应 bypass")
 	}
 
-	// 已知目标
+	// Known target
 	route = RouteConnection("api.zed.dev", []string{})
 	if route.Kind != "target" {
 		t.Fatal("已知目标应 target")
@@ -76,17 +76,17 @@ func TestIsEndpointMatch(t *testing.T) {
 		t.Fatal("zed 目标应存在")
 	}
 
-	// 匹配
+	// Match
 	if !IsEndpointMatch(zed, "/v1/chat/completions") {
 		t.Fatal("/v1/chat/completions 应匹配 zed")
 	}
 
-	// 前缀匹配
+	// Prefix match
 	if !IsEndpointMatch(zed, "/v1/chat/completions/extra") {
 		t.Fatal("前缀匹配应通过")
 	}
 
-	// 不匹配
+	// No match
 	if IsEndpointMatch(zed, "/v1/messages") {
 		t.Fatal("/v1/messages 不应匹配 zed")
 	}
@@ -97,7 +97,7 @@ func TestAllTargets(t *testing.T) {
 		t.Fatalf("应至少有 5 个目标，实际 %d", len(AllTargets))
 	}
 
-	// 验证每个目标有基本字段
+	// Verify that each target has the basic fields
 	for i, target := range AllTargets {
 		if target.ID == "" {
 			t.Fatalf("目标 %d ID 为空", i)

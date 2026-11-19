@@ -14,7 +14,7 @@ describe("normalizePlanTier", () => {
   });
 
   it("does not treat substrings as paid tiers", () => {
-    // 旧实现用 includes，以下值都会被误判为付费档。
+    // The old implementation used includes, so the following values were all misclassified as paid tiers.
     expect(normalizePlanTier(billing("pro-2024-legacy"))).toBeNull();
     expect(normalizePlanTier(billing("enterprise_trial"))).toBeNull();
     expect(normalizePlanTier(billing("my-pro"))).toBeNull();

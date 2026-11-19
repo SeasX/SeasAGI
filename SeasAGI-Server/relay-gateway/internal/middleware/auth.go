@@ -14,8 +14,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AdminAuth 保护运维端点（/ops/*）。使用 ADMIN_SECRET 作为 Bearer 令牌，
-// 未配置时一律拒绝，禁止匿名读取上游渠道与运维状态。
+// AdminAuth protects ops endpoints (/ops/*). It uses ADMIN_SECRET as the Bearer token
+// and rejects all requests when unset, preventing anonymous reads of upstream channels and ops status.
 func AdminAuth() gin.HandlerFunc {
 	adminSecret := strings.TrimSpace(os.Getenv("ADMIN_SECRET"))
 	if adminSecret == "" {
@@ -59,9 +59,9 @@ func AuthRequired() gin.HandlerFunc {
 		c.Set("channel_id", claims.ChannelID)
 		c.Set("device_id", claims.DeviceID)
 
-		// 租户身份只能来自服务端签名令牌。客户端提供的 X-Tenant-Id 曾经
-		// 被用作回退值，等于允许任意用户伪装成其他租户写 trace、影响路由；
-		// 现统一改为：令牌无 tenant_id 时落到 default，不再读取请求头。
+		// Tenant identity can only come from the server-signed token. The client-provided X-Tenant-Id was
+		// once used as a fallback, which effectively allowed any user to impersonate another tenant, write traces, and affect routing;
+		// it is now changed uniformly: when the token has no tenant_id, fall back to default without reading the request header.
 		tenantID := claims.TenantID
 		if tenantID == "" {
 			tenantID = "default"

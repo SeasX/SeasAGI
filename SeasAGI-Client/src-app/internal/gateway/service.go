@@ -20,11 +20,11 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
 
-// 请求体上限，避免客户端用超大请求打爆内存（CL-13）。
+// Request body limits to prevent clients from exhausting memory with oversized requests (CL-13).
 const (
-	// maxJSONRequestBody JSON/文本请求体上限（32MB）。
+	// maxJSONRequestBody is the JSON/text request body limit (32MB).
 	maxJSONRequestBody int64 = 32 << 20
-	// maxMultipartRequestBody multipart 请求体上限；音频/文件上传单独放宽到 64MB。
+	// maxMultipartRequestBody is the multipart request body limit; audio/file uploads are separately relaxed to 64MB.
 	maxMultipartRequestBody int64 = 64 << 20
 )
 
@@ -68,7 +68,7 @@ type Service struct {
 	// HTTP client for grant relay routing
 	grantHTTPClient     *http.Client
 	grantHTTPClientOnce sync.Once
-	// ENH-6 响应缓存（仅非流式文本 chat）
+	// ENH-6 response cache (non-streaming text chat only)
 	cacheMu          sync.Mutex
 	responseCacheMgr *cache.Manager
 	responseCacheCfg config.ResponseCacheConfig
@@ -76,14 +76,14 @@ type Service struct {
 	cacheMisses      int64
 	cacheSavedMicro  int64
 	cacheSavedTokens int64
-	// ENH-8 本地批量任务（并发封装 + 内存 job 状态 + 结果下载）
+	// ENH-8 local batch jobs (concurrency wrapper + in-memory job state + result download)
 	batchMgr *batchManager
-	// ENH-9 T1：上游 MCP 工具注入（返回 OpenAI tool 定义）。
+	// ENH-9 T1: upstream MCP tool injection (returns OpenAI tool definitions).
 	mcpToolProvider func() []map[string]any
 	mcpMu           sync.RWMutex
 }
 
-// SetMCPToolProvider 注册上游 MCP 工具提供者。
+// SetMCPToolProvider registers an upstream MCP tool provider.
 func (s *Service) SetMCPToolProvider(fn func() []map[string]any) {
 	s.mcpMu.Lock()
 	s.mcpToolProvider = fn
@@ -131,8 +131,8 @@ func NewService(
 
 	healthChecker := providers.NewHealthChecker(
 		func() []providers.HealthChannelInfo {
-			// 健康检查必须使用真实凭证：ListChannelsWithCredentials 会从内存/keychain
-			// 解析 Key，避免脱敏空 Key 导致正常渠道被误判 unhealthy（CL-05）。
+			// Health checks must use real credentials: ListChannelsWithCredentials resolves Keys from memory/keychain,
+			// avoiding masking to an empty Key that makes healthy channels be misjudged as unhealthy (CL-05).
 			channels, err := configSvc.ListChannelsWithCredentials()
 			if err != nil {
 				logging.Warningf("health check: load channel credentials failed: %v", err)
@@ -178,7 +178,7 @@ func NewService(
 		security:        newSecurityGuard(),
 		rateLimiter:     newRateLimiter(),
 		keyQuota:        config.NewPersistentKeyQuota(config.DefaultQuotaPath()),
-		// Grant 中继 HTTP 客户端在构造期初始化，避免首批并发请求懒初始化产生数据竞争（CL-09）。
+		// The Grant relay HTTP client is initialized during construction to avoid data races from lazy init on the first concurrent requests (CL-09).
 		grantHTTPClient: &http.Client{Timeout: 300 * time.Second},
 		batchMgr:        newBatchManager(),
 	}
@@ -190,7 +190,7 @@ func NewService(
 
 	// Initialize OAuth token refresher (P2-21)
 	svc.oauthRefresher = providers.NewOAuthTokenRefresher(60 * time.Second)
-	// 提供方轮换 refresh token 后回写 keychain，重启后仍使用最新令牌（CL-11）。
+	// After the provider rotates the refresh token, write it back to keychain so the latest token is used after restart (CL-11).
 	svc.oauthRefresher.SetRefreshTokenPersist(func(channelID, refreshToken string) error {
 		return keychain.SaveSecret("oauth_refresh_"+channelID, refreshToken)
 	})
@@ -212,9 +212,9 @@ func NewService(
 	return svc
 }
 
-// healthChannelInfos 把渠道转换为健康检查输入。没有可校验凭证的渠道
-// （OAuth-only、平台托管、以及 keychain 读取失败的渠道）直接跳过：健康检查
-// 只能探测 API Key 型渠道，跳过可避免每 5 分钟把正常渠道误写成 unhealthy。
+// healthChannelInfos converts channels into health check inputs. Channels without verifiable credentials
+// (OAuth-only, platform-managed, and those whose keychain read failed) are skipped directly: health checks
+// can only probe API Key type channels, so skipping avoids writing healthy channels as unhealthy every 5 minutes.
 func healthChannelInfos(channels []config.Channel) []providers.HealthChannelInfo {
 	infos := make([]providers.HealthChannelInfo, 0, len(channels))
 	for _, ch := range channels {
@@ -230,7 +230,7 @@ func healthChannelInfos(channels []config.Channel) []providers.HealthChannelInfo
 				}
 			}
 		}
-		// OAuth 会话类渠道没有 API Key，ListModels 无法携带刷新令牌，跳过而不是误判。
+		// OAuth session channels have no API Key and ListModels cannot carry a refresh token; skip rather than misjudge.
 		if apiKey == "" {
 			continue
 		}
@@ -269,13 +269,13 @@ func (s *Service) Start(ctx context.Context) error {
 	mux.HandleFunc("/v1/batches", s.handleBatchRoot)
 	mux.HandleFunc("/v1/batches/", s.handleBatchSub)
 
-	// WebSocket bridge（与 HTTP 主链路共用治理逻辑）
+	// WebSocket bridge (shares governance logic with the HTTP main chain)
 	if s.wsBridge == nil {
 		s.wsBridge = NewWSBridge(s)
 	}
 	mux.HandleFunc("/v1/ws", s.wsBridge.HandleWS)
 
-	// A 端节点入口（P2-1）：仅接受企业 relay 的签名请求，不暴露本地 /v1/* 匿名访问。
+	// A-side node entry (P2-1): accepts only signed requests from the enterprise relay; does not expose local /v1/* anonymous access.
 	mux.HandleFunc("/node/", s.NodeProxy)
 	mux.HandleFunc("/node", s.NodeProxy)
 
@@ -355,46 +355,46 @@ func (s *Service) SetAccessToken(token string) {
 	s.accessToken = token
 }
 
-// SetUsageService 注入用量记账服务；未注入时网关跳过用量记录。
+// SetUsageService injects the usage accounting service; when not injected the gateway skips usage recording.
 func (s *Service) SetUsageService(svc *usage.Service) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.usageSvc = svc
 }
 
-// currentUsageService 返回用量记账服务快照，避免热更新时的数据竞争。
+// currentUsageService returns a snapshot of the usage accounting service to avoid data races during hot reload.
 func (s *Service) currentUsageService() *usage.Service {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.usageSvc
 }
 
-// SetRTKConfig 热更新 RTK 压缩管线（设置页保存后立即生效，无需重启网关）。
+// SetRTKConfig hot-reloads the RTK compression pipeline (takes effect immediately after saving in settings, without restarting the gateway).
 func (s *Service) SetRTKConfig(enabled bool, maxOutputChars int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rtkPipeline = rtk.NewPipeline(enabled, maxOutputChars)
 }
 
-// currentRTKPipeline 返回 RTK 管线快照，避免热更新时的数据竞争。
+// currentRTKPipeline returns a snapshot of the RTK pipeline to avoid data races during hot reload.
 func (s *Service) currentRTKPipeline() *rtk.Pipeline {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.rtkPipeline
 }
 
-// KeyQuotaStatus 返回本地访问令牌的月度配额状态（limit, used, configured）。
+// KeyQuotaStatus returns the monthly quota status of the local access token (limit, used, configured).
 func (s *Service) KeyQuotaStatus() (float64, float64, bool) {
 	limit, used, ok := s.keyQuota.GetQuota(keyQuotaSubject)
 	return limit, used, ok
 }
 
-// SetKeyQuota 设置本地访问令牌的月度美元配额；limitUSD<=0 视为不限但仍持久化。
+// SetKeyQuota sets the monthly USD quota for the local access token; limitUSD<=0 means unlimited but is still persisted.
 func (s *Service) SetKeyQuota(limitUSD float64) {
 	s.keyQuota.SetQuota(keyQuotaSubject, limitUSD)
 }
 
-// RemoveKeyQuota 删除本地访问令牌的配额限制。
+// RemoveKeyQuota removes the quota limit for the local access token.
 func (s *Service) RemoveKeyQuota() {
 	s.keyQuota.RemoveQuota(keyQuotaSubject)
 }

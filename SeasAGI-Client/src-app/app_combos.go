@@ -8,7 +8,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/optimizer"
 )
 
-// numberToInt 将 JSON 反序列化后的数值（float64/int/json.Number）安全转为 int。
+// numberToInt safely converts a JSON-deserialized number (float64/int/json.Number) to int.
 func numberToInt(v any) (int, bool) {
 	switch n := v.(type) {
 	case float64:

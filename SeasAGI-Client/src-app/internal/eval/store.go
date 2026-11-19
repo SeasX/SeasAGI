@@ -9,33 +9,33 @@ import (
 	"sync"
 )
 
-// Store Eval 持久化存储。
+// Store is the Eval persistence store.
 type Store struct {
 	mu      sync.RWMutex
 	dataDir string
 }
 
-// NewStore 创建存储。
+// NewStore creates a store.
 func NewStore(dataDir string) *Store {
 	return &Store{dataDir: dataDir}
 }
 
-// ensureDir 确保目录存在。
+// ensureDir ensures the directory exists.
 func (s *Store) ensureDir() error {
 	return os.MkdirAll(s.dataDir, 0755)
 }
 
-// suitePath 返回 suite 文件路径。
+// suitePath returns the suite file path.
 func (s *Store) suitePath(suiteID string) string {
 	return filepath.Join(s.dataDir, fmt.Sprintf("suite-%s.json", suiteID))
 }
 
-// runPath 返回 run 文件路径。
+// runPath returns the run file path.
 func (s *Store) runPath(runID string) string {
 	return filepath.Join(s.dataDir, fmt.Sprintf("run-%s.json", runID))
 }
 
-// SaveSuite 保存测试套件。
+// SaveSuite saves a test suite.
 func (s *Store) SaveSuite(suite *EvalSuite) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -52,7 +52,7 @@ func (s *Store) SaveSuite(suite *EvalSuite) error {
 	return os.WriteFile(s.suitePath(suite.ID), data, 0644)
 }
 
-// LoadSuite 加载测试套件。
+// LoadSuite loads a test suite.
 func (s *Store) LoadSuite(suiteID string) (*EvalSuite, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -69,7 +69,7 @@ func (s *Store) LoadSuite(suiteID string) (*EvalSuite, error) {
 	return &suite, nil
 }
 
-// ListSuites 列出所有 suite。
+// ListSuites lists all suites.
 func (s *Store) ListSuites() ([]*EvalSuite, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -101,7 +101,7 @@ func (s *Store) ListSuites() ([]*EvalSuite, error) {
 		suites = append(suites, &suite)
 	}
 
-	// 按 CreatedAt 降序排序
+	// Sort by CreatedAt descending
 	sort.Slice(suites, func(i, j int) bool {
 		return suites[i].CreatedAt > suites[j].CreatedAt
 	})
@@ -109,17 +109,17 @@ func (s *Store) ListSuites() ([]*EvalSuite, error) {
 	return suites, nil
 }
 
-// matchSuiteFile 检查文件名是否符合 suite 文件模式。
+// matchSuiteFile checks whether a file name matches the suite file pattern.
 func matchSuiteFile(name string) bool {
 	return len(name) > 6 && name[:6] == "suite-" && filepath.Ext(name) == ".json"
 }
 
-// matchRunFile 检查文件名是否符合 run 文件模式。
+// matchRunFile checks whether a file name matches the run file pattern.
 func matchRunFile(name string) bool {
 	return len(name) > 4 && name[:4] == "run-" && filepath.Ext(name) == ".json"
 }
 
-// SaveRun 保存运行记录。
+// SaveRun saves a run record.
 func (s *Store) SaveRun(run *PersistedEvalRun) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -136,7 +136,7 @@ func (s *Store) SaveRun(run *PersistedEvalRun) error {
 	return os.WriteFile(s.runPath(run.ID), data, 0644)
 }
 
-// LoadRun 加载运行记录。
+// LoadRun loads a run record.
 func (s *Store) LoadRun(runID string) (*PersistedEvalRun, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -153,7 +153,7 @@ func (s *Store) LoadRun(runID string) (*PersistedEvalRun, error) {
 	return &run, nil
 }
 
-// ListRuns 列出所有运行记录（按时间降序）。
+// ListRuns lists all run records (sorted by time descending).
 func (s *Store) ListRuns() ([]*PersistedEvalRun, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -185,7 +185,7 @@ func (s *Store) ListRuns() ([]*PersistedEvalRun, error) {
 		runs = append(runs, &run)
 	}
 
-	// 按 CreatedAt 降序排序
+	// Sort by CreatedAt descending
 	sort.Slice(runs, func(i, j int) bool {
 		return runs[i].CreatedAt > runs[j].CreatedAt
 	})
@@ -193,7 +193,7 @@ func (s *Store) ListRuns() ([]*PersistedEvalRun, error) {
 	return runs, nil
 }
 
-// ListRunsByTarget 按 target 类型+引用列出运行记录。
+// ListRunsByTarget lists run records by target type + reference.
 func (s *Store) ListRunsByTarget(targetType TargetType, targetRef string) ([]*PersistedEvalRun, error) {
 	allRuns, err := s.ListRuns()
 	if err != nil {
@@ -210,7 +210,7 @@ func (s *Store) ListRunsByTarget(targetType TargetType, targetRef string) ([]*Pe
 	return filtered, nil
 }
 
-// ListRunsBySuite 按 suite ID 列出运行记录。
+// ListRunsBySuite lists run records by suite ID.
 func (s *Store) ListRunsBySuite(suiteID string) ([]*PersistedEvalRun, error) {
 	allRuns, err := s.ListRuns()
 	if err != nil {
@@ -227,7 +227,8 @@ func (s *Store) ListRunsBySuite(suiteID string) ([]*PersistedEvalRun, error) {
 	return filtered, nil
 }
 
-// GetLatestRunForTarget 获取指定目标的最新运行记录（供路由决策参考）。
+// GetLatestRunForTarget gets the latest run record for the given target (for
+// routing decisions).
 func (s *Store) GetLatestRunForTarget(targetType TargetType, targetRef string) (*PersistedEvalRun, error) {
 	runs, err := s.ListRunsByTarget(targetType, targetRef)
 	if err != nil {
@@ -236,10 +237,10 @@ func (s *Store) GetLatestRunForTarget(targetType TargetType, targetRef string) (
 	if len(runs) == 0 {
 		return nil, nil
 	}
-	return runs[0], nil // ListRunsByTarget 已按时间降序
+	return runs[0], nil // ListRunsByTarget is already sorted by time descending
 }
 
-// DeleteSuite 删除测试套件。
+// DeleteSuite deletes a test suite.
 func (s *Store) DeleteSuite(suiteID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -247,7 +248,7 @@ func (s *Store) DeleteSuite(suiteID string) error {
 	return os.Remove(s.suitePath(suiteID))
 }
 
-// DeleteRun 删除运行记录。
+// DeleteRun deletes a run record.
 func (s *Store) DeleteRun(runID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

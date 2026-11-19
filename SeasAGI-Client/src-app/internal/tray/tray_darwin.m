@@ -3,10 +3,11 @@
 #import <objc/runtime.h>
 #import <stdlib.h>
 #import <string.h>
-// goTrayMenuClick 由 cgo 的 //export 从 tray_darwin.go 导出。
-// _cgo_export.h 仅在 cgo 构建的临时目录中生成、源码目录中不存在，
-// 直接 include 会让 IDE/clangd 报 file not found——改为 extern 声明，
-// 真实构建时链接器从 cgo 生成的桥接代码解析该符号。
+// goTrayMenuClick is exported from tray_darwin.go via cgo's //export.
+// _cgo_export.h is only generated in cgo's temporary build directory and does not
+// exist in the source directory; including it directly makes the IDE/clangd
+// report file not found — so use an extern declaration instead, and at real build
+// time the linker resolves the symbol from cgo's generated bridge code.
 extern void goTrayMenuClick(int tag);
 
 @interface TrayDelegate : NSObject
@@ -47,16 +48,21 @@ void createTray(void *iconData, int iconLen) {
 	});
 }
 
-// ponytail: nil 检查必须放在 dispatch block 内——statusItem 由 createTray 在主队列
-// 异步赋值，调用线程同步判断时它几乎必然还是 NULL，会静默丢弃所有菜单项。
-// 主队列 FIFO 保证 createTray 的 block 先于本 block 执行。
+// ponytail: the nil check must be inside the dispatch block — statusItem is
+// asynchronously assigned by createTray on the main queue, so a synchronous check
+// on the calling thread will almost always still see NULL and silently drop all
+// menu items. The main queue's FIFO ordering guarantees createTray's block runs
+// before this block.
 void addTrayItem(const char *title, int tag, int isSeparator, int isChecked) {
-	// title 的生命周期只到本函数返回——Go 侧（C.CString + C.free）在返回后立即
-	// 释放原内存，而 dispatch block 稍后才执行，直接读 title 是 use-after-free：
-	// macOS malloc 会把 free-list 指针写进被释放小块的开头，标题变成垃圾字节，
-	// 令 stringWithUTF8String: 返回 nil，initWithTitle:nil 即抛
-	// NSInternalInconsistencyException 终止进程（启动闪退根因）。
-	// 必须先同步 strdup 一份，block 内转换成 NSString 后立即释放。
+	// title's lifetime only extends to this function's return — the Go side
+	// (C.CString + C.free) frees the original memory immediately after returning,
+	// while the dispatch block runs later, so reading title directly is a
+	// use-after-free: macOS malloc writes the free-list pointer at the start of the
+	// freed block, turning the title into garbage bytes, which makes
+	// stringWithUTF8String: return nil, and initWithTitle:nil then throws
+	// NSInternalInconsistencyException and terminates the process (the root cause
+	// of the startup crash). Must strdup a copy synchronously first, and release it
+	// right after converting to NSString inside the block.
 	char *copy = (title != NULL) ? strdup(title) : NULL;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		NSString *label = nil;
@@ -86,9 +92,10 @@ void clearTrayMenu() {
 	});
 }
 
-// P3-23：首次拦截某来源工具时弹出系统通知。
-// 与 addTrayItem 同理，必须在返回前 strdup——Go 侧 C.CString 返回后立即释放，
-// 而 block 稍后执行，直接读入参会 use-after-free。
+// P3-23: show a system notification the first time a given source tool is
+// intercepted. Same as addTrayItem, it must strdup before returning — the Go
+// side's C.CString is freed immediately after returning, while the block runs
+// later, so reading the parameters directly is a use-after-free.
 void showTrayNotification(const char *title, const char *body) {
 	char *tCopy = (title != NULL) ? strdup(title) : NULL;
 	char *bCopy = (body != NULL) ? strdup(body) : NULL;
@@ -106,9 +113,11 @@ void showTrayNotification(const char *title, const char *body) {
 	});
 }
 
-// ponytail: statusItem 的读写必须全部收敛到主队列——此前在调用线程同步置 nil，
-// 与主队列 block 中的读形成数据竞争；主队列 FIFO 同时保证销毁前已入队的
-// 菜单操作仍能安全执行，销毁后入队的自然 no-op。
+// ponytail: all reads and writes of statusItem must be funneled to the main queue
+// — previously it was set to nil synchronously on the calling thread, creating a
+// data race with reads in main-queue blocks; the main queue's FIFO also ensures
+// menu operations already enqueued before destruction still run safely, and those
+// enqueued after destruction naturally become no-ops.
 void destroyTray() {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		if (statusItem == nil) return;
@@ -117,17 +126,22 @@ void destroyTray() {
 	});
 }
 
-// ponytail: Wails v2 的 AppDelegate 未实现 applicationShouldHandleReopen——
-// 关窗改为隐藏（orderOut）后，点击 Dock 图标无法唤回窗口。
-// 不能用静态 @implementation AppDelegate (...)：那会对 _OBJC_CLASS_$_AppDelegate
-// 产生硬链接依赖，普通 go build/test（无 wails desktop tags、不链接 Wails 的
-// ObjC 对象）直接报 undefined symbol。
-// 改用运行时 class_addMethod 动态挂载：链接期零依赖；进程里没有 AppDelegate 类
-// （如 go test 场景）时自然 no-op；未来 Wails 若自带实现则不覆盖。
+// ponytail: Wails v2's AppDelegate does not implement applicationShouldHandleReopen
+// — after closing the window becomes hiding (orderOut), clicking the Dock icon
+// cannot bring the window back.
+// A static @implementation AppDelegate (...) cannot be used: it would create a
+// hard link dependency on _OBJC_CLASS_$_AppDelegate, so an ordinary go build/test
+// (without wails desktop tags, not linking Wails' ObjC objects) reports an
+// undefined symbol directly.
+// Instead use runtime class_addMethod to attach dynamically: zero link-time
+// dependency; when there is no AppDelegate class in the process (e.g. go test),
+// it is naturally a no-op; and it will not override a future built-in Wails
+// implementation.
 extern void goTrayReopen(void);
 
 static BOOL seasagiReopen(id self, SEL _cmd, NSApplication *sender, BOOL flag) {
-	// flag = YES 说明已有可见窗口，交回系统默认行为即可
+	// flag = YES means a visible window already exists; hand it back to the
+	// system's default behavior
 	if (!flag) {
 		goTrayReopen();
 	}

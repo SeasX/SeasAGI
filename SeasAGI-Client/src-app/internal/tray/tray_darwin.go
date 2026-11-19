@@ -39,8 +39,9 @@ func goTrayMenuClick(tag C.int) {
 	}
 }
 
-// 由 ObjC 的 AppDelegate category（applicationShouldHandleReopen）在主线程调用，
-// 语义与托盘"显示窗口"一致：唤出主窗口。
+// Called by the ObjC AppDelegate category (applicationShouldHandleReopen) on the
+// main thread; its semantics match the tray "show window" item: bring up the
+// main window.
 //
 //export goTrayReopen
 func goTrayReopen() {
@@ -81,8 +82,9 @@ func stopPlatformTray() {
 func rebuildPlatformMenu(showFn, quitFn func(), channels []ChannelInfo, onSwitch func(string)) {
 	C.clearTrayMenu()
 
-	// ponytail: nextTag 单调递增不归零——异步 clearTrayMenu 生效前点击旧菜单项时，
-	// 旧 tag 在新 map 中自然 miss（no-op），不会误触新 handler。
+	// ponytail: nextTag increases monotonically and never resets — if an old menu
+	// item is clicked before the async clearTrayMenu takes effect, the old tag
+	// naturally misses in the new map (no-op) and will not trigger the new handler.
 	menuMu.Lock()
 	menuByTag = make(map[int]func())
 	menuMu.Unlock()
@@ -104,9 +106,10 @@ func rebuildPlatformMenu(showFn, quitFn func(), channels []ChannelInfo, onSwitch
 		if !ch.Enabled {
 			label = label + " (已禁用)"
 		}
-		// ponytail: 本地库里可能存有脏数据——无效 UTF-8 字节会让 ObjC 侧
-		// stringWithUTF8String: 返回 nil（兜底见 tray_darwin.m 的 nil 防护），
-		// 空串则菜单项完全不可辨识，这里统一清洗成可显示的占位内容。
+		// ponytail: the local store may contain dirty data — invalid UTF-8 bytes
+		// make ObjC's stringWithUTF8String: return nil (fallback see the nil guard
+		// in tray_darwin.m), and an empty string makes the menu item completely
+		// unrecognizable, so sanitize everything into a displayable placeholder here.
 		label = strings.ToValidUTF8(label, "\uFFFD")
 		if label == "" {
 			label = "(未命名通道)"
@@ -151,7 +154,8 @@ func setActiveChannel(id string) {
 	menuMu.Unlock()
 }
 
-// showPlatformNotification 通过 NSUserNotification 弹出系统通知（P3-23）。
+// showPlatformNotification pops up a system notification via NSUserNotification
+// (P3-23).
 func showPlatformNotification(title, body string) {
 	cTitle := C.CString(title)
 	cBody := C.CString(body)

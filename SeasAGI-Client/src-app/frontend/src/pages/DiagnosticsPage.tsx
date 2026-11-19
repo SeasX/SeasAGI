@@ -124,7 +124,7 @@ export function DiagnosticsPage() {
 
       {result && (
         <div className="diagnostics-results">
-          {/* 端口检测 */}
+          {/* Port check */}
           <section className="diag-section">
             <h2>{t('diagnostics.portCheck')}</h2>
             <div className="diag-grid">
@@ -137,7 +137,7 @@ export function DiagnosticsPage() {
             </div>
           </section>
 
-          {/* Provider 连通性 */}
+          {/* Provider connectivity */}
           <section className="diag-section">
             <h2>{t('diagnostics.providerHealth')}</h2>
             {result.provider_health?.length > 0 ? (
@@ -168,7 +168,7 @@ export function DiagnosticsPage() {
             )}
           </section>
 
-          {/* MITM CA 信任 */}
+          {/* MITM CA trust */}
           <section className="diag-section">
             <h2>{t('diagnostics.mimtCaTrust')}</h2>
             <div className="diag-card">
@@ -177,7 +177,7 @@ export function DiagnosticsPage() {
             </div>
           </section>
 
-          {/* 系统代理状态 */}
+          {/* System proxy status */}
           <section className="diag-section">
             <h2>{t('diagnostics.systemProxy')}</h2>
             <div className="diag-grid">
@@ -196,7 +196,7 @@ export function DiagnosticsPage() {
             </div>
           </section>
 
-          {/* 出口 IP */}
+          {/* Egress IP */}
           <section className="diag-section">
             <h2>{t('diagnostics.egressIp')}</h2>
             <div className="diag-card">
@@ -205,7 +205,7 @@ export function DiagnosticsPage() {
             </div>
           </section>
 
-          {/* TLS 指纹 */}
+          {/* TLS fingerprint */}
           <section className="diag-section">
             <h2>{t('diagnostics.tlsFingerprint')}</h2>
             <div className="diag-grid">
@@ -224,7 +224,7 @@ export function DiagnosticsPage() {
             </div>
           </section>
 
-          {/* 熔断器状态 */}
+          {/* Circuit breaker status */}
           <section className="diag-section">
             <h2>{t('diagnostics.circuitBreakers')}</h2>
             {result.circuit_breakers?.length > 0 ? (
@@ -255,7 +255,7 @@ export function DiagnosticsPage() {
             )}
           </section>
 
-          {/* 诊断时间戳 */}
+          {/* Diagnostics timestamp */}
           <div className="diag-timestamp">
             {t('diagnostics.generatedAt')}: {result.timestamp}
           </div>

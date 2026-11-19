@@ -3,15 +3,15 @@ package version
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
+	"github.com/gin-gonic/gin"
 )
 
 func Check(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
-		"version":        "0.2.0",
+		"version":         "0.2.0",
 		"minimum_version": "0.1.0",
-		"force_upgrade":  false,
+		"force_upgrade":   false,
 	})
 }
 

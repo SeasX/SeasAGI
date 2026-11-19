@@ -64,7 +64,7 @@ export interface RequestLog {
   applied_constraints?: string;
   intent_scenario?: string;
   request_payload?: string;
-  // MITM 路由可观测字段（来源工具 → 目标 的改写全过程）
+  // MITM routing observability fields (the full rewrite from source tool → target)
   mitm_target?: string;
   mitm_rule_id?: string;
   requested_model?: string;
@@ -117,15 +117,15 @@ export interface ModelCombo {
   status?: "draft" | "active" | "archived";
   source?: "local" | "official" | "tenant" | "custom" | "cloud";
   version?: number;
-  // P3-21 市场优先：true/缺省 = 先试 grant:// 市场资产，枯竭回退自有 Key；false = 忽略市场资产。
+  // P3-21 market priority: true/default = try grant:// market assets first and fall back to own Key when exhausted; false = ignore market assets.
   market_priority?: boolean;
 }
 
-// MITM 路由动作：passthrough=不改写；combo=改写为 Combo 名；model=改写为逻辑模型名
+// MITM routing action: passthrough=no rewrite; combo=rewrite to a Combo name; model=rewrite to a logical model name
 export type MITMAction = "passthrough" | "combo" | "model";
 
-// MITMRoutingRule 描述一条「来源工具 → 目标」的路由映射规则。
-// 三维匹配（全部满足才命中）：target_id 等值（空/`*`=任意）、endpoint_path 前缀、request_model 等值或后缀 `*` 前缀通配。
+// MITMRoutingRule describes a "source tool → target" routing mapping rule.
+// Three-dimensional match (all must hold to hit): exact target_id (empty/`*` = any), endpoint_path prefix, exact request_model or prefix wildcard with a trailing `*`.
 export interface MITMRoutingRule {
   id: string;
   enabled: boolean;
@@ -137,14 +137,14 @@ export interface MITMRoutingRule {
   combo_name?: string;
   model?: string;
   constraints?: Record<string, any>;
-  // 规则来源：local（默认，可编辑、置顶）| enterprise（企业下发、只读、置底）
+  // Rule source: local (default, editable, pinned to top) | enterprise (delivered by enterprise, read-only, pinned to bottom)
   source?: "local" | "enterprise" | string;
 }
 
-// MITM 头部一致性校验模式：lenient（默认，仅审计）| strict（拒绝 4xx）
+// MITM header consistency check mode: lenient (default, audit only) | strict (reject with 4xx)
 export type MITMSecurityMode = "lenient" | "strict";
 
-// MITMRoutingConfig 是 MITM 接管请求的路由映射配置（含全局默认动作）。
+// MITMRoutingConfig is the routing mapping config for MITM-intercepted requests (including the global default action).
 export interface MITMRoutingConfig {
   enabled: boolean;
   default_action: MITMAction;
@@ -181,7 +181,7 @@ export interface AuthState {
   email: string | null;
 }
 
-// SecurityConfig 对应客户端内容治理配置（ENH-5）。
+// SecurityConfig corresponds to the client content governance config (ENH-5).
 export interface SecurityConfig {
   pii_masking_enabled: boolean;
   prompt_injection_action: "off" | "log" | "block" | string;
@@ -189,7 +189,7 @@ export interface SecurityConfig {
   guardrail_overrides?: Record<string, string>;
 }
 
-// GuardrailHit 是最近一次内容治理命中（已脱敏）。
+// GuardrailHit is the most recent content governance hit (already sanitized).
 export interface GuardrailHit {
   rule: string;
   hook: string;
@@ -201,14 +201,14 @@ export interface GuardrailHit {
   at: number;
 }
 
-// ResponseCacheConfig 对应客户端响应缓存配置（ENH-6）。
+// ResponseCacheConfig corresponds to the client response cache config (ENH-6).
 export interface ResponseCacheConfig {
   enabled: boolean;
   ttl_seconds: number;
   max_entries: number;
 }
 
-// ResponseCacheStats 对应客户端响应缓存命中统计（ENH-6）。
+// ResponseCacheStats corresponds to the client response cache hit statistics (ENH-6).
 export interface ResponseCacheStats {
   enabled: boolean;
   hit_count: number;
@@ -448,7 +448,7 @@ export interface QuickStrategy {
   };
 }
 
-// MITM 代理状态
+// MITM proxy status
 export interface ModelIndexEntry {
   id: number;
   category: string;

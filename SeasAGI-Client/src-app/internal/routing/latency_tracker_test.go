@@ -18,7 +18,7 @@ func TestLatencyTrackerP95(t *testing.T) {
 	for i := 1; i <= 20; i++ {
 		lt.record("ch", float64(i))
 	}
-	// 20 个样本，P95 → idx=int(20*0.95)=19 → 最大值 20
+	// 20 samples, P95 → idx=int(20*0.95)=19 → max value 20
 	if got := lt.p95("ch"); got != 20 {
 		t.Fatalf("p95 = %v, want 20", got)
 	}
@@ -65,7 +65,7 @@ func TestLatencyTrackerDropsStaleSamples(t *testing.T) {
 	}
 	lt.record("ch", 100)
 	time.Sleep(30 * time.Millisecond)
-	lt.record("ch", 200) // 触发裁剪，旧样本被丢弃
+	lt.record("ch", 200) // Triggers trimming; stale samples are dropped
 
 	lt.mu.RLock()
 	n := len(lt.samples["ch"])

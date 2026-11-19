@@ -27,19 +27,19 @@ var weakPatterns = []string{
 // minSecretLength is the minimum acceptable length for production secrets.
 const minSecretLength = 16
 
-// requiredSecrets 是 relay-gateway 生产环境必须显式配置的共享密钥。
+// requiredSecrets are the shared secrets that relay-gateway must configure explicitly in production.
 var requiredSecrets = []string{
 	"JWT_SECRET",
 	"JWT_REFRESH_SECRET",
 	"ADMIN_SECRET",
 }
 
-// devMode 判定是否允许开发期自动补全密钥。
+// devMode determines whether automatic secret generation is allowed during development.
 func devMode() bool {
 	return os.Getenv("GIN_MODE") == "debug" || os.Getenv("SEASAGI_ALLOW_DEV_SECRETS") == "1"
 }
 
-// ensureSecrets 仅用于开发模式：为空密钥生成随机值，保证本地可直接启动。
+// ensureSecrets is only for development mode: it generates random values for empty secrets so local startup works out of the box.
 func ensureSecrets() {
 	for _, name := range requiredSecrets {
 		if os.Getenv(name) == "" {
@@ -54,8 +54,8 @@ func ensureSecrets() {
 	}
 }
 
-// ValidateStartup 校验生产环境密钥：缺失或过弱一律终止启动。
-// 开发模式（GIN_MODE=debug 或 SEASAGI_ALLOW_DEV_SECRETS=1）只告警并自动补全。
+// ValidateStartup validates production secrets: missing or weak secrets always abort startup.
+// In development mode (GIN_MODE=debug or SEASAGI_ALLOW_DEV_SECRETS=1), it only warns and auto-fills them.
 func ValidateStartup() {
 	isDebug := devMode()
 	if isDebug {

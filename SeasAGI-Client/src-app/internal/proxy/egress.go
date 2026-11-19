@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// EgressManager 管理出口 IP 探测和同组共享检测。
+// EgressManager manages egress IP detection and same-group sharing detection.
 type EgressManager struct {
 	mu          sync.RWMutex
 	cache       map[string]*egressEntry // proxyAddr → entry
@@ -26,7 +26,7 @@ type egressEntry struct {
 	CheckedAt time.Time
 }
 
-// NewEgressManager 创建出口 IP 管理器。
+// NewEgressManager creates an egress IP manager.
 func NewEgressManager(echoURL string, cacheTTL time.Duration) *EgressManager {
 	if echoURL == "" {
 		echoURL = "https://api64.ipify.org"
@@ -40,18 +40,18 @@ func NewEgressManager(echoURL string, cacheTTL time.Duration) *EgressManager {
 	}
 }
 
-// SetRotationGroup 设置 provider 的 rotation group。
-// 同一 rotation group 的 provider 共享认证体系，不应共享出口 IP。
+// SetRotationGroup sets the rotation group for a provider.
+// Providers in the same rotation group share an auth system and should not share an egress IP.
 func (m *EgressManager) SetRotationGroup(providerName, group string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.rotationMap[providerName] = group
 }
 
-// DetectEgressIP 探测指定代理的出口 IP。
-// proxyAddr 为空表示直连。
+// DetectEgressIP detects the egress IP of the specified proxy.
+// An empty proxyAddr means a direct connection.
 func (m *EgressManager) DetectEgressIP(proxyAddr string) (string, error) {
-	// 检查缓存
+	// Check the cache
 	m.mu.RLock()
 	if entry, ok := m.cache[proxyAddr]; ok && time.Since(entry.CheckedAt) < m.cacheTTL {
 		m.mu.RUnlock()
@@ -59,7 +59,7 @@ func (m *EgressManager) DetectEgressIP(proxyAddr string) (string, error) {
 	}
 	m.mu.RUnlock()
 
-	// 通过指定代理探测
+	// Detect through the specified proxy
 	client := m.httpClient
 	if proxyAddr != "" {
 		u, err := url.Parse(proxyAddr)
@@ -92,7 +92,7 @@ func (m *EgressManager) DetectEgressIP(proxyAddr string) (string, error) {
 		return "", fmt.Errorf("invalid IP from echo: %s", ip)
 	}
 
-	// 更新缓存
+	// Update the cache
 	m.mu.Lock()
 	m.cache[proxyAddr] = &egressEntry{IP: ip, ProxyAddr: proxyAddr, CheckedAt: time.Now()}
 	m.mu.Unlock()
@@ -100,22 +100,22 @@ func (m *EgressManager) DetectEgressIP(proxyAddr string) (string, error) {
 	return ip, nil
 }
 
-// EgressSharingResult 表示同组 IP 共享检测结果。
+// EgressSharingResult represents the same-group IP sharing detection result.
 type EgressSharingResult struct {
 	Group     string
 	Providers []string
 	ProxyIPs  map[string]string // providerName → egressIP
-	Shared    bool              // 是否存在共享
-	SharedIPs []string          // 被共享的 IP
+	Shared    bool              // Whether sharing exists
+	SharedIPs []string          // Shared IPs
 }
 
-// AnalyzeEgressSharing 分析同一 rotation group 内的出口 IP 共享情况。
+// AnalyzeEgressSharing analyzes egress IP sharing within the same rotation group.
 // proxyMap: providerName → proxyAddr
 func (m *EgressManager) AnalyzeEgressSharing(proxyMap map[string]string) []EgressSharingResult {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	// 按 group 分组
+	// Group by group
 	groups := make(map[string][]string)
 	for provider, group := range m.rotationMap {
 		groups[group] = append(groups[group], provider)
@@ -161,21 +161,21 @@ func (m *EgressManager) AnalyzeEgressSharing(proxyMap map[string]string) []Egres
 	return results
 }
 
-// WarmEgressIP 预热出口 IP 缓存（fire-and-forget）。
+// WarmEgressIP warms up the egress IP cache (fire-and-forget).
 func (m *EgressManager) WarmEgressIP(proxyAddr string) {
 	go func() {
 		_, _ = m.DetectEgressIP(proxyAddr)
 	}()
 }
 
-// ClearCache 清除所有缓存。
+// ClearCache clears all caches.
 func (m *EgressManager) ClearCache() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.cache = make(map[string]*egressEntry)
 }
 
-// CacheStats 返回缓存统计。
+// CacheStats returns cache statistics.
 func (m *EgressManager) CacheStats() int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

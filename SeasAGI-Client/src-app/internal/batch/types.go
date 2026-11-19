@@ -1,16 +1,16 @@
-// Package batch 提供 Batch API 的文件系统持久化实现（Batch 记录与逐行检查点）。
+// Package batch provides a filesystem persistence implementation for the Batch API (batch records and per-line checkpoints).
 //
-// 状态：experimental（实验性），尚未接入生产路径：全仓没有任何路由、执行器或
-// 命令引用本包，仅有本包测试。不要按「已可用的 Batch API」对外暴露。
-// 复用前需先补齐：
-//  1. 跨进程写锁与原子写（当前仅进程内互斥，多个实例会互相覆盖）；
-//  2. 过期清理与磁盘配额（DeleteCompletedBatches 需外部定时调用）；
-//  3. 逐行处理应改用 ApplyCheckpointUpdates 批量提交，避免每行一次 load+save。
+// Status: experimental, not wired into the production path: no route, executor, or
+// command in the repo references this package, only its own tests. Do not expose it externally as a "usable Batch API".
+// Before reuse, the following must be added:
+//  1. Cross-process write locking and atomic writes (currently only in-process mutex; multiple instances will overwrite each other);
+//  2. Expiration cleanup and disk quotas (DeleteCompletedBatches must be invoked by an external timer);
+//  3. Per-line handling should switch to ApplyCheckpointUpdates batch commits to avoid one load+save per line.
 package batch
 
 import "time"
 
-// BatchStatus Batch 状态类型。
+// BatchStatus is the batch status type.
 type BatchStatus string
 
 const (
@@ -24,7 +24,7 @@ const (
 	StatusCancelled  BatchStatus = "cancelled"
 )
 
-// CheckpointStatus 检查点状态。
+// CheckpointStatus is the checkpoint status.
 type CheckpointStatus string
 
 const (
@@ -34,7 +34,7 @@ const (
 	CheckpointErrored    CheckpointStatus = "errored"
 )
 
-// BatchRecord Batch 记录。
+// BatchRecord is a batch record.
 type BatchRecord struct {
 	ID                     string                 `json:"id"`
 	Endpoint               string                 `json:"endpoint"`
@@ -62,7 +62,7 @@ type BatchRecord struct {
 	Usage                  interface{}            `json:"usage,omitempty"`
 }
 
-// BatchItemCheckpoint 检查点记录（支持断点续传）。
+// BatchItemCheckpoint is a checkpoint record (supports resuming from a breakpoint).
 type BatchItemCheckpoint struct {
 	BatchID    string           `json:"batch_id"`
 	LineNumber int              `json:"line_number"`
@@ -74,26 +74,26 @@ type BatchItemCheckpoint struct {
 	UpdatedAt  int64            `json:"updated_at"`
 }
 
-// CursorPage 游标分页结果。
+// CursorPage is a cursor pagination result.
 type CursorPage struct {
 	Items   []BatchRecord `json:"items"`
-	After   string        `json:"after,omitempty"` // 下一页游标（最后一条的 ID）
+	After   string        `json:"after,omitempty"` // cursor for the next page (ID of the last item)
 	HasMore bool          `json:"has_more"`
 }
 
-// ValidTransitions 状态机合法转换。
+// ValidTransitions are the state machine's valid transitions.
 var ValidTransitions = map[BatchStatus][]BatchStatus{
 	StatusValidating: {StatusInProgress, StatusFailed},
 	StatusInProgress: {StatusFinalizing, StatusFailed, StatusCancelling},
 	StatusFinalizing: {StatusCompleted, StatusFailed},
 	StatusCancelling: {StatusCancelled},
-	StatusCompleted:  {}, // 终态
-	StatusFailed:     {}, // 终态
-	StatusExpired:    {}, // 终态
-	StatusCancelled:  {}, // 终态
+	StatusCompleted:  {}, // terminal state
+	StatusFailed:     {}, // terminal state
+	StatusExpired:    {}, // terminal state
+	StatusCancelled:  {}, // terminal state
 }
 
-// IsValidTransition 检查状态转换是否合法。
+// IsValidTransition checks whether a state transition is valid.
 func IsValidTransition(from, to BatchStatus) bool {
 	if from == to {
 		return true
@@ -110,7 +110,7 @@ func IsValidTransition(from, to BatchStatus) bool {
 	return false
 }
 
-// nowUnix 返回当前 Unix 时间戳。
+// nowUnix returns the current Unix timestamp.
 func nowUnix() int64 {
 	return time.Now().Unix()
 }

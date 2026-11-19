@@ -7,7 +7,7 @@ import { useConfigSync } from "../hooks/useConfigSync";
 import { useMarketStore } from "../stores/marketStore";
 import seasagiIcon from "../assets/seasagi-icon.png";
 
-// 构建期由 scripts/version.txt 经 VITE_APP_VERSION 注入；未注入时回退到源码默认版本。
+// Injected at build time from scripts/version.txt via VITE_APP_VERSION; falls back to the source default when not injected.
 const appVersion = import.meta.env.VITE_APP_VERSION || "0.2.5";
 
 type AppIconName =
@@ -179,9 +179,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  // 启动时加载本地应用配置到全局 store。此前 appConfig 恒为 null，
-  // 设置页 RTK/Caveman 开关的保存守卫 `if (!appConfig) return` 会静默
-  // 吞掉点击，导致两个启用按钮无法打开也无法关闭。
+  // Load the local app config into the global store at startup. Previously appConfig was always null,
+  // so the save guard `if (!appConfig) return` on the RTK/Caveman toggles in Settings silently
+  // swallowed clicks, leaving both enable buttons stuck in one state.
   useEffect(() => {
     (async () => {
       try {
@@ -209,7 +209,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     })();
   }, [auth.is_logged_in, setCloudBilling]);
 
-  // 登录后（含会话恢复）预加载 Token 市场免费通道，进入市场页即可直接展示
+  // After login (including session restore), preload Token Market free channels so the market page can render immediately
   useEffect(() => {
     if (!auth.is_logged_in) return;
     let cancelled = false;
@@ -220,7 +220,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           useMarketStore.getState().setFreeChannelsCache(data);
         }
       } catch (err) {
-        // 打开 Token 市场页面时会重试；这里记录日志，避免完全静默。
+        // It will retry when the Token Market page is opened; log here to avoid complete silence.
         console.error("layout: preload free channels failed", err);
       }
     })();

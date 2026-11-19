@@ -1,7 +1,7 @@
 package plugin
 
-// EmitHook 触发非阻塞事件（fire-and-forget）。
-// handler 错误不会中断其他 handler。
+// EmitHook emits a non-blocking event (fire-and-forget).
+// A handler error does not interrupt other handlers.
 func (r *Registry) EmitHook(event HookEvent, ctx *PluginContext) {
 	r.mu.RLock()
 	list := r.hookMap[event]
@@ -11,13 +11,13 @@ func (r *Registry) EmitHook(event HookEvent, ctx *PluginContext) {
 		if r.rateLimiter.IsRateLimited(reg.PluginName) {
 			continue
 		}
-		// 非阻塞 hook 忽略返回值
+		// Non-blocking hooks ignore the return value
 		reg.Handler(ctx)
 	}
 }
 
-// EmitHookBlocking 触发阻塞式事件，支持链式 body/metadata 传递。
-// 返回第一个 blocked 的结果，或合并后的 body/metadata。
+// EmitHookBlocking emits a blocking event with chained body/metadata propagation.
+// It returns the first blocked result, or the merged body/metadata.
 func (r *Registry) EmitHookBlocking(event HookEvent, ctx *PluginContext) *BlockingResult {
 	r.mu.RLock()
 	list := r.hookMap[event]
@@ -36,7 +36,7 @@ func (r *Registry) EmitHookBlocking(event HookEvent, ctx *PluginContext) *Blocki
 			continue
 		}
 
-		// 链式传递：每个 handler 看到前一个 handler 修改后的 body/metadata
+		// Chained propagation: each handler sees the body/metadata modified by the previous handler
 		currentCtx := &PluginContext{
 			RequestID:  ctx.RequestID,
 			Body:       mergedBody,
@@ -51,12 +51,12 @@ func (r *Registry) EmitHookBlocking(event HookEvent, ctx *PluginContext) *Blocki
 			continue
 		}
 
-		// 合并 body
+		// Merge body
 		if result.Body != nil {
 			mergedBody = result.Body
 		}
 
-		// 合并 metadata
+		// Merge metadata
 		if result.Metadata != nil {
 			if mergedMetadata == nil {
 				mergedMetadata = make(map[string]interface{})
@@ -66,7 +66,7 @@ func (r *Registry) EmitHookBlocking(event HookEvent, ctx *PluginContext) *Blocki
 			}
 		}
 
-		// 如果被阻塞，立即返回
+		// If blocked, return immediately
 		if result.Blocked {
 			return &BlockingResult{
 				Blocked:  true,
@@ -83,12 +83,12 @@ func (r *Registry) EmitHookBlocking(event HookEvent, ctx *PluginContext) *Blocki
 	}
 }
 
-// RunOnRequest 运行 onRequest hook（阻塞式）。
+// RunOnRequest runs the onRequest hook (blocking).
 func (r *Registry) RunOnRequest(ctx *PluginContext) *BlockingResult {
 	return r.EmitHookBlocking(HookOnRequest, ctx)
 }
 
-// RunOnResponse 运行 onResponse hook（链式响应修改）。
+// RunOnResponse runs the onResponse hook (chained response modification).
 func (r *Registry) RunOnResponse(ctx *PluginContext, response interface{}) interface{} {
 	r.mu.RLock()
 	list := r.hookMap[HookOnResponse]
@@ -119,7 +119,7 @@ func (r *Registry) RunOnResponse(ctx *PluginContext, response interface{}) inter
 	return currentResponse
 }
 
-// RunOnError 运行 onError hook（fire-and-forget）。
+// RunOnError runs the onError hook (fire-and-forget).
 func (r *Registry) RunOnError(ctx *PluginContext) {
 	r.EmitHook(HookOnError, ctx)
 }

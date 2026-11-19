@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// 上游敏感头不得进入客户端响应；白名单外的头默认丢弃。
+// Sensitive upstream headers must not enter the client response; headers outside the allowlist are dropped by default.
 func TestCopyUpstreamHeadersDropsSensitiveHeaders(t *testing.T) {
 	src := http.Header{}
 	src.Set("Content-Type", "text/event-stream")
@@ -43,8 +43,8 @@ func TestCopyUpstreamHeadersDropsSensitiveHeaders(t *testing.T) {
 	}
 }
 
-// 防止后续改动把上游内部错误文本（可能含主机、路径、密钥）重新回显给客户端。
-// 这里做源码级断言，因为触发真实 502 需要构造完整上游与通道上下文。
+// Prevent future changes from echoing upstream internal error text (possibly containing host, path, keys) back to clients.
+// This is a source-level assertion because triggering a real 502 requires constructing a full upstream and channel context.
 func TestHandlerDoesNotEchoRawErrors(t *testing.T) {
 	data, err := os.ReadFile("handler.go")
 	if err != nil {

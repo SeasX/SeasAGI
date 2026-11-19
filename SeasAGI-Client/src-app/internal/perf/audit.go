@@ -8,18 +8,18 @@ import (
 	"time"
 )
 
-// Finding 性能审计发现。
+// Finding is a performance audit finding.
 type Finding struct {
 	ID          string  `json:"id"`
 	Category    string  `json:"category"` // "cold_start" / "db_query" / "memory" / "goroutine"
 	Title       string  `json:"title"`
 	Description string  `json:"description"`
-	Effort      int     `json:"effort"` // 1-5（5 为最费 effort）
-	Impact      int     `json:"impact"` // 1-5（5 为最大影响）
+	Effort      int     `json:"effort"` // 1-5 (5 is the highest effort)
+	Impact      int     `json:"impact"` // 1-5 (5 is the greatest impact)
 	Score       float64 `json:"score"`  // effort × impact
 }
 
-// ColdStartResult 冷启动测量结果。
+// ColdStartResult is the cold start measurement result.
 type ColdStartResult struct {
 	TotalMs        int64         `json:"total_ms"`
 	Phases         []PhaseTiming `json:"phases"`
@@ -27,13 +27,13 @@ type ColdStartResult struct {
 	MemAllocBytes  uint64        `json:"mem_alloc_bytes"`
 }
 
-// PhaseTiming 阶段计时。
+// PhaseTiming is the timing of a single phase.
 type PhaseTiming struct {
 	Name       string `json:"name"`
 	DurationMs int64  `json:"duration_ms"`
 }
 
-// DBQueryProfile DB 查询性能分析。
+// DBQueryProfile is a DB query performance profile.
 type DBQueryProfile struct {
 	Query      string `json:"query"`
 	DurationMs int64  `json:"duration_ms"`
@@ -41,7 +41,7 @@ type DBQueryProfile struct {
 	Slow       bool   `json:"slow"`
 }
 
-// Auditor 性能审计器。
+// Auditor is the performance auditor.
 type Auditor struct {
 	mu              sync.Mutex
 	coldStartPhases []PhaseTiming
@@ -49,7 +49,7 @@ type Auditor struct {
 	findings        []Finding
 }
 
-// NewAuditor 创建审计器。
+// NewAuditor creates an auditor.
 func NewAuditor() *Auditor {
 	return &Auditor{
 		coldStartPhases: make([]PhaseTiming, 0),
@@ -58,8 +58,8 @@ func NewAuditor() *Auditor {
 	}
 }
 
-// MeasureColdStart 测量冷启动时间。
-// phaseFn 按顺序执行各阶段并记录耗时。
+// MeasureColdStart measures cold start time.
+// phaseFn executes the phases in order and records their durations.
 func (a *Auditor) MeasureColdStart(phaseFn func(recorder PhaseRecorder)) *ColdStartResult {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -83,12 +83,12 @@ func (a *Auditor) MeasureColdStart(phaseFn func(recorder PhaseRecorder)) *ColdSt
 	}
 }
 
-// PhaseRecorder 阶段记录器。
+// PhaseRecorder records phase timings.
 type PhaseRecorder struct {
 	auditor *Auditor
 }
 
-// Phase 记录一个阶段的耗时。
+// Phase records the duration of a single phase.
 func (r PhaseRecorder) Phase(name string, fn func()) {
 	start := time.Now()
 	fn()
@@ -98,12 +98,12 @@ func (r PhaseRecorder) Phase(name string, fn func()) {
 	})
 }
 
-// RecordDBQuery 记录 DB 查询 profile。
+// RecordDBQuery records a DB query profile.
 func (a *Auditor) RecordDBQuery(query string, durationMs int64, rows int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	slow := durationMs > 100 // 超过 100ms 视为慢查询
+	slow := durationMs > 100 // Queries over 100ms are considered slow
 
 	a.dbQueries = append(a.dbQueries, DBQueryProfile{
 		Query:      query,
@@ -125,7 +125,7 @@ func (a *Auditor) RecordDBQuery(query string, durationMs int64, rows int) {
 	}
 }
 
-// GetDBQueries 获取所有 DB 查询记录。
+// GetDBQueries returns all recorded DB queries.
 func (a *Auditor) GetDBQueries() []DBQueryProfile {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -135,7 +135,7 @@ func (a *Auditor) GetDBQueries() []DBQueryProfile {
 	return result
 }
 
-// AddFinding 添加发现。
+// AddFinding adds a finding.
 func (a *Auditor) AddFinding(finding Finding) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -144,7 +144,7 @@ func (a *Auditor) AddFinding(finding Finding) {
 	a.findings = append(a.findings, finding)
 }
 
-// GetFindings 获取发现列表（按 Score 降序排序）。
+// GetFindings returns the findings sorted by Score in descending order.
 func (a *Auditor) GetFindings() []Finding {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -152,7 +152,7 @@ func (a *Auditor) GetFindings() []Finding {
 	result := make([]Finding, len(a.findings))
 	copy(result, a.findings)
 
-	// 按 Score 降序排序（高影响低 effort 优先）
+	// Sort by Score descending (high impact, low effort first)
 	sort.Slice(result, func(i, j int) bool {
 		return result[i].Score > result[j].Score
 	})
@@ -160,7 +160,7 @@ func (a *Auditor) GetFindings() []Finding {
 	return result
 }
 
-// GenerateReport 生成审计报告。
+// GenerateReport generates an audit report.
 func (a *Auditor) GenerateReport() *AuditReport {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -187,7 +187,7 @@ func (a *Auditor) GenerateReport() *AuditReport {
 	}
 }
 
-// AuditReport 审计报告。
+// AuditReport is an audit report.
 type AuditReport struct {
 	TotalFindings  int       `json:"total_findings"`
 	SlowQueries    int       `json:"slow_queries"`
@@ -196,7 +196,7 @@ type AuditReport struct {
 	GeneratedAt    string    `json:"generated_at"`
 }
 
-// Reset 重置审计器。
+// Reset resets the auditor.
 func (a *Auditor) Reset() {
 	a.mu.Lock()
 	defer a.mu.Unlock()

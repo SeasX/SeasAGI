@@ -24,19 +24,19 @@ func TestCodexWSConfigGenerate(t *testing.T) {
 		t.Fatalf("生成配置失败: %v", err)
 	}
 
-	// 验证文件存在
+	// Verify the file exists
 	if _, err := os.Stat(configPath); err != nil {
 		t.Fatal("配置文件应存在")
 	}
 
-	// 读取并验证内容
+	// Read and verify the content
 	content, err := os.ReadFile(configPath)
 	if err != nil {
 		t.Fatalf("读取配置文件失败: %v", err)
 	}
 	configStr := string(content)
 
-	// 验证关键配置项
+	// Verify key config items
 	if !strings.Contains(configStr, `model = "gpt-5.5"`) {
 		t.Fatal("配置应包含 model = gpt-5.5")
 	}
@@ -53,7 +53,7 @@ func TestCodexWSConfigGenerate(t *testing.T) {
 		t.Fatal("配置应包含 env_key")
 	}
 
-	// 验证 env.sh 也被创建
+	// Verify env.sh is also created
 	envPath := filepath.Join(config.CodexHome, "env.sh")
 	if _, err := os.Stat(envPath); err != nil {
 		t.Fatal("env.sh 应存在")
@@ -88,21 +88,21 @@ func TestCodexWSConfigIsolation(t *testing.T) {
 		t.Fatalf("生成配置失败: %v", err)
 	}
 
-	// 验证配置在隔离目录中
+	// Verify the config is in the isolation directory
 	if !strings.HasPrefix(configPath, codexHome) {
 		t.Fatalf("配置文件应在 CODEX_HOME 中，实际 %s", configPath)
 	}
 
-	// 验证 CODEX_HOME 目录被创建
+	// Verify the CODEX_HOME directory is created
 	if _, err := os.Stat(codexHome); err != nil {
 		t.Fatal("CODEX_HOME 目录应被创建")
 	}
 
-	// 验证不会污染默认的 ~/.codex
+	// Verify the default ~/.codex is not polluted
 	defaultCodex := filepath.Join(os.Getenv("HOME"), ".codex")
-	// 只有当默认 .codex 不存在时才验证（避免在已有配置的环境上误判）
+	// Only verify when the default .codex does not exist (to avoid false positives on environments that already have config)
 	if _, err := os.Stat(defaultCodex); err == nil {
-		// 如果 .codex 存在，检查我们的配置不在其中
+		// If .codex exists, check that our config is not in it
 		ourConfig := filepath.Join(defaultCodex, "config.toml")
 		ourContent, err := os.ReadFile(ourConfig)
 		if err == nil && strings.Contains(string(ourContent), "seasagi-local") {
@@ -119,9 +119,9 @@ func TestCodexWSModelNameStrip(t *testing.T) {
 		{"codex/gpt-5.5", "gpt-5.5"},
 		{"openai/gpt-4", "gpt-4"},
 		{"anthropic/claude-3", "claude-3"},
-		{"gpt-4", "gpt-4"},          // 无前缀
-		{"gpt-4/mini", "mini"},      // 多个斜线取第一个
-		{"", ""},                    // 空字符串
+		{"gpt-4", "gpt-4"},     // no prefix
+		{"gpt-4/mini", "mini"}, // multiple slashes: take the first
+		{"", ""},               // empty string
 	}
 
 	for _, tt := range tests {
@@ -133,7 +133,7 @@ func TestCodexWSModelNameStrip(t *testing.T) {
 }
 
 func TestValidateCodexWSConfig(t *testing.T) {
-	// 合法配置
+	// Valid config
 	validConfig := CodexWSConfig{
 		BaseURL:       "http://localhost:3000/v1",
 		Model:         "gpt-4",
@@ -145,14 +145,14 @@ func TestValidateCodexWSConfig(t *testing.T) {
 		t.Fatalf("合法配置应通过验证: %v", err)
 	}
 
-	// 缺少 base URL
+	// Missing base URL
 	invalidConfig := validConfig
 	invalidConfig.BaseURL = ""
 	if err := ValidateCodexWSConfig(invalidConfig); err == nil {
 		t.Fatal("缺少 base URL 应验证失败")
 	}
 
-	// model 含 provider 前缀
+	// model contains a provider prefix
 	invalidConfig2 := validConfig
 	invalidConfig2.Model = "codex/gpt-4"
 	if err := ValidateCodexWSConfig(invalidConfig2); err == nil {
@@ -172,7 +172,7 @@ func TestDefaultCodexWSConfig(t *testing.T) {
 	if !strings.Contains(config.CodexHome, ".codex-ws") {
 		t.Fatal("默认 CODEX_HOME 应包含 .codex-ws")
 	}
-	// 默认 model 不应包含 provider 前缀
+	// The default model should not contain a provider prefix
 	if strings.Contains(config.Model, "/") {
 		t.Fatal("默认 model 不应包含 provider 前缀")
 	}

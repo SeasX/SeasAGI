@@ -16,18 +16,18 @@ const (
 	defaultTracePurgeIntervalHr = 6
 )
 
-// TraceRetentionConfig 描述 trace_records 的保留策略。
+// TraceRetentionConfig describes the retention policy for trace_records.
 type TraceRetentionConfig struct {
 	Enabled   bool
 	Retention time.Duration
 	Interval  time.Duration
 }
 
-// TraceRetentionConfigFromEnv 读取与 relay-gateway 相同的环境变量语义：
-//   - TRACE_RETENTION_DAYS：保留天数，默认 30；<=0 表示禁用清理
-//   - TRACE_PURGE_INTERVAL_HOURS：清理间隔小时数，默认 6；<1 按 1 处理
+// TraceRetentionConfigFromEnv reads the same environment-variable semantics as relay-gateway:
+//   - TRACE_RETENTION_DAYS: retention days, default 30; <=0 disables purging
+//   - TRACE_PURGE_INTERVAL_HOURS: purge interval in hours, default 6; <1 is treated as 1
 //
-// 非法值回退默认值。
+// Invalid values fall back to the defaults.
 func TraceRetentionConfigFromEnv() TraceRetentionConfig {
 	days := defaultTraceRetentionDays
 	if v := strings.TrimSpace(os.Getenv("TRACE_RETENTION_DAYS")); v != "" {
@@ -56,8 +56,8 @@ func TraceRetentionConfigFromEnv() TraceRetentionConfig {
 	}
 }
 
-// PurgeTraceRecordsBefore 删除 created_at 早于 before 的 trace 记录。
-// 使用 datetime() 比较，兼容历史 RFC3339 与 SQLite 空格格式混存的数据。
+// PurgeTraceRecordsBefore deletes trace records whose created_at is earlier than before.
+// It compares with datetime() to tolerate legacy data that mixes RFC3339 and SQLite space-separated formats.
 func PurgeTraceRecordsBefore(before time.Time) (int64, error) {
 	if DB == nil {
 		return 0, nil
@@ -69,7 +69,7 @@ func PurgeTraceRecordsBefore(before time.Time) (int64, error) {
 	return result.RowsAffected()
 }
 
-// StartTraceRetention 启用后立即清理一次，之后按 Interval 周期清理；ctx 结束时退出。
+// StartTraceRetention purges once immediately when enabled, then on each Interval; it exits when ctx is done.
 func StartTraceRetention(ctx context.Context, cfg TraceRetentionConfig) {
 	if !cfg.Enabled || cfg.Retention <= 0 {
 		logging.Infof("trace retention disabled")

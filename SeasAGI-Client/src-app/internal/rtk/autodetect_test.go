@@ -119,7 +119,7 @@ func TestDetectOutputTypeUnknown(t *testing.T) {
 	}
 }
 
-// 成段散文（每行都含空格）不应被误判为 ls。
+// Prose paragraphs (every line contains spaces) should not be misclassified as ls.
 func TestDetectOutputTypeProseNotLs(t *testing.T) {
 	content := strings.Join([]string{
 		"the quick brown fox jumps",
@@ -132,7 +132,7 @@ func TestDetectOutputTypeProseNotLs(t *testing.T) {
 	}
 }
 
-// ls -l 长格式（权限位开头）应仍被识别为 ls。
+// ls -l long format (starting with permission bits) should still be identified as ls.
 func TestDetectOutputTypeLsLongFormat(t *testing.T) {
 	content := strings.Join([]string{
 		"-rw-r--r--  1 user staff  1234 Sep 30 10:00 Makefile",

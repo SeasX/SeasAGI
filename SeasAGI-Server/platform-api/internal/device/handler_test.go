@@ -139,7 +139,7 @@ func TestDevice_JSONTags(t *testing.T) {
 	}
 }
 
-// 设备绑定时间必须统一为 SQLite 格式，且列表读取时兼容转换（CS-06 回归）。
+// Device bind times must be stored in SQLite format, and list reads must convert compatibly (CS-06 regression).
 func TestBindDeviceUsesSQLiteTimestamp(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	if err := database.Init(filepath.Join(t.TempDir(), "device-test.db")); err != nil {

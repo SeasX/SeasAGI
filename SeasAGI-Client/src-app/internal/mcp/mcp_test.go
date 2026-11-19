@@ -10,7 +10,7 @@ import (
 func TestMCPServerStdio(t *testing.T) {
 	server := NewGatewayServer()
 
-	// 模拟 JSON-RPC initialize 请求
+	// Simulate a JSON-RPC initialize request
 	request := map[string]interface{}{
 		"jsonrpc": "2.0",
 		"id":      1,
@@ -51,7 +51,7 @@ func TestMCPServerStdio(t *testing.T) {
 func TestMCPServerSSE(t *testing.T) {
 	server := NewGatewayServer()
 
-	// SSE 传输本质上是 HTTP，这里测试 JSON-RPC handler 的兼容性
+	// SSE transport is essentially HTTP; here we test JSON-RPC handler compatibility
 	request := map[string]interface{}{
 		"jsonrpc": "2.0",
 		"id":      2,
@@ -75,7 +75,7 @@ func TestMCPServerSSE(t *testing.T) {
 	}
 }
 
-// fakeDataSource 用内存数据验证工具确实读取注入的数据源。
+// fakeDataSource uses in-memory data to verify that tools actually read the injected data source.
 type fakeDataSource struct {
 	healthCalls int
 	switched    string
@@ -180,7 +180,7 @@ func TestMCPBuiltinToolsUseDataSource(t *testing.T) {
 	}
 }
 
-// 未注入数据源时必须显式报错，不能返回硬编码的假数据（CL-S9）。
+// Without an injected data source, tools must fail explicitly and must not return hardcoded fake data (CL-S9).
 func TestMCPWithoutDataSource(t *testing.T) {
 	server := NewGatewayServer()
 
@@ -194,17 +194,17 @@ func TestMCPWithoutDataSource(t *testing.T) {
 		}
 	}
 
-	// 参数校验先于数据源检查。
+	// Parameter validation happens before the data source check.
 	if _, err := server.CallTool("switch_combo", map[string]interface{}{}); err == nil || !strings.Contains(err.Error(), "combo_id is required") {
 		t.Fatalf("switch_combo 缺少参数时应报错，实际: %v", err)
 	}
 
-	// web_search 依赖外部服务，必须显式拒绝。
+	// web_search depends on an external service and must be explicitly rejected.
 	if _, err := server.CallTool("web_search", map[string]interface{}{"query": "x"}); err == nil || !strings.Contains(err.Error(), "external search provider") {
 		t.Fatalf("web_search 应显式拒绝，实际: %v", err)
 	}
 
-	// 未知工具仍应返回 tool not found。
+	// Unknown tools should still return tool not found.
 	_, err := server.CallTool("nonexistent_tool", map[string]interface{}{})
 	if err == nil || !strings.Contains(err.Error(), "tool not found") {
 		t.Fatalf("未知工具应返回 tool not found，实际: %v", err)
@@ -214,9 +214,9 @@ func TestMCPWithoutDataSource(t *testing.T) {
 func TestMCPAuditLog(t *testing.T) {
 	server := NewGatewayServer()
 
-	// 已注册但未注入数据源的工具
+	// Tools that are registered but have no injected data source
 	server.CallTool("get_health", map[string]interface{}{})
-	// 未知工具
+	// Unknown tool
 	server.CallTool("nonexistent_tool", map[string]interface{}{})
 
 	log := server.GetAuditLog()
@@ -247,7 +247,7 @@ func TestMCPToolListContains19(t *testing.T) {
 		t.Fatalf("应有 19 个核心 tool，实际 %d", len(tools))
 	}
 
-	// 验证关键 tool 存在
+	// Verify the key tools exist
 	expectedTools := []string{
 		"get_health", "list_combos", "switch_combo", "check_quota",
 		"route_request", "cost_report", "list_models_catalog",

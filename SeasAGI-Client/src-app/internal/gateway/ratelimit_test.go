@@ -223,7 +223,7 @@ func TestRecordUsageAndTokensFeedsLimiter(t *testing.T) {
 	}
 }
 
-// P2-7：按 key 配额耗尽后必须拒绝新请求，且额度扣减来自真实用量成本。
+// P2-7: after the per-key quota is exhausted, new requests must be rejected, and the quota deduction comes from real usage cost.
 func TestCheckRateLimitsKeyQuotaBlocksWhenExhausted(t *testing.T) {
 	s, _, _ := newRateLimitTestService(t)
 	s.SetKeyQuota(1.0)

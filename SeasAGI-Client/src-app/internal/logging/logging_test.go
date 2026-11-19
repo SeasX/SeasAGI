@@ -11,7 +11,7 @@ import (
 func TestLogRotationBySize(t *testing.T) {
 	dir := t.TempDir()
 	logPath := filepath.Join(dir, "app.log")
-	// 创建一个超过 1KB 的文件
+	// Create a file larger than 1KB
 	data := make([]byte, 2048)
 	os.WriteFile(logPath, data, 0644)
 
@@ -26,9 +26,9 @@ func TestLogRotationBySize(t *testing.T) {
 		t.Fatalf("CheckAndRotate failed: %v", err)
 	}
 
-	// 原文件应不存在，应有轮转文件
+	// The original file should be gone and a rotated file should exist
 	if _, err := os.Stat(logPath); err == nil {
-		// 轮转后原文件可能还在（如果大小刚好），检查轮转文件存在
+		// After rotation the original file may still exist (if the size is exactly enough); check that a rotated file exists
 	}
 	entries, _ := os.ReadDir(dir)
 	found := false
@@ -46,13 +46,13 @@ func TestLogRotationRetention(t *testing.T) {
 	dir := t.TempDir()
 	logPath := filepath.Join(dir, "app.log")
 
-	// 创建一个旧文件（8 天前）
+	// Create an old file (8 days ago)
 	oldPath := filepath.Join(dir, "app.2026-01-01_000000.log")
 	os.WriteFile(oldPath, []byte("old"), 0644)
 	oldTime := time.Now().AddDate(0, 0, -8)
 	os.Chtimes(oldPath, oldTime, oldTime)
 
-	// 创建一个新文件
+	// Create a new file
 	newPath := filepath.Join(dir, "app.2026-07-30_120000.log")
 	os.WriteFile(newPath, []byte("new"), 0644)
 
@@ -67,11 +67,11 @@ func TestLogRotationRetention(t *testing.T) {
 		t.Fatalf("CleanRetention failed: %v", err)
 	}
 
-	// 旧文件应被删除
+	// The old file should be deleted
 	if _, err := os.Stat(oldPath); err == nil {
 		t.Fatal("old log file should be deleted")
 	}
-	// 新文件应保留
+	// The new file should be retained
 	if _, err := os.Stat(newPath); err != nil {
 		t.Fatal("new log file should be retained")
 	}
@@ -81,7 +81,7 @@ func TestLogRotationMaxFiles(t *testing.T) {
 	dir := t.TempDir()
 	logPath := filepath.Join(dir, "app.log")
 
-	// 创建 5 个文件，maxFiles=3
+	// Create 5 files, maxFiles=3
 	for i := 0; i < 5; i++ {
 		p := filepath.Join(dir, "app.2026-07-2"+string(rune('0'+i))+"_120000.log")
 		os.WriteFile(p, []byte("x"), 0644)
@@ -100,7 +100,7 @@ func TestLogRotationMaxFiles(t *testing.T) {
 		t.Fatalf("CleanRetention failed: %v", err)
 	}
 
-	// 应只剩 3 个文件
+	// Only 3 files should remain
 	entries, _ := os.ReadDir(dir)
 	count := 0
 	for _, e := range entries {
@@ -194,14 +194,14 @@ func TestPayloadProtectForLog(t *testing.T) {
 		t.Fatal("protected payload should contain safe value")
 	}
 
-	// 二进制数据
+	// Binary data
 	binResult := ProtectPayloadForLog([]byte{1, 2, 3})
 	if binResult != "[binary data]" {
 		t.Fatalf("expected [binary data], got %s", binResult)
 	}
 }
 
-// TestRedactBearerTokenRedactsAll 验证同一字符串中的多个凭证形态都会被脱敏（CL-S13）。
+// TestRedactBearerTokenRedactsAll verifies that multiple credential formats in the same string are all redacted (CL-S13).
 func TestRedactBearerTokenRedactsAll(t *testing.T) {
 	input := "first Bearer aaaaaaaa-bbbbbbbb then Bearer cccccccc-dddddddd key sk-1234567890abcdefghij"
 	result := RedactBearerToken(input)
@@ -215,7 +215,7 @@ func TestRedactBearerTokenRedactsAll(t *testing.T) {
 	}
 }
 
-// TestIsSensitiveKeyTokenCounters 验证计数字段不会被当作凭证误脱敏。
+// TestIsSensitiveKeyTokenCounters verifies that counter fields are not mistakenly redacted as credentials.
 func TestIsSensitiveKeyTokenCounters(t *testing.T) {
 	for _, key := range []string{"max_tokens", "max_completion_tokens", "prompt_tokens", "completion_tokens", "total_tokens", "input_tokens", "output_tokens", "tokens"} {
 		if IsSensitiveKey(key) {

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// TranslateToChatCompletions 将 Responses API 请求转换为 Chat Completions 请求
+// TranslateToChatCompletions converts a Responses API request into a Chat Completions request
 func TranslateToChatCompletions(req *ResponsesRequest) (map[string]any, error) {
 	chatReq := map[string]any{
 		"model": req.Model,
@@ -29,7 +29,7 @@ func TranslateToChatCompletions(req *ResponsesRequest) (map[string]any, error) {
 	messages = append(messages, inputMessages...)
 	chatReq["messages"] = messages
 
-	// 参数映射
+	// Parameter mapping
 	if req.Temperature != nil {
 		chatReq["temperature"] = *req.Temperature
 	}
@@ -49,13 +49,13 @@ func TranslateToChatCompletions(req *ResponsesRequest) (map[string]any, error) {
 	return chatReq, nil
 }
 
-// translateInputToMessages 将 input 字段转换为 messages
+// translateInputToMessages converts the input field into messages
 func translateInputToMessages(input json.RawMessage) ([]map[string]any, error) {
 	if len(input) == 0 {
 		return nil, nil
 	}
 
-	// 尝试解析为字符串
+	// Try parsing as a string
 	var inputStr string
 	if err := json.Unmarshal(input, &inputStr); err == nil {
 		return []map[string]any{
@@ -63,7 +63,7 @@ func translateInputToMessages(input json.RawMessage) ([]map[string]any, error) {
 		}, nil
 	}
 
-	// 尝试解析为数组
+	// Try parsing as an array
 	var inputItems []map[string]any
 	if err := json.Unmarshal(input, &inputItems); err != nil {
 		return nil, fmt.Errorf("input must be string or array, got: %s", string(input))
@@ -88,14 +88,14 @@ func translateInputToMessages(input json.RawMessage) ([]map[string]any, error) {
 	return messages, nil
 }
 
-// TranslateFromChatCompletions 将 Chat Completions 响应转换为 Responses API 响应
+// TranslateFromChatCompletions converts a Chat Completions response into a Responses API response
 func TranslateFromChatCompletions(chatResp map[string]any, model string) (*ResponsesResponse, error) {
 	id, _ := chatResp["id"].(string)
 	if id == "" {
 		id = fmt.Sprintf("resp_%d", time.Now().UnixNano())
 	}
 
-	// 提取 choices[0].message 的文本与工具调用
+	// Extract the text and tool calls from choices[0].message
 	choices, _ := chatResp["choices"].([]any)
 	var outputText string
 	var toolCalls []any
@@ -110,13 +110,13 @@ func TranslateFromChatCompletions(chatResp map[string]any, model string) (*Respo
 		}
 	}
 
-	// 提取 usage
+	// Extract usage
 	usage, _ := chatResp["usage"].(map[string]any)
 	inputTokens, _ := usage["prompt_tokens"].(float64)
 	outputTokens, _ := usage["completion_tokens"].(float64)
 	totalTokens, _ := usage["total_tokens"].(float64)
 
-	// Responses 的 message.content 必须是数组结构（output_text 项数组）。
+	// Responses' message.content must be an array structure (an array of output_text items).
 	output := make([]ResponseOutputItem, 0, 1+len(toolCalls))
 	if outputText != "" || len(toolCalls) == 0 {
 		output = append(output, ResponseOutputItem{
@@ -156,11 +156,11 @@ func TranslateFromChatCompletions(chatResp map[string]any, model string) (*Respo
 	}
 
 	return &ResponsesResponse{
-		ID:        id,
-		Object:    "response",
-		Status:    "completed",
-		Model:     model,
-		Output:    output,
+		ID:     id,
+		Object: "response",
+		Status: "completed",
+		Model:  model,
+		Output: output,
 		Usage: ResponsesUsage{
 			InputTokens:  int(inputTokens),
 			OutputTokens: int(outputTokens),
@@ -170,7 +170,7 @@ func TranslateFromChatCompletions(chatResp map[string]any, model string) (*Respo
 	}, nil
 }
 
-// toAnySlice 兼容 []any 与 []map[string]any 两种工具调用容器形态。
+// toAnySlice supports both []any and []map[string]any tool call container shapes.
 func toAnySlice(value any) []any {
 	switch list := value.(type) {
 	case []any:
@@ -186,7 +186,7 @@ func toAnySlice(value any) []any {
 	}
 }
 
-// TranslateFromChatCompletionsBytes 将 Chat Completions JSON 响应转换为 Responses JSON
+// TranslateFromChatCompletionsBytes converts a Chat Completions JSON response into Responses JSON
 func TranslateFromChatCompletionsBytes(chatRespJSON []byte, model string) ([]byte, error) {
 	var chatResp map[string]any
 	if err := json.Unmarshal(chatRespJSON, &chatResp); err != nil {

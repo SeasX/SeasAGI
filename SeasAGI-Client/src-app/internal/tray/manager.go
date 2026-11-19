@@ -32,7 +32,8 @@ func (m *Manager) Run(iconData []byte) {
 		return
 	}
 	m.running = true
-	// Dock 图标点击（applicationShouldHandleReopen）回调，复用 onShow 唤出窗口
+	// Dock icon click (applicationShouldHandleReopen) callback; reuse onShow to
+	// bring up the window
 	setReopenHandler(func() {
 		m.mu.RLock()
 		onShow := m.onShow
@@ -100,7 +101,8 @@ func (m *Manager) Quit() {
 	}
 }
 
-// Notify 弹出系统托盘通知（P3-23）。平台不支持时静默忽略。
+// Notify shows a system tray notification (P3-23). Silently ignored when the
+// platform is unsupported.
 func (m *Manager) Notify(title, body string) {
 	if title == "" {
 		return

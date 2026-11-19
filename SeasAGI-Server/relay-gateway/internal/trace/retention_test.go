@@ -10,7 +10,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/timeutil"
 )
 
-// 未配置时使用默认值：保留 30 天、每 6 小时清理一次。
+// Uses defaults when unconfigured: retain 30 days, purge every 6 hours.
 func TestRetentionConfigFromEnvDefaults(t *testing.T) {
 	t.Setenv("TRACE_RETENTION_DAYS", "")
 	t.Setenv("TRACE_PURGE_INTERVAL_HOURS", "")
@@ -27,7 +27,7 @@ func TestRetentionConfigFromEnvDefaults(t *testing.T) {
 	}
 }
 
-// TRACE_RETENTION_DAYS <= 0 表示禁用。
+// TRACE_RETENTION_DAYS <= 0 means disabled.
 func TestRetentionConfigFromEnvDisabled(t *testing.T) {
 	for _, value := range []string{"0", "-3"} {
 		t.Setenv("TRACE_RETENTION_DAYS", value)
@@ -39,7 +39,7 @@ func TestRetentionConfigFromEnvDisabled(t *testing.T) {
 	}
 }
 
-// 非法值回退默认；清理间隔 <1 按 1 小时处理。
+// Invalid values fall back to defaults; purge interval <1 is treated as 1 hour.
 func TestRetentionConfigFromEnvInvalidFallsBack(t *testing.T) {
 	t.Setenv("TRACE_RETENTION_DAYS", "not-a-number")
 	t.Setenv("TRACE_PURGE_INTERVAL_HOURS", "oops")
@@ -61,7 +61,7 @@ func TestRetentionConfigFromEnvInvalidFallsBack(t *testing.T) {
 	}
 }
 
-// StartRetention 启动后立即清理，并按短周期持续清理过期记录。
+// StartRetention purges immediately on start and keeps purging expired records on a short interval.
 func TestStartRetentionPurgesPeriodically(t *testing.T) {
 	if testStore == nil {
 		t.Fatal("test store not initialized")
@@ -76,7 +76,7 @@ func TestStartRetentionPurgesPeriodically(t *testing.T) {
 		Interval:  10 * time.Millisecond,
 	})
 
-	// 启动后的首次清理已执行；此时插入过期记录，验证周期清理确实生效。
+	// The initial purge after start has already run; insert an expired record now to verify periodic cleanup takes effect.
 	traceID := fmt.Sprintf("test-retention-periodic-%d", time.Now().UnixNano())
 	testStore.Insert(Record{
 		TraceID:   traceID,
@@ -96,7 +96,7 @@ func TestStartRetentionPurgesPeriodically(t *testing.T) {
 	}
 }
 
-// 禁用时不得删除任何记录。
+// No records may be deleted when disabled.
 func TestStartRetentionDisabledKeepsRecords(t *testing.T) {
 	if testStore == nil {
 		t.Fatal("test store not initialized")

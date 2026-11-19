@@ -2,26 +2,26 @@ import { useState, type CSSProperties } from "react";
 import { useTranslation } from "../i18n";
 
 export interface MoneyInputOptions {
-  /** 最小值（含） */
+  /** Minimum value (inclusive) */
   min?: number;
-  /** 最大值（含） */
+  /** Maximum value (inclusive) */
   max?: number;
-  /** 允许的小数位数 */
+  /** Allowed number of decimal places */
   precision?: number;
-  /** 是否必须为整数 */
+  /** Whether the value must be an integer */
   integer?: boolean;
-  /** 空字符串是否视为合法（可选字段） */
+  /** Whether an empty string is considered valid (optional field) */
   allowEmpty?: boolean;
 }
 
 /**
- * 解析金额/配额输入：拒绝 NaN、Infinity、负数、越界与精度超限。
- * 返回 null 表示不合法（空字符串在 allowEmpty 时同样返回 null）。
+ * Parses a money/quota input: rejects NaN, Infinity, negatives, out-of-range values, and excessive precision.
+ * Returns null when invalid (an empty string also returns null when allowEmpty is set).
  */
 export function parseMoneyInput(raw: string, options: MoneyInputOptions = {}): number | null {
   const text = raw.trim();
   if (text === "") return null;
-  // 仅接受普通十进制数字，避免 Number("0x10")、Number("1e3") 等隐式转换。
+  // Accept only plain decimal numbers, avoiding implicit conversions such as Number("0x10") and Number("1e3").
   if (!/^\d+(\.\d+)?$/.test(text)) return null;
   const value = Number(text);
   if (!Number.isFinite(value)) return null;
@@ -47,8 +47,8 @@ interface MoneyInputProps extends MoneyInputOptions {
 }
 
 /**
- * 金额/配额输入框：在输入时即时校验有限性、非负、精度与上下限，
- * 避免 Infinity/NaN 被 JSON 序列化成 null 提交到后端。
+ * Money/quota input field: validates finiteness, non-negativity, precision, and bounds as you type,
+ * preventing Infinity/NaN from being serialized to null by JSON and submitted to the backend.
  */
 export function MoneyInput({
   value,

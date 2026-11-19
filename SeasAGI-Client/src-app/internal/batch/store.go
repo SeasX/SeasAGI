@@ -12,18 +12,18 @@ import (
 	"time"
 )
 
-// Store Batch 持久化存储（文件系统实现）。
+// Store is the batch persistent store (filesystem implementation).
 //
-// experimental：未接入生产路径；复用时需先补齐包注释中列出的跨进程写锁、
-// 过期清理与磁盘配额，否则多实例并发写会互相覆盖。
+// experimental: not wired into the production path; before reuse, add the cross-process write locking,
+// expiration cleanup, and disk quotas listed in the package comment, otherwise concurrent writes from multiple instances overwrite each other.
 type Store struct {
 	mu      sync.RWMutex
 	dataDir string
-	// onSave 在检查点成功落盘后回调，仅用于测试统计落盘次数；生产为 nil。
+	// onSave is called after a checkpoint is successfully written to disk; only used by tests to count writes; nil in production.
 	onSave func()
 }
 
-// NewStore 创建存储（experimental，未接入生产路径）。
+// NewStore creates a store (experimental, not wired into the production path).
 func NewStore(dataDir string) *Store {
 	return &Store{dataDir: dataDir}
 }
@@ -32,7 +32,7 @@ func (s *Store) ensureDir() error {
 	if err := os.MkdirAll(s.dataDir, 0o700); err != nil {
 		return err
 	}
-	// 既有目录可能是旧版本以 0755 创建，显式收紧权限。
+	// The existing dir may have been created with 0755 by an older version, so tighten permissions explicitly.
 	return os.Chmod(s.dataDir, 0o700)
 }
 
@@ -44,7 +44,7 @@ func (s *Store) checkpointPath(batchID string) string {
 	return filepath.Join(s.dataDir, fmt.Sprintf("checkpoints-%s.json", batchID))
 }
 
-// CreateBatch 创建 Batch 记录。
+// CreateBatch creates a batch record.
 func (s *Store) CreateBatch(endpoint, completionWindow, inputFileID, apiKeyID, model string, metadata map[string]interface{}) (*BatchRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -73,7 +73,7 @@ func (s *Store) CreateBatch(endpoint, completionWindow, inputFileID, apiKeyID, m
 	return record, nil
 }
 
-// saveBatch 保存记录到文件。
+// saveBatch saves the record to a file.
 func (s *Store) saveBatch(record *BatchRecord) error {
 	data, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
@@ -82,7 +82,7 @@ func (s *Store) saveBatch(record *BatchRecord) error {
 	return os.WriteFile(s.batchPath(record.ID), data, 0o600)
 }
 
-// GetBatch 获取记录。
+// GetBatch gets a record.
 func (s *Store) GetBatch(id string) (*BatchRecord, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -91,7 +91,7 @@ func (s *Store) GetBatch(id string) (*BatchRecord, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 读取时收紧既有文件权限（旧版本可能以 0644 写入）。
+	// Tighten existing file permissions on read (older versions may have written with 0644).
 	_ = os.Chmod(s.batchPath(id), 0o600)
 
 	var record BatchRecord
@@ -101,7 +101,7 @@ func (s *Store) GetBatch(id string) (*BatchRecord, error) {
 	return &record, nil
 }
 
-// UpdateBatchStatus 更新状态（校验状态机合法性）。
+// UpdateBatchStatus updates the status (validating state machine legality).
 func (s *Store) UpdateBatchStatus(id string, newStatus BatchStatus) (*BatchRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -140,13 +140,13 @@ func (s *Store) UpdateBatchStatus(id string, newStatus BatchStatus) (*BatchRecor
 	return record, nil
 }
 
-// getBatchUnlocked 读取记录（不加锁）。
+// getBatchUnlocked reads a record (without locking).
 func (s *Store) getBatchUnlocked(id string) (*BatchRecord, error) {
 	data, err := os.ReadFile(s.batchPath(id))
 	if err != nil {
 		return nil, err
 	}
-	// 读取时收紧既有文件权限（旧版本可能以 0644 写入）。
+	// Tighten existing file permissions on read (older versions may have written with 0644).
 	_ = os.Chmod(s.batchPath(id), 0o600)
 	var record BatchRecord
 	if err := json.Unmarshal(data, &record); err != nil {
@@ -155,7 +155,7 @@ func (s *Store) getBatchUnlocked(id string) (*BatchRecord, error) {
 	return &record, nil
 }
 
-// UpdateRequestCounts 更新请求计数。
+// UpdateRequestCounts updates the request counts.
 func (s *Store) UpdateRequestCounts(id string, total, completed, failed int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -172,8 +172,8 @@ func (s *Store) UpdateRequestCounts(id string, total, completed, failed int) err
 	return s.saveBatch(record)
 }
 
-// ListBatches 游标分页查询。
-// 按 created_at DESC + id DESC 排序，after 为上一页最后一条的 ID。
+// ListBatches queries with cursor pagination.
+// Sorted by created_at DESC + id DESC; after is the ID of the last item on the previous page.
 func (s *Store) ListBatches(apiKeyID string, limit int, after string) (*CursorPage, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -207,7 +207,7 @@ func (s *Store) ListBatches(apiKeyID string, limit int, after string) (*CursorPa
 		records = append(records, record)
 	}
 
-	// 按 created_at DESC + id DESC 排序
+	// Sort by created_at DESC + id DESC
 	sort.Slice(records, func(i, j int) bool {
 		if records[i].CreatedAt != records[j].CreatedAt {
 			return records[i].CreatedAt > records[j].CreatedAt
@@ -215,7 +215,7 @@ func (s *Store) ListBatches(apiKeyID string, limit int, after string) (*CursorPa
 		return records[i].ID > records[j].ID
 	})
 
-	// 游标分页
+	// Cursor pagination
 	startIdx := 0
 	if after != "" {
 		for i, r := range records {
@@ -251,25 +251,25 @@ func (s *Store) ListBatches(apiKeyID string, limit int, after string) (*CursorPa
 	return page, nil
 }
 
-// isBatchFile 检查文件名是否为 batch 文件。
+// isBatchFile checks whether a filename is a batch file.
 func isBatchFile(name string) bool {
 	return strings.HasPrefix(name, "batch-") && strings.HasSuffix(name, ".json")
 }
 
-// DeleteBatch 删除单个 Batch 及其检查点。
+// DeleteBatch deletes a single batch and its checkpoints.
 func (s *Store) DeleteBatch(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// 删除检查点文件
+	// Delete the checkpoint file
 	cpPath := s.checkpointPath(id)
 	os.Remove(cpPath)
 
-	// 删除 batch 文件
+	// Delete the batch file
 	return os.Remove(s.batchPath(id))
 }
 
-// DeleteCompletedBatches 批量清理已完成的 Batch。
+// DeleteCompletedBatches cleans up completed batches in bulk.
 func (s *Store) DeleteCompletedBatches() (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -297,9 +297,9 @@ func (s *Store) DeleteCompletedBatches() (int, error) {
 		}
 
 		if record.Status == StatusCompleted {
-			// 删除检查点
+			// Delete the checkpoint
 			os.Remove(s.checkpointPath(record.ID))
-			// 删除 batch
+			// Delete the batch
 			if err := os.Remove(filepath.Join(s.dataDir, name)); err == nil {
 				deleted++
 			}
@@ -309,9 +309,9 @@ func (s *Store) DeleteCompletedBatches() (int, error) {
 	return deleted, nil
 }
 
-// --- 检查点机制 ---
+// --- Checkpoint mechanism ---
 
-// EnsureCheckpoints 批量创建检查点（INSERT OR IGNORE 语义）。
+// EnsureCheckpoints creates checkpoints in bulk (INSERT OR IGNORE semantics).
 func (s *Store) EnsureCheckpoints(batchID string, items []struct {
 	LineNumber int
 	CustomID   string
@@ -347,13 +347,13 @@ func (s *Store) EnsureCheckpoints(batchID string, items []struct {
 	return s.saveCheckpoints(batchID, checkpoints)
 }
 
-// loadCheckpoints 加载检查点。
+// loadCheckpoints loads checkpoints.
 func (s *Store) loadCheckpoints(batchID string) ([]BatchItemCheckpoint, error) {
 	data, err := os.ReadFile(s.checkpointPath(batchID))
 	if err != nil {
 		return nil, err
 	}
-	// 读取时收紧既有文件权限（旧版本可能以 0644 写入）。
+	// Tighten existing file permissions on read (older versions may have written with 0644).
 	_ = os.Chmod(s.checkpointPath(batchID), 0o600)
 	var checkpoints []BatchItemCheckpoint
 	if err := json.Unmarshal(data, &checkpoints); err != nil {
@@ -362,7 +362,7 @@ func (s *Store) loadCheckpoints(batchID string) ([]BatchItemCheckpoint, error) {
 	return checkpoints, nil
 }
 
-// saveCheckpoints 保存检查点。
+// saveCheckpoints saves checkpoints.
 func (s *Store) saveCheckpoints(batchID string, checkpoints []BatchItemCheckpoint) error {
 	if err := s.ensureDir(); err != nil {
 		return err
@@ -380,9 +380,9 @@ func (s *Store) saveCheckpoints(batchID string, checkpoints []BatchItemCheckpoin
 	return nil
 }
 
-// CheckpointUpdate 单个检查点的批量更新项。
-// Status 取 CheckpointProcessing 时允许创建不存在的检查点（upsert），
-// 取 CheckpointCompleted/CheckpointErrored 时要求检查点已存在。
+// CheckpointUpdate is a batch update item for a single checkpoint.
+// When Status is CheckpointProcessing, creating a nonexistent checkpoint is allowed (upsert);
+// when it is CheckpointCompleted/CheckpointErrored, the checkpoint must already exist.
 type CheckpointUpdate struct {
 	LineNumber int
 	CustomID   string
@@ -391,11 +391,11 @@ type CheckpointUpdate struct {
 	Error      interface{}
 }
 
-// ApplyCheckpointUpdates 在一次 load + save 中提交多条检查点更新。
+// ApplyCheckpointUpdates commits multiple checkpoint updates in a single load + save.
 //
-// 逐行调用 MarkCheckpointResult/MarkCheckpointError 时，每行都要重读并重写整个
-// 检查点文件，N 行就是 O(N²) IO；批量处理应使用本方法，把 N 次 IO 降为 1 次。
-// 更新是全成或全不成：任一行号不存在（且不是 processing upsert）时不落盘。
+// When calling MarkCheckpointResult/MarkCheckpointError per line, each line rereads and rewrites the entire
+// checkpoint file, so N lines means O(N²) IO; batch handling should use this method to reduce N IO calls to 1.
+// The update is all-or-nothing: if any line number does not exist (and is not a processing upsert), nothing is written.
 func (s *Store) ApplyCheckpointUpdates(batchID string, updates []CheckpointUpdate) error {
 	if len(updates) == 0 {
 		return nil
@@ -415,7 +415,7 @@ func (s *Store) ApplyCheckpointUpdates(batchID string, updates []CheckpointUpdat
 		index[checkpoints[i].LineNumber] = i
 	}
 
-	// 先整体校验，避免部分写入后才发现非法行号。
+	// Validate everything first to avoid discovering an invalid line number after a partial write.
 	for _, u := range updates {
 		if u.Status == CheckpointProcessing {
 			continue
@@ -459,7 +459,7 @@ func (s *Store) ApplyCheckpointUpdates(batchID string, updates []CheckpointUpdat
 	return s.saveCheckpoints(batchID, checkpoints)
 }
 
-// MarkCheckpointProcessing 标记检查点为处理中（单条便捷方法，批量场景请用 ApplyCheckpointUpdates）。
+// MarkCheckpointProcessing marks a checkpoint as processing (single-item convenience method; use ApplyCheckpointUpdates for batch scenarios).
 func (s *Store) MarkCheckpointProcessing(batchID string, lineNumber int, customID string) error {
 	return s.ApplyCheckpointUpdates(batchID, []CheckpointUpdate{{
 		LineNumber: lineNumber,
@@ -468,7 +468,7 @@ func (s *Store) MarkCheckpointProcessing(batchID string, lineNumber int, customI
 	}})
 }
 
-// MarkCheckpointResult 标记检查点为已完成（单条便捷方法，批量场景请用 ApplyCheckpointUpdates）。
+// MarkCheckpointResult marks a checkpoint as completed (single-item convenience method; use ApplyCheckpointUpdates for batch scenarios).
 func (s *Store) MarkCheckpointResult(batchID string, lineNumber int, result interface{}) error {
 	return s.ApplyCheckpointUpdates(batchID, []CheckpointUpdate{{
 		LineNumber: lineNumber,
@@ -477,7 +477,7 @@ func (s *Store) MarkCheckpointResult(batchID string, lineNumber int, result inte
 	}})
 }
 
-// MarkCheckpointError 标记检查点为错误（单条便捷方法，批量场景请用 ApplyCheckpointUpdates）。
+// MarkCheckpointError marks a checkpoint as errored (single-item convenience method; use ApplyCheckpointUpdates for batch scenarios).
 func (s *Store) MarkCheckpointError(batchID string, lineNumber int, errResult interface{}) error {
 	return s.ApplyCheckpointUpdates(batchID, []CheckpointUpdate{{
 		LineNumber: lineNumber,
@@ -486,7 +486,7 @@ func (s *Store) MarkCheckpointError(batchID string, lineNumber int, errResult in
 	}})
 }
 
-// ListCheckpoints 列出所有检查点（按行号排序）。
+// ListCheckpoints lists all checkpoints (sorted by line number).
 func (s *Store) ListCheckpoints(batchID string) ([]BatchItemCheckpoint, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -503,7 +503,7 @@ func (s *Store) ListCheckpoints(batchID string) ([]BatchItemCheckpoint, error) {
 	return checkpoints, nil
 }
 
-// GetPendingCheckpoints 获取待处理的检查点（用于断点续传）。
+// GetPendingCheckpoints gets the pending checkpoints (used for resuming from a breakpoint).
 func (s *Store) GetPendingCheckpoints(batchID string) ([]BatchItemCheckpoint, error) {
 	all, err := s.ListCheckpoints(batchID)
 	if err != nil {
@@ -519,10 +519,10 @@ func (s *Store) GetPendingCheckpoints(batchID string) ([]BatchItemCheckpoint, er
 	return pending, nil
 }
 
-// batchIDCounter 保证同一秒内 ID 唯一的计数器。
+// batchIDCounter is a counter that keeps IDs unique within the same second.
 var batchIDCounter uint64
 
-// generateBatchID 生成唯一 batch ID。
+// generateBatchID generates a unique batch ID.
 func generateBatchID() string {
 	seq := atomic.AddUint64(&batchIDCounter, 1)
 	return fmt.Sprintf("batch_%d_%d", time.Now().Unix(), seq)

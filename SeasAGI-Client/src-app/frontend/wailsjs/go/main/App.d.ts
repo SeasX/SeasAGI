@@ -122,6 +122,8 @@ export function GetDefaultComboName():Promise<string>;
 
 export function GetEvalScorecard(arg1:string):Promise<Record<string, any>>;
 
+export function GetGrantFallbackToBYOK():Promise<boolean>;
+
 export function GetGuardrailHits(arg1:number):Promise<Array<security.Finding>>;
 
 export function GetIntentScenarioStats():Promise<Array<Record<string, any>>>;
@@ -359,6 +361,8 @@ export function SetRateLimitConfig(arg1:Record<string, any>):Promise<void>;
 export function SetResponseCacheConfig(arg1:config.ResponseCacheConfig):Promise<void>;
 
 export function SetSecurityConfig(arg1:config.SecurityConfig):Promise<void>;
+
+export function SetGrantFallbackToBYOK(arg1:boolean):Promise<void>;
 
 export function SetSelectedGrant(arg1:string,arg2:string):Promise<void>;
 

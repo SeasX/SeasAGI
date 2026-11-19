@@ -5,14 +5,14 @@ import (
 	"time"
 )
 
-// HealthProbe 定期检查 Proxy 是否健康，不健康时触发回调。
+// HealthProbe periodically checks whether the Proxy is healthy and triggers a callback when it is not.
 type HealthProbe struct {
 	proxy       *Proxy
 	interval    time.Duration
 	onUnhealthy func()
 }
 
-// NewHealthProbe 创建健康探针。interval 为检查间隔，onUnhealthy 为不健康时回调。
+// NewHealthProbe creates a health probe. interval is the check interval and onUnhealthy is the callback invoked when unhealthy.
 func NewHealthProbe(proxy *Proxy, interval time.Duration, onUnhealthy func()) *HealthProbe {
 	if interval <= 0 {
 		interval = 10 * time.Second
@@ -24,7 +24,7 @@ func NewHealthProbe(proxy *Proxy, interval time.Duration, onUnhealthy func()) *H
 	}
 }
 
-// Run 在 goroutine 中运行健康探针，直到 ctx 被取消。
+// Run runs the health probe in a goroutine until ctx is canceled.
 func (h *HealthProbe) Run(ctx context.Context) {
 	ticker := time.NewTicker(h.interval)
 	defer ticker.Stop()

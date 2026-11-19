@@ -2,11 +2,11 @@ package localtoken
 
 import "github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 
-// Store 是本地网关令牌的统一入口。
-// 令牌只保存在系统钥匙串（非 macOS 为加密文件），不再写入 SQLite 明文（CL-S12）。
+// Store is the unified entry point for the local gateway token.
+// Tokens are stored only in the OS keychain (an encrypted file on non-macOS) and are no longer written to SQLite in plaintext (CL-S12).
 type Store struct{}
 
-// NewStore 保留旧构造签名，便于 main 与 App 逐步迁移。
+// NewStore keeps the legacy constructor signature so main and App can migrate incrementally.
 func NewStore() (*Store, error) {
 	return &Store{}, nil
 }
@@ -15,17 +15,17 @@ func (s *Store) Close() error {
 	return nil
 }
 
-// GetOrCreate 返回本地网关令牌；不存在时生成并写入钥匙串。
+// GetOrCreate returns the local gateway token, generating and storing one in the keychain if absent.
 func (s *Store) GetOrCreate() (string, error) {
 	return keychain.GetOrCreateAccessToken()
 }
 
-// Get 返回已存在的令牌；不存在或读取失败时返回错误。
+// Get returns the existing token, or an error if it is absent or cannot be read.
 func (s *Store) Get() (string, error) {
 	return keychain.GetAccessToken()
 }
 
-// Reset 生成并保存新令牌，使旧令牌立即失效。
+// Reset generates and saves a new token, invalidating the old one immediately.
 func (s *Store) Reset() (string, error) {
 	return keychain.ResetAccessToken()
 }

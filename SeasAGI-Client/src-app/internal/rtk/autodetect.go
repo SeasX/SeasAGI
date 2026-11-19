@@ -36,8 +36,8 @@ func DetectOutputType(content string) OutputType {
 	if isGrepResult(lines) {
 		return TypeGrep
 	}
-	// read-numbered 需在 ls 之前判定：ls 对任意 ≥3 行非空内容都会命中，
-	// 若 ls 先行，编号读取输出将永远被误判为 ls。
+	// read-numbered must be checked before ls: ls matches any non-empty content with ≥3 lines,
+	// so if ls ran first, numbered read output would always be misclassified as ls.
 	if isReadNumbered(lines) {
 		return TypeReadNumbered
 	}
@@ -49,7 +49,7 @@ func DetectOutputType(content string) OutputType {
 	}
 
 	totalLines := len(strings.Split(content, "\n"))
-	// dedup-log/smart-truncate 是大内容兜底，需在 ls 之前判定，理由同上。
+	// dedup-log/smart-truncate are fallbacks for large content and must be checked before ls, for the same reason.
 	if totalLines > 200 && hasConsecutiveDupes(content) {
 		return TypeDedupLog
 	}
@@ -124,8 +124,9 @@ func isFindResult(lines []string) bool {
 	return pathCount >= 3
 }
 
-// isLsResult 收紧判定：仅统计「像 ls 条目」的行 —— 权限位开头的长格式行，
-// 或不含空白的单 token 名称。避免把成段散文（含空格的行）误判为 ls 而改写路径。
+// isLsResult applies a stricter check: it only counts lines that "look like ls entries" — long-format
+// lines starting with permission bits, or whitespace-free single-token names. This avoids misclassifying
+// prose paragraphs (lines containing spaces) as ls and rewriting their paths.
 func isLsResult(lines []string) bool {
 	entryCount := 0
 	for _, line := range lines {
@@ -140,7 +141,7 @@ func isLsResult(lines []string) bool {
 	return entryCount >= 3
 }
 
-// isPermissionLine 判断一行是否为 ls -l 风格的权限位开头（如 -rw-r--r-- / drwxr-xr-x）。
+// isPermissionLine reports whether a line starts with ls -l style permission bits (e.g. -rw-r--r-- / drwxr-xr-x).
 func isPermissionLine(s string) bool {
 	if len(s) < 10 {
 		return false

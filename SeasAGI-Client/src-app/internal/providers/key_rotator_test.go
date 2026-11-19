@@ -2,8 +2,8 @@ package providers
 
 import "testing"
 
-// TestKeyRotatorRoundRobin 验证多 key 严格轮询（回归：曾被 SetKeys 每次归零，
-// 导致多 key 渠道永远只用 keys[0]）。
+// TestKeyRotatorRoundRobin verifies strict round-robin across multiple keys (regression: SetKeys
+// used to reset the index every time, so multi-key channels only ever used keys[0]).
 func TestKeyRotatorRoundRobin(t *testing.T) {
 	kr := NewKeyRotator([]string{"a", "b", "c"})
 
@@ -30,21 +30,21 @@ func TestKeyRotatorCurrent(t *testing.T) {
 	}
 }
 
-// TestKeyRotatorSetKeysUnchangedKeepsIndex 保证列表未变化时不重置轮询下标，
-// 否则每次请求都会从 keys[0] 重新开始。
+// TestKeyRotatorSetKeysUnchangedKeepsIndex ensures the rotation index is not reset when the list
+// is unchanged; otherwise every request would restart from keys[0].
 func TestKeyRotatorSetKeysUnchangedKeepsIndex(t *testing.T) {
 	kr := NewKeyRotator([]string{"a", "b", "c"})
 	_ = kr.Next() // a
 	_ = kr.Next() // b
 
-	kr.SetKeys([]string{"a", "b", "c"}) // 内容相同 → no-op
+	kr.SetKeys([]string{"a", "b", "c"}) // Same contents → no-op
 
 	if got := kr.Next(); got != "c" {
 		t.Fatalf("Next() after no-op SetKeys = %q, want c", got)
 	}
 }
 
-// TestKeyRotatorSetKeysChangedResets 列表确实变化时应重置下标（新列表从头轮询）。
+// TestKeyRotatorSetKeysChangedResets resets the index when the list actually changes (the new list rotates from the start).
 func TestKeyRotatorSetKeysChangedResets(t *testing.T) {
 	kr := NewKeyRotator([]string{"a", "b", "c"})
 	_ = kr.Next() // a

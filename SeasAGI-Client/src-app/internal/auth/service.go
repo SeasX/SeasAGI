@@ -180,8 +180,8 @@ func (s *Service) FetchPlatformChannels(ctx context.Context) ([]map[string]inter
 	return result.Data, nil
 }
 
-// FetchFreeChannels 从企业服务端（优先）或平台 API 拉取免费通道种子列表。
-// 企业服务端配置了 ENTERPRISE_API_BASE_URL 时优先使用，降级使用开源平台 API。
+// FetchFreeChannels fetches the free channel seed list from the enterprise server (preferred) or the platform API.
+// The enterprise server is preferred when ENTERPRISE_API_BASE_URL is configured, falling back to the open-source platform API.
 func (s *Service) FetchFreeChannels(ctx context.Context) ([]map[string]interface{}, error) {
 	if !s.IsLoggedIn() {
 		return nil, nil
@@ -193,21 +193,21 @@ func (s *Service) FetchFreeChannels(ctx context.Context) ([]map[string]interface
 	reqCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 
-	// 优先从企业服务端拉取
+	// Prefer fetching from the enterprise server
 	enterpriseURL := enterpriseAPIBaseURL()
 	if enterpriseURL != "" {
 		data, err := s.fetchFreeChannelsFrom(reqCtx, enterpriseURL)
 		if err == nil && len(data) > 0 {
 			return data, nil
 		}
-		// 企业服务端失败或无数据，降级到平台 API
+		// Enterprise server failed or returned no data, fall back to the platform API
 	}
 
-	// 降级：从开源平台 API 拉取
+	// Fallback: fetch from the open-source platform API
 	return s.fetchFreeChannelsFrom(reqCtx, platformAPIBaseURL())
 }
 
-// FetchEnterpriseChannels 从企业服务端拉取通道列表（含 provider_type, base_url, models）。
+// FetchEnterpriseChannels fetches the channel list from the enterprise server (including provider_type, base_url, and models).
 func (s *Service) FetchEnterpriseChannels(ctx context.Context) ([]map[string]interface{}, error) {
 	if !s.IsLoggedIn() {
 		return nil, nil
@@ -252,7 +252,7 @@ func (s *Service) FetchEnterpriseChannels(ctx context.Context) ([]map[string]int
 	return result.Data, nil
 }
 
-// fetchFreeChannelsFrom 从指定 base URL 拉取免费通道种子列表。
+// fetchFreeChannelsFrom fetches the free channel seed list from the given base URL.
 func (s *Service) fetchFreeChannelsFrom(ctx context.Context, baseURL string) ([]map[string]interface{}, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/free-channels", nil)
 	if err != nil {
@@ -282,9 +282,9 @@ func (s *Service) fetchFreeChannelsFrom(ctx context.Context, baseURL string) ([]
 	return result.Data, nil
 }
 
-// FetchModelCatalog 从企业服务端拉取模型目录列表。
-// 返回每个模型的元数据（provider、display_name、capabilities、价格等），
-// 供通道配置页面按 provider 自动补全可用模型。
+// FetchModelCatalog fetches the model catalog from the enterprise server.
+// It returns each model's metadata (provider, display_name, capabilities, price, etc.),
+// so the channel config page can auto-complete available models by provider.
 func (s *Service) FetchModelCatalog(ctx context.Context) ([]map[string]interface{}, error) {
 	if !s.IsLoggedIn() {
 		return nil, nil
@@ -329,8 +329,8 @@ func (s *Service) FetchModelCatalog(ctx context.Context) ([]map[string]interface
 	return result.Data, nil
 }
 
-// FetchModelIndex 拉取 AI 模型指数公开榜单（企业服务端优先，降级开源平台 API）。
-// 该端点为公开资讯内容，无需登录；category 为空时服务端返回综合榜。
+// FetchModelIndex fetches the public AI model index leaderboard (enterprise server preferred, falling back to the open-source platform API).
+// This endpoint is public informational content and requires no login; when category is empty the server returns the overall leaderboard.
 func (s *Service) FetchModelIndex(ctx context.Context, category string) (map[string]interface{}, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -392,8 +392,8 @@ func platformAPIBaseURL() string {
 	return "https://seasagi.seasx.ai/api/v1"
 }
 
-// enterpriseAPIBaseURL 返回企业服务端 API 基础 URL。
-// 通过 ENTERPRISE_API_BASE_URL 环境变量配置，未配置时返回空字符串（表示使用开源平台 API）。
+// enterpriseAPIBaseURL returns the enterprise server API base URL.
+// It is configured via the ENTERPRISE_API_BASE_URL environment variable; when unset it returns an empty string (meaning use the open-source platform API).
 func enterpriseAPIBaseURL() string {
 	return os.Getenv("ENTERPRISE_API_BASE_URL")
 }

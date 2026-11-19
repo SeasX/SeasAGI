@@ -42,7 +42,7 @@ func (s *Service) handleListModels(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 可选按端点过滤：/v1/models?endpoint=/v1/rerank
+	// Optional filter by endpoint: /v1/models?endpoint=/v1/rerank
 	filter := strings.TrimSpace(r.URL.Query().Get("endpoint"))
 	data := make([]map[string]any, 0, len(order))
 	for _, model := range order {
@@ -68,7 +68,7 @@ func (s *Service) handleListModels(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// endpointsForModalities 把渠道声明的模态映射为对外端点（ENH-8 T4）。
+// endpointsForModalities maps the modalities declared by a channel to public endpoints (ENH-8 T4).
 func endpointsForModalities(modalities []string) []string {
 	out := make([]string, 0, 6)
 	for _, m := range modalities {
@@ -114,19 +114,19 @@ func (s *Service) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 	s.handleChat(w, r, "")
 }
 
-// handleAnthropicMessages 处理 Anthropic Messages API（/v1/messages）。被接管的
-// Claude Code 等 SDK 使用该协议，网关按 Anthropic 语义解析请求并转换响应回该协议。
+// handleAnthropicMessages handles the Anthropic Messages API (/v1/messages). Intercepted SDKs
+// such as Claude Code use this protocol; the gateway parses requests with Anthropic semantics and converts responses back to this protocol.
 func (s *Service) handleAnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	s.handleChat(w, r, protocol.FormatAnthropic)
 }
 
-// handleResponses 处理 OpenAI Responses API（/v1/responses）。被接管的 Codex 等工具
-// 使用该协议。
+// handleResponses handles the OpenAI Responses API (/v1/responses). Intercepted tools
+// such as Codex use this protocol.
 func (s *Service) handleResponses(w http.ResponseWriter, r *http.Request) {
 	s.handleChat(w, r, protocol.FormatOpenAIResponses)
 }
 
-// geminiPathCtxKey 携带从 /v1beta/models/{model}:{action} 解析出的模型与动作。
+// geminiPathCtxKey carries the model and action parsed from /v1beta/models/{model}:{action}.
 type geminiPathCtxKey struct{}
 
 type geminiPathInfo struct {
@@ -134,9 +134,9 @@ type geminiPathInfo struct {
 	Action string
 }
 
-// handleGemini 处理 Gemini / AI Studio 原生路径（/v1beta/models/*），
-// 供被接管的 Gemini SDK 走订阅授权转发。
-// Gemini 原生请求把模型放在 URL 中（body 通常不含 model），这里先解析路径注入 payload。
+// handleGemini handles Gemini / AI Studio native paths (/v1beta/models/*),
+// for intercepted Gemini SDKs to forward via subscription authorization.
+// Gemini native requests put the model in the URL (the body usually has no model); here the path is parsed first and injected into the payload.
 func (s *Service) handleGemini(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSONError(w, http.StatusMethodNotAllowed, "only generateContent/streamGenerateContent are supported")
@@ -151,33 +151,33 @@ func (s *Service) handleGemini(w http.ResponseWriter, r *http.Request) {
 	s.handleChat(w, r, protocol.FormatGemini)
 }
 
-// handleChat 是聊天补全主链路。forcedSourceFormat 为空时按请求体自动探测协议；
-// 非空时按指定协议解析（用于 /v1/messages、/v1/responses 专用路由）。
+// handleChat is the chat completion main chain. When forcedSourceFormat is empty, the protocol is auto-detected from the request body;
+// when non-empty, it parses with the specified protocol (for the /v1/messages and /v1/responses dedicated routes).
 func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourceFormat protocol.Format) {
 	authorized := s.validateToken(r)
 	if !authorized {
-		// A 端节点入口已在 NodeProxy 校验 HMAC 签名，无需本地访问令牌。
+		// The A-side node entry has already verified the HMAC signature in NodeProxy, so no local access token is needed.
 		if v, _ := r.Context().Value(nodeAuthCtxKey{}).(bool); !v {
 			writeJSONError(w, http.StatusUnauthorized, "Invalid access token")
 			return
 		}
 	}
 
-	// 把调用方请求头注入 context，供 Grant 转发透传协议版本头（anthropic-version 等）。
+	// Inject the caller's request headers into the context so Grant forwarding can pass through protocol version headers (anthropic-version, etc.).
 	r = r.WithContext(context.WithValue(r.Context(), grantHeaderCtxKey{}, r.Header))
 
-	// 请求级限流预检：月度成本硬上限 / RPM / TPM / 最小间隔 / 全局并发。
+	// Request-level rate limit pre-check: monthly cost hard limit / RPM / TPM / min interval / global concurrency.
 	release, allowed := s.checkRateLimits(w)
 	if !allowed {
 		return
 	}
 	defer release()
 
-	// DLP (Data Loss Prevention): 内容治理在下方完成 —— 先按原始内容做提示注入
-	// 检测，再按需对 messages 做 PII/DLP 脱敏（PII、PEM 私钥块、secret 赋值行），
-	// 防止敏感信息泄露给第三方 LLM。
+	// DLP (Data Loss Prevention): content governance is performed below -- first run prompt injection detection
+	// on the original content, then mask PII/DLP in messages as needed (PII, PEM private key blocks, secret assignment lines)
+	// to prevent sensitive information from leaking to third-party LLMs.
 
-	// 请求体上限：超过上限直接 413，避免无界读取造成内存放大（CL-13）。
+	// Request body limit: return 413 directly when exceeded, avoiding memory amplification from unbounded reads (CL-13).
 	bodyBytes, ok := readLimitedBody(w, r, maxJSONRequestBody)
 	if !ok {
 		return
@@ -186,8 +186,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	var rawBody map[string]any
 	_ = json.Unmarshal(bodyBytes, &rawBody)
 
-	// Gemini 原生请求把模型放在 URL 路径中，body 通常不含 model：
-	// 注入后再走统一解析链路，否则必然 400（P0-10）。
+	// Gemini native requests put the model in the URL path, and the body usually has no model:
+	// inject it and then go through the unified parsing chain, otherwise it will always be 400 (P0-10).
 	if info, ok := r.Context().Value(geminiPathCtxKey{}).(geminiPathInfo); ok && info.Model != "" {
 		if rawBody == nil {
 			rawBody = map[string]any{}
@@ -203,8 +203,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
-	// ENH-9 T1：请求显式声明 X-SeasAGI-MCP: 1 时，把上游 MCP 工具以
-	// server__tool 命名空间注入 tools；未声明的请求保持原有行为。
+	// ENH-9 T1: when the request explicitly declares X-SeasAGI-MCP: 1, inject the upstream MCP tools into tools
+	// under the server__tool namespace; requests without the declaration keep the original behavior.
 	if rawBody != nil && r.Header.Get("X-SeasAGI-MCP") == "1" {
 		if tools := s.mcpTools(); len(tools) > 0 {
 			existing, _ := rawBody["tools"].([]any)
@@ -218,8 +218,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
-	// 脱敏会原地改写 rawBody 中的 messages；命中后重新序列化请求体，确保 BYOK 与
-	// Grant 中继两条转发路径都拿到脱敏后的内容。
+	// Masking rewrites messages in rawBody in place; after a hit, re-serialize the request body to ensure both the BYOK and
+	// Grant relay forwarding paths receive the masked content.
 	secCfg := s.configSvc.GetSecurityConfig()
 	injection := injectionFinding{}
 	maskedHits := 0
@@ -244,14 +244,14 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		return
 	}
 
-	// 旁路采集响应用量（状态码/TTFT/token/限流），不影响原有响应语义。
+	// Capture response usage in a bypass path (status code/TTFT/token/rate limit) without affecting the original response semantics.
 	capture := newUsageCapture(w, req.Stream)
 	w = capture
 
 	req.Messages = flattenMessagesContent(req.Messages)
 
-	// ENH-6：响应缓存。仅缓存非流式文本 chat；敏感请求（PII/注入命中）、
-	// tools、多模态与流式请求永不读写缓存。命中时直接回写并标记响应头。
+	// ENH-6: response cache. Only non-streaming text chat is cached; sensitive requests (PII/injection hit),
+	// tools, multimodal, and streaming requests never read or write the cache. On a hit, write back directly and mark the response header.
 	cacheKey, cacheable := s.cacheKeyFor(r, req, rawBody, req.Model, maskedHits > 0 || injection.Detected)
 	if cacheable {
 		w.Header().Set("X-SeasAGI-Cache", "miss")
@@ -272,19 +272,19 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 
 	cfg := s.configSvc.GetConfig()
 
-	// 工具发出的原始模型名（在任何改写之前），用于 MITM 匹配与日志。
+	// The original model name issued by the tool (before any rewrite), used for MITM matching and logging.
 	requestedModel := req.Model
 
 	if cfg.DefaultComboName != "" && req.Model == cfg.DefaultModel {
 		req.Model = cfg.DefaultComboName
 	}
 
-	// MITM 路由决策：命中「改写」动作后覆盖 req.Model（优先级高于默认 Combo 兜底，
-	// 与「MITM 规则 > DefaultModel→DefaultComboName」的优先级链一致）。
+	// MITM routing decision: override req.Model after a "rewrite" action is hit (higher priority than the default Combo fallback,
+	// consistent with the priority chain "MITM rules > DefaultModel->DefaultComboName").
 	mitm := mitmDecision{}
 	if cfg.MITMRouting != nil {
 		mitm = resolveMITMRoute(r.Header, effectiveMITMRouting(*cfg.MITMRouting), requestedModel)
-		// 头部一致性校验（P2-13）：strict 模式拒绝，lenient 模式仅告警放行。
+		// Header consistency check (P2-13): strict mode rejects, lenient mode only warns and allows.
 		if mitm.HeaderMismatch {
 			if cfg.MITMRouting.SecurityMode == config.MITMSecurityStrict {
 				writeJSONError(w, http.StatusForbidden, "MITM header mismatch: target does not match original host")
@@ -313,16 +313,16 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		req.Messages = rtk.CavemanInjectIntoCanonical(req.Messages, true, cfg.CavemanStyle)
 	}
 
-	// RTK：压缩请求中回传的工具结果（role=tool），降低上游 token 消耗
+	// RTK: compress tool results returned in the request (role=tool) to reduce upstream token consumption
 	rtkPipeline := s.currentRTKPipeline()
 	if rtkPipeline != nil && rtkPipeline.Enabled {
 		req.Messages = rtk.ApplyPipelineToMessages(req.Messages, rtkPipeline)
 	}
 
-	// Caveman/RTK 只改 canonical messages；这里把修改后的 messages 回写 rawBody 并重新
-	// 序列化 bodyBytes，使 Grant 中继（直接转发 bodyBytes）与 Passthrough（转发 rawBody）
-	// 两条路径同样拿到注入/压缩后的内容，模式与上方 DLP 一致。仅限 openai-chat 源格式：
-	// gemini/anthropic 等源的 wire 键不同，回写会引入非法字段。
+	// Caveman/RTK only modify the canonical messages; here the modified messages are written back to rawBody and bodyBytes is
+	// re-serialized so that both the Grant relay (forwards bodyBytes directly) and Passthrough (forwards rawBody) paths
+	// receive the injected/compressed content, in the same manner as the DLP above. Only for the openai-chat source format:
+	// gemini/anthropic and other sources use different wire keys, so writing back would introduce illegal fields.
 	if rawBody != nil && req.SourceFormat == protocol.FormatOpenAIChat {
 		rawBody["messages"] = req.Messages
 		if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
@@ -339,7 +339,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			taskType = "tools"
 		}
 	}
-	// v0.2.0: 场景化意图识别（Fast Path 启发式），驱动 Combo 按需适配路由
+	// v0.2.0: scenario-based intent recognition (Fast Path heuristic), driving Combo to adapt routing on demand
 	intent := routing.DetectIntent(req.Messages)
 	if taskType == "" || taskType == "chat" {
 		// Auto-detect task type from message content when not explicitly set
@@ -369,19 +369,19 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			appliedConstraints["data_policy"] = v
 		}
 	}
-	// 合并 MITM 映射注入的请求级约束（规则显式配置优先于请求体）。
+	// Merge the request-level constraints injected by the MITM mapping (explicit rule config takes precedence over the request body).
 	if len(mitm.Constraints) > 0 {
 		for k, v := range mitm.Constraints {
 			appliedConstraints[k] = v
 		}
 	}
 
-	// 调试注入开关（仅本地 Playground 使用）：命中后在非流式响应附加 _combo_steps/_intent
+	// Debug injection switch (local Playground only): on a hit, attach _combo_steps/_intent to the non-streaming response
 	debugTrace := false
 	if rawBody != nil {
 		if v, ok := rawBody["_seasagi_debug"].(bool); ok {
 			debugTrace = v
-			delete(rawBody, "_seasagi_debug") // 不向下游透传
+			delete(rawBody, "_seasagi_debug") // do not pass through downstream
 		}
 	}
 
@@ -392,7 +392,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	}
 	req.Model = normalizedModel
 
-	// 目标 channel 已知，叠加 per-channel 限流覆盖。
+	// The target channel is known; overlay the per-channel rate limit override.
 	if len(plan) > 0 && !s.checkChannelRateLimit(w, plan[0].Channel.ChannelID) {
 		return
 	}
@@ -402,8 +402,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		plan = s.resolver.FilterCandidatesByConstraints(plan, appliedConstraints)
 	}
 
-	// 注意：needsReasoning 不能用「首选渠道」预判（CL-14）——回退到其它厂商时
-	// 会注入错误的 reasoning 占位/合并推理。改为在确定实际使用的渠道后重算（见下方 usedStep）。
+	// Note: needsReasoning cannot be predicted with the "preferred channel" (CL-14) -- when falling back to other providers
+	// it would inject the wrong reasoning placeholder/merge reasoning. Recompute after the actually used channel is determined (see usedStep below).
 	start := time.Now()
 	sessionKey := s.resolver.GetSessionKey(req.Messages)
 	status := "failure"
@@ -430,7 +430,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		if intent != nil {
 			intentScenario = intent.Scenario
 		}
-		// 采集响应侧指标（HTTP 码 / TTFT / token）写入请求日志，供监控与排障。
+		// Capture response-side metrics (HTTP code / TTFT / token) into the request log for monitoring and troubleshooting.
 		httpStatus, ttftMs, usageObj, _ := capture.usageSnapshot()
 		if ttftMs < 0 {
 			ttftMs = 0
@@ -440,12 +440,12 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			inputTokens = tokenValue(usageObj, "prompt_tokens", "input_tokens")
 			outputTokens = tokenValue(usageObj, "completion_tokens", "output_tokens")
 		}
-		// 默认不落请求体/prompt；只有显式打开调试开关才记录失败请求的脱敏快照（CL-S13）。
+		// By default, do not persist the request body/prompt; only record a sanitized snapshot of failed requests when the debug switch is explicitly enabled (CL-S13).
 		requestPayload := ""
 		if status != "success" && rawBody != nil && logging.PayloadLoggingEnabled() {
 			requestPayload = logging.ProtectPayloadForLog(rawBody)
 		}
-		// MITM 可观测：仅在请求带 MITM 标记时记录来源与改写链路。
+		// MITM observability: record the source and rewrite chain only when the request carries the MITM marker.
 		mitmTarget, mitmRuleID, mitmRequested, mitmResolved := "", "", "", ""
 		if mitm.Intercepted {
 			mitmTarget = mitm.Target
@@ -488,7 +488,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		})
 	}()
 
-	// 提示注入处置：block 直接拦截（HTTP 4xx，用量不记账），warn 仅告警后放行。
+	// Prompt injection handling: block rejects directly (HTTP 4xx, usage not recorded), warn only logs and allows.
 	if injection.Detected {
 		if injection.Block {
 			status = "failure"
@@ -502,7 +502,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		logging.Warningf("prompt injection detected: severity=%s model=%s", injection.Severity, req.Model)
 	}
 
-	// MITM 规则直选订阅资产（market_asset）：命中后直接经企业 relay 转发该 Grant。
+	// MITM rule directly selects a subscription asset (market_asset): on a hit, forward that Grant directly through the enterprise relay.
 	if mitm.GrantID != "" {
 		relayURL := s.configSvc.GetSelectedGrantRelayURL()
 		if relayURL == "" {
@@ -518,12 +518,22 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			s.proxyResponse(w, resp)
 			return
 		}
+		// P1: an explicit subscription route failure fails closed by default; silently falling back to BYOK is forbidden.
+		if !s.configSvc.GetGrantFallbackToBYOK() {
+			status = "failure"
+			code := "grant_relay_error"
+			message := "token market relay failed and BYOK fallback is disabled: " + gerr.Error()
+			errCode = &code
+			errMessage = &message
+			writeJSONError(w, http.StatusBadGateway, message)
+			return
+		}
 		logging.Warningf("mitm market_asset relay failed: %v; falling back to normal routing", gerr)
 	}
 
 	// P8: Grant routing — if user has an active grant, route through enterprise relay.
-	// 优先级统一（§4.9-4）：MITM 规则命中改写时，跳过全局 Grant 短路，改用改写后的
-	// Combo/模型路由，避免改写被全局开关绕过。
+	// Priority unification (§4.9-4): when a MITM rule hits a rewrite, skip the global Grant shortcut and use the rewritten
+	// Combo/model routing, preventing the rewrite from being bypassed by the global switch.
 	grantRelayURL := s.configSvc.GetSelectedGrantRelayURL()
 	grantID := s.configSvc.GetSelectedGrantID()
 	if grantRelayURL != "" && grantID != "" && !mitm.Matched {
@@ -536,12 +546,22 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			s.proxyResponse(w, resp)
 			return
 		}
+		// P1: when a globally selected Grant fails, fail closed by default to avoid the user thinking they are consuming subscription quota.
+		if !s.configSvc.GetGrantFallbackToBYOK() {
+			status = "failure"
+			code := "grant_relay_error"
+			message := "token market relay failed and BYOK fallback is disabled: " + err.Error()
+			errCode = &code
+			errMessage = &message
+			writeJSONError(w, http.StatusBadGateway, message)
+			return
+		}
 		// Grant routing failed, fall through to normal BYOK routing
 	}
 
-	// Combo 内嵌 Token 市场资产：将计划中的 grant:// 虚拟渠道经企业 relay 转发；
-	// 全部失败时回退到其余（自有 Key）步骤。市场优先（P3-21）可关闭：
-	// 显式 market_priority=false 时忽略市场资产，直接走自有 Key 步骤。
+	// Token market assets embedded in a Combo: forward the grant:// virtual channels in the plan through the enterprise relay;
+	// on total failure, fall back to the remaining (own-Key) steps. Market priority (P3-21) can be disabled:
+	// when market_priority=false is explicit, ignore market assets and go directly to own-Key steps.
 	if grantSteps, rest := splitMarketGrantSteps(plan); len(grantSteps) > 0 {
 		combo, ok := s.configSvc.GetModelCombo(normalizedModel)
 		marketFirst := marketFirstForCombo(combo, ok)
@@ -565,7 +585,17 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 				return
 			}
 		}
-		// 未启用市场优先（或全部 grant 步骤失败）→ 回退到自有 Key 步骤。
+		// P1: when all explicit market steps in a Combo fail, fail closed by default (own-Key is used only if the user enables fallback).
+		if marketFirst && !s.configSvc.GetGrantFallbackToBYOK() {
+			status = "failure"
+			code := "grant_relay_error"
+			message := "all token market grant routes failed and BYOK fallback is disabled"
+			errCode = &code
+			errMessage = &message
+			writeJSONError(w, http.StatusBadGateway, message)
+			return
+		}
+		// Market priority not enabled (or user allows fallback) -> fall back to own-Key steps.
 		plan = rest
 		if len(plan) == 0 {
 			status = "failure"
@@ -590,7 +620,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		selectedProvider = usedStep.Channel.ProviderType
 		selectedUpstreamModel = usedStep.UpstreamModel
 	}
-	// 按实际命中的渠道/上游模型判断是否需要 reasoning 处理，避免回退后仍按首选渠道判定（CL-14）。
+	// Determine whether reasoning handling is needed based on the actually hit channel/upstream model, avoiding judging by the preferred channel after a fallback (CL-14).
 	needsReasoning := usedStep != nil &&
 		protocol.NeedsReasoningContent(usedStep.Channel.ProviderType, usedStep.UpstreamModel)
 	if forwardErr != nil {
@@ -619,8 +649,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	// Record success metrics for the combo
 	s.recordComboMetrics(normalizedModel, len(attempts), true)
 	copyHeaders(w.Header(), resp.Header)
-	// 源协议非 OpenAI Chat（/v1/messages、/v1/responses）时需把上游响应转换回该协议，
-	// 转换后长度可能变化，故移除上游 Content-Length 交给 Go 重新分块。
+	// When the source protocol is not OpenAI Chat (/v1/messages, /v1/responses), the upstream response must be converted back to that protocol;
+	// the length may change after conversion, so remove the upstream Content-Length and let Go re-chunk.
 	convertSource := req.SourceFormat != protocol.FormatOpenAIChat
 	injectDebug := debugTrace && !req.Stream
 	if injectDebug || (convertSource && !req.Stream) {
@@ -639,7 +669,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			_ = protocol.ProcessReasoningSSEStream(resp.Body, w)
 			return
 		}
-		// 响应方向原样透传：模型输出（最终回答/工具入参）不做 RTK 改写
+		// Response direction passes through verbatim: model output (final answer/tool arguments) is not RTK-rewritten
 		_, _ = io.Copy(w, resp.Body)
 		return
 	}
@@ -678,7 +708,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	}
 
 	if injectDebug {
-		// ponytail: 仅覆盖普通非流式路径；reasoning 分支提前 return，不含调试字段
+		// ponytail: covers only the normal non-streaming path; the reasoning branch returns early and has no debug fields
 		respBytes, readErr := io.ReadAll(resp.Body)
 		if readErr == nil {
 			_, _ = w.Write(injectDebugKeys(respBytes, routeSteps, intent))
@@ -689,7 +719,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	_, _ = io.Copy(w, resp.Body)
 }
 
-// injectDebugKeys 在非流式 JSON 响应中附加执行链轨迹与识别意图，供 Playground 诊断展示。
+// injectDebugKeys attaches the execution-chain trace and recognized intent to a non-streaming JSON response for Playground diagnostics.
 func injectDebugKeys(body []byte, routeSteps []logs.RouteStep, intent *routing.IntentContext) []byte {
 	var m map[string]any
 	if err := json.Unmarshal(body, &m); err != nil || m == nil {
@@ -707,9 +737,9 @@ func injectDebugKeys(body []byte, routeSteps []logs.RouteStep, intent *routing.I
 	return body
 }
 
-// messagesWithReasoningPlaceholder 返回注入了 reasoning_content 占位符的 messages 副本。
-// 只复制最后一条消息，避免污染原始请求：某候选渠道失败回退到其它厂商时，原始
-// messages 仍保持干净（CL-14）。
+// messagesWithReasoningPlaceholder returns a copy of messages with a reasoning_content placeholder injected.
+// Only the last message is copied to avoid polluting the original request: when a candidate channel fails and falls back to another provider, the original
+// messages remain clean (CL-14).
 func messagesWithReasoningPlaceholder(messages []map[string]any) []map[string]any {
 	if len(messages) == 0 {
 		return messages

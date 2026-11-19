@@ -5,19 +5,19 @@ import (
 	"sync"
 )
 
-// ToolPolicyMode 工具策略模式。
+// ToolPolicyMode is the tool policy mode.
 type ToolPolicyMode int
 
 const (
-	// ToolPolicyDisabled 不做限制（默认）
+	// ToolPolicyDisabled applies no restriction (default)
 	ToolPolicyDisabled ToolPolicyMode = iota
-	// ToolPolicyAllowlist 仅允许白名单中的工具
+	// ToolPolicyAllowlist only allows tools in the allowlist
 	ToolPolicyAllowlist
-	// ToolPolicyDenylist 禁止黑名单中的工具
+	// ToolPolicyDenylist blocks tools in the denylist
 	ToolPolicyDenylist
 )
 
-// ToolPolicy 工具策略配置。
+// ToolPolicy is the tool policy configuration.
 type ToolPolicy struct {
 	mu        sync.RWMutex
 	mode      ToolPolicyMode
@@ -25,7 +25,7 @@ type ToolPolicy struct {
 	denylist  map[string]bool
 }
 
-// NewToolPolicy 创建默认策略（disabled）。
+// NewToolPolicy creates a default policy (disabled).
 func NewToolPolicy() *ToolPolicy {
 	return &ToolPolicy{
 		mode:      ToolPolicyDisabled,
@@ -34,14 +34,14 @@ func NewToolPolicy() *ToolPolicy {
 	}
 }
 
-// SetMode 设置策略模式。
+// SetMode sets the policy mode.
 func (p *ToolPolicy) SetMode(mode ToolPolicyMode) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.mode = mode
 }
 
-// SetAllowlist 设置白名单。
+// SetAllowlist sets the allowlist.
 func (p *ToolPolicy) SetAllowlist(tools []string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -51,7 +51,7 @@ func (p *ToolPolicy) SetAllowlist(tools []string) {
 	}
 }
 
-// SetDenylist 设置黑名单。
+// SetDenylist sets the denylist.
 func (p *ToolPolicy) SetDenylist(tools []string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -61,13 +61,13 @@ func (p *ToolPolicy) SetDenylist(tools []string) {
 	}
 }
 
-// ToolPolicyResult 策略评估结果。
+// ToolPolicyResult is the policy evaluation result.
 type ToolPolicyResult struct {
 	Allowed bool
-	Denied  []string // 被拒绝的工具名
+	Denied  []string // Names of the denied tools
 }
 
-// Evaluate 评估工具名列表是否通过策略。
+// Evaluate evaluates whether a list of tool names passes the policy.
 func (p *ToolPolicy) Evaluate(toolNames []string) ToolPolicyResult {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
@@ -76,7 +76,7 @@ func (p *ToolPolicy) Evaluate(toolNames []string) ToolPolicyResult {
 
 	switch p.mode {
 	case ToolPolicyDisabled:
-		// 不限制
+		// No restriction
 		return result
 
 	case ToolPolicyAllowlist:
@@ -102,19 +102,19 @@ func (p *ToolPolicy) Evaluate(toolNames []string) ToolPolicyResult {
 	return result
 }
 
-// ValidateToolsInRequest 从 OpenAI 请求体提取工具名并评估。
-// body 是解析后的 JSON map。
+// ValidateToolsInRequest extracts tool names from an OpenAI request body and evaluates them.
+// body is the parsed JSON map.
 func (p *ToolPolicy) ValidateToolsInRequest(body map[string]interface{}) ToolPolicyResult {
 	toolNames := ExtractToolNames(body)
 	return p.Evaluate(toolNames)
 }
 
-// ExtractToolNames 从 OpenAI 请求体提取工具名。
-// 支持 tools 数组、functions 数组、tool_choice。
+// ExtractToolNames extracts tool names from an OpenAI request body.
+// Supports the tools array, the functions array, and tool_choice.
 func ExtractToolNames(body map[string]interface{}) []string {
 	var names []string
 
-	// 从 tools 数组提取
+	// Extract from the tools array
 	if tools, ok := body["tools"].([]interface{}); ok {
 		for _, tool := range tools {
 			if m, ok := tool.(map[string]interface{}); ok {
@@ -123,7 +123,7 @@ func ExtractToolNames(body map[string]interface{}) []string {
 						names = append(names, name)
 					}
 				}
-				// 直接取 type 作为 tool name（如 code_interpreter）
+				// Use type directly as the tool name (e.g. code_interpreter)
 				if typ, ok := m["type"].(string); ok && typ != "function" {
 					names = append(names, typ)
 				}
@@ -131,7 +131,7 @@ func ExtractToolNames(body map[string]interface{}) []string {
 		}
 	}
 
-	// 从 functions 数组提取（旧格式）
+	// Extract from the functions array (legacy format)
 	if functions, ok := body["functions"].([]interface{}); ok {
 		for _, fn := range functions {
 			if m, ok := fn.(map[string]interface{}); ok {
@@ -142,7 +142,7 @@ func ExtractToolNames(body map[string]interface{}) []string {
 		}
 	}
 
-	// 从 tool_choice 提取
+	// Extract from tool_choice
 	if tc, ok := body["tool_choice"].(map[string]interface{}); ok {
 		if fn, ok := tc["function"].(map[string]interface{}); ok {
 			if name, ok := fn["name"].(string); ok {

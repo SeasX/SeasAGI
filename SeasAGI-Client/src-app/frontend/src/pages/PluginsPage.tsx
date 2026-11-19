@@ -72,7 +72,7 @@ export function PluginsPage() {
 
       {!loading && (
         <>
-          {/* 插件列表 */}
+          {/* Plugin list */}
           <section className="diag-section">
             <h2>{t('plugin.list')}</h2>
             {plugins.length > 0 ? (
@@ -117,7 +117,7 @@ export function PluginsPage() {
             )}
           </section>
 
-          {/* Hook 事件 */}
+          {/* Hook events */}
           <section className="diag-section">
             <h2>{t('plugin.hooks')}</h2>
             {hooks.length > 0 ? (
@@ -142,7 +142,7 @@ export function PluginsPage() {
             )}
           </section>
 
-          {/* 审计日志 */}
+          {/* Audit log */}
           <section className="diag-section">
             <h2>{t('plugin.auditLog')}</h2>
             {auditLog.length > 0 ? (

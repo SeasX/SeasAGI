@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// 策略同步必须走内部端点并携带服务间令牌；
-// 此前匿名 GET /api/v1/channels 恒 401，控制面与数据面实际断开（P1-3）。
+// Policy sync must use the internal endpoint and carry the service-to-service token;
+// previously anonymous GET /api/v1/channels always returned 401, effectively disconnecting the control plane from the data plane (P1-3).
 func TestRefreshChannelsUsesInternalEndpointWithToken(t *testing.T) {
 	t.Setenv("INTERNAL_API_TOKEN", "internal-secret")
 
@@ -38,7 +38,7 @@ func TestRefreshChannelsUsesInternalEndpointWithToken(t *testing.T) {
 	}
 }
 
-// 两个令牌都未配置时不发送匿名请求（fail-closed）。
+// No anonymous requests are sent when neither token is configured (fail-closed).
 func TestRefreshChannelsFailsClosedWithoutToken(t *testing.T) {
 	t.Setenv("INTERNAL_API_TOKEN", "")
 	t.Setenv("ADMIN_SECRET", "")

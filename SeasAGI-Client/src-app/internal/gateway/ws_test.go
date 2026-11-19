@@ -18,7 +18,7 @@ import (
 
 const wsTestToken = "ws-test-token"
 
-// newWSTestBridge 构造一个最小可用、已绑定网关服务的 WebSocket 桥接。
+// newWSTestBridge builds a minimal, usable WebSocket bridge bound to the gateway service.
 func newWSTestBridge(t *testing.T) *WSBridge {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
@@ -62,8 +62,8 @@ func TestWSConnect(t *testing.T) {
 	_ = conn
 }
 
-// TestWSRequiresToken 验证 WebSocket 入口与 HTTP 入口一样需要访问令牌，
-// 避免未经鉴权的连接绕过网关治理。
+// TestWSRequiresToken verifies that the WebSocket entry point, like the HTTP entry point, requires an access token,
+// preventing unauthenticated connections from bypassing gateway governance.
 func TestWSRequiresToken(t *testing.T) {
 	bridge := newWSTestBridge(t)
 	server := httptest.NewServer(http.HandlerFunc(bridge.HandleWS))
@@ -76,7 +76,7 @@ func TestWSRequiresToken(t *testing.T) {
 		t.Errorf("expected 401, got %d", resp.StatusCode)
 	}
 
-	// ?token= 查询参数同样可用（浏览器 WebSocket API 无法自定义请求头）
+	// The ?token= query parameter also works (the browser WebSocket API cannot set custom request headers)
 	conn, _, err := websocket.DefaultDialer.Dial(wsURL+"?token="+wsTestToken, nil)
 	if err != nil {
 		t.Fatalf("expected token query param to authorize: %v", err)
@@ -108,8 +108,8 @@ func TestWSPingPong(t *testing.T) {
 	}
 }
 
-// TestWSChatRequestGoesThroughPipeline 验证 WS chat 走真实主链路：
-// 未配置任何渠道时必须返回路由错误，而不是桩数据。
+// TestWSChatRequestGoesThroughPipeline verifies that WS chat goes through the real main chain:
+// when no channel is configured it must return a routing error rather than stub data.
 func TestWSChatRequestGoesThroughPipeline(t *testing.T) {
 	bridge := newWSTestBridge(t)
 	conn, cleanup := wsDial(t, bridge)
@@ -137,7 +137,7 @@ func TestWSChatRequestGoesThroughPipeline(t *testing.T) {
 	if resp.RequestID != "chat-1" {
 		t.Errorf("Expected request_id 'chat-1', got '%s'", resp.RequestID)
 	}
-	// 无可用渠道 -> 主链路返回路由错误（400），而非之前的桩响应
+	// no available channel -> the main chain returns a routing error (400) instead of the previous stub response
 	if resp.Status != http.StatusBadRequest {
 		t.Errorf("Expected status 400 from routing error, got %d", resp.Status)
 	}
@@ -149,7 +149,7 @@ func TestWSChatRequestGoesThroughPipeline(t *testing.T) {
 	}
 }
 
-// TestWSModelsRequest 验证 WS models 返回真实（可空的）模型列表。
+// TestWSModelsRequest verifies that WS models returns a real (possibly empty) model list.
 func TestWSModelsRequest(t *testing.T) {
 	bridge := newWSTestBridge(t)
 	conn, cleanup := wsDial(t, bridge)

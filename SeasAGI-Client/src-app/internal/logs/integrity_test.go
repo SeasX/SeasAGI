@@ -27,7 +27,7 @@ func TestVerifyIntegrityDetectsFieldTamper(t *testing.T) {
 	_ = s.RecordLog(RequestLog{RequestID: "r1", Status: "success"})
 	_ = s.RecordLog(RequestLog{RequestID: "r2", Status: "failure"})
 
-	// 直接篡改内存中最旧一条记录的字段（模拟落盘后被改动）。
+	// Directly tamper with a field of the oldest record in memory (simulating modification after persisting).
 	s.logs[1].Status = "failure"
 	if idx := s.VerifyIntegrity(); idx != 1 {
 		t.Fatalf("tampered record should be detected at index 1, got %d", idx)
@@ -59,7 +59,7 @@ func TestVerifyIntegritySurvivesPersistence(t *testing.T) {
 }
 
 func TestBackfillHashesForLegacyRecords(t *testing.T) {
-	// 构造旧格式（无哈希）数据，加载后应补算整链且校验通过。
+	// Build old-format (no hash) data; after loading the entire chain should be backfilled and pass verification.
 	legacy := []RequestLog{
 		{RequestID: "newest"},
 		{RequestID: "older"},

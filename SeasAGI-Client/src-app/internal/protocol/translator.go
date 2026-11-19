@@ -44,9 +44,10 @@ func ParseRequest(body []byte) (*CanonicalRequest, error) {
 	return nil, fmt.Errorf("unsupported request format")
 }
 
-// ParseRequestAs 按指定的源格式解析请求体，跳过自动探测。用于网关为特定协议路径
-// （如 /v1/messages、/v1/responses）注册的专用路由——这些路径的 wire 格式已知，
-// 自动探测可能因 "messages" 字段把 Anthropic 请求误判为 OpenAI Chat。
+// ParseRequestAs parses the request body using the specified source format, skipping auto-detection.
+// It is used for the dedicated routes the gateway registers for specific protocol paths (such as
+// /v1/messages and /v1/responses) — the wire format of these paths is known, whereas auto-detection
+// could mistake an Anthropic request for OpenAI Chat because of the "messages" field.
 func ParseRequestAs(body []byte, format Format) (*CanonicalRequest, error) {
 	var payload map[string]any
 	if err := json.Unmarshal(body, &payload); err != nil {
@@ -56,7 +57,7 @@ func ParseRequestAs(body []byte, format Format) (*CanonicalRequest, error) {
 	case FormatAnthropic:
 		return anthropicTranslator{}.ToCanonical(payload)
 	case FormatOpenAIResponses:
-		// Responses API 的 input 允许为字符串；归一为数组后再解析。
+		// The Responses API input may be a string; normalize it into an array before parsing.
 		if s, ok := payload["input"].(string); ok {
 			payload["input"] = []any{map[string]any{"role": "user", "content": s}}
 		}
@@ -226,10 +227,10 @@ func asBool(value any) bool {
 	return boolean
 }
 
-// ToAnthropicMessages 把 OpenAI Chat 消息转换为 Anthropic Messages。
-// 除文本外还完成工具调用双向映射：
-//   - assistant.tool_calls → assistant content 中的 tool_use 块
-//   - role=tool（tool_call_id + content）→ user content 中的 tool_result 块
+// ToAnthropicMessages converts OpenAI Chat messages to Anthropic Messages.
+// Besides text, it also maps tool calls in both directions:
+//   - assistant.tool_calls → tool_use blocks in assistant content
+//   - role=tool (tool_call_id + content) → tool_result blocks in user content
 func ToAnthropicMessages(messages []map[string]any) []map[string]any {
 	result := make([]map[string]any, 0, len(messages))
 	for _, message := range messages {
@@ -240,7 +241,7 @@ func ToAnthropicMessages(messages []map[string]any) []map[string]any {
 				result = append(result, map[string]any{"role": "user", "content": content})
 			}
 		case "tool":
-			// OpenAI 工具结果 → Anthropic tool_result；连续工具结果合并到同一条 user 消息。
+			// OpenAI tool result → Anthropic tool_result; consecutive tool results are merged into the same user message.
 			block := map[string]any{
 				"type":        "tool_result",
 				"tool_use_id": firstNonEmptyString(message["tool_call_id"], message["tool_use_id"]),
@@ -249,7 +250,7 @@ func ToAnthropicMessages(messages []map[string]any) []map[string]any {
 			appendAnthropicBlock(&result, "user", block)
 		case "assistant":
 			toolCalls := toAnySlice(message["tool_calls"])
-			// 纯文本回复保持字符串形式，避免无谓改变上游契约。
+			// Keep plain-text replies as strings to avoid needlessly changing the upstream contract.
 			if len(toolCalls) == 0 {
 				if text, ok := message["content"].(string); ok {
 					if trimmed := strings.TrimSpace(text); trimmed != "" {
@@ -298,8 +299,9 @@ func ToAnthropicMessages(messages []map[string]any) []map[string]any {
 	return result
 }
 
-// appendAnthropicBlock 追加内容块；若上一条消息角色相同且内容为块数组，则直接合并，
-// 避免 Anthropic 对连续同角色消息的额外约束。
+// appendAnthropicBlock appends a content block; if the previous message has the same role and
+// array-based content, it is merged directly to avoid Anthropic's extra constraints on
+// consecutive same-role messages.
 func appendAnthropicBlock(result *[]map[string]any, role string, block map[string]any) {
 	if len(*result) > 0 {
 		last := (*result)[len(*result)-1]
@@ -316,7 +318,7 @@ func appendAnthropicBlock(result *[]map[string]any, role string, block map[strin
 	})
 }
 
-// anthropicAssistantBlocks 提取 assistant 消息内容块，保留已有的 tool_use 块。
+// anthropicAssistantBlocks extracts the content blocks of an assistant message, preserving existing tool_use blocks.
 func anthropicAssistantBlocks(content any) []map[string]any {
 	blocks := make([]map[string]any, 0, 1)
 	switch value := content.(type) {
@@ -344,7 +346,7 @@ func normalizeAnthropicBlock(part map[string]any) []map[string]any {
 	partType, _ := part["type"].(string)
 	switch partType {
 	case "tool_use":
-		// 已是 Anthropic 格式，原样保留
+		// Already in Anthropic format, keep as-is
 		return []map[string]any{part}
 	case "", "text":
 		text, _ := part["text"].(string)
@@ -357,7 +359,7 @@ func normalizeAnthropicBlock(part map[string]any) []map[string]any {
 	}
 }
 
-// anthropicToolResultContent 归一工具结果内容：字符串/块数组直接透传，其余序列化为 JSON。
+// anthropicToolResultContent normalizes tool result content: strings/block arrays pass through directly; everything else is serialized as JSON.
 func anthropicToolResultContent(value any) any {
 	switch content := value.(type) {
 	case nil:
@@ -377,7 +379,7 @@ func anthropicToolResultContent(value any) any {
 	}
 }
 
-// parseAnthropicToolInput 把 OpenAI arguments JSON 字符串解析为 Anthropic tool_use.input 对象。
+// parseAnthropicToolInput parses an OpenAI arguments JSON string into an Anthropic tool_use.input object.
 func parseAnthropicToolInput(args string) any {
 	if strings.TrimSpace(args) == "" {
 		return map[string]any{}

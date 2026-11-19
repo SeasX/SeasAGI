@@ -216,7 +216,7 @@ export function EnterprisePortalPage() {
 
   const isEnterprise = cloudBilling?.plan_id === "enterprise";
 
-  // 返回已归一化的对象：字符串/HTML 错误体不会流入页面状态。
+  // Returns a normalized object: string/HTML error bodies never flow into page state.
   const getJSON = async (path: string): Promise<any> => {
     const r = await platformRequest("GET", path);
     return r.status < 400 ? asPlatformRecord(r.body) : null;

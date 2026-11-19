@@ -6,15 +6,15 @@ import (
 	"sync"
 )
 
-// AgentInfo 描述一个可探测的 CLI agent。
+// AgentInfo describes a discoverable CLI agent.
 type AgentInfo struct {
 	Name    string
 	Binary  string
 	Args    []string
-	Version []string // 版本探测参数
+	Version []string // version detection args
 }
 
-// BuiltinAgents 内置支持的 CLI agent 列表。
+// BuiltinAgents is the list of built-in supported CLI agents.
 var BuiltinAgents = []AgentInfo{
 	{Name: "claude", Binary: "claude", Args: []string{}, Version: []string{"--version"}},
 	{Name: "codex", Binary: "codex", Args: []string{}, Version: []string{"--version"}},
@@ -26,18 +26,18 @@ var BuiltinAgents = []AgentInfo{
 	{Name: "cline", Binary: "cline", Args: []string{}, Version: []string{"--version"}},
 }
 
-// DisallowedVersionChars 版本命令中不允许的字符（防注入）。
+// DisallowedVersionChars are characters not allowed in version commands (to prevent injection).
 var DisallowedVersionChars = ";&|`$()\n\r"
 
-// Registry 管理 CLI agent 的探测和注册。
+// Registry manages discovery and registration of CLI agents.
 type Registry struct {
-	mu     sync.RWMutex
-	agents map[string]AgentInfo
-	cache  map[string]bool // binary → available
-	cacheTTL int64         // unix seconds
+	mu       sync.RWMutex
+	agents   map[string]AgentInfo
+	cache    map[string]bool // binary → available
+	cacheTTL int64           // unix seconds
 }
 
-// NewRegistry 创建注册表并加载内置 agent。
+// NewRegistry creates a registry and loads the built-in agents.
 func NewRegistry() *Registry {
 	r := &Registry{
 		agents: make(map[string]AgentInfo),
@@ -49,14 +49,14 @@ func NewRegistry() *Registry {
 	return r
 }
 
-// Register 注册自定义 agent。
+// Register registers a custom agent.
 func (r *Registry) Register(agent AgentInfo) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.agents[agent.Name] = agent
 }
 
-// Get 获取 agent 信息。
+// Get returns agent info.
 func (r *Registry) Get(name string) (AgentInfo, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -64,7 +64,7 @@ func (r *Registry) Get(name string) (AgentInfo, bool) {
 	return agent, ok
 }
 
-// List 返回所有已注册的 agent。
+// List returns all registered agents.
 func (r *Registry) List() []AgentInfo {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -75,7 +75,7 @@ func (r *Registry) List() []AgentInfo {
 	return agents
 }
 
-// IsVersionCommandSafe 检查版本命令是否安全（无注入字符）。
+// IsVersionCommandSafe checks whether a version command is safe (no injection characters).
 func IsVersionCommandSafe(cmd []string) bool {
 	for _, part := range cmd {
 		if strings.ContainsAny(part, DisallowedVersionChars) {
@@ -85,7 +85,7 @@ func IsVersionCommandSafe(cmd []string) bool {
 	return true
 }
 
-// DetectAvailable 探测哪些 CLI agent 可用（检查 binary 是否存在）。
+// DetectAvailable discovers which CLI agents are available (checks whether the binary exists).
 func (r *Registry) DetectAvailable() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -100,7 +100,7 @@ func (r *Registry) DetectAvailable() []string {
 	return available
 }
 
-// IsAvailable 检查指定 agent 是否可用。
+// IsAvailable checks whether the specified agent is available.
 func (r *Registry) IsAvailable(name string) bool {
 	r.mu.RLock()
 	agent, ok := r.agents[name]
@@ -109,7 +109,7 @@ func (r *Registry) IsAvailable(name string) bool {
 		return false
 	}
 
-	// 检查缓存
+	// Check the cache
 	r.mu.RLock()
 	if cached, ok := r.cache[agent.Binary]; ok {
 		r.mu.RUnlock()
@@ -117,7 +117,7 @@ func (r *Registry) IsAvailable(name string) bool {
 	}
 	r.mu.RUnlock()
 
-	// 实际探测
+	// Probe for real
 	_, err := exec.LookPath(agent.Binary)
 	available := err == nil
 

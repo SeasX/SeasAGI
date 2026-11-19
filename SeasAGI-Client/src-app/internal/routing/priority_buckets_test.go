@@ -23,7 +23,7 @@ func TestGroupByPriority(t *testing.T) {
 	steps := prioSteps(
 		[2]any{"p1a", 1},
 		[2]any{"p2", 2},
-		[2]any{"def", 0}, // 0 视作默认 100（最低优先级）
+		[2]any{"def", 0}, // 0 is treated as the default 100 (lowest priority)
 		[2]any{"p1b", 1},
 	)
 
@@ -31,7 +31,7 @@ func TestGroupByPriority(t *testing.T) {
 	if len(buckets) != 3 {
 		t.Fatalf("bucket count = %d, want 3", len(buckets))
 	}
-	// 最高优先级（1）在前，其次 2，最后默认 100
+	// Highest priority (1) first, then 2, then the default 100
 	if len(buckets[0]) != 2 {
 		t.Fatalf("first bucket size = %d, want 2 (priority 1)", len(buckets[0]))
 	}
@@ -88,7 +88,7 @@ func TestReorderWithPriorityBucketsSamePriorityFallsBackToWRR(t *testing.T) {
 	if len(ordered) != 2 {
 		t.Fatalf("len = %d, want 2", len(ordered))
 	}
-	// 同一优先级内按 WRR，权重更高的 b 应排前
+	// Within the same priority, WRR applies; b with the higher weight should rank first
 	if ordered[0].Channel.ChannelID != "b" {
 		t.Fatalf("expected heavier weight first within same bucket, got %s", ordered[0].Channel.ChannelID)
 	}

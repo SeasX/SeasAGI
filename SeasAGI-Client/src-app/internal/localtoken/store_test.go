@@ -18,8 +18,8 @@ func TestNewStore(t *testing.T) {
 	}
 }
 
-// TestStoreRoundTrip 验证 Store 与钥匙串的读写一致性。
-// 该用例会真实读写系统钥匙串，默认跳过；设置 SEASAGI_KEYCHAIN_TEST=1 后开启。
+// TestStoreRoundTrip verifies read/write consistency between Store and the keychain.
+// This case reads and writes the real OS keychain and is skipped by default; enable it by setting SEASAGI_KEYCHAIN_TEST=1.
 func TestStoreRoundTrip(t *testing.T) {
 	if os.Getenv("SEASAGI_KEYCHAIN_TEST") != "1" {
 		t.Skip("set SEASAGI_KEYCHAIN_TEST=1 to exercise the OS keychain")

@@ -14,19 +14,19 @@ import (
 	"time"
 )
 
-// ENH-9 T1/T2：上游 MCP 网关。
-// 客户端可以把外部 MCP Server（HTTP/SSE 或 stdio）注册进来，
-// 网关拉取工具列表并以 server__tool 命名空间注入 chat 请求，
-// 每次 tools/call 记录 server/tool/耗时/成败，供日志与用量观测。
+// ENH-9 T1/T2: upstream MCP gateway.
+// Clients can register external MCP Servers (HTTP/SSE or stdio);
+// the gateway pulls tool lists and injects them into chat requests under the server__tool namespace,
+// recording server/tool/duration/success for each tools/call for logging and usage observability.
 
-// UpstreamTool 是上游 MCP Server 暴露的工具。
+// UpstreamTool is a tool exposed by an upstream MCP Server.
 type UpstreamTool struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	InputSchema json.RawMessage `json:"inputSchema"`
 }
 
-// ToolCallRecord 是一次工具调用记录。
+// ToolCallRecord is a single tool call record.
 type ToolCallRecord struct {
 	Server    string `json:"server"`
 	Tool      string `json:"tool"`
@@ -36,7 +36,7 @@ type ToolCallRecord struct {
 	Timestamp int64  `json:"timestamp"`
 }
 
-// Manager 负责聚合上游 MCP 工具并执行调用，同时维护调用审计。
+// Manager aggregates upstream MCP tools, executes calls, and maintains call audit records.
 type Manager struct {
 	mu        sync.Mutex
 	servers   []MCPServer
@@ -46,7 +46,7 @@ type Manager struct {
 	client    *http.Client
 }
 
-// NewManager 创建上游 MCP 管理器。
+// NewManager creates an upstream MCP manager.
 func NewManager() *Manager {
 	return &Manager{
 		toolCache: make(map[string][]UpstreamTool),
@@ -55,7 +55,7 @@ func NewManager() *Manager {
 	}
 }
 
-// SetServers 替换上游 MCP Server 列表，并清空工具缓存。
+// SetServers replaces the upstream MCP Server list and clears the tool cache.
 func (m *Manager) SetServers(servers []MCPServer) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -63,7 +63,7 @@ func (m *Manager) SetServers(servers []MCPServer) {
 	m.toolCache = make(map[string][]UpstreamTool)
 }
 
-// AggregatedTools 返回带 server__tool 命名空间的工具定义，供注入 chat 请求。
+// AggregatedTools returns tool definitions under the server__tool namespace for injection into chat requests.
 func (m *Manager) AggregatedTools(ctx context.Context) []map[string]any {
 	m.mu.Lock()
 	servers := append([]MCPServer(nil), m.servers...)
@@ -95,7 +95,7 @@ func (m *Manager) AggregatedTools(ctx context.Context) []map[string]any {
 	return out
 }
 
-// CallTool 调用命名空间工具（server__tool）。
+// CallTool invokes a namespaced tool (server__tool).
 func (m *Manager) CallTool(ctx context.Context, qualified string, args json.RawMessage) (json.RawMessage, error) {
 	serverName, toolName := splitNamespace(qualified)
 	if serverName == "" || toolName == "" {
@@ -128,7 +128,7 @@ func (m *Manager) CallTool(ctx context.Context, qualified string, args json.RawM
 	return result, err
 }
 
-// RecentToolCalls 返回最近工具调用审计（倒序）。
+// RecentToolCalls returns recent tool call audit records (newest first).
 func (m *Manager) RecentToolCalls(limit int) []ToolCallRecord {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -175,7 +175,7 @@ func (m *Manager) listTools(ctx context.Context, srv MCPServer) []UpstreamTool {
 	return payload.Tools
 }
 
-// callRemote 按 transport 分发：http/sse 走 JSON-RPC over HTTP，stdio 走子进程。
+// callRemote dispatches by transport: http/sse uses JSON-RPC over HTTP, stdio uses a subprocess.
 func (m *Manager) callRemote(ctx context.Context, srv MCPServer, method string, params json.RawMessage) (json.RawMessage, error) {
 	transport := strings.ToLower(strings.TrimSpace(srv.Transport))
 	switch transport {
@@ -215,7 +215,7 @@ func (m *Manager) callHTTP(ctx context.Context, srv MCPServer, method string, pa
 	if resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("mcp http status %d", resp.StatusCode)
 	}
-	// 兼容 SSE 响应：取最后一个 data: 行。
+	// Handle SSE responses: take the last data: line.
 	if strings.HasPrefix(strings.TrimSpace(string(data)), "event:") || bytes.Contains(data, []byte("\ndata:")) {
 		data = lastSSEData(data)
 	}
@@ -256,7 +256,7 @@ func (m *Manager) callStdio(ctx context.Context, srv MCPServer, method string, p
 		_, err := stdin.Write(append(line, '\n'))
 		return err
 	}
-	// initialize 握手（id=1），随后发送 initialized 通知。
+	// initialize handshake (id=1), then send the initialized notification.
 	if err := write(1, "initialize", json.RawMessage(`{"protocolVersion":"2024-11-05","clientInfo":{"name":"seasagi","version":"1"}}`)); err != nil {
 		return nil, err
 	}

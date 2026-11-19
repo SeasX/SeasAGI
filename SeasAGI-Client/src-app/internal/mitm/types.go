@@ -1,10 +1,10 @@
-// Package mitm 提供 MITM 透明代理能力，通过本地 CA 签发域名证书拦截 AI API 流量并转发到本地网关。
-// 本文件定义全包共享的类型与接口骨架（Phase A0），具体实现在后续 Phase 中补充。
+// Package mitm provides MITM transparent proxy capabilities, intercepting AI API traffic via locally issued domain certificates from a local CA and forwarding it to the local gateway.
+// This file defines the package-wide shared types and interface skeletons (Phase A0); concrete implementations are added in later phases.
 package mitm
 
 import "time"
 
-// State 表示 MITM 运行状态机。
+// State represents the MITM runtime state machine.
 type State string
 
 const (
@@ -15,26 +15,26 @@ const (
 	StateError    State = "error"
 )
 
-// Status 对外暴露的运行时状态快照，可被 JSON 序列化后传递给前端。
+// Status is the externally exposed runtime status snapshot, which can be JSON-serialized and passed to the frontend.
 type Status struct {
 	State State `json:"state"`
-	// ProxyPort 本地 MITM 代理监听端口。
+	// ProxyPort is the local MITM proxy listen port.
 	ProxyPort int `json:"proxy_port"`
-	// CAInstalled 表示本地 CA（ca.pem / ca-key.pem）已生成或加载成功。
-	// 注意：它不代表 CA 已被操作系统信任，后者见 CATrusted。
+	// CAInstalled indicates the local CA (ca.pem / ca-key.pem) has been generated or loaded successfully.
+	// Note: it does not mean the CA is trusted by the operating system; see CATrusted for that.
 	CAInstalled bool `json:"ca_installed"`
-	// CATrusted 表示 CA 已成功安装到系统信任库并通过信任校验。
+	// CATrusted indicates the CA has been successfully installed into the system trust store and passes trust verification.
 	CATrusted bool `json:"ca_trusted"`
-	// RulesCount 当前生效的拦截域名数量。
+	// RulesCount is the number of currently effective intercepted domains.
 	RulesCount int `json:"rules_count"`
-	// SystemProxy 表示 SeasAGI 已成功设置系统代理指向本地 MITM。
+	// SystemProxy indicates SeasAGI has successfully set the system proxy to point to the local MITM.
 	SystemProxy bool `json:"system_proxy"`
-	// SystemProxyOwned 表示当前生效的系统代理是否指向本客户端（用于区分用户自有代理）。
+	// SystemProxyOwned indicates whether the currently effective system proxy points to this client (used to distinguish the user's own proxy).
 	SystemProxyOwned bool   `json:"system_proxy_owned"`
 	LastError        string `json:"last_error,omitempty"`
 }
 
-// InterceptEntry 拦截日志单条记录。
+// InterceptEntry is a single interception log record.
 type InterceptEntry struct {
 	Time        time.Time `json:"time"`
 	Method      string    `json:"method"`
@@ -45,29 +45,29 @@ type InterceptEntry struct {
 	DurationMs  float64   `json:"duration_ms"`
 }
 
-// StartupStep 定义启动步骤顺序（正序启动，逆序回滚）。
+// StartupStep defines the startup step order (start in forward order, roll back in reverse order).
 var StartupStep = []string{"ca", "trust", "proxy", "system_proxy"}
 
-// TrustInstaller CA 证书信任安装抽象。Phase A2 提供三平台实现。
+// TrustInstaller is the abstraction for installing CA certificate trust. Phase A2 provides implementations for three platforms.
 type TrustInstaller interface {
 	Install(caPEM []byte) error
 	Uninstall() error
 	IsInstalled() (bool, error)
 }
 
-// SystemProxySetter 系统代理设置抽象。
-// 注意：此接口在 mitm 包定义，network 包的实现不需要导入 mitm 包（Go 隐式接口）。
+// SystemProxySetter is the abstraction for setting the system proxy.
+// Note: this interface is defined in the mitm package; implementations in the network package do not need to import the mitm package (Go implicit interfaces).
 type SystemProxySetter interface {
 	Set(addr string) error
 	Clear() error
 	IsActive() (bool, error)
-	// CurrentAddr 返回当前生效的系统代理地址（host:port）。
-	// 未启用或不可读取时返回空字符串，便于调用方区分「本客户端的代理」与
-	// 「用户自有的代理」，避免误清用户配置。
+	// CurrentAddr returns the currently effective system proxy address (host:port).
+	// When not enabled or unreadable, it returns an empty string, so the caller can distinguish "this client's proxy" from
+	// "the user's own proxy" and avoid clearing the user's config by mistake.
 	CurrentAddr() (string, error)
 }
 
-// InterceptLogger 拦截日志抽象。Phase A4 提供环形缓冲实现。
+// InterceptLogger is the abstraction for interception logging. Phase A4 provides a ring buffer implementation.
 type InterceptLogger interface {
 	Log(entry InterceptEntry)
 	Recent(n int) []InterceptEntry

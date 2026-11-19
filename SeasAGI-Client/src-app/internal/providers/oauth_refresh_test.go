@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// CL-11：同一渠道并发刷新必须合并为一次请求，且轮换后的 refresh token 回写。
+// CL-11: concurrent refreshes for the same channel must be merged into a single request, and the rotated refresh token must be written back.
 func TestOAuthRefresherSingleflightAndPersist(t *testing.T) {
 	var calls int32
 	var persisted string
@@ -17,7 +17,7 @@ func TestOAuthRefresherSingleflightAndPersist(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&calls, 1)
-		time.Sleep(50 * time.Millisecond) // 放大并发窗口
+		time.Sleep(50 * time.Millisecond) // Widen the concurrency window
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"access_token":"at-new","refresh_token":"rt-new","expires_in":3600,"token_type":"Bearer"}`))
 	}))

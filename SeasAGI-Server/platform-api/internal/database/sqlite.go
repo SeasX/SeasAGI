@@ -13,7 +13,7 @@ import (
 
 var DB *sql.DB
 
-// ReadDB 是只读连接池：WAL 模式下允许多读单写，避免统计查询与写入请求互相阻塞。
+// ReadDB is a read-only connection pool: WAL mode allows multiple readers and a single writer, avoiding contention between statistics queries and write requests.
 var ReadDB *sql.DB
 
 var dbFilePath string
@@ -23,7 +23,7 @@ func Path() string {
 	return dbFilePath
 }
 
-// Reader 返回读取用的连接池；未初始化读池时回退到主连接。
+// Reader returns the connection pool for reads; it falls back to the main connection when the read pool is not initialized.
 func Reader() *sql.DB {
 	if ReadDB != nil {
 		return ReadDB
@@ -40,7 +40,7 @@ func Init(dbPath string) error {
 	dbFilePath = dbPath
 	os.MkdirAll(filepath.Dir(dbPath), 0755)
 
-	// 还原备份等场景会重新 Init，先关闭旧连接池避免句柄泄漏。
+	// Scenarios such as restoring a backup re-run Init; close the old pool first to avoid leaking handles.
 	Close()
 
 	var err error
@@ -48,7 +48,7 @@ func Init(dbPath string) error {
 	if err != nil {
 		return fmt.Errorf("failed to open database: %w", err)
 	}
-	// 单写连接：SQLite 同一时刻只允许一个写事务，串行化可避免 SQLITE_BUSY。
+	// Single writer connection: SQLite allows only one write transaction at a time; serializing avoids SQLITE_BUSY.
 	DB.SetMaxOpenConns(1)
 	DB.SetMaxIdleConns(1)
 
@@ -62,7 +62,7 @@ func Init(dbPath string) error {
 	}
 	ReadDB.SetMaxOpenConns(maxReaders)
 	ReadDB.SetMaxIdleConns(maxReaders)
-	// 读池回收长时间空闲/过期的连接，避免底层文件被替换（备份还原）后仍复用旧句柄。
+	// Recycle long-idle/expired connections in the read pool so old handles are not reused after the underlying file is replaced (backup restore).
 	ReadDB.SetConnMaxIdleTime(5 * time.Minute)
 	ReadDB.SetConnMaxLifetime(30 * time.Minute)
 
@@ -76,9 +76,10 @@ func Init(dbPath string) error {
 	return nil
 }
 
-// queryIndex 描述一个查询加速索引及其目标表。
-// 无法直接写进迁移的索引用它处理：社区版已移除计费相关表（如 invoices），
-// 直接建索引会导致迁移失败，因此先确认表存在再创建。
+// queryIndex describes a query-acceleration index and its target table.
+// It handles indexes that cannot go directly into a migration: the community
+// edition has removed billing-related tables (such as invoices), and creating
+// the index directly would make the migration fail, so the table is checked first.
 type queryIndex struct {
 	table string
 	name  string
@@ -93,7 +94,7 @@ var queryIndexes = []queryIndex{
 	},
 }
 
-// ensureQueryIndexes 幂等创建查询索引；目标表不存在时跳过。
+// ensureQueryIndexes idempotently creates query indexes; it skips missing target tables.
 func ensureQueryIndexes(db *sql.DB) error {
 	for _, idx := range queryIndexes {
 		var count int
@@ -1058,7 +1059,7 @@ func migrate() error {
 		},
 		{
 			version: "2026-10-25-027-user-custom-channels",
-			// admin 的用户自定义通道查询此前指向不存在的表，必然 500；补建表迁移。
+			// The admin user-custom-channel query previously pointed at a non-existent table and always returned 500; add the missing table migration.
 			sqls: []string{
 				`CREATE TABLE IF NOT EXISTS user_custom_channels (
 					channel_id TEXT PRIMARY KEY,
@@ -1078,14 +1079,14 @@ func migrate() error {
 		},
 		{
 			version: "2026-10-25-028-usage-user-recorded-index",
-			// 用户维度时间范围统计的联合索引，避免全表扫描。
+			// Composite index for user-scoped time-range statistics to avoid full table scans.
 			sqls: []string{
 				`CREATE INDEX IF NOT EXISTS idx_usage_records_user_recorded ON usage_records(user_id, recorded_at)`,
 			},
 		},
 		{
 			version: "2026-10-25-029-query-indexes",
-			// 用量与账单查询的高频过滤列联合索引，保持幂等。
+			// Composite indexes on high-frequency filter columns for usage and billing queries; kept idempotent.
 			sqls: []string{
 				`CREATE INDEX IF NOT EXISTS idx_usage_events_user_recorded ON usage_events(user_id, recorded_at)`,
 				`CREATE INDEX IF NOT EXISTS idx_usage_events_tenant_recorded ON usage_events(tenant_id, recorded_at)`,
@@ -1094,9 +1095,10 @@ func migrate() error {
 		},
 		{
 			version: "2026-11-15-030-usage-idempotency",
-			// 内部用量上报此前每次投递各插一行，重放会重复计入统计；
-			// 且请求里的 cost_usd / total_cost_usd 接收后被丢弃。
-			// 这里只通过 ALTER 加列，避免与新库的 001 建表语句重复列。
+			// Internal usage reporting previously inserted one row per delivery, so replays
+			// were counted multiple times in statistics; and cost_usd / total_cost_usd from
+			// requests were dropped after being received. Add columns via ALTER only,
+			// avoiding duplicate columns with the 001 create-table statements in new databases.
 			sqls: []string{
 				`ALTER TABLE usage_records ADD COLUMN request_id TEXT NOT NULL DEFAULT ''`,
 				`ALTER TABLE usage_records ADD COLUMN cost_usd REAL NOT NULL DEFAULT 0`,
@@ -1106,7 +1108,7 @@ func migrate() error {
 		},
 		{
 			version: "2026-11-15-031-admin-sessions",
-			// 管理后台 HttpOnly 会话：只存令牌摘要，浏览器 JS 无法读取长期密钥。
+			// Admin HttpOnly sessions: only the token digest is stored, so browser JS cannot read a long-lived secret.
 			sqls: []string{
 				`CREATE TABLE IF NOT EXISTS admin_sessions (
 					session_id TEXT PRIMARY KEY,
@@ -1120,17 +1122,19 @@ func migrate() error {
 		},
 		{
 			version: "2026-11-17-032-token-version",
-			// JWT 无状态且无黑名单，凭据泄露后 7 天内无法作废。
-			// 注销时递增该版本号，中间件比对不一致即拒绝，旧令牌立即失效。
+			// JWTs are stateless and have no blacklist, so a leaked credential cannot be
+			// revoked within 7 days. Increment this version number on logout; the middleware
+			// rejects tokens whose version does not match, invalidating old tokens immediately.
 			sqls: []string{
 				`ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0`,
 			},
 		},
 		{
 			version: "2026-11-17-033-remove-unused-enterprise-schema",
-			// P2-10：社区版没有任何 handler/查询引用这些企业版与商业化表，
-			// 与 026-remove-billing 一致，按 append-only 迁移策略清理死表，
-			// 避免备份/审计时把空表误认为已交付能力。
+			// P2-10: the community edition has no handler/query referencing these enterprise
+			// and commercialization tables; consistent with 026-remove-billing, drop dead
+			// tables per the append-only migration policy so backups/audits do not mistake
+			// empty tables for delivered capabilities.
 			sqls: []string{
 				`DROP TABLE IF EXISTS outbox_events`,
 				`DROP TABLE IF EXISTS webhooks`,
@@ -1169,8 +1173,9 @@ func migrate() error {
 		},
 		{
 			version: "2026-11-18-034-model-catalog-price-micro",
-			// ENH-1 T3：目录价格统一为整数微美元/1M token。
-			// 先加列并回填，再删除旧的 float 列，避免同时存在两套价格口径。
+			// ENH-1 T3: unify catalog prices as integer micro-USD per 1M tokens.
+			// Add and backfill the columns first, then drop the old float columns, to avoid
+			// having two price conventions at once.
 			sqls: []string{
 				`ALTER TABLE model_catalog ADD COLUMN input_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
 				`ALTER TABLE model_catalog ADD COLUMN output_price_micro_per_1m INTEGER NOT NULL DEFAULT 0`,
@@ -1248,7 +1253,7 @@ func ListMigrations() ([]map[string]string, error) {
 		if err := rows.Scan(&version, &appliedAt); err != nil {
 			return nil, err
 		}
-		// 兼容历史 RFC3339 数据：读取时统一为 SQLite 时间格式。
+		// Compatible with legacy RFC3339 data: normalize to the SQLite time format on read.
 		items = append(items, map[string]string{"version": version, "applied_at": timeutil.Normalize(appliedAt)})
 	}
 	return items, nil
@@ -1265,7 +1270,7 @@ func Close() {
 	}
 }
 
-// Checkpoint 将 WAL 内容合并回主库文件，供备份还原前调用。
+// Checkpoint merges WAL contents back into the main database file; call it before backup restore.
 func Checkpoint() error {
 	if DB == nil {
 		return nil

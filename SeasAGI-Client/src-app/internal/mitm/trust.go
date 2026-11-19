@@ -1,10 +1,10 @@
 package mitm
 
-// NewTrustInstaller 根据编译标签返回平台实现的 TrustInstaller。
-// 三个平台文件（trust_darwin.go / trust_linux.go / trust_windows.go）各自定义 newPlatformTrustInstaller()。
-// 此文件定义 NewTrustInstaller 公共入口 + 不支持平台的 noop 回退。
+// NewTrustInstaller returns the platform implementation of TrustInstaller based on build tags.
+// The three platform files (trust_darwin.go / trust_linux.go / trust_windows.go) each define newPlatformTrustInstaller().
+// This file defines the NewTrustInstaller common entry point plus the noop fallback for unsupported platforms.
 
-// noopTrustInstaller 是无操作的默认实现，用于不支持的平台或测试环境。
+// noopTrustInstaller is the no-op default implementation, used on unsupported platforms or in test environments.
 type noopTrustInstaller struct{}
 
 func (n *noopTrustInstaller) Install(caPEM []byte) error { return nil }

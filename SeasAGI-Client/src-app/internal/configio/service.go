@@ -12,7 +12,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 )
 
-// redactedValue 是导出时替换敏感值的占位符。
+// redactedValue is the placeholder that replaces sensitive values on export.
 const redactedValue = "[REDACTED]"
 
 type ExportData struct {
@@ -90,8 +90,8 @@ func (s *Service) Export() ([]byte, error) {
 	return json.MarshalIndent(data, "", "  ")
 }
 
-// redactChannels 按白名单 DTO 重建导出渠道，保证即使上游列表契约回归，
-// 导出内容也不含 API Key / OAuth 凭证（CL-S1）。
+// redactChannels rebuilds exported channels from a whitelist DTO so that the export
+// never contains API keys / OAuth credentials even if the upstream list contract regresses (CL-S1).
 func redactChannels(channels []config.Channel) []config.Channel {
 	result := make([]config.Channel, 0, len(channels))
 	for _, ch := range channels {
@@ -100,7 +100,7 @@ func redactChannels(channels []config.Channel) []config.Channel {
 	return result
 }
 
-// redactAppConfig 复制配置并清除其中的令牌类 URL 参数，避免导出文件泄露凭证。
+// redactAppConfig copies the config and strips token-like URL params from it, keeping credentials out of the export file.
 func redactAppConfig(cfg config.AppConfig) config.AppConfig {
 	cfg.SelectedGrantRelayURL = redactURLSecrets(cfg.SelectedGrantRelayURL)
 	if cfg.MarketNode != nil {
@@ -111,7 +111,7 @@ func redactAppConfig(cfg config.AppConfig) config.AppConfig {
 	return cfg
 }
 
-// normalizeSecretKey 把键名归一化（小写、去掉 _ 与 -），便于按语义匹配敏感字段。
+// normalizeSecretKey normalizes a key name (lowercase, remove _ and -) so sensitive fields can be matched semantically.
 func normalizeSecretKey(key string) string {
 	key = strings.ToLower(key)
 	key = strings.ReplaceAll(key, "_", "")
@@ -119,7 +119,7 @@ func normalizeSecretKey(key string) string {
 	return key
 }
 
-// isSensitiveKey 判断键名是否包含 token/key/secret/password/credential/auth。
+// isSensitiveKey reports whether a key name contains token/key/secret/password/credential/auth.
 func isSensitiveKey(key string) bool {
 	normalized := normalizeSecretKey(key)
 	for _, marker := range []string{"token", "key", "secret", "password", "credential", "auth"} {
@@ -130,7 +130,7 @@ func isSensitiveKey(key string) bool {
 	return false
 }
 
-// redactMCPServers 返回脱敏后的 MCP 服务器配置副本。
+// redactMCPServers returns a redacted copy of the MCP server configs.
 func redactMCPServers(servers []MCPServerExport) []MCPServerExport {
 	result := make([]MCPServerExport, 0, len(servers))
 	for _, server := range servers {
@@ -163,8 +163,8 @@ func redactMCPServer(server MCPServerExport) MCPServerExport {
 	return server
 }
 
-// redactURLSecrets 脱敏 URL 中的 userinfo 与 token/key/secret/signature 查询参数，
-// 保留 scheme/host/path 等定位信息。
+// redactURLSecrets redacts the userinfo and token/key/secret/signature query params in a URL,
+// keeping locating info such as scheme/host/path.
 func redactURLSecrets(raw string) string {
 	if strings.TrimSpace(raw) == "" {
 		return raw
@@ -200,7 +200,7 @@ func redactURLSecrets(raw string) string {
 	return u.String()
 }
 
-// writePrivateFileAtomic 在目标目录写 0600 临时文件后 rename，目录权限固定 0700。
+// writePrivateFileAtomic writes a 0600 temp file in the target dir then renames it; the dir mode is fixed at 0700.
 func writePrivateFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {

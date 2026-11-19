@@ -17,8 +17,9 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/urlguard"
 )
 
-// sharedTransport 是进程级共享的 HTTP 连接池。它只约束「等待响应头」的时间，
-// 不设置覆盖整个响应体的 Client.Timeout——后者会把长时间流式输出硬性截断。
+// sharedTransport is the process-wide shared HTTP connection pool. It only bounds the time spent
+// waiting for response headers; it does not set a Client.Timeout covering the whole response body,
+// which would hard-truncate long streaming outputs.
 var sharedTransport = &http.Transport{
 	Proxy:                 http.ProxyFromEnvironment,
 	DialContext:           (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
@@ -31,13 +32,13 @@ var sharedTransport = &http.Transport{
 	ResponseHeaderTimeout: 120 * time.Second,
 }
 
-// sharedHTTPClient 用于聊天/补全请求（含流式），超时交由 ctx 与 Transport 控制。
+// sharedHTTPClient is used for chat/completion requests (including streaming); timeouts are controlled by ctx and the Transport.
 var sharedHTTPClient = &http.Client{Transport: sharedTransport, CheckRedirect: secureRedirectPolicy}
 
-// metadataHTTPClient 用于模型列表等短请求，保留整体超时。
+// metadataHTTPClient is used for short requests such as model listing, keeping an overall timeout.
 var metadataHTTPClient = &http.Client{Transport: sharedTransport, Timeout: 30 * time.Second, CheckRedirect: secureRedirectPolicy}
 
-// secureRedirectPolicy 统一出站重定向策略：跨主机剥离凭证、禁止 https 降级（CL-S10）。
+// secureRedirectPolicy is the unified outbound redirect policy: strip credentials on cross-host redirects and forbid https downgrades (CL-S10).
 func secureRedirectPolicy(req *http.Request, via []*http.Request) error {
 	return urlguard.SecureRedirect(req, via)
 }
@@ -360,7 +361,7 @@ func (a *AnthropicExecutor) ChatCompletions(ctx context.Context, config *Provide
 		}
 		switch k {
 		case "tools":
-			// OpenAI function 工具定义 → Anthropic tools（input_schema 外壳）
+			// OpenAI function tool definition → Anthropic tools (input_schema wrapper)
 			body[k] = toAnthropicTools(v)
 			continue
 		case "tool_choice":
@@ -682,7 +683,7 @@ func translateAnthropicResponse(body io.ReadCloser, model string) (io.ReadCloser
 	return io.NopCloser(bytes.NewReader(data)), headers, nil
 }
 
-// anthropicToolArguments 把 Anthropic tool_use.input 转为 OpenAI arguments 字符串。
+// anthropicToolArguments converts Anthropic tool_use.input into an OpenAI arguments string.
 func anthropicToolArguments(raw json.RawMessage) string {
 	if len(raw) == 0 || string(raw) == "null" {
 		return "{}"
@@ -697,7 +698,7 @@ func anthropicToolArguments(raw json.RawMessage) string {
 	return buf.String()
 }
 
-// chatUsage 构造 OpenAI 风格 usage。estimated 表示 token 数由本地估算得出。
+// chatUsage builds an OpenAI-style usage. estimated indicates that the token counts were locally estimated.
 func chatUsage(inputTokens, outputTokens int, estimated bool) map[string]any {
 	usage := map[string]any{
 		"prompt_tokens":     inputTokens,
@@ -764,7 +765,7 @@ func translateAnthropicStream(body io.ReadCloser, model string) (io.ReadCloser, 
 			out := outputTokens
 			estimated := false
 			if out == 0 && contentBuf.Len() > 0 {
-				// 上游未返回 usage 时本地估算，避免计量恒为 0。
+				// Estimate locally when upstream provides no usage, so metering is not stuck at 0.
 				out = protocol.EstimateTokens(contentBuf.String())
 				estimated = true
 			}
@@ -812,7 +813,7 @@ func translateAnthropicStream(body io.ReadCloser, model string) (io.ReadCloser, 
 					eventName = ""
 					return nil
 				}
-				// Anthropic 工具块开始 → OpenAI tool_calls 首个增量（携带 id/name）
+				// Anthropic tool block start → first OpenAI tool_calls delta (carrying id/name)
 				if payload.ContentBlock.Type == "tool_use" {
 					if err := ensureRole(); err != nil {
 						return err
@@ -866,7 +867,7 @@ func translateAnthropicStream(body io.ReadCloser, model string) (io.ReadCloser, 
 						return err
 					}
 				case "input_json_delta":
-					// 工具参数增量 → OpenAI tool_calls.function.arguments 增量
+					// Tool argument delta → OpenAI tool_calls.function.arguments delta
 					idx, ok := toolIndexByBlock[payload.Index]
 					if !ok {
 						if err := ensureRole(); err != nil {
@@ -967,8 +968,8 @@ func translateAnthropicStream(body io.ReadCloser, model string) (io.ReadCloser, 
 	return reader, headers
 }
 
-// toAnthropicTools 把 OpenAI tools 定义转换为 Anthropic tools 格式。
-// 已是 Anthropic 格式（含 input_schema）的定义原样保留。
+// toAnthropicTools converts OpenAI tools definitions into Anthropic tools format.
+// Definitions already in Anthropic format (with input_schema) are kept as-is.
 func toAnthropicTools(raw any) any {
 	list, ok := raw.([]any)
 	if !ok {
@@ -1014,7 +1015,7 @@ func toAnthropicTools(raw any) any {
 	return result
 }
 
-// toAnthropicToolChoice 把 OpenAI tool_choice 语义映射为 Anthropic tool_choice。
+// toAnthropicToolChoice maps OpenAI tool_choice semantics to Anthropic tool_choice.
 func toAnthropicToolChoice(raw any) any {
 	switch choice := raw.(type) {
 	case string:

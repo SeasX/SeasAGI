@@ -8,7 +8,7 @@ import (
 func TestACPSpawnAndKill(t *testing.T) {
 	mgr := NewAcpManager()
 
-	// 使用 echo 命令模拟 CLI agent
+	// Use the echo command to simulate a CLI agent
 	session, err := mgr.Spawn("test-agent", "cat", []string{}, nil)
 	if err != nil {
 		t.Fatalf("spawn failed: %v", err)
@@ -17,17 +17,17 @@ func TestACPSpawnAndKill(t *testing.T) {
 		t.Fatalf("expected ID test-agent, got %s", session.ID)
 	}
 
-	// 验证会话存在
+	// Verify the session exists
 	if _, ok := mgr.GetSession("test-agent"); !ok {
 		t.Fatal("session should exist")
 	}
 
-	// 终止
+	// Terminate
 	if !mgr.Kill("test-agent") {
 		t.Fatal("kill should return true")
 	}
 
-	// 验证已清理
+	// Verify it has been cleaned up
 	if _, ok := mgr.GetSession("test-agent"); ok {
 		t.Fatal("session should be removed after kill")
 	}
@@ -36,17 +36,17 @@ func TestACPSpawnAndKill(t *testing.T) {
 func TestACPSendPrompt(t *testing.T) {
 	mgr := NewAcpManager()
 
-	// 使用 cat 命令模拟 echo-back agent
+	// Use the cat command to simulate an echo-back agent
 	_, err := mgr.Spawn("echo-agent", "cat", []string{}, nil)
 	if err != nil {
 		t.Fatalf("spawn failed: %v", err)
 	}
 	defer mgr.Kill("echo-agent")
 
-	// cat 会回显输入
+	// cat echoes its input
 	resp, err := mgr.SendPrompt("echo-agent", "hello world", 5000)
 	if err != nil {
-		// cat 可能不会在 2s 内 EOF，超时是正常的
+		// cat may not reach EOF within 2s, so a timeout is expected
 		t.Logf("SendPrompt returned: %v (err: %v)", resp, err)
 	}
 	if resp == "" {
@@ -91,13 +91,13 @@ func TestACPListSessions(t *testing.T) {
 
 func TestACPRegistryDetect(t *testing.T) {
 	r := NewRegistry()
-	// 至少应该有内置 agent 注册
+	// There should be at least the built-in agents registered
 	agents := r.List()
 	if len(agents) == 0 {
 		t.Fatal("registry should have builtin agents")
 	}
 
-	// 检查 claude 是否在列表中
+	// Check whether claude is in the list
 	found := false
 	for _, a := range agents {
 		if a.Name == "claude" {
@@ -112,12 +112,12 @@ func TestACPRegistryDetect(t *testing.T) {
 
 func TestACPRegistryIsAvailable(t *testing.T) {
 	r := NewRegistry()
-	// cat 命令一定存在
+	// The cat command is always present
 	r.Register(AgentInfo{Name: "cat-agent", Binary: "cat", Args: []string{}, Version: []string{"--version"}})
 	if !r.IsAvailable("cat-agent") {
 		t.Fatal("cat should be available")
 	}
-	// 不存在的命令
+	// A nonexistent command
 	r.Register(AgentInfo{Name: "fake-agent", Binary: "nonexistent_binary_xyz123", Args: []string{}})
 	if r.IsAvailable("fake-agent") {
 		t.Fatal("nonexistent binary should not be available")
@@ -139,12 +139,12 @@ func TestACPRegistryRegister(t *testing.T) {
 }
 
 func TestACPVersionCommandSafety(t *testing.T) {
-	// 安全的命令
+	// A safe command
 	if !IsVersionCommandSafe([]string{"--version"}) {
 		t.Fatal("--version should be safe")
 	}
 
-	// 包含注入字符
+	// Contains injection characters
 	if IsVersionCommandSafe([]string{"--version; rm -rf /"}) {
 		t.Fatal("command with ; should be unsafe")
 	}
@@ -159,7 +159,7 @@ func TestACPVersionCommandSafety(t *testing.T) {
 func TestACPIdleDetect(t *testing.T) {
 	mgr := NewAcpManager()
 
-	// 使用一个不会输出任何内容的进程
+	// Use a process that produces no output
 	_, err := mgr.Spawn("sleep-agent", "sleep", []string{"10"}, nil)
 	if err != nil {
 		t.Fatalf("spawn failed: %v", err)
@@ -170,7 +170,7 @@ func TestACPIdleDetect(t *testing.T) {
 	_, _ = mgr.SendPrompt("sleep-agent", "hello", 5000)
 	elapsed := time.Since(start)
 
-	// 应该在 2s 空闲后返回（而非等满 5s 超时）
+	// It should return after 2s of idle (instead of waiting the full 5s timeout)
 	if elapsed > 4*time.Second {
 		t.Fatalf("idle detect should return before timeout, elapsed=%v", elapsed)
 	}

@@ -118,7 +118,7 @@ func ListBackups(c *gin.Context) {
 		if restoredAt.Valid {
 			b.RestoredAt = restoredAt.String
 		}
-		// 兼容历史 RFC3339 数据：读取时统一为 SQLite 时间格式。
+		// Compatible with legacy RFC3339 data: normalize to the SQLite time format on read.
 		b.CreatedAt = timeutil.Normalize(b.CreatedAt)
 		b.ExpiresAt = timeutil.Normalize(b.ExpiresAt)
 		b.RestoredAt = timeutil.Normalize(b.RestoredAt)
@@ -179,15 +179,15 @@ func RestoreBackup(c *gin.Context) {
 		return
 	}
 
-	// 复制备份文件到当前数据库路径
+	// Copy the backup file to the current database path
 	dbPath := database.Path()
 	if dbPath == "" {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database path not available"})
 		return
 	}
 
-	// 关闭连接（并 checkpoint WAL）→ 写入临时库 → 原子 rename 替换 → 重新打开。
-	// 任一步失败都会回滚保留原库文件。
+	// Close connections (and checkpoint WAL) -> write to a temp database -> atomically
+	// rename to replace -> reopen. Any failed step rolls back and keeps the original file.
 	if err := restoreDatabase(record.FilePath, dbPath); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to restore: %v", err)})
 		return
@@ -199,9 +199,9 @@ func RestoreBackup(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"restored": true, "backup_id": backupID, "note": "database restored atomically"})
 }
 
-// restoreDatabase 以原子方式用备份文件替换主库，失败时回滚保留原库。
+// restoreDatabase atomically replaces the main database with the backup file, rolling back to keep the original on failure.
 func restoreDatabase(backupPath, dbPath string) error {
-	// 1. 合并 WAL 并关闭读写连接池，避免替换文件时存在未落盘的 WAL。
+	// 1. Merge the WAL and close the read/write pools so no unflushed WAL exists during file replacement.
 	if err := database.Checkpoint(); err != nil {
 		logging.Warningf("wal checkpoint before restore failed: %v", err)
 	}
@@ -211,7 +211,7 @@ func restoreDatabase(backupPath, dbPath string) error {
 	rollbackPath := dbPath + ".restore.bak"
 	_ = os.Remove(tmpPath)
 
-	// 2. 备份先写入同目录临时文件并 fsync，保证 rename 的原子性。
+	// 2. Write the backup to a temp file in the same directory and fsync it, ensuring atomic rename.
 	if err := copyFileSync(backupPath, tmpPath); err != nil {
 		_ = database.Init(dbPath)
 		return err
@@ -228,11 +228,11 @@ func restoreDatabase(backupPath, dbPath string) error {
 		hadOriginal = true
 	}
 
-	// 旧 WAL/SHM 与新库不匹配，必须清理。
+	// Old WAL/SHM files do not match the new database and must be removed.
 	_ = os.Remove(dbPath + "-wal")
 	_ = os.Remove(dbPath + "-shm")
 
-	// 3. 原子替换。
+	// 3. Atomic replace.
 	if err := os.Rename(tmpPath, dbPath); err != nil {
 		if hadOriginal {
 			_ = os.Rename(rollbackPath, dbPath)
@@ -241,7 +241,7 @@ func restoreDatabase(backupPath, dbPath string) error {
 		return err
 	}
 
-	// 4. 重新打开并执行迁移；失败则回滚到原库。
+	// 4. Reopen and run migrations; roll back to the original database on failure.
 	if err := database.Init(dbPath); err != nil {
 		database.Close()
 		_ = os.Remove(dbPath)
@@ -260,7 +260,7 @@ func restoreDatabase(backupPath, dbPath string) error {
 	return nil
 }
 
-// copyFileSync 复制文件并 fsync，确保替换前数据已落盘。
+// copyFileSync copies a file and fsyncs it so data is on disk before replacement.
 func copyFileSync(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -328,7 +328,7 @@ func fetchBackup(backupID string) (BackupRecord, error) {
 	if restoredAt.Valid {
 		b.RestoredAt = restoredAt.String
 	}
-	// 兼容历史 RFC3339 数据：读取时统一为 SQLite 时间格式。
+	// Compatible with legacy RFC3339 data: normalize to the SQLite time format on read.
 	b.CreatedAt = timeutil.Normalize(b.CreatedAt)
 	b.ExpiresAt = timeutil.Normalize(b.ExpiresAt)
 	b.RestoredAt = timeutil.Normalize(b.RestoredAt)

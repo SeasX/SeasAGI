@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-client.sh — SeasAGI-Client 单元测试 + 编译验证
+# test-client.sh — SeasAGI-Client unit tests + build verification
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,7 +9,7 @@ echo "=========================================="
 echo "  SeasAGI-Client Test Suite"
 echo "=========================================="
 
-# ── Go 编译 ──
+# ── Go build ──
 echo ""
 echo "[1/4] Go build ..."
 cd "$CLIENT_DIR"
@@ -19,7 +19,7 @@ if ! go build ./... 2>&1; then
 fi
 echo "✅ Go build passed"
 
-# ── Go 单元测试 ──
+# ── Go unit tests ──
 echo ""
 echo "[2/4] Go unit tests ..."
 if ! go test ./internal/... -count=1 -timeout 120s 2>&1; then
@@ -37,7 +37,7 @@ if ! go vet ./... 2>&1; then
 fi
 echo "✅ Go vet passed"
 
-# ── 前端 TypeScript 编译检查 ──
+# ── Frontend TypeScript type check ──
 echo ""
 echo "[4/4] TypeScript type check ..."
 cd "$CLIENT_DIR/frontend"

@@ -15,19 +15,19 @@ const (
 	defaultPurgeIntervalHr = 6
 )
 
-// RetentionConfig 描述 trace 保留策略。
-// Enabled 为 false 时不启动清理循环；Retention <= 0 同样视为禁用。
+// RetentionConfig describes the trace retention policy.
+// The cleanup loop is not started when Enabled is false; Retention <= 0 is also treated as disabled.
 type RetentionConfig struct {
 	Enabled   bool
 	Retention time.Duration
 	Interval  time.Duration
 }
 
-// RetentionConfigFromEnv 读取 trace 保留配置：
-//   - TRACE_RETENTION_DAYS：保留天数，默认 30；<=0 表示禁用清理
-//   - TRACE_PURGE_INTERVAL_HOURS：清理间隔小时数，默认 6；<1 按 1 处理
+// RetentionConfigFromEnv reads the trace retention config:
+//   - TRACE_RETENTION_DAYS: retention days, default 30; <=0 disables cleanup
+//   - TRACE_PURGE_INTERVAL_HOURS: purge interval in hours, default 6; <1 is treated as 1
 //
-// 非法值回退默认值，避免配置错误导致清理被意外关闭或过于频繁。
+// Invalid values fall back to defaults to avoid misconfiguration accidentally disabling cleanup or making it too frequent.
 func RetentionConfigFromEnv() RetentionConfig {
 	days := defaultRetentionDays
 	if v := strings.TrimSpace(os.Getenv("TRACE_RETENTION_DAYS")); v != "" {
@@ -56,8 +56,8 @@ func RetentionConfigFromEnv() RetentionConfig {
 	}
 }
 
-// StartRetention 启用后在当前 goroutine 立即执行一次清理，之后按 Interval 周期清理；
-// ctx 结束时退出循环。
+// StartRetention, when enabled, runs one purge immediately on the current goroutine, then purges periodically by Interval;
+// the loop exits when ctx is done.
 func StartRetention(ctx context.Context, store *TraceStore, cfg RetentionConfig) {
 	if !cfg.Enabled || cfg.Retention <= 0 {
 		logging.Infof("trace retention disabled")

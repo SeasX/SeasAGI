@@ -9,16 +9,17 @@ import (
 	"time"
 )
 
-// ConvertOpenAIResponseToSource 把上游返回的 OpenAI Chat Completions 响应体（非流式）
-// 转换为请求方所期望的源格式。网关内部统一用 OpenAI Chat 与上游交互，因此当客户端
-// 使用 Anthropic Messages 或 OpenAI Responses 协议时，需要在此转换回去。
+// ConvertOpenAIResponseToSource converts the upstream OpenAI Chat Completions response body
+// (non-streaming) into the source format expected by the requester. The gateway internally uses
+// OpenAI Chat to talk to upstreams, so when the client uses the Anthropic Messages or OpenAI
+// Responses protocol, the response must be converted back here.
 func ConvertOpenAIResponseToSource(body []byte, sourceFormat Format, model string) ([]byte, error) {
 	if sourceFormat == FormatOpenAIChat || len(body) == 0 {
 		return body, nil
 	}
 	var chat map[string]any
 	if err := json.Unmarshal(body, &chat); err != nil {
-		return body, err // 非 JSON（错误体等）原样透传
+		return body, err // Non-JSON (error bodies, etc.) passes through unchanged
 	}
 	switch sourceFormat {
 	case FormatAnthropic:
@@ -34,8 +35,8 @@ func ConvertOpenAIResponseToSource(body []byte, sourceFormat Format, model strin
 	}
 }
 
-// ConvertStreamToSource 把上游的 OpenAI Chat Completions SSE 流转换为源格式的 SSE 流。
-// 返回的 ReadCloser 会在消费完毕或关闭时结束底层转换 goroutine。
+// ConvertStreamToSource converts the upstream OpenAI Chat Completions SSE stream into an SSE stream in the source format.
+// The returned ReadCloser ends the underlying conversion goroutine when fully consumed or closed.
 func ConvertStreamToSource(r io.Reader, sourceFormat Format, model string) io.ReadCloser {
 	if sourceFormat == FormatOpenAIChat {
 		return io.NopCloser(r)
@@ -143,21 +144,21 @@ func anthropicStopReason(openAIFinish string, hasToolUse bool) string {
 	}
 }
 
-// anthropicStreamWriter 把 OpenAI chat SSE 增量转换成 Anthropic Messages SSE。
+// anthropicStreamWriter converts OpenAI chat SSE deltas into Anthropic Messages SSE.
 type anthropicStreamWriter struct {
 	w           io.Writer
 	id          string
 	model       string
 	messageSent bool
 	nextIndex   int
-	// 当前打开的 content block
+	// Currently open content block
 	blockOpen  bool
 	blockType  string // "text" | "tool_use"
 	toolIndex  int    // OpenAI tool_calls[index]
 	stopReason string
 	usageIn    int64
 	usageOut   int64
-	// contentBuf 累计已输出的文本/参数内容，用于上游缺失 usage 时本地估算。
+	// contentBuf accumulates the emitted text/argument content for local estimation when upstream omits usage.
 	contentBuf strings.Builder
 }
 
@@ -262,7 +263,7 @@ func (s *anthropicStreamWriter) handleChunk(chunk map[string]any) {
 		return
 	}
 
-	// 文本增量
+	// Text delta
 	if text, ok := delta["content"].(string); ok && text != "" {
 		if !s.blockOpen || s.blockType != "text" {
 			s.closeBlock()
@@ -283,7 +284,7 @@ func (s *anthropicStreamWriter) handleChunk(chunk map[string]any) {
 		})
 	}
 
-	// 工具调用增量
+	// Tool call delta
 	if tcs, ok := delta["tool_calls"].([]any); ok {
 		for _, raw := range tcs {
 			tc, _ := raw.(map[string]any)
@@ -334,7 +335,7 @@ func (s *anthropicStreamWriter) finish() {
 	outTokens := s.usageOut
 	estimated := false
 	if outTokens <= 0 && s.contentBuf.Len() > 0 {
-		// 上游未提供 usage 时按已输出内容本地估算，避免计量恒为 0。
+		// Estimate locally from the emitted content when upstream provides no usage, so metering is not stuck at 0.
 		outTokens = int64(EstimateTokens(s.contentBuf.String()))
 		estimated = true
 	}
@@ -372,7 +373,7 @@ func writeResponsesStream(w io.Writer, r io.Reader, model string) {
 		out := outputTokens
 		estimated := false
 		if out <= 0 && contentBuf.Len() > 0 {
-			// 上游未在流中返回 usage 时本地估算，避免计量恒为 0。
+			// Estimate locally when upstream does not return usage in the stream, so metering is not stuck at 0.
 			out = EstimateTokens(contentBuf.String())
 			estimated = true
 		}
@@ -423,8 +424,9 @@ func writeResponsesStream(w io.Writer, r io.Reader, model string) {
 	emitCompleted()
 }
 
-// EstimateTokens 粗略估算文本 token 数：CJK 字符约 1 token/字，其余按 4 字符/token。
-// 仅在上游未返回 usage 时作为兜底，估算结果会带 cost_estimated 标记。
+// EstimateTokens roughly estimates the text token count: CJK characters count as about 1 token each,
+// other characters as about 4 characters/token.
+// It is only a fallback when upstream does not return usage; the estimate is marked with cost_estimated.
 func EstimateTokens(text string) int {
 	if text == "" {
 		return 0

@@ -41,7 +41,7 @@ func TestErrorClassifierStatusCodes(t *testing.T) {
 func TestErrorClassifierSubstringMatching(t *testing.T) {
 	ec := NewErrorClassifier()
 
-	// 404 仅当消息包含 model/not found 时归类为 model；否则落到 unknown。
+	// 404 is classified as model only when the message contains model/not found; otherwise it falls through to unknown.
 	if class, _ := ec.Classify(404, "gateway route missing"); class != ErrorClassUnknown {
 		t.Fatalf("404 without model keyword = %s, want unknown", class)
 	}

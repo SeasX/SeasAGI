@@ -5,21 +5,21 @@ import (
 	"time"
 )
 
-// RateLimiter 每插件限流器。
+// RateLimiter is a per-plugin rate limiter.
 type RateLimiter struct {
-	mu        sync.Mutex
-	maxCount  int
-	windowMs  int64
-	states    map[string]*rateLimitState
+	mu       sync.Mutex
+	maxCount int
+	windowMs int64
+	states   map[string]*rateLimitState
 }
 
 type rateLimitState struct {
-	count      int
+	count       int
 	windowStart int64 // unix milliseconds
 }
 
-// NewRateLimiter 创建限流器。
-// maxCount 为窗口内最大调用次数，windowMs 为窗口大小（毫秒）。
+// NewRateLimiter creates a rate limiter.
+// maxCount is the maximum number of calls per window, windowMs is the window size in milliseconds.
 func NewRateLimiter(maxCount, windowMs int) *RateLimiter {
 	return &RateLimiter{
 		maxCount: maxCount,
@@ -28,7 +28,7 @@ func NewRateLimiter(maxCount, windowMs int) *RateLimiter {
 	}
 }
 
-// IsRateLimited 检查是否被限流。如果未被限流，则计数+1。
+// IsRateLimited checks whether the plugin is rate limited. If not rate limited, the counter is incremented.
 func (rl *RateLimiter) IsRateLimited(pluginName string) bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
@@ -37,9 +37,9 @@ func (rl *RateLimiter) IsRateLimited(pluginName string) bool {
 	state, ok := rl.states[pluginName]
 
 	if !ok || now-state.windowStart >= rl.windowMs {
-		// 新窗口
+		// New window
 		rl.states[pluginName] = &rateLimitState{
-			count:      1,
+			count:       1,
 			windowStart: now,
 		}
 		return false
@@ -52,14 +52,14 @@ func (rl *RateLimiter) IsRateLimited(pluginName string) bool {
 	return false
 }
 
-// Reset 重置指定插件的限流状态。
+// Reset resets the rate limit state for the given plugin.
 func (rl *RateLimiter) Reset(pluginName string) {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 	delete(rl.states, pluginName)
 }
 
-// ResetAll 重置所有限流状态。
+// ResetAll resets all rate limit states.
 func (rl *RateLimiter) ResetAll() {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()

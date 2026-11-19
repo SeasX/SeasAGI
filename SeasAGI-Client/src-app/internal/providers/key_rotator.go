@@ -5,11 +5,12 @@ import (
 	"sync/atomic"
 )
 
-// KeyRotator 在多 API key 之间做轮询（round-robin）。
+// KeyRotator round-robins across multiple API keys.
 //
-// 注意：SetKeys 在 key 列表未变化时为 no-op，不会重置轮询下标——否则每次请求都从
-// keys[0] 开始，多 key 渠道将永远只用第一个 key。失败 key 的"拉黑"由 CooldownManager
-// 承担（带过期与持久化），本类型只负责顺序轮询。
+// Note: SetKeys is a no-op when the key list is unchanged and does not reset the rotation index —
+// otherwise every request would start from keys[0] and multi-key channels would only ever use the
+// first key. "Blacklisting" failed keys is handled by CooldownManager (with expiry and persistence);
+// this type only handles sequential rotation.
 type KeyRotator struct {
 	mu    sync.RWMutex
 	keys  []string
@@ -23,7 +24,7 @@ func NewKeyRotator(keys []string) *KeyRotator {
 	return &KeyRotator{keys: append([]string(nil), keys...)}
 }
 
-// Next 返回下一个待使用的 key（round-robin）。
+// Next returns the next key to use (round-robin).
 func (kr *KeyRotator) Next() string {
 	kr.mu.RLock()
 	defer kr.mu.RUnlock()
@@ -39,7 +40,7 @@ func (kr *KeyRotator) Next() string {
 	return kr.keys[idx%int64(len(kr.keys))]
 }
 
-// Current 返回最近一次 Next 选中的 key。
+// Current returns the key selected by the most recent Next.
 func (kr *KeyRotator) Current() string {
 	kr.mu.RLock()
 	defer kr.mu.RUnlock()
@@ -54,7 +55,7 @@ func (kr *KeyRotator) Current() string {
 	return kr.keys[(idx-1)%int64(len(kr.keys))]
 }
 
-// SetKeys 更新 key 列表。当列表内容未变化时保持轮询下标不变。
+// SetKeys updates the key list. The rotation index is preserved when the list contents are unchanged.
 func (kr *KeyRotator) SetKeys(keys []string) {
 	if len(keys) == 0 {
 		keys = []string{""}

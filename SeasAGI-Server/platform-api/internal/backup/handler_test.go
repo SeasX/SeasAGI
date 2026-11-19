@@ -16,7 +16,7 @@ func init() {
 	gin.SetMode(gin.TestMode)
 }
 
-// initTestDB 在临时目录初始化数据库并返回库路径。
+// initTestDB initializes a database in a temp directory and returns its path.
 func initTestDB(t *testing.T) string {
 	t.Helper()
 	dbPath := filepath.Join(t.TempDir(), "platform-api.db")
@@ -46,7 +46,7 @@ func userExists(t *testing.T, userID string) bool {
 	return count > 0
 }
 
-// 还原必须整体替换数据库：还原前的改动被回滚，备份内的数据被恢复。
+// Restore must replace the whole database: changes before restore are rolled back and data in the backup is recovered.
 func TestRestoreBackupRestoresDataAtomically(t *testing.T) {
 	dbPath := initTestDB(t)
 	insertUser(t, "user-in-backup", "backup@example.com")
@@ -68,7 +68,7 @@ func TestRestoreBackupRestoresDataAtomically(t *testing.T) {
 		t.Fatalf("insert backup record failed: %v", err)
 	}
 
-	// 还原前制造差异：删除备份内的用户，新增一个备份中不存在的用户。
+	// Create a difference before restore: delete a user present in the backup and add one missing from it.
 	if _, err := database.DB.Exec(`DELETE FROM users WHERE user_id = ?`, "user-in-backup"); err != nil {
 		t.Fatalf("delete user failed: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestRestoreBackupRestoresDataAtomically(t *testing.T) {
 	}
 }
 
-// 备份文件不可读时必须保留原库并可继续使用。
+// When the backup file is unreadable, the original database must be kept and remain usable.
 func TestRestoreDatabaseKeepsOriginalOnFailure(t *testing.T) {
 	dbPath := initTestDB(t)
 	insertUser(t, "user-keep", "keep@example.com")
@@ -111,7 +111,7 @@ func TestRestoreDatabaseKeepsOriginalOnFailure(t *testing.T) {
 	}
 }
 
-// 校验和不匹配时拒绝还原，且不修改现有数据库。
+// Reject restore on checksum mismatch without modifying the existing database.
 func TestRestoreBackupRejectsChecksumMismatch(t *testing.T) {
 	dbPath := initTestDB(t)
 	insertUser(t, "user-intact", "intact@example.com")

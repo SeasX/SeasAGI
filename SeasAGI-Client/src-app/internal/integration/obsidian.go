@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// ObsidianClient Obsidian Local REST API 客户端。
+// ObsidianClient is a client for the Obsidian Local REST API.
 type ObsidianClient struct {
 	apiKey     string
 	baseURL    string
@@ -19,7 +19,7 @@ type ObsidianClient struct {
 	maxRetries int
 }
 
-// NewObsidianClient 创建 Obsidian 客户端。
+// NewObsidianClient creates an Obsidian client.
 func NewObsidianClient(apiKey, baseURL string) *ObsidianClient {
 	if baseURL == "" {
 		baseURL = "http://127.0.0.1:27123"
@@ -32,7 +32,7 @@ func NewObsidianClient(apiKey, baseURL string) *ObsidianClient {
 	}
 }
 
-// ObsidianError Obsidian API 错误。
+// ObsidianError is an Obsidian API error.
 type ObsidianError struct {
 	Type    string // "auth" / "not_found" / "server" / "timeout"
 	Message string
@@ -56,7 +56,7 @@ func classifyObsidianError(status int, message string) *ObsidianError {
 	}
 }
 
-// doRequest 执行请求（含重试）。
+// doRequest performs a request (with retries).
 func (c *ObsidianClient) doRequest(method, path string, body interface{}, headers map[string]string) ([]byte, error) {
 	var lastErr error
 
@@ -114,9 +114,9 @@ func (c *ObsidianClient) doRequest(method, path string, body interface{}, header
 	return nil, lastErr
 }
 
-// --- 文件操作 ---
+// --- File operations ---
 
-// GetFile 获取文件内容。
+// GetFile retrieves file content.
 func (c *ObsidianClient) GetFile(path string) (string, error) {
 	data, err := c.doRequest("GET", "/vault/"+path, nil, nil)
 	if err != nil {
@@ -125,7 +125,7 @@ func (c *ObsidianClient) GetFile(path string) (string, error) {
 	return string(data), nil
 }
 
-// CreateFile 创建/覆盖文件。
+// CreateFile creates/overwrites a file.
 func (c *ObsidianClient) CreateFile(path, content string) error {
 	_, err := c.doRequest("PUT", "/vault/"+path, content, map[string]string{
 		"Content-Type": "text/markdown",
@@ -133,13 +133,13 @@ func (c *ObsidianClient) CreateFile(path, content string) error {
 	return err
 }
 
-// DeleteFile 删除文件。
+// DeleteFile deletes a file.
 func (c *ObsidianClient) DeleteFile(path string) error {
 	_, err := c.doRequest("DELETE", "/vault/"+path, nil, nil)
 	return err
 }
 
-// PatchFile 增量修改文件（append/prepend/replace）。
+// PatchFile modifies a file incrementally (append/prepend/replace).
 func (c *ObsidianClient) PatchFile(path string, operation string, content string, target string, targetType string) error {
 	body := map[string]interface{}{
 		"operation": operation,
@@ -154,9 +154,9 @@ func (c *ObsidianClient) PatchFile(path string, operation string, content string
 	return err
 }
 
-// --- 搜索 ---
+// --- Search ---
 
-// SimpleSearch 简单搜索。
+// SimpleSearch is a simple search.
 func (c *ObsidianClient) SimpleSearch(query, contextLength string) ([]map[string]interface{}, error) {
 	params := fmt.Sprintf("?query=%s", query)
 	if contextLength != "" {
@@ -175,10 +175,10 @@ func (c *ObsidianClient) SimpleSearch(query, contextLength string) ([]map[string
 	return results, nil
 }
 
-// GsonSearch Gson 搜索（更复杂）。
+// GsonSearch is a Gson search (more complex).
 func (c *ObsidianClient) GsonSearch(query string) ([]map[string]interface{}, error) {
 	body := map[string]interface{}{
-		"query":         query,
+		"query":           query,
 		"collapseResults": false,
 	}
 
@@ -194,9 +194,9 @@ func (c *ObsidianClient) GsonSearch(query string) ([]map[string]interface{}, err
 	return results, nil
 }
 
-// --- 命令执行 ---
+// --- Command execution ---
 
-// ExecuteCommand 执行 Obsidian 命令。
+// ExecuteCommand runs an Obsidian command.
 func (c *ObsidianClient) ExecuteCommand(commandID string) error {
 	body := map[string]interface{}{
 		"commandId": commandID,
@@ -205,9 +205,9 @@ func (c *ObsidianClient) ExecuteCommand(commandID string) error {
 	return err
 }
 
-// --- 周期笔记 ---
+// --- Periodic notes ---
 
-// GetPeriodicNote 获取周期笔记。
+// GetPeriodicNote retrieves a periodic note.
 func (c *ObsidianClient) GetPeriodicNote(period string, date string) (string, error) {
 	path := fmt.Sprintf("/periodic/%s/?date=%s", period, date)
 	data, err := c.doRequest("GET", path, nil, nil)
@@ -217,7 +217,7 @@ func (c *ObsidianClient) GetPeriodicNote(period string, date string) (string, er
 	return string(data), nil
 }
 
-// CreatePeriodicNote 创建周期笔记。
+// CreatePeriodicNote creates a periodic note.
 func (c *ObsidianClient) CreatePeriodicNote(period string) (string, error) {
 	path := fmt.Sprintf("/periodic/%s/", period)
 	data, err := c.doRequest("POST", path, nil, nil)
@@ -227,9 +227,9 @@ func (c *ObsidianClient) CreatePeriodicNote(period string) (string, error) {
 	return string(data), nil
 }
 
-// --- 目录操作 ---
+// --- Directory operations ---
 
-// ListDirectory 列出目录内容。
+// ListDirectory lists directory contents.
 func (c *ObsidianClient) ListDirectory(path string) ([]map[string]interface{}, error) {
 	if path == "" {
 		path = "/"
@@ -248,9 +248,9 @@ func (c *ObsidianClient) ListDirectory(path string) ([]map[string]interface{}, e
 	return results, nil
 }
 
-// --- 辅助方法 ---
+// --- Helper methods ---
 
-// IsVaultPath 检查路径是否合法。
+// IsVaultPath checks whether a path is valid.
 func IsVaultPath(path string) bool {
 	if path == "" {
 		return false

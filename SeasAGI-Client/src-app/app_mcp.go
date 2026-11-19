@@ -8,13 +8,13 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/mcp"
 )
 
-// BindMCPDataSource 把桌面端已有的运行时数据与配置方法接入 MCP Gateway Server，
-// 让 MCP 工具返回真实数据而不是硬编码占位值。由 main.go 在构造 App 后调用。
+// BindMCPDataSource wires the desktop runtime data and config methods into the MCP Gateway Server,
+// so MCP tools return real data instead of hard-coded placeholders. Called by main.go after the App is constructed.
 func (a *App) BindMCPDataSource() {
 	a.mcpServer.SetDataSource(&appMCPDataSource{app: a})
 }
 
-// appMCPDataSource 是 mcp.DataSource 的桌面端实现，全部委托给 App 上已有的方法。
+// appMCPDataSource is the desktop implementation of mcp.DataSource; every method delegates to existing App methods.
 type appMCPDataSource struct {
 	app *App
 }
@@ -191,9 +191,9 @@ func (d *appMCPDataSource) TestCombo(comboID string) (map[string]interface{}, er
 
 var _ mcp.DataSource = (*appMCPDataSource)(nil)
 
-// === ENH-9：上游 MCP 网关 ===
+// === ENH-9: Upstream MCP gateway ===
 
-// ListMCPUpstreamTools 返回聚合后的上游 MCP 工具（server__tool 命名空间）。
+// ListMCPUpstreamTools returns the aggregated upstream MCP tools (server__tool namespace).
 func (a *App) ListMCPUpstreamTools() []map[string]any {
 	if a.mcpUpstream == nil || a.mcpSvc == nil {
 		return nil
@@ -202,7 +202,7 @@ func (a *App) ListMCPUpstreamTools() []map[string]any {
 	return a.mcpUpstream.AggregatedTools(context.Background())
 }
 
-// CallMCPUpstreamTool 调用命名空间工具；argsJSON 为 JSON 对象字符串。
+// CallMCPUpstreamTool calls a namespaced tool; argsJSON is a JSON object string.
 func (a *App) CallMCPUpstreamTool(name string, argsJSON string) (map[string]any, error) {
 	if a.mcpUpstream == nil {
 		return nil, fmt.Errorf("mcp upstream not initialized")
@@ -217,7 +217,7 @@ func (a *App) CallMCPUpstreamTool(name string, argsJSON string) (map[string]any,
 	return map[string]any{"result": json.RawMessage(raw)}, nil
 }
 
-// GetMCPToolCallLog 返回最近的上游 MCP 工具调用审计。
+// GetMCPToolCallLog returns the recent upstream MCP tool call audit records.
 func (a *App) GetMCPToolCallLog(limit int) []mcp.ToolCallRecord {
 	if a.mcpUpstream == nil {
 		return nil

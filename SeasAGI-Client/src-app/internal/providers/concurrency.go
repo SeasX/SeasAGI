@@ -65,7 +65,8 @@ func (cl *ConcurrencyLimiter) Acquire(channelID string) bool {
 		cl.mu.Unlock()
 	}
 
-	// CAS 失败只说明并发竞争导致计数变化，需重试；只有确实达到上限才拒绝。
+	// A failed CAS only means the count changed due to concurrent contention and a retry is needed;
+	// reject only when the limit is actually reached.
 	for {
 		current := atomic.LoadInt32(counter)
 		if int(current) >= limit {

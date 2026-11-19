@@ -19,32 +19,32 @@ import (
 )
 
 const (
-	// syncEnvelopeVersion 当前签名信封版本（v2 引入 AEAD 加密，避免凭证明文推送）。
+	// syncEnvelopeVersion is the current signed-envelope version (v2 introduced AEAD encryption to avoid pushing plaintext credentials).
 	syncEnvelopeVersion = "2"
-	// syncEnvelopeLegacyVersion v1 信封仅有 HMAC 签名，拉取时保持向后兼容。
+	// syncEnvelopeLegacyVersion is the v1 envelope, which only has an HMAC signature and stays backward compatible on pull.
 	syncEnvelopeLegacyVersion = "1"
-	// syncEnvelopeAlgorithm 固定为 HMAC-SHA256，客户端拒绝其它算法。
+	// syncEnvelopeAlgorithm is fixed to HMAC-SHA256; the client rejects other algorithms.
 	syncEnvelopeAlgorithm = "hmac-sha256"
-	// syncEnvelopeCipher v2 信封固定使用 AES-256-GCM。
+	// syncEnvelopeCipher: v2 envelopes always use AES-256-GCM.
 	syncEnvelopeCipher = "aes-256-gcm"
-	// syncEnvelopeMaxAge v2 信封的最大有效时长，超出即拒绝（防重放/陈旧凭证）。
+	// syncEnvelopeMaxAge is the maximum validity of a v2 envelope; anything older is rejected (anti-replay/stale credentials).
 	syncEnvelopeMaxAge = 30 * 24 * time.Hour
-	// syncEnvelopeFutureSkew 容忍的时钟偏差上限（信封签发时间最多领先当前时间这么久）。
+	// syncEnvelopeFutureSkew is the tolerated clock skew limit (an envelope's issuance time may lead the current time by at most this much).
 	syncEnvelopeFutureSkew = 5 * time.Minute
-	// syncEncryptionKeyInfo v2 加密密钥的派生上下文，避免直接复用签名密钥做 AES 密钥。
+	// syncEncryptionKeyInfo is the derivation context for the v2 encryption key, avoiding direct reuse of the signing key as the AES key.
 	syncEncryptionKeyInfo = "seasagi-sync-encrypt-v2"
-	// syncHMACEnv 允许用户显式提供同步密钥（多设备共享场景），优先级最高。
+	// syncHMACEnv lets the user explicitly provide a sync key (multi-device sharing scenario); it has the highest priority.
 	syncHMACEnv = "SEASAGI_SYNC_HMAC_KEY"
-	// syncHMACSecretName 默认把同步密钥保存在系统安全存储中。
+	// syncHMACSecretName stores the sync key in the system secure storage by default.
 	syncHMACSecretName = "sync_hmac_key"
-	// syncHMACKeyBytes 自动生成密钥的长度。
+	// syncHMACKeyBytes is the length of an auto-generated key.
 	syncHMACKeyBytes = 32
 )
 
-// signedEnvelope 是远端配置的统一封装：
-//   - v1：payload 为原始 JSON 的 base64，signature 为对原始 payload 字节的 HMAC-SHA256（hex）。
-//   - v2：payload 为 AES-256-GCM 密文的 base64，nonce 为随机 nonce 的 base64，
-//     signature 为对 canonical 元数据串的 HMAC-SHA256（hex）。
+// signedEnvelope is the unified wrapper for remote config:
+//   - v1: payload is the base64 of the raw JSON, signature is the HMAC-SHA256 (hex) over the raw payload bytes.
+//   - v2: payload is the base64 of the AES-256-GCM ciphertext, nonce is the base64 of a random nonce,
+//     signature is the HMAC-SHA256 (hex) over the canonical metadata string.
 type signedEnvelope struct {
 	Version   string `json:"version"`
 	Algorithm string `json:"algorithm"`
@@ -55,13 +55,13 @@ type signedEnvelope struct {
 	Signature string `json:"signature"`
 }
 
-// syncKeyFromEnv 读取显式配置的同步密钥。
+// syncKeyFromEnv reads the explicitly configured sync key.
 func syncKeyFromEnv() string {
 	return strings.TrimSpace(os.Getenv(syncHMACEnv))
 }
 
-// syncVerificationKey 获取「仅用于校验」的密钥。缺失时返回错误，
-// 调用方必须拒绝应用远端配置（fail closed）。
+// syncVerificationKey obtains a verification-only key. It returns an error when missing,
+// and the caller must refuse to apply remote config (fail closed).
 func syncVerificationKey() (string, error) {
 	if key := syncKeyFromEnv(); key != "" {
 		return key, nil
@@ -77,8 +77,8 @@ func syncVerificationKey() (string, error) {
 	return key, nil
 }
 
-// syncSigningKey 获取推送用密钥；首次使用时自动生成并写入系统安全存储，
-// 保证「开箱即用」且推送内容始终可被校验。
+// syncSigningKey obtains the push key; on first use it is auto-generated and written to system secure storage,
+// ensuring it works out of the box and that pushed content can always be verified.
 func syncSigningKey() (string, error) {
 	if key := syncKeyFromEnv(); key != "" {
 		return key, nil
@@ -97,24 +97,24 @@ func syncSigningKey() (string, error) {
 	return key, nil
 }
 
-// deriveSyncEncryptionKey 从同步密钥派生 32 字节 AES-256 密钥。
-// 使用 HKDF 式的 HMAC-SHA256(key, info) 派生，与签名用途做域分离。
+// deriveSyncEncryptionKey derives a 32-byte AES-256 key from the sync key.
+// It uses HKDF-style HMAC-SHA256(key, info) derivation, separating this use from signing.
 func deriveSyncEncryptionKey(key string) []byte {
 	mac := hmac.New(sha256.New, []byte(key))
 	mac.Write([]byte(syncEncryptionKeyInfo))
 	return mac.Sum(nil)
 }
 
-// syncEnvelopeCanonical 构造 v2 信封被签名的规范化元数据串。
-// 覆盖除 signature 外的所有元数据字段，任一字段被篡改都会导致验签失败。
+// syncEnvelopeCanonical builds the canonical metadata string signed for a v2 envelope.
+// It covers all metadata fields except signature; tampering with any field causes verification to fail.
 func syncEnvelopeCanonical(version, algorithm, cipherName, nonce string, issuedAt int64, payload string) []byte {
 	return []byte(version + "\n" + algorithm + "\n" + cipherName + "\n" + nonce + "\n" +
 		strconv.FormatInt(issuedAt, 10) + "\n" + payload)
 }
 
-// sealSyncPayload 将原始配置封装为 v2 加密签名信封。
-// 原始 payload 先经 AES-256-GCM 加密，密文再整体纳入签名的 canonical 串，
-// 因此远端不会出现可逆的凭证明文。
+// sealSyncPayload wraps the raw config into a v2 encrypted signed envelope.
+// The raw payload is first encrypted with AES-256-GCM, then the ciphertext is included in the signed canonical string,
+// so reversible plaintext credentials never appear on the remote side.
 func sealSyncPayload(payload []byte, key string) ([]byte, error) {
 	if key == "" {
 		return nil, fmt.Errorf("refusing to sync without a signing key")
@@ -150,7 +150,7 @@ func sealSyncPayload(payload []byte, key string) ([]byte, error) {
 	return json.Marshal(env)
 }
 
-// openSyncPayload 校验签名并在 v2 时解密，返回原始配置。任何解析/签名/解密错误都必须拒绝。
+// openSyncPayload verifies the signature and decrypts in the v2 case, returning the raw config. Any parse/signature/decrypt error must be rejected.
 func openSyncPayload(raw []byte, key string) ([]byte, error) {
 	if key == "" {
 		return nil, fmt.Errorf("refusing to apply remote config without a signing key")
@@ -169,7 +169,7 @@ func openSyncPayload(raw []byte, key string) ([]byte, error) {
 	}
 }
 
-// openLegacySyncPayload 按 v1 语义验签：payload 即明文的 base64，签名覆盖明文，不校验 issued_at。
+// openLegacySyncPayload verifies per v1 semantics: payload is the base64 of plaintext, the signature covers the plaintext, and issued_at is not checked.
 func openLegacySyncPayload(env signedEnvelope, key string) ([]byte, error) {
 	if !strings.EqualFold(env.Algorithm, syncEnvelopeAlgorithm) {
 		return nil, fmt.Errorf("unsupported sync signature algorithm %q", env.Algorithm)
@@ -184,7 +184,7 @@ func openLegacySyncPayload(env signedEnvelope, key string) ([]byte, error) {
 	return payload, nil
 }
 
-// openEncryptedSyncPayload 校验 v2 信封元数据、签名与时效，再解密还原明文。
+// openEncryptedSyncPayload validates the v2 envelope metadata, signature, and age, then decrypts to restore the plaintext.
 func openEncryptedSyncPayload(env signedEnvelope, key string) ([]byte, error) {
 	if !strings.EqualFold(env.Algorithm, syncEnvelopeAlgorithm) {
 		return nil, fmt.Errorf("unsupported sync signature algorithm %q", env.Algorithm)

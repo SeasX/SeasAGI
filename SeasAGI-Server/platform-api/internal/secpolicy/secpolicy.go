@@ -27,8 +27,10 @@ var weakPatterns = []string{
 // minSecretLength is the minimum acceptable length for production secrets.
 const minSecretLength = 16
 
-// requiredSecrets 是 platform-api 生产环境必须显式配置的共享密钥。
-// 缺失时不得自动生成：内置默认值等同于公开密钥，自动生成会让重启后密钥漂移。
+// requiredSecrets are the shared secrets that must be explicitly configured in
+// platform-api production. They must not be auto-generated when missing: a
+// built-in default is equivalent to a public key, and auto-generation makes the
+// key drift across restarts.
 var requiredSecrets = []string{
 	"JWT_SECRET",
 	"JWT_REFRESH_SECRET",
@@ -36,12 +38,13 @@ var requiredSecrets = []string{
 	"SEASAGI_DATA_KEY",
 }
 
-// devMode 判定是否允许开发期自动补全密钥。
+// devMode reports whether development-time secret auto-filling is allowed.
 func devMode() bool {
 	return os.Getenv("GIN_MODE") == "debug" || os.Getenv("SEASAGI_ALLOW_DEV_SECRETS") == "1"
 }
 
-// ensureSecrets 仅用于开发模式：为空密钥生成随机值，保证本地可直接启动。
+// ensureSecrets is for development mode only: it generates random values for
+// empty secrets so the service can start locally.
 func ensureSecrets() {
 	for _, name := range requiredSecrets {
 		if os.Getenv(name) == "" {
@@ -56,8 +59,9 @@ func ensureSecrets() {
 	}
 }
 
-// ValidateStartup 校验生产环境密钥：缺失或过弱一律终止启动。
-// 开发模式（GIN_MODE=debug 或 SEASAGI_ALLOW_DEV_SECRETS=1）只告警并自动补全。
+// ValidateStartup validates production secrets: missing or weak values always
+// abort startup. In development mode (GIN_MODE=debug or
+// SEASAGI_ALLOW_DEV_SECRETS=1) it only warns and auto-fills.
 func ValidateStartup() {
 	isDebug := devMode()
 	if isDebug {

@@ -30,11 +30,14 @@ type AppConfig struct {
 	MITMRouting           *MITMRoutingConfig   `json:"mitm_routing,omitempty"`
 	SelectedGrantID       string               `json:"selected_grant_id,omitempty"`
 	SelectedGrantRelayURL string               `json:"selected_grant_relay_url,omitempty"`
-	// MarketNode 是 A 端节点（Inbound Relay）配置；共享密钥只存系统钥匙串，不落配置文件。
+	// When GrantFallbackToBYOK is true, fall back to the user's own Key after an explicit subscription Grant forward fails;
+	// defaults to false (fail closed) so users don't think they're using subscription quota while actually consuming their own Key.
+	GrantFallbackToBYOK bool `json:"grant_fallback_to_byok,omitempty"`
+	// MarketNode is the A-side node (Inbound Relay) config; the shared secret is stored only in the system keychain, not in the config file.
 	MarketNode *MarketNodeConfig `json:"market_node,omitempty"`
 }
 
-// MarketNodeConfig 描述 A 端节点的注册信息与监听端口。
+// MarketNodeConfig describes the A-side node's registration info and listening port.
 type MarketNodeConfig struct {
 	NodeID        string   `json:"node_id,omitempty"`
 	NodeURL       string   `json:"node_url,omitempty"`
@@ -44,77 +47,77 @@ type MarketNodeConfig struct {
 	Enabled       bool     `json:"enabled"`
 }
 
-// RateLimitConfig 全局速率限制配置，借鉴 OmniRoute per-connection rateLimitOverrides。
+// RateLimitConfig is the global rate limit config, modeled after OmniRoute's per-connection rateLimitOverrides.
 type RateLimitConfig struct {
 	Enabled             bool                         `json:"enabled"`
-	DefaultRPM          int                          `json:"default_rpm"`                 // 每分钟请求数，0=不限
-	DefaultTPM          int                          `json:"default_tpm"`                 // 每分钟 token 数，0=不限
-	MinIntervalMs       int                          `json:"min_interval_ms"`             // 请求间最小间隔（毫秒），0=不限
-	MaxConcurrent       int                          `json:"max_concurrent"`              // 最大并发数，0=不限
-	MaxWaitMs           int                          `json:"max_wait_ms"`                 // 队列最大等待（毫秒），默认 15000
-	MonthlyCostLimitUSD float64                      `json:"monthly_cost_limit_usd"`      // 月度成本硬上限（USD），0=不限
-	ChannelOverrides    map[string]*ChannelRateLimit `json:"channel_overrides,omitempty"` // per-channel 覆盖
+	DefaultRPM          int                          `json:"default_rpm"`                 // requests per minute; 0 = unlimited
+	DefaultTPM          int                          `json:"default_tpm"`                 // tokens per minute; 0 = unlimited
+	MinIntervalMs       int                          `json:"min_interval_ms"`             // minimum interval between requests (ms); 0 = unlimited
+	MaxConcurrent       int                          `json:"max_concurrent"`              // max concurrency; 0 = unlimited
+	MaxWaitMs           int                          `json:"max_wait_ms"`                 // max queue wait (ms), default 15000
+	MonthlyCostLimitUSD float64                      `json:"monthly_cost_limit_usd"`      // monthly hard cost limit (USD); 0 = unlimited
+	ChannelOverrides    map[string]*ChannelRateLimit `json:"channel_overrides,omitempty"` // per-channel overrides
 }
 
-// ChannelRateLimit 单个 Channel 的速率限制覆盖。
+// ChannelRateLimit is a per-channel rate limit override.
 type ChannelRateLimit struct {
-	RPM           int `json:"rpm"`             // 0=使用全局默认
-	TPM           int `json:"tpm"`             // 0=使用全局默认
-	MinIntervalMs int `json:"min_interval_ms"` // 0=使用全局默认
-	MaxConcurrent int `json:"max_concurrent"`  // 0=使用全局默认
+	RPM           int `json:"rpm"`             // 0 = use the global default
+	TPM           int `json:"tpm"`             // 0 = use the global default
+	MinIntervalMs int `json:"min_interval_ms"` // 0 = use the global default
+	MaxConcurrent int `json:"max_concurrent"`  // 0 = use the global default
 }
 
-// 提示注入处置策略。
+// Prompt injection handling policy.
 const (
-	PromptInjectionOff   = "off"   // 不检测
-	PromptInjectionLog   = "log"   // 命中告警但不拦截（默认）
-	PromptInjectionBlock = "block" // 命中直接拦截
+	PromptInjectionOff   = "off"   // no detection
+	PromptInjectionLog   = "log"   // warn on hit but don't block (default)
+	PromptInjectionBlock = "block" // block on hit
 )
 
-// SecurityConfig 网关内容治理策略（默认非破坏式：仅告警 + 错误脱敏）。
+// SecurityConfig is the gateway content governance policy (non-destructive by default: warn only + error sanitization).
 type SecurityConfig struct {
-	PIIMaskingEnabled     bool   `json:"pii_masking_enabled"`     // 对请求 messages 做 PII/DLP 脱敏（默认关闭）
-	PromptInjectionAction string `json:"prompt_injection_action"` // off | log | block（默认 log）
-	ErrorSanitizeEnabled  bool   `json:"error_sanitize_enabled"`  // 对外错误信息脱敏（默认开启）
-	// GuardrailOverrides 按规则覆盖处置方式：injection / pii_dlp / response_pii → off|warn|mask|block。
+	PIIMaskingEnabled     bool   `json:"pii_masking_enabled"`     // apply PII/DLP masking to request messages (disabled by default)
+	PromptInjectionAction string `json:"prompt_injection_action"` // off | log | block (default log)
+	ErrorSanitizeEnabled  bool   `json:"error_sanitize_enabled"`  // sanitize externally returned error messages (enabled by default)
+	// GuardrailOverrides overrides handling per rule: injection / pii_dlp / response_pii → off|warn|mask|block.
 	GuardrailOverrides map[string]string `json:"guardrail_overrides,omitempty"`
 }
 
-// ResponseCacheConfig 是客户端响应缓存配置（ENH-6）。
-// 仅缓存非流式文本 chat；敏感请求、tools、图片、音频永不缓存。
+// ResponseCacheConfig is the client response cache config (ENH-6).
+// Caches only non-streaming text chat; sensitive requests, tools, images, and audio are never cached.
 type ResponseCacheConfig struct {
 	Enabled    bool `json:"enabled"`
 	TTLSeconds int  `json:"ttl_seconds"`
 	MaxEntries int  `json:"max_entries"`
 }
 
-// MITM 路由动作。
+// MITM routing actions.
 const (
-	MITMActionPassThrough = "passthrough"  // 不改写（默认）
-	MITMActionCombo       = "combo"        // 改写为 Combo 名
-	MITMActionModel       = "model"        // 改写为逻辑模型名
-	MITMActionMarketAsset = "market_asset" // 直选 Token 市场订阅资产（grant_id）
+	MITMActionPassThrough = "passthrough"  // no rewrite (default)
+	MITMActionCombo       = "combo"        // rewrite to a Combo name
+	MITMActionModel       = "model"        // rewrite to a logical model name
+	MITMActionMarketAsset = "market_asset" // directly select a Token market subscription asset (grant_id)
 )
 
-// MITM 规则来源：本地规则（可编辑、置顶）与企业下发规则（只读、置底）。
+// MITM rule sources: local rules (editable, pinned on top) and enterprise-issued rules (read-only, pinned at bottom).
 const (
 	MITMRuleSourceLocal      = "local"
 	MITMRuleSourceEnterprise = "enterprise"
 )
 
-// MITM 头部一致性校验模式：
-//   - lenient（默认）：仅记审计日志，不阻断请求；
-//   - strict：`Target` 与 `Original-Host` 不一致时拒绝并返回 4xx。
+// MITM header consistency check mode:
+//   - lenient (default): only record audit logs, do not block requests;
+//   - strict: reject with 4xx when `Target` and `Original-Host` differ.
 const (
 	MITMSecurityLenient = "lenient"
 	MITMSecurityStrict  = "strict"
 )
 
-// MarketGrantChannelPrefix 是 Combo 步骤中引用 Token 市场资产（Grant）的虚拟渠道前缀，
-// 形如 `grant://{grant_id}`。由 resolver 识别为虚拟渠道并经企业 relay 转发。
+// MarketGrantChannelPrefix is the virtual channel prefix for referencing a Token market asset (Grant) in a Combo step,
+// in the form `grant://{grant_id}`. The resolver recognizes it as a virtual channel and forwards it via the enterprise relay.
 const MarketGrantChannelPrefix = "grant://"
 
-// MITM 来源标记头：由 MITM proxy 注入，gateway 侧据此做「来源 → 目标」路由映射。
+// MITM source marker header: injected by the MITM proxy; the gateway uses it for "source → target" routing mapping.
 const (
 	HeaderMITMSource   = "X-SeasAGI-MITM"
 	HeaderMITMTarget   = "X-SeasAGI-MITM-Target"
@@ -122,35 +125,35 @@ const (
 	HeaderMITMEndpoint = "X-SeasAGI-MITM-Endpoint"
 )
 
-// MITMRoutingConfig MITM 接管请求的路由映射策略。默认（nil / Enabled=false）行为与未启用
-// 时完全一致。
+// MITMRoutingConfig is the routing mapping policy for MITM-intercepted requests. The default (nil / Enabled=false)
+// behavior is exactly the same as when not enabled.
 type MITMRoutingConfig struct {
 	Enabled bool `json:"enabled"`
-	// DefaultAction 未命中任何规则时的动作：passthrough（默认）| combo | model。
+	// DefaultAction is the action when no rule matches: passthrough (default) | combo | model.
 	DefaultAction string `json:"default_action"`
 	DefaultCombo  string `json:"default_combo_name,omitempty"`
 	DefaultModel  string `json:"default_model,omitempty"`
-	// SecurityMode 头部一致性校验模式：lenient（默认，仅审计）| strict（拒绝 4xx）。
+	// SecurityMode is the header consistency check mode: lenient (default, audit only) | strict (reject with 4xx).
 	SecurityMode string            `json:"security_mode,omitempty"`
 	Rules        []MITMRoutingRule `json:"rules,omitempty"`
 }
 
-// MITMRoutingRule 单条「来源 → 目标」映射规则。
+// MITMRoutingRule is a single "source → target" mapping rule.
 type MITMRoutingRule struct {
 	ID           string `json:"id"`
 	Enabled      bool   `json:"enabled"`
-	Priority     int    `json:"priority"`                // 小者优先；同级按配置顺序
-	TargetID     string `json:"target_id,omitempty"`     // 来源工具；空/`*` = 任意
-	EndpointPath string `json:"endpoint_path,omitempty"` // 路径前缀；空 = 任意
-	RequestModel string `json:"request_model,omitempty"` // 请求模型；空 = 任意；支持 `*` 后缀通配
+	Priority     int    `json:"priority"`                // lower wins; ties follow config order
+	TargetID     string `json:"target_id,omitempty"`     // source tool; empty/`*` = any
+	EndpointPath string `json:"endpoint_path,omitempty"` // path prefix; empty = any
+	RequestModel string `json:"request_model,omitempty"` // request model; empty = any; supports `*` suffix wildcards
 	Action       string `json:"action"`                  // combo | model | market_asset | passthrough
 	ComboName    string `json:"combo_name,omitempty"`    // action=combo
-	Model        string `json:"model,omitempty"`         // action=model（逻辑模型名）
-	// GrantID 用于 action=market_asset：直选某个 Token 市场订阅资产。
+	Model        string `json:"model,omitempty"`         // action=model (logical model name)
+	// GrantID is used for action=market_asset: directly select a Token market subscription asset.
 	GrantID string `json:"grant_id,omitempty"`
-	// Constraints 随映射注入的请求级约束（复用 FilterCandidatesByConstraints）。
+	// Constraints are request-level constraints injected with the mapping (reuses FilterCandidatesByConstraints).
 	Constraints map[string]any `json:"constraints,omitempty"`
-	// Source 规则来源：local（默认，可编辑、置顶）| enterprise（企业下发、只读、置底）。
+	// Source is the rule source: local (default, editable, pinned on top) | enterprise (enterprise-issued, read-only, pinned at bottom).
 	Source string `json:"source,omitempty"`
 }
 
@@ -203,8 +206,8 @@ type ModelCombo struct {
 	Status        string           `json:"status,omitempty"`
 	Source        string           `json:"source,omitempty"`
 	Version       int              `json:"version,omitempty"`
-	// MarketPriority 控制 grant:// 市场资产步骤的优先级（P3-21）：
-	// nil/true = 市场优先（先试市场资产，枯竭回退自有 Key）；显式 false = 忽略市场资产，仅用自有 Key。
+	// MarketPriority controls the priority of grant:// market asset steps (P3-21):
+	// nil/true = market first (try market assets first, fall back to own Key when exhausted); explicit false = ignore market assets, use only own Key.
 	MarketPriority *bool `json:"market_priority,omitempty"`
 }
 
@@ -239,9 +242,9 @@ type Channel struct {
 	OAuthTokenURL          string            `json:"oauth_token_url,omitempty"`
 }
 
-// ChannelPublic 是渠道的对外白名单 DTO：只包含展示/路由所需的非敏感字段，
-// 任何凭证（单/多 API Key、OAuth refresh token、client secret）都不在其中。
-// 列表与配置导出统一经它构造，避免 sanitizeChannel 漏字段导致凭证外泄（CL-S1）。
+// ChannelPublic is the channel's external whitelist DTO: it contains only the non-sensitive fields needed for display/routing,
+// and no credentials (single/multiple API Keys, OAuth refresh token, client secret) are included.
+// List and config export are both built through it to avoid credential leaks from missing fields in sanitizeChannel (CL-S1).
 type ChannelPublic struct {
 	ChannelID              string            `json:"channel_id"`
 	ChannelType            string            `json:"channel_type"`
@@ -258,14 +261,14 @@ type ChannelPublic struct {
 	Weight                 int               `json:"weight,omitempty"`
 	Priority               int               `json:"priority,omitempty"`
 	MaxConcurrent          int               `json:"max_concurrent,omitempty"`
-	// OAuth 非敏感元数据：客户端 id 与 token 端点可用于展示，凭证本身不外传。
+	// OAuth non-sensitive metadata: the client id and token endpoint can be shown, but the credentials themselves are never exposed.
 	OAuthClientID string `json:"oauth_client_id,omitempty"`
 	OAuthTokenURL string `json:"oauth_token_url,omitempty"`
-	// AuthType 描述该渠道使用的鉴权方式：api_key / oauth / none。
+	// AuthType describes the auth method used by this channel: api_key / oauth / none.
 	AuthType string `json:"auth_type,omitempty"`
 }
 
-// credentialStore 抽象系统安全存储，便于在测试中注入写入失败，验证 fail-closed（CL-S3）。
+// credentialStore abstracts the system secure storage so tests can inject write failures and verify fail-closed behavior (CL-S3).
 type credentialStore interface {
 	SaveChannelKey(channelID, apiKey string) error
 	GetChannelKey(channelID string) (string, error)
@@ -275,10 +278,10 @@ type credentialStore interface {
 	GetSecret(name string) (string, error)
 }
 
-// keychainCredentialStore 生产实现：委托给 macOS 钥匙串 / 环境变量。
+// keychainCredentialStore is the production implementation: delegates to the macOS keychain / environment variables.
 type keychainCredentialStore struct{}
 
-// pendingChannelSecrets 是 keychain 写入失败时保留的待重试凭证副本。
+// pendingChannelSecrets holds copies of credentials to retry when keychain writes fail.
 type pendingChannelSecrets struct {
 	apiKey            string
 	apiKeys           []string
@@ -291,11 +294,11 @@ type Service struct {
 	config   AppConfig
 	channels []Channel
 	path     string
-	// secrets 凭证安全存储（默认 keychain）；测试可注入失败实现。
+	// secrets is the secure credential store (keychain by default); tests can inject a failing implementation.
 	secrets credentialStore
-	// pendingSecrets 记录 keychain 写入失败、等待下次保存重试的凭证（fail-closed，不清空内存）。
+	// pendingSecrets records credentials whose keychain write failed, to retry on the next save (fail-closed; memory is not cleared).
 	pendingSecrets map[string]pendingChannelSecrets
-	// savedSecretSig 记录各渠道上次成功写入 keychain 的凭证签名，避免每次保存重复写钥匙串。
+	// savedSecretSig records the credential signature last successfully written to the keychain per channel, to avoid rewriting the keychain on every save.
 	savedSecretSig map[string]string
 }
 
@@ -304,7 +307,7 @@ type persistedState struct {
 	Channels []Channel `json:"channels"`
 }
 
-// credentialStore 返回当前凭证存储实现；零值 Service（测试字面量）回退 keychain。
+// credentialStore returns the current credential store implementation; a zero-value Service (test literal) falls back to keychain.
 func (s *Service) credentialStore() credentialStore {
 	if s.secrets != nil {
 		return s.secrets

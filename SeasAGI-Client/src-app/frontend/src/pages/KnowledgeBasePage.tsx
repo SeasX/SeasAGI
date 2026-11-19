@@ -108,7 +108,7 @@ export function KnowledgeBasePage() {
         <p className="page-subtitle">{t('kb.subtitle')}</p>
       </div>
 
-      {/* Section 1: MITM Target 预设 */}
+      {/* Section 1: MITM Target presets */}
       <section className="diag-section">
         <h2>{t('kb.mitmTargets')}</h2>
         {targetsError && <div className="alert alert-error">{targetsError}</div>}
@@ -137,7 +137,7 @@ export function KnowledgeBasePage() {
         )}
       </section>
 
-      {/* Section 2: Notion 集成 */}
+      {/* Section 2: Notion integration */}
       <section className="diag-section">
         <h2>{t('kb.notion')}</h2>
         <div className="eval-create-form">
@@ -193,7 +193,7 @@ export function KnowledgeBasePage() {
         )}
       </section>
 
-      {/* Section 3: Obsidian 集成 */}
+      {/* Section 3: Obsidian integration */}
       <section className="diag-section">
         <h2>{t('kb.obsidian')}</h2>
         <div className="eval-create-form">

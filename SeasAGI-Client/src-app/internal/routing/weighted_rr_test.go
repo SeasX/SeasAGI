@@ -32,7 +32,7 @@ func TestSmoothWRRSelectDistribution(t *testing.T) {
 		}
 		counts[step.Channel.ChannelID]++
 	}
-	// 权重 5:1，6 次选择应为 a=5, b=1
+	// Weight 5:1; six selections should yield a=5, b=1
 	if counts["a"] != 5 || counts["b"] != 1 {
 		t.Fatalf("distribution = %v, want a=5 b=1", counts)
 	}
@@ -56,14 +56,14 @@ func TestSmoothWRRInitGroupUnchangedIsNoop(t *testing.T) {
 	steps := wrrSteps([2]any{"a", 2}, [2]any{"b", 2})
 	s.initGroup("g", steps)
 
-	// 推进一次状态
+	// Advance the state once
 	_, _, _ = s.selectNext("g")
 
 	s.mu.Lock()
 	before := s.items["g"][0].currentWeight
 	s.mu.Unlock()
 
-	// 相同候选集再次 initGroup 不应重建（currentWeight 保留）
+	// Calling initGroup again with the same candidate set should not rebuild state (currentWeight is preserved)
 	s.initGroup("g", steps)
 	s.mu.Lock()
 	after := s.items["g"][0].currentWeight
@@ -72,7 +72,7 @@ func TestSmoothWRRInitGroupUnchangedIsNoop(t *testing.T) {
 		t.Fatalf("initGroup rebuilt state for unchanged candidates: before=%d after=%d", before, after)
 	}
 
-	// 权重变化应被就地更新
+	// Weight changes should be updated in place
 	updated := wrrSteps([2]any{"a", 9}, [2]any{"b", 2})
 	s.initGroup("g", updated)
 	s.mu.Lock()

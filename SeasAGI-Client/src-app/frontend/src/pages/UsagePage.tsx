@@ -35,11 +35,11 @@ export function UsagePage() {
         setLocalSummary(ls);
         getResponseCacheStats().then(setCacheStats).catch(() => undefined);
 
-        // 超额用量由 Go 后端代理平台请求，前端不直接持有并外发平台 Token
+        // Overage usage is proxied to the platform by the Go backend; the frontend never holds or sends platform tokens directly
         const ov = await getOverageUsage().catch(() => null);
         if (ov) setOverage(ov);
 
-        // 发票列表同样经 Go 后端代理平台接口
+        // The invoice list is likewise proxied through the Go backend
         const inv = await getInvoices().catch(() => []);
         setInvoices(inv);
       } catch {

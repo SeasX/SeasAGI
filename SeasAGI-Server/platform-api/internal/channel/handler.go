@@ -61,7 +61,7 @@ func ListChannels(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	// 凭证密文不下发到任何 HTTP 响应；只有服务端内部逻辑可读取。
+	// Credential ciphertext is never sent in any HTTP response; only server-side internal logic may read it.
 	for i := range channels {
 		channels[i].EncryptedAPIKey = ""
 	}
@@ -332,19 +332,19 @@ func fetchModelsForChannel(channelID string) ([]ModelInfo, error) {
 	return models, nil
 }
 
-// FreeChannelSeed 表示从 OmniRoute 借鉴的免费通道种子数据。
+// FreeChannelSeed represents free channel seed data borrowed from OmniRoute.
 type FreeChannelSeed struct {
 	ProviderID    string      `json:"provider_id"`
 	DisplayName   string      `json:"display_name"`
 	AuthType      string      `json:"auth_type"` // noauth / oauth / apikey / web-cookie
 	BaseURL       string      `json:"base_url"`
-	FreeType      string      `json:"free_type"`      // keyless / recurring-monthly / one-time-initial 等
-	MonthlyTokens string      `json:"monthly_tokens"` // 人类可读的额度描述
+	FreeType      string      `json:"free_type"`      // keyless / recurring-monthly / one-time-initial, etc.
+	MonthlyTokens string      `json:"monthly_tokens"` // Human-readable quota description
 	Models        []ModelInfo `json:"models"`
 	Description   string      `json:"description"`
 }
 
-// ListFreeChannels 返回 OmniRoute 生态中可用的免费通道种子列表。
+// ListFreeChannels returns the list of free channel seeds available in the OmniRoute ecosystem.
 func ListFreeChannels(c *gin.Context) {
 	seeds := freeChannelSeeds()
 	c.JSON(http.StatusOK, gin.H{

@@ -152,7 +152,7 @@ func (s *Service) FetchCloudBilling() (*CloudBilling, error) {
 	return result.Data, nil
 }
 
-// OverageUsage 用户当期超额用量记录（对应 platform-api /usage/overage/user）。
+// OverageUsage is the user's overage usage record for the current period (corresponds to platform-api /usage/overage/user).
 type OverageUsage struct {
 	OverageID       string  `json:"overage_id"`
 	UserID          string  `json:"user_id"`
@@ -194,9 +194,9 @@ func (s *Service) FetchOverageUsage() (*OverageUsage, error) {
 	return &record, nil
 }
 
-// DoPlatformRequest 代客户端调用平台 API：在后端附加访问令牌，前端无需持有平台 Token。
-// 返回（HTTP 状态码, 原始响应体, error）。error 仅表示本地失败（未登录 / 请求构造失败 / 网络不可达），
-// 平台返回的 4xx/5xx 会如实通过状态码回传，便于调用方按原有语义处理。
+// DoPlatformRequest calls the platform API on behalf of the client: the access token is attached on the backend, so the frontend never holds the platform token.
+// It returns (HTTP status code, raw response body, error). error only indicates local failures (not logged in / request construction failure / network unreachable);
+// 4xx/5xx returned by the platform are passed through faithfully via the status code so callers can handle them with the original semantics.
 func (s *Service) DoPlatformRequest(method, path string, body []byte) (int, []byte, error) {
 	if !s.IsLoggedIn() {
 		return 0, nil, fmt.Errorf("not logged in")
@@ -221,7 +221,7 @@ func (s *Service) DoPlatformRequest(method, path string, body []byte) (int, []by
 		return http.DefaultClient.Do(req)
 	}
 
-	// P2-2：有请求体时优先走 ECDH 信封；平台不支持则回退明文（TLS + JWT）。
+	// P2-2: when there is a request body, prefer the ECDH envelope; fall back to plaintext (TLS + JWT) if the platform does not support it.
 	payload := body
 	clientPub := ""
 	if len(body) > 0 {
@@ -234,7 +234,7 @@ func (s *Service) DoPlatformRequest(method, path string, body []byte) (int, []by
 	if err != nil {
 		return 0, nil, err
 	}
-	// 平台重启可能轮换临时密钥：清缓存后按明文重试一次，避免影响业务。
+	// A platform restart may rotate its ephemeral key: clear the cache and retry once in plaintext to avoid impacting the business.
 	if clientPub != "" && resp.StatusCode == http.StatusBadRequest {
 		resp.Body.Close()
 		resetEnvelopeCache()

@@ -77,7 +77,7 @@ func TestMemoryInject(t *testing.T) {
 		t.Fatalf("RetrieveAndInject: %v", err)
 	}
 
-	// system message 应包含注入的记忆
+	// The system message should contain the injected memory
 	sysMsg, _ := result[0]["content"].(string)
 	if sysMsg == "You are a helpful assistant." {
 		t.Error("expected system message to contain injected memory")
@@ -109,7 +109,7 @@ func TestMemoryDisabled(t *testing.T) {
 	messages := []map[string]any{
 		{"role": "user", "content": "I prefer Go"},
 	}
-	// 不应提取任何记忆
+	// No memory should be extracted
 	_ = mgr.ExtractAndStore(messages, "session-1")
 
 	entries, _ := mgr.ListMemories()
@@ -130,7 +130,7 @@ func TestMemoryListDelete(t *testing.T) {
 		t.Fatalf("expected 2 entries, got %d", len(entries))
 	}
 
-	// 删除第一个
+	// Delete the first one
 	mgr.DeleteMemory(entries[0].ID)
 	entries, _ = mgr.ListMemories()
 	if len(entries) != 1 {

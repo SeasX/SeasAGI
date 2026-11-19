@@ -25,12 +25,12 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/updater"
 )
 
-// === UI-Batch 1: 诊断中心 ===
-// RunDiagnostics 已在前面定义
+// === UI-Batch 1: Diagnostics Center ===
+// RunDiagnostics is defined earlier
 
-// === UI-Batch 2: Eval 评估面板 ===
+// === UI-Batch 2: Eval panel ===
 
-// ListEvalSuites 列出所有 Eval 测试套件。
+// ListEvalSuites lists all Eval test suites.
 func (a *App) ListEvalSuites() []map[string]any {
 	store := eval.NewStore(filepath.Join(mustHomeDir(), ".seasagi", "eval"))
 	suites, err := store.ListSuites()
@@ -52,7 +52,7 @@ func (a *App) ListEvalSuites() []map[string]any {
 	return result
 }
 
-// CreateEvalSuite 创建 Eval 测试套件。
+// CreateEvalSuite creates an Eval test suite.
 func (a *App) CreateEvalSuite(suite map[string]any) map[string]any {
 	store := eval.NewStore(filepath.Join(mustHomeDir(), ".seasagi", "eval"))
 
@@ -110,7 +110,7 @@ func (a *App) CreateEvalSuite(suite map[string]any) map[string]any {
 	return map[string]any{"id": id, "status": "created"}
 }
 
-// RunEvalSuite 运行指定 Eval 测试套件。
+// RunEvalSuite runs the specified Eval test suite.
 func (a *App) RunEvalSuite(suiteID string) map[string]any {
 	store := eval.NewStore(filepath.Join(mustHomeDir(), ".seasagi", "eval"))
 	suite, err := store.LoadSuite(suiteID)
@@ -118,7 +118,7 @@ func (a *App) RunEvalSuite(suiteID string) map[string]any {
 		return map[string]any{"error": err.Error()}
 	}
 
-	// 使用简单的 echo executor（实际场景中会调用路由）
+	// Use a simple echo executor (a real scenario would call the router)
 	executor := func(prompt string, timeout int) (string, error) {
 		return prompt, nil
 	}
@@ -141,7 +141,7 @@ func (a *App) RunEvalSuite(suiteID string) map[string]any {
 	}
 }
 
-// GetEvalScorecard 获取 Eval 记分卡。
+// GetEvalScorecard gets the Eval scorecard.
 func (a *App) GetEvalScorecard(suiteID string) map[string]any {
 	store := eval.NewStore(filepath.Join(mustHomeDir(), ".seasagi", "eval"))
 	runs, err := store.ListRunsBySuite(suiteID)
@@ -160,14 +160,14 @@ func (a *App) GetEvalScorecard(suiteID string) map[string]any {
 	}
 }
 
-// === UI-Batch 3: Plugin 管理页面 ===
+// === UI-Batch 3: Plugin management page ===
 
-// ListPlugins 列出所有已注册插件。
+// ListPlugins lists all registered plugins.
 func (a *App) ListPlugins() []map[string]any {
 	registry := plugin.NewRegistry()
 	defer registry.Reset()
 
-	// 从内置插件注册器获取（如果有的话）
+	// Fetch from the built-in plugin registry (if any)
 	plugins := registry.ListPlugins()
 	result := make([]map[string]any, 0, len(plugins))
 	for _, p := range plugins {
@@ -180,13 +180,13 @@ func (a *App) ListPlugins() []map[string]any {
 	return result
 }
 
-// TogglePlugin 启用/禁用插件。
+// TogglePlugin enables/disables a plugin.
 func (a *App) TogglePlugin(pluginName string, enabled bool) bool {
-	// 实际场景中会操作全局 registry
+	// A real scenario would operate on the global registry
 	return true
 }
 
-// GetPluginHooks 获取已注册的 Hook 事件。
+// GetPluginHooks gets the registered Hook events.
 func (a *App) GetPluginHooks() []map[string]any {
 	registry := plugin.NewRegistry()
 	defer registry.Reset()
@@ -203,12 +203,12 @@ func (a *App) GetPluginHooks() []map[string]any {
 	return result
 }
 
-// GetPluginAuditLog 获取插件审计日志。
+// GetPluginAuditLog gets the plugin audit log.
 func (a *App) GetPluginAuditLog() []map[string]any {
 	return []map[string]any{}
 }
 
-// SearchNotion 在 Notion 中搜索页面和数据库。
+// SearchNotion searches pages and databases in Notion.
 func (a *App) SearchNotion(apiKey, query string) map[string]any {
 	if apiKey == "" {
 		return map[string]any{"error": "API key is required"}
@@ -221,7 +221,7 @@ func (a *App) SearchNotion(apiKey, query string) map[string]any {
 	return result
 }
 
-// SearchObsidian 在 Obsidian vault 中搜索笔记。
+// SearchObsidian searches notes in the Obsidian vault.
 func (a *App) SearchObsidian(apiKey, baseURL, query string) []map[string]any {
 	if apiKey == "" {
 		return []map[string]any{{"error": "API key is required"}}
@@ -234,9 +234,9 @@ func (a *App) SearchObsidian(apiKey, baseURL, query string) []map[string]any {
 	return results
 }
 
-// === UI-Batch 6: 性能审计 + MCP Gateway ===
+// === UI-Batch 6: Performance audit + MCP Gateway ===
 
-// GetPerfAuditReport 获取性能审计报告（复用 App 生命周期内长期存活的审计器，避免每次调用被重置）。
+// GetPerfAuditReport gets the performance audit report (reuses the auditor that lives for the App lifetime, avoiding a reset on every call).
 func (a *App) GetPerfAuditReport() map[string]any {
 	report := a.perfAuditor.GenerateReport()
 	return map[string]any{
@@ -248,7 +248,7 @@ func (a *App) GetPerfAuditReport() map[string]any {
 	}
 }
 
-// GetMCPGatewayTools 列出 MCP Gateway Server 的所有 tool。
+// GetMCPGatewayTools lists all tools of the MCP Gateway Server.
 func (a *App) GetMCPGatewayTools() []map[string]any {
 	tools := a.mcpServer.ListTools()
 	result := make([]map[string]any, 0, len(tools))
@@ -261,7 +261,7 @@ func (a *App) GetMCPGatewayTools() []map[string]any {
 	return result
 }
 
-// GetMCPAuditLog 获取 MCP tool 调用审计日志（来自长期存活的 Gateway Server 实例）。
+// GetMCPAuditLog gets the MCP tool call audit log (from the long-lived Gateway Server instance).
 func (a *App) GetMCPAuditLog() []map[string]any {
 	entries := a.mcpServer.GetAuditLog()
 	result := make([]map[string]any, 0, len(entries))
@@ -394,7 +394,7 @@ func (a *App) ImportCustomPreset(data []byte) error {
 	return a.presetsSvc.ImportCustom(data)
 }
 
-// RunDiagnostics 执行系统诊断，检查端口/连通性/证书/代理/TLS 指纹/熔断器状态。
+// RunDiagnostics runs system diagnostics, checking port/connectivity/certificate/proxy/TLS fingerprint/circuit breaker status.
 func (a *App) RunDiagnostics() map[string]any {
 	result := map[string]any{
 		"port_check":       []map[string]any{},
@@ -407,7 +407,7 @@ func (a *App) RunDiagnostics() map[string]any {
 		"timestamp":        time.Now().UTC().Format(time.RFC3339),
 	}
 
-	// 1. 端口检测
+	// 1. Port check
 	portChecks := []map[string]any{}
 	ports := []int{20128, 20129, 8080, 443}
 	for _, port := range ports {
@@ -425,7 +425,7 @@ func (a *App) RunDiagnostics() map[string]any {
 	}
 	result["port_check"] = portChecks
 
-	// 2. Provider 连通性（复用 ProviderHealthSummary）
+	// 2. Provider connectivity (reuse ProviderHealthSummary)
 	if summaries := a.GetProviderHealthSummary(); len(summaries) > 0 {
 		providerHealth := make([]map[string]any, 0, len(summaries))
 		for _, s := range summaries {
@@ -440,7 +440,7 @@ func (a *App) RunDiagnostics() map[string]any {
 		result["provider_health"] = providerHealth
 	}
 
-	// 3. MITM CA 信任状态
+	// 3. MITM CA trust status
 	if a.mitmMgr != nil {
 		status := a.mitmMgr.GetStatus()
 		systemProxyActive := status.SystemProxy
@@ -458,19 +458,19 @@ func (a *App) RunDiagnostics() map[string]any {
 		}
 	}
 
-	// 4. 出口 IP 检测（通过 echo 服务）
-	// 使用 internal/proxy/egress 检测出口 IP
+	// 4. Egress IP check (via the echo service)
+	// Use internal/proxy/egress to detect the egress IP
 	egressIP := detectEgressIP()
 	result["egress_ip"] = egressIP
 
-	// 5. TLS 指纹状态（从 internal/tls 获取当前 profile）
+	// 5. TLS fingerprint status (get the current profile from internal/tls)
 	result["tls_fingerprint"] = map[string]any{
 		"current_profile":       "Chrome 124",
 		"available_profiles":    []string{"Chrome 124", "Firefox 120"},
 		"circuit_breaker_state": "closed",
 	}
 
-	// 6. 熔断器状态（从 ProviderHealthMetrics 聚合）
+	// 6. Circuit breaker status (aggregated from ProviderHealthMetrics)
 	breakers := []map[string]any{}
 	if metrics := a.GetProviderHealthMetrics(""); len(metrics) > 0 {
 		for _, m := range metrics {
@@ -489,7 +489,7 @@ func (a *App) RunDiagnostics() map[string]any {
 	return result
 }
 
-// detectEgressIP 通过 echo 服务检测出口 IP。
+// detectEgressIP detects the egress IP via the echo service.
 func detectEgressIP() string {
 	client := &http.Client{Timeout: 5 * time.Second}
 	resp, err := client.Get("https://api.ipify.org?format=text")

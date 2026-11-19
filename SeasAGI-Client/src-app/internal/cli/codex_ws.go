@@ -8,19 +8,19 @@ import (
 	"text/template"
 )
 
-// CodexWSConfig Codex WebSocket 配置参数。
+// CodexWSConfig is the Codex WebSocket config parameters.
 type CodexWSConfig struct {
-	BaseURL           string            // OmniRoute 本地 base URL
-	Model             string            // 纯模型 ID（去除 provider 前缀）
-	ProviderName      string            // model_provider 名称
-	APIKeyEnvName     string            // API key 的环境变量名
-	APIKey            string            // API key 值
-	CodexHome         string            // CODEX_HOME 隔离目录
-	TrustDir          string            // 信任目录
-	ExtraProviderOpts map[string]string // 额外的 provider 选项
+	BaseURL           string            // OmniRoute local base URL
+	Model             string            // bare model ID (with the provider prefix removed)
+	ProviderName      string            // model_provider name
+	APIKeyEnvName     string            // env var name for the API key
+	APIKey            string            // API key value
+	CodexHome         string            // CODEX_HOME isolation directory
+	TrustDir          string            // trusted directory
+	ExtraProviderOpts map[string]string // extra provider options
 }
 
-// DefaultCodexWSConfig 返回默认配置。
+// DefaultCodexWSConfig returns the default config.
 func DefaultCodexWSConfig() CodexWSConfig {
 	homeDir, _ := os.UserHomeDir()
 	return CodexWSConfig{
@@ -34,7 +34,7 @@ func DefaultCodexWSConfig() CodexWSConfig {
 	}
 }
 
-// codexConfigTemplate config.toml 模板。
+// codexConfigTemplate is the config.toml template.
 const codexConfigTemplate = `# 由 SeasAGI 生成 — Codex WebSocket 隔离配置
 model = "{{.Model}}"
 model_provider = "{{.ProviderName}}"
@@ -51,8 +51,8 @@ env_key = "{{.APIKeyEnvName}}"
 trust_level = "trusted"
 `
 
-// GenerateCodexWSConfig 生成 Codex WebSocket 配置文件。
-// 创建 $CODEX_HOME/config.toml 并返回文件路径。
+// GenerateCodexWSConfig generates the Codex WebSocket config file.
+// It creates $CODEX_HOME/config.toml and returns the file path.
 func GenerateCodexWSConfig(config CodexWSConfig) (string, error) {
 	if config.BaseURL == "" {
 		return "", fmt.Errorf("base URL 不能为空")
@@ -64,12 +64,12 @@ func GenerateCodexWSConfig(config CodexWSConfig) (string, error) {
 		return "", fmt.Errorf("CODEX_HOME 不能为空")
 	}
 
-	// 确保隔离目录存在；其中包含 API key，仅限当前用户访问。
+	// Ensure the isolation directory exists; it holds the API key and is restricted to the current user.
 	if err := os.MkdirAll(config.CodexHome, 0o700); err != nil {
 		return "", fmt.Errorf("创建 CODEX_HOME 失败: %w", err)
 	}
 
-	// 渲染模板
+	// Render the template
 	tmpl, err := template.New("codex-config").Parse(codexConfigTemplate)
 	if err != nil {
 		return "", fmt.Errorf("模板解析失败: %w", err)
@@ -88,12 +88,12 @@ func GenerateCodexWSConfig(config CodexWSConfig) (string, error) {
 	if err := f.Close(); err != nil {
 		return "", fmt.Errorf("写入配置文件失败: %w", err)
 	}
-	// 既有配置文件可能是旧版本以 0644 写入的，显式收紧权限。
+	// The existing config file may have been written with 0644 by an older version, so tighten permissions explicitly.
 	if err := os.Chmod(configPath, 0o600); err != nil {
 		return "", fmt.Errorf("设置配置文件权限失败: %w", err)
 	}
 
-	// 写入环境变量文件（供 source 使用）
+	// Write the env var file (for source)
 	envPath := filepath.Join(config.CodexHome, "env.sh")
 	envContent := fmt.Sprintf(`#!/bin/bash
 export %s="%s"
@@ -109,9 +109,9 @@ export CODEX_HOME="%s"
 	return configPath, nil
 }
 
-// StripProviderPrefix 去除模型 ID 的 provider 前缀。
-// 如 "codex/gpt-5.5" → "gpt-5.5"，"openai/gpt-4" → "gpt-4"。
-// 如果没有前缀，则原样返回。
+// StripProviderPrefix removes the provider prefix from a model ID.
+// e.g. "codex/gpt-5.5" → "gpt-5.5", "openai/gpt-4" → "gpt-4".
+// Returns it unchanged if there is no prefix.
 func StripProviderPrefix(modelID string) string {
 	idx := strings.Index(modelID, "/")
 	if idx == -1 {
@@ -120,7 +120,7 @@ func StripProviderPrefix(modelID string) string {
 	return modelID[idx+1:]
 }
 
-// ValidateCodexWSConfig 验证配置。
+// ValidateCodexWSConfig validates the config.
 func ValidateCodexWSConfig(config CodexWSConfig) error {
 	if config.BaseURL == "" {
 		return fmt.Errorf("base URL 不能为空")
@@ -138,7 +138,7 @@ func ValidateCodexWSConfig(config CodexWSConfig) error {
 		return fmt.Errorf("CODEX_HOME 不能为空")
 	}
 
-	// model 必须是纯模型 ID（不含 provider 前缀）
+	// model must be a bare model ID (without a provider prefix)
 	if strings.Contains(config.Model, "/") {
 		return fmt.Errorf("model 应为纯模型 ID，不应包含 provider 前缀: %s", config.Model)
 	}
@@ -146,7 +146,7 @@ func ValidateCodexWSConfig(config CodexWSConfig) error {
 	return nil
 }
 
-// LoadCodexWSConfig 从环境变量加载配置。
+// LoadCodexWSConfig loads the config from environment variables.
 func LoadCodexWSConfig() CodexWSConfig {
 	config := DefaultCodexWSConfig()
 

@@ -191,8 +191,8 @@ func findCatalogFile() (string, error) {
 	return "", fmt.Errorf("data/model-catalog.yaml not found in candidate paths")
 }
 
-// adminOverriddenModels 返回所有被后台改价/上下架覆盖的模型，同步时跳过它们，
-// 保证「DB 值优先于 YAML」。
+// adminOverriddenModels returns all models whose price/availability has been overridden in the admin console; they are skipped during sync,
+// ensuring "DB values take precedence over YAML".
 func adminOverriddenModels() (map[string]bool, error) {
 	rows, err := database.DB.Query(`SELECT model_id FROM model_catalog WHERE source = 'admin'`)
 	if err != nil {
@@ -254,7 +254,7 @@ func upsertModel(m ModelEntry) error {
 }
 
 // LoadAndSyncCatalog locates, parses and upserts the model catalog into the database.
-// 校验失败会直接返回错误（启动失败），避免带着错价/重复模型继续服务。
+// A validation failure returns an error directly (startup failure), avoiding continuing to serve with wrong prices or duplicate models.
 func LoadAndSyncCatalog() error {
 	path, err := findCatalogFile()
 	if err != nil {
@@ -343,15 +343,15 @@ func SyncCatalog(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"object": "sync", "status": "ok"})
 }
 
-// UpdateModelRequest 是后台改价/上下架请求。指针字段用于区分「未提供」与「置 0」。
+// UpdateModelRequest is the admin price/availability update request. Pointer fields distinguish "not provided" from "set to 0".
 type UpdateModelRequest struct {
 	InputMicroPer1M  *int64 `json:"input_micro_per_1m"`
 	OutputMicroPer1M *int64 `json:"output_micro_per_1m"`
 	Status           string `json:"status"`
 }
 
-// UpdateModel (admin) 修改单个模型的微单位价格与上下架状态；改动会标记
-// source='admin'，后续 YAML 同步不会覆盖它。
+// UpdateModel (admin) modifies a single model's micro-unit prices and availability status; the change is marked
+// with source='admin', so subsequent YAML syncs will not overwrite it.
 func UpdateModel(c *gin.Context) {
 	name := c.Param("name")
 	var req UpdateModelRequest

@@ -14,13 +14,13 @@ export function TokenMyOrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [settlingId, setSettlingId] = useState<string | null>(null);
   const [confirmSettleId, setConfirmSettleId] = useState<string | null>(null);
-  // C6: 分页和状态筛选
+  // C6: pagination and status filter
   const [page, setPage] = useState(1);
   const [pageSize] = useState(20);
   const [totalPages, setTotalPages] = useState(1);
   const [, setTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState("");
-  // P11: 评价功能
+  // P11: review feature
   const [reviewOrder, setReviewOrder] = useState<string | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
@@ -61,7 +61,7 @@ export function TokenMyOrdersPage() {
         const errData = asPlatformRecord(resp.body);
         throw new Error(String(errData.error || `HTTP ${resp.status}`));
       }
-      // 更新本地状态
+      // Update local state
       setMyOrders(myOrders.map((o) => o.order_id === orderId ? { ...o, status: "settled" } : o));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -70,7 +70,7 @@ export function TokenMyOrdersPage() {
     }
   };
 
-  // P11: 提交评价
+  // P11: submit review
   const handleSubmitReview = async () => {
     if (!reviewOrder) return;
     setSubmittingReview(true);
@@ -240,7 +240,7 @@ export function TokenMyOrdersPage() {
         </>
       )}
 
-      {/* P11: 评价弹窗 */}
+      {/* P11: review dialog */}
       {reviewOrder && (
         <div className="modal-overlay" onClick={() => setReviewOrder(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "400px" }}>

@@ -17,8 +17,8 @@ import (
 	"time"
 )
 
-// 平台请求信封（P2-2）：客户端每次进程启动生成 X25519 会话密钥，
-// 用平台公钥做 ECDH 派生 AES-256-GCM，密钥只存在于本次进程内。
+// Platform request envelope (P2-2): the client generates an X25519 session key on each process start,
+// performs ECDH with the platform public key to derive AES-256-GCM; the key only exists within this process.
 const (
 	envelopeHeader      = "X-SeasAGI-Envelope"
 	envelopeClientPub   = "X-SeasAGI-Client-Pub"
@@ -44,7 +44,7 @@ func clientEnvelopeKey() (*ecdh.PrivateKey, error) {
 	return envelopeKey, envelopeKeyErr
 }
 
-// fetchEnvelopePubKey 拉取平台公钥并缓存 10 分钟。
+// fetchEnvelopePubKey fetches the platform public key and caches it for 10 minutes.
 func fetchEnvelopePubKey() ([]byte, error) {
 	envelopePubMu.Lock()
 	defer envelopePubMu.Unlock()
@@ -81,7 +81,7 @@ func fetchEnvelopePubKey() ([]byte, error) {
 	return raw, nil
 }
 
-// resetEnvelopeCache 丢弃缓存的平台公钥（平台重启导致密钥变化时重试）。
+// resetEnvelopeCache discards the cached platform public key (retried when a platform restart changes the key).
 func resetEnvelopeCache() {
 	envelopePubMu.Lock()
 	envelopePub = nil
@@ -89,8 +89,8 @@ func resetEnvelopeCache() {
 	envelopePubMu.Unlock()
 }
 
-// encryptPlatformBody 加密请求体。返回（密文 base64, 客户端公钥 base64, 是否成功）。
-// 平台未开放信封或本地异常时返回 ok=false，调用方回退明文（仍由 TLS 保护）。
+// encryptPlatformBody encrypts the request body. Returns (ciphertext base64, client public key base64, success).
+// Returns ok=false when the platform has not enabled the envelope or a local error occurs; the caller falls back to plaintext (still protected by TLS).
 func encryptPlatformBody(body []byte) (string, string, bool) {
 	if len(body) == 0 || len(body) > envelopeMaxBodySize {
 		return "", "", false

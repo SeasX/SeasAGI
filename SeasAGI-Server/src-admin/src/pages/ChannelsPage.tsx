@@ -189,7 +189,7 @@ export function ChannelsPage() {
 
       {error && <div className="error-msg">{error}</div>}
 
-      {/* ---- Tab: 平台推荐通道 ---- */}
+      {/* ---- Tab: platform recommended channels ---- */}
       {tab === "recommended" && (
         <>
           <div className="action-bar" style={{ marginBottom: 16 }}>

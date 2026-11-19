@@ -10,10 +10,10 @@ import (
 )
 
 type darwinProxySetter struct {
-	networkService string // "Wi-Fi" / "Ethernet" — 延迟初始化
+	networkService string // "Wi-Fi" / "Ethernet" — lazily initialized
 }
 
-// NewSystemProxySetter 返回 macOS 平台的 SystemProxySetter。
+// NewSystemProxySetter returns the SystemProxySetter for macOS.
 func NewSystemProxySetter() interface {
 	Set(addr string) error
 	Clear() error
@@ -23,7 +23,7 @@ func NewSystemProxySetter() interface {
 	return &darwinProxySetter{}
 }
 
-// detectNetworkService 枚举并缓存第一个活跃的网络服务名。
+// detectNetworkService enumerates and caches the first active network service name.
 func (d *darwinProxySetter) detectNetworkService() (string, error) {
 	if d.networkService != "" {
 		return d.networkService, nil
@@ -36,7 +36,7 @@ func (d *darwinProxySetter) detectNetworkService() (string, error) {
 	}
 
 	lines := strings.Split(string(output), "\n")
-	// 优先选择 Wi-Fi，其次 Ethernet
+	// Prefer Wi-Fi, then Ethernet
 	priorities := []string{"Wi-Fi", "Ethernet", "USB 10/100/1000 LAN"}
 	for _, prio := range priorities {
 		for _, line := range lines {
@@ -47,7 +47,7 @@ func (d *darwinProxySetter) detectNetworkService() (string, error) {
 			}
 		}
 	}
-	// 如果没找到优先项，取第一个非星号行
+	// If no preferred entry is found, take the first non-asterisk line
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line != "" && !strings.HasPrefix(line, "An asterisk") {
@@ -69,11 +69,11 @@ func (d *darwinProxySetter) Set(addr string) error {
 		return err
 	}
 
-	// 设置 HTTP 代理
+	// Set the HTTP proxy
 	if output, err := exec.Command("networksetup", "-setwebproxy", service, host, port).CombinedOutput(); err != nil {
 		return fmt.Errorf("setwebproxy: %w: %s", err, string(output))
 	}
-	// 设置 HTTPS 代理
+	// Set the HTTPS proxy
 	if output, err := exec.Command("networksetup", "-setsecurewebproxy", service, host, port).CombinedOutput(); err != nil {
 		return fmt.Errorf("setsecurewebproxy: %w: %s", err, string(output))
 	}
@@ -102,14 +102,14 @@ func (d *darwinProxySetter) IsActive() (bool, error) {
 	if err != nil {
 		return false, nil
 	}
-	// 检查输出中是否包含 "Enabled: Yes"
+	// Check whether the output contains "Enabled: Yes"
 	re := regexp.MustCompile(`(?i)Enabled:\s*Yes`)
 	return re.MatchString(string(output)), nil
 }
 
-// CurrentAddr 返回当前生效的 HTTP 代理地址（host:port）。
-// 代理未启用或无法解析时返回空字符串，便于调用方区分「本客户端的代理」与
-// 「用户自有的代理」。
+// CurrentAddr returns the currently active HTTP proxy address (host:port).
+// It returns an empty string when the proxy is disabled or cannot be parsed,
+// so callers can distinguish "this client's proxy" from "the user's own proxy".
 func (d *darwinProxySetter) CurrentAddr() (string, error) {
 	service, err := d.detectNetworkService()
 	if err != nil {

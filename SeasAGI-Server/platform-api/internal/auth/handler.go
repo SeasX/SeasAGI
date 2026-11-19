@@ -17,13 +17,13 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// 登录/注册限流：内存令牌桶（进程内），用于缓解在线爆破与弱口令注册。
+// Login/register rate limiting: in-memory token buckets (in-process), to mitigate online brute force and weak-password registration.
 var (
 	loginLimiter    = newAttemptLimiter(10, time.Minute)
 	registerLimiter = newAttemptLimiter(5, time.Hour)
 )
 
-// attemptLimiter 是基于固定窗口的简单限流器，按 key（IP 或账号）计数。
+// attemptLimiter is a simple fixed-window rate limiter that counts by key (IP or account).
 type attemptLimiter struct {
 	mu      sync.Mutex
 	entries map[string]*attemptEntry
@@ -40,7 +40,7 @@ func newAttemptLimiter(limit int, window time.Duration) *attemptLimiter {
 	return &attemptLimiter{entries: make(map[string]*attemptEntry), limit: limit, window: window}
 }
 
-// Allow 在窗口内累计一次访问，超过阈值返回 false。
+// Allow accumulates one access within the window and returns false once the threshold is exceeded.
 func (l *attemptLimiter) Allow(key string) bool {
 	now := time.Now()
 	l.mu.Lock()
@@ -59,7 +59,7 @@ func (l *attemptLimiter) Allow(key string) bool {
 	return true
 }
 
-// cleanupLocked 在条目过多时清理过期项，避免内存无限增长。
+// cleanupLocked removes expired entries when there are too many, preventing unbounded memory growth.
 func (l *attemptLimiter) cleanupLocked(now time.Time) {
 	if len(l.entries) < 1024 {
 		return
@@ -71,7 +71,7 @@ func (l *attemptLimiter) cleanupLocked(now time.Time) {
 	}
 }
 
-// validatePasswordStrength 校验最小长度与复杂度（至少包含字母和数字）。
+// validatePasswordStrength enforces the minimum length and complexity (must contain both letters and digits).
 func validatePasswordStrength(password string) error {
 	if len(password) < 8 {
 		return fmt.Errorf("password must be at least 8 characters")
@@ -109,15 +109,15 @@ type Claims struct {
 	UserID   string `json:"user_id"`
 	Email    string `json:"email"`
 	TenantID string `json:"tenant_id,omitempty"`
-	// TokenVersion 与 users.token_version 比对，用于注销后立即失效已签发令牌。
+	// TokenVersion is compared against users.token_version to immediately invalidate already-issued tokens after logout.
 	TokenVersion int `json:"token_version,omitempty"`
 	jwt.RegisteredClaims
 }
 
-// lookupTenantID 从数据库读取用户所属租户，供签发令牌时写入签名声明。
-// relay-gateway 不共享 platform-api 的数据库，租户身份只能来自服务端签名的
-// tenant_id，不能由客户端请求头提供。数据库不可用时不阻断签发，声明留空
-// 后由 Middleware 用数据库值兜底。
+// lookupTenantID reads the user's tenant from the database, for writing into the signed claim when issuing tokens.
+// relay-gateway does not share platform-api's database, so tenant identity can only come from the
+// server-signed tenant_id, not from client request headers. Issuance is not blocked when the database is unavailable;
+// the claim is left empty and Middleware falls back to the database value.
 func lookupTenantID(userID string) string {
 	if database.DB == nil || userID == "" {
 		return ""
@@ -131,8 +131,8 @@ func lookupTenantID(userID string) string {
 	return tenantID
 }
 
-// lookupTokenVersion 读取用户当前的令牌版本。注销时 +1，旧令牌随即失效，
-// 无需维护黑名单即可撤销已泄露的 access/refresh token（P1-9）。
+// lookupTokenVersion reads the user's current token version. It is incremented on logout, immediately invalidating old tokens,
+// allowing leaked access/refresh tokens to be revoked without maintaining a blacklist (P1-9).
 func lookupTokenVersion(userID string) int {
 	if database.DB == nil || userID == "" {
 		return 0
@@ -153,7 +153,7 @@ func Login(c *gin.Context) {
 		return
 	}
 
-	// 同时按 IP 与账号限流，避免单一维度被绕过。
+	// Rate limit by both IP and account, to avoid bypass through a single dimension.
 	if !loginLimiter.Allow("ip:"+c.ClientIP()) || !loginLimiter.Allow("account:"+strings.ToLower(req.Email)) {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "too many login attempts, please try again later"})
 		return
@@ -246,14 +246,14 @@ func RefreshToken(c *gin.Context) {
 		return
 	}
 
-	// refresh token 必须使用 refresh 密钥强校验，避免密钥未配置时以空密钥通过校验。
+	// The refresh token must be strictly validated with the refresh secret, to avoid passing validation with an empty secret when it is not configured.
 	claims, err := validateTokenWithSecret(req.RefreshToken, getJWTRefreshSecret())
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": i18n.TFromContext(c, "auth.invalidToken")})
 		return
 	}
 
-	// 注销后 token_version 递增，旧 refresh token 同样立即失效。
+	// After logout token_version is incremented, so the old refresh token is likewise immediately invalidated.
 	if database.DB != nil && claims.TokenVersion != lookupTokenVersion(claims.UserID) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "token revoked"})
 		return
@@ -268,7 +268,7 @@ func RefreshToken(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"access_token": accessToken, "expires_in": 86400})
 }
 
-// Logout 递增 users.token_version，使该用户已签发的 access/refresh token 全部失效。
+// Logout increments users.token_version, invalidating all access/refresh tokens already issued to that user.
 func Logout(c *gin.Context) {
 	userID := c.GetString("user_id")
 	if userID == "" || database.DB == nil {
@@ -306,8 +306,8 @@ func Middleware() gin.HandlerFunc {
 		c.Set("email", claims.Email)
 		c.Set("device_id", c.GetHeader("X-Device-Id"))
 
-		// 租户身份优先取数据库（本进程持有的权威数据），数据库不可用时
-		// 回退到签名令牌中的 tenant_id。任何情况下都不采信 X-Tenant-Id 等请求头。
+		// Tenant identity prefers the database (authoritative data held by this process); when the database is
+		// unavailable, fall back to the tenant_id in the signed token. Request headers such as X-Tenant-Id are never trusted under any circumstances.
 		tenantID := claims.TenantID
 		if database.DB != nil {
 			var dbTenantID string
@@ -317,7 +317,7 @@ func Middleware() gin.HandlerFunc {
 				claims.UserID,
 			).Scan(&dbTenantID, &tokenVersion)
 			if err == nil {
-				// 用户已注销（版本递增）后，旧令牌立即失效。
+				// After the user has logged out (version incremented), the old token is immediately invalidated.
 				if tokenVersion != claims.TokenVersion {
 					c.JSON(http.StatusUnauthorized, gin.H{"error": "token revoked"})
 					c.Abort()

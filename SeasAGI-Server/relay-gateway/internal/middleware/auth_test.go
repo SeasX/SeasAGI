@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 运维面 /ops 必须鉴权：未配置密钥时拒绝服务，密钥错误返回 401（P0-06 回归）。
+// The ops surface /ops must require auth: refuse service when the secret is unset, and return 401 on a wrong secret (P0-06 regression).
 func TestAdminAuth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

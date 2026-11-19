@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// concretePath 把 gin 路由模板中的参数段替换为固定值，便于真实发起 HTTP 请求。
+// concretePath replaces parameter segments in a gin route template with fixed values so real HTTP requests can be sent.
 func concretePath(routePath string) string {
 	segments := strings.Split(routePath, "/")
 	for i, seg := range segments {
@@ -18,8 +18,8 @@ func concretePath(routePath string) string {
 	return strings.Join(segments, "/")
 }
 
-// isPublicWriteRoute 判断写路由是否公开：社区版 relay-gateway 的数据面与运维面
-// 全部要求凭证，没有公开写端点；/relay/health、/healthz、/metrics 均为 GET。
+// isPublicWriteRoute reports whether a write route is public: in the community relay-gateway
+// both the data plane and ops plane require credentials, so there are no public write endpoints; /relay/health, /healthz, and /metrics are all GET.
 func isPublicWriteRoute(path string) bool {
 	switch path {
 	case "/relay/health", "/healthz", "/metrics":

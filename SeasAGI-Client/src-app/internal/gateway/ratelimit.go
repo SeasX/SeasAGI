@@ -9,11 +9,11 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 )
 
-// rateLimitGlobalKey 全局限流计数键；per-channel 计数键加 channelRateKey 前缀。
+// rateLimitGlobalKey is the global rate limit counter key; per-channel counter keys are prefixed with channelRateKey.
 const rateLimitGlobalKey = "global"
 
-// keyQuotaSubject 本地网关只有一个访问令牌，按 key 配额以该固定主体记账，
-// 状态落盘到 ~/.seasagi/key_quotas.json，重启后不丢失。
+// keyQuotaSubject: the local gateway has only one access token, so per-key quota is accounted under this fixed subject,
+// with state persisted to ~/.seasagi/key_quotas.json so it survives restarts.
 const keyQuotaSubject = "local-access-token"
 
 func channelRateKey(channelID string) string { return "channel:" + channelID }
@@ -23,15 +23,15 @@ type tokenSample struct {
 	tokens int64
 }
 
-// rateLimitWindow 单个 key 的滑动窗口状态（近 1 分钟）。
+// rateLimitWindow is the sliding window state for a single key (last 1 minute).
 type rateLimitWindow struct {
 	reqs   []time.Time
 	tokens []tokenSample
 	last   time.Time
 }
 
-// rateLimiter 请求级限流执行器：RPM / TPM / 最小间隔 / 全局并发。
-// 月度成本硬上限依赖 usage.Service 汇总，不在此结构内。
+// rateLimiter is the request-level rate limit executor: RPM / TPM / min interval / global concurrency.
+// The monthly cost hard limit relies on the usage.Service aggregate and is not in this struct.
 type rateLimiter struct {
 	mu       sync.Mutex
 	windows  map[string]*rateLimitWindow
@@ -42,7 +42,7 @@ func newRateLimiter() *rateLimiter {
 	return &rateLimiter{windows: make(map[string]*rateLimitWindow)}
 }
 
-// acquireConcurrent 占用一个全局并发槽位；max<=0 表示不限。超出上限返回 false。
+// acquireConcurrent takes one global concurrency slot; max<=0 means unlimited. Returns false when over the limit.
 func (l *rateLimiter) acquireConcurrent(max int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -61,8 +61,8 @@ func (l *rateLimiter) releaseConcurrent() {
 	l.mu.Unlock()
 }
 
-// admit 判定 key 是否放行；放行时记录本次请求（供 RPM 与最小间隔计数）。
-// MaxWaitMs > 0 时超限后按 50ms 步进重试，直到放行或超时。
+// admit decides whether a key is allowed; when allowed it records this request (for RPM and min-interval counting).
+// When MaxWaitMs > 0, after being limited it retries in 50ms steps until allowed or timed out.
 func (l *rateLimiter) admit(key string, lim config.RateLimitConfig) (bool, string) {
 	deadline := time.Now().Add(time.Duration(lim.MaxWaitMs) * time.Millisecond)
 	for {
@@ -114,7 +114,7 @@ func (l *rateLimiter) tryAdmit(key string, lim config.RateLimitConfig) (bool, st
 	return true, ""
 }
 
-// addTokens 回填 key 已消耗的 token 数（响应采集后调用，供下一轮 TPM 判定）。
+// addTokens backfills the token count already consumed by a key (called after response capture, for the next TPM decision).
 func (l *rateLimiter) addTokens(key string, tokens int64) {
 	if tokens <= 0 {
 		return
@@ -145,7 +145,7 @@ func pruneSamples(ss []tokenSample, cutoff time.Time) []tokenSample {
 	return ss[idx:]
 }
 
-// effectiveRateLimit 将 per-channel 覆盖叠加到全局配置（覆盖值为 0 时沿用全局）。
+// effectiveRateLimit overlays per-channel overrides onto the global config (a zero override value falls back to global).
 func effectiveRateLimit(base config.RateLimitConfig, ov *config.ChannelRateLimit) config.RateLimitConfig {
 	if ov == nil {
 		return base
@@ -170,12 +170,12 @@ func writeRateLimitError(w http.ResponseWriter, reason string) {
 	writeJSONError(w, http.StatusTooManyRequests, "Rate limit exceeded: "+reason)
 }
 
-// checkRateLimits 全局预检：月度成本硬上限、RPM / TPM / 最小间隔、全局并发。
-// 返回的 release 必须在请求结束时调用；ok=false 时已写入错误响应。
+// checkRateLimits is the global pre-check: monthly cost hard limit, RPM / TPM / min interval, global concurrency.
+// The returned release must be called when the request ends; when ok=false an error response has already been written.
 func (s *Service) checkRateLimits(w http.ResponseWriter) (func(), bool) {
 	cfg := s.configSvc.GetRateLimitConfig()
 
-	// 按 key 的月度美元配额（持久化）；达到上限后拒绝新请求，额度重置在配额模块内按月处理。
+	// Per-key monthly USD quota (persisted); reject new requests once the limit is reached; quota reset is handled monthly in the quota module.
 	if limit, used, ok := s.keyQuota.GetQuota(keyQuotaSubject); ok && limit > 0 && used >= limit {
 		writeJSONError(w, http.StatusPaymentRequired,
 			"Per-key monthly quota exceeded; raise the quota or wait for the monthly reset")
@@ -207,7 +207,7 @@ func (s *Service) checkRateLimits(w http.ResponseWriter) (func(), bool) {
 	return s.rateLimiter.releaseConcurrent, true
 }
 
-// checkChannelRateLimit 在已知目标 channel 时叠加 per-channel 覆盖（无覆盖则跳过）。
+// checkChannelRateLimit overlays per-channel overrides when the target channel is known (skipped when there is no override).
 func (s *Service) checkChannelRateLimit(w http.ResponseWriter, channelID string) bool {
 	cfg := s.configSvc.GetRateLimitConfig()
 	if !cfg.Enabled || channelID == "" {
@@ -224,10 +224,10 @@ func (s *Service) checkChannelRateLimit(w http.ResponseWriter, channelID string)
 	return true
 }
 
-// recordUsageAndTokens 落账用量，并把 token 消耗回填到限流器的全局与 channel 窗口。
+// recordUsageAndTokens records usage and backfills token consumption into the limiter's global and channel windows.
 func (s *Service) recordUsageAndTokens(c *usageCapture, meta usageMeta) {
 	tokens, costUSD := c.recordUsage(s.currentUsageService(), meta)
-	// ENH-5 post_call：对非流式响应体做响应侧内容检测（只记录，不改写）。
+	// ENH-5 post_call: run response-side content detection on non-streaming response bodies (log only, no rewrite).
 	if s.security != nil {
 		if _, _, _, body := c.usageSnapshot(); len(body) > 0 {
 			s.security.governResponse(s.configSvc.GetSecurityConfig(), string(body))

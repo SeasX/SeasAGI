@@ -14,7 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// destCounter 记录 Scan 接收的参数个数，用于校验列清单与扫描顺序一致。
+// destCounter records the number of arguments received by Scan, used to verify that the column list matches the scan order.
 type destCounter struct {
 	count int
 }
@@ -24,7 +24,7 @@ func (d *destCounter) Scan(dest ...interface{}) error {
 	return nil
 }
 
-// 查询列清单必须与 scanCombo 的扫描目标数量一致（历史缺陷是 17 列 vs 19 目标）。
+// The query column list must match scanCombo's scan target count (the historical defect was 17 columns vs 19 targets).
 func TestComboSelectColumnsMatchScanDestinations(t *testing.T) {
 	columns := strings.Split(comboSelectColumns, ",")
 	counter := &destCounter{}
@@ -36,7 +36,7 @@ func TestComboSelectColumnsMatchScanDestinations(t *testing.T) {
 	}
 }
 
-// 列清单必须包含后续迁移新增的 quick_strategy / task_profile。
+// The column list must include quick_strategy / task_profile added by later migrations.
 func TestComboSelectColumnsIncludeTaskProfile(t *testing.T) {
 	for _, col := range []string{"quick_strategy", "task_profile"} {
 		if !strings.Contains(comboSelectColumns, col) {
@@ -45,7 +45,7 @@ func TestComboSelectColumnsIncludeTaskProfile(t *testing.T) {
 	}
 }
 
-// 组合写入的时间字段必须统一为 SQLite 格式（不再混用 RFC3339）。
+// Time fields written by combos must be uniformly in SQLite format (no longer mixed with RFC3339).
 func TestCreateUserComboWritesSQLiteTimestamp(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	if err := database.Init(filepath.Join(t.TempDir(), "combo-test.db")); err != nil {
@@ -71,8 +71,8 @@ func TestCreateUserComboWritesSQLiteTimestamp(t *testing.T) {
 
 	var comboID string
 	var createdAt, updatedAt string
-	// quote() 返回 SQL 字面量，绕过 go-sqlite3 对 DATETIME 列的 time.Time 自动转换，
-	// 可直接观察磁盘上实际写入的字符串格式。
+	// quote() returns an SQL literal, bypassing go-sqlite3's automatic time.Time conversion for DATETIME columns,
+	// so the string format actually written to disk can be observed directly.
 	if err := database.DB.QueryRow(
 		`SELECT combo_id, quote(created_at), quote(updated_at) FROM model_combos WHERE owner_id = ?`, "user-1",
 	).Scan(&comboID, &createdAt, &updatedAt); err != nil {
@@ -86,7 +86,7 @@ func TestCreateUserComboWritesSQLiteTimestamp(t *testing.T) {
 		}
 	}
 
-	// 响应体中的时间也应保持同一格式。
+	// The time in the response body should also keep the same format.
 	var resp struct {
 		Data ModelCombo `json:"data"`
 	}

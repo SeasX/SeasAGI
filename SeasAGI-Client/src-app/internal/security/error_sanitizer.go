@@ -20,11 +20,11 @@ type ErrorSanitizer struct {
 	// internalHosts are hostnames considered internal.
 	internalHosts []string
 
-	// credentialPatterns 匹配常见凭证形态（上游错误体常回显 API Key）。
+	// credentialPatterns matches common credential shapes (upstream error bodies often echo the API Key).
 	credentialPatterns []credentialPattern
 }
 
-// credentialPattern 描述一条凭证脱敏规则。
+// credentialPattern describes a credential-redaction rule.
 type credentialPattern struct {
 	re   *regexp.Regexp
 	repl string
@@ -78,7 +78,7 @@ func (s *ErrorSanitizer) Sanitize(errMsg string) string {
 
 	result := errMsg
 
-	// 先脱敏凭证，避免后续路径/主机替换破坏 key 的完整匹配（CL-S13）。
+	// Redact credentials first, to avoid later path/host replacements breaking the full key match (CL-S13).
 	for _, p := range s.credentialPatterns {
 		result = p.re.ReplaceAllString(result, p.repl)
 	}

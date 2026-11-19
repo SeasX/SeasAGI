@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// TransportType MCP 传输类型。
+// TransportType is the MCP transport type.
 type TransportType string
 
 const (
@@ -16,7 +16,7 @@ const (
 	TransportSSE   TransportType = "sse"
 )
 
-// GatewayServer SeasAGI MCP Server — 提供 MCP 协议接口。
+// GatewayServer is the SeasAGI MCP Server — provides the MCP protocol interface.
 type GatewayServer struct {
 	mu         sync.RWMutex
 	tools      map[string]MCPTool
@@ -24,7 +24,7 @@ type GatewayServer struct {
 	dataSource DataSource
 }
 
-// AuditEntry 审计日志条目。
+// AuditEntry is an audit log entry.
 type AuditEntry struct {
 	ToolName  string      `json:"tool_name"`
 	Args      interface{} `json:"args"`
@@ -33,7 +33,7 @@ type AuditEntry struct {
 	Timestamp string      `json:"timestamp"`
 }
 
-// NewGatewayServer 创建 MCP Server。
+// NewGatewayServer creates an MCP Server.
 func NewGatewayServer() *GatewayServer {
 	server := &GatewayServer{
 		tools:    make(map[string]MCPTool),
@@ -43,21 +43,21 @@ func NewGatewayServer() *GatewayServer {
 	return server
 }
 
-// SetDataSource 注入桌面端真实数据源；未注入时依赖数据的工具会返回明确错误。
+// SetDataSource injects the desktop-side real data source; without it, tools that depend on data return an explicit error.
 func (s *GatewayServer) SetDataSource(ds DataSource) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.dataSource = ds
 }
 
-// RegisterTool 注册 tool。
+// RegisterTool registers a tool.
 func (s *GatewayServer) RegisterTool(tool MCPTool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tools[tool.Name] = tool
 }
 
-// GetTool 获取 tool。
+// GetTool retrieves a tool.
 func (s *GatewayServer) GetTool(name string) (MCPTool, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -65,7 +65,7 @@ func (s *GatewayServer) GetTool(name string) (MCPTool, bool) {
 	return tool, ok
 }
 
-// ListTools 列出所有 tool。
+// ListTools lists all tools.
 func (s *GatewayServer) ListTools() []MCPTool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -77,7 +77,7 @@ func (s *GatewayServer) ListTools() []MCPTool {
 	return result
 }
 
-// CallTool 调用 tool（含审计日志）。
+// CallTool invokes a tool (with audit logging).
 func (s *GatewayServer) CallTool(name string, args map[string]interface{}) (interface{}, error) {
 	s.mu.Lock()
 
@@ -102,7 +102,7 @@ func (s *GatewayServer) CallTool(name string, args map[string]interface{}) (inte
 	return result, err
 }
 
-// addAudit 添加审计日志。
+// addAudit appends an audit log entry.
 func (s *GatewayServer) addAudit(toolName string, args interface{}, success bool, errMsg string) {
 	s.auditLog = append(s.auditLog, AuditEntry{
 		ToolName:  toolName,
@@ -113,7 +113,7 @@ func (s *GatewayServer) addAudit(toolName string, args interface{}, success bool
 	})
 }
 
-// GetAuditLog 获取审计日志。
+// GetAuditLog returns the audit log.
 func (s *GatewayServer) GetAuditLog() []AuditEntry {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -123,7 +123,7 @@ func (s *GatewayServer) GetAuditLog() []AuditEntry {
 	return result
 }
 
-// HandleStdio 处理 stdio 传输的 JSON-RPC 请求。
+// HandleStdio handles JSON-RPC requests over stdio transport.
 func (s *GatewayServer) HandleStdio(input io.Reader, output io.Writer) error {
 	decoder := json.NewDecoder(input)
 	encoder := json.NewEncoder(output)
@@ -144,7 +144,7 @@ func (s *GatewayServer) HandleStdio(input io.Reader, output io.Writer) error {
 	}
 }
 
-// handleJSONRPC 处理 JSON-RPC 请求。
+// handleJSONRPC handles a JSON-RPC request.
 func (s *GatewayServer) handleJSONRPC(request map[string]interface{}) map[string]interface{} {
 	method, _ := request["method"].(string)
 	id := request["id"]
@@ -223,7 +223,7 @@ func (s *GatewayServer) handleJSONRPC(request map[string]interface{}) map[string
 	}
 }
 
-// nowFormatted 返回 RFC3339 格式的当前 UTC 时间戳。
+// nowFormatted returns the current UTC timestamp in RFC3339 format.
 func nowFormatted() string {
 	return time.Now().UTC().Format(time.RFC3339)
 }

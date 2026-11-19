@@ -6,23 +6,23 @@ import (
 	"time"
 )
 
-// MemoryStore 内存缓存存储（LRU 实现）。
+// MemoryStore is the in-memory cache store (LRU implementation).
 //
-// experimental：未接入生产路径，进程退出即丢失全部条目；重新接入前需要先补
-// 持久化后端与多实例一致性（见包注释）。
+// experimental: not wired into the production path; all entries are lost when the process exits. Before re-integrating,
+// add a persistent backend and multi-instance consistency (see the package comment).
 type MemoryStore struct {
 	mu      sync.Mutex
-	entries map[string]*list.Element // key → LRU 节点
-	lru     *list.List               // 前端为最近使用，后端为最久未使用
+	entries map[string]*list.Element // key → LRU node
+	lru     *list.List               // front is most recently used, back is least recently used
 }
 
-// memoryItem 是 LRU 链表中保存的条目。
+// memoryItem is the item stored in the LRU list.
 type memoryItem struct {
 	key   string
 	entry *CacheEntry
 }
 
-// NewMemoryStore 创建内存存储。
+// NewMemoryStore creates an in-memory store.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
 		entries: make(map[string]*list.Element),
@@ -37,7 +37,7 @@ func (s *MemoryStore) Get(key string) (*CacheEntry, error) {
 	if !ok {
 		return nil, nil
 	}
-	// 命中即提升为最近使用，保证淘汰顺序是真正的 LRU。
+	// Promote to most recently used on hit to keep eviction order true LRU.
 	s.lru.MoveToFront(elem)
 	return elem.Value.(*memoryItem).entry, nil
 }
@@ -78,7 +78,7 @@ func (s *MemoryStore) Flush() error {
 	return nil
 }
 
-// EvictOldest 驱逐 n 个最久未使用的条目，返回实际删除数量。
+// EvictOldest evicts the n least recently used entries and returns the number actually deleted.
 func (s *MemoryStore) EvictOldest(n int) int {
 	if n <= 0 {
 		return 0
@@ -99,7 +99,7 @@ func (s *MemoryStore) EvictOldest(n int) int {
 	return deleted
 }
 
-// PurgeExpired 删除创建时间早于 now-ttl 的条目，返回实际删除数量。
+// PurgeExpired deletes entries created earlier than now-ttl and returns the number actually deleted.
 func (s *MemoryStore) PurgeExpired(ttl time.Duration) int {
 	if ttl <= 0 {
 		return 0

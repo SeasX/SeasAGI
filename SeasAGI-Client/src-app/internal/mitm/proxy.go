@@ -15,8 +15,8 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/urlguard"
 )
 
-// Proxy 是 MITM 拦截代理服务器。它监听本地端口，对命中规则的 HTTPS 请求进行拦截（动态签发证书），
-// 对未命中的请求透明转发。
+// Proxy is the MITM interception proxy server. It listens on a local port and intercepts HTTPS requests
+// that match the rules (dynamically issuing certificates), transparently forwarding non-matching requests.
 type Proxy struct {
 	mu           sync.Mutex
 	listener     net.Listener
@@ -24,17 +24,17 @@ type Proxy struct {
 	ca           *CertificateAuthority
 	rules        *Rules
 	gatewayURL   string // http://127.0.0.1:4318
-	accessToken  string // 本地网关访问令牌，拦截转发前注入
+	accessToken  string // local gateway access token, injected before forwarding intercepted requests
 	interceptLog InterceptLogger
 	addr         string
-	// P3-23：首次拦截某个来源工具时回调（用于托盘气泡提醒）。
+	// P3-23: callback on the first interception of a source tool (for tray bubble notification).
 	notifier        func(target, host string)
 	notifiedTargets map[string]bool
 }
 
-// NewProxy 创建 Proxy 实例。addr 为监听地址（如 ":8080"），gatewayURL 为本地网关地址。
+// NewProxy creates a Proxy instance. addr is the listen address (e.g. ":8080"), gatewayURL is the local gateway address.
 func NewProxy(addr string, ca *CertificateAuthority, rules *Rules, gatewayURL string, logger InterceptLogger) *Proxy {
-	// CL-S11：只有命中拦截规则的域名才允许用受信根签发叶子证书。
+	// CL-S11: only domains matching the interception rules may have leaf certificates issued by the trusted root.
 	if ca != nil && rules != nil {
 		ca.SetDomainPolicy(rules.Match)
 	}
@@ -47,15 +47,15 @@ func NewProxy(addr string, ca *CertificateAuthority, rules *Rules, gatewayURL st
 	}
 }
 
-// SetAccessToken 设置拦截转发时注入的本地网关访问令牌。
+// SetAccessToken sets the local gateway access token injected when forwarding intercepted requests.
 func (p *Proxy) SetAccessToken(token string) {
 	p.mu.Lock()
 	p.accessToken = token
 	p.mu.Unlock()
 }
 
-// injectAuth 用本机访问令牌覆盖被接管请求的鉴权头。被接管的 SDK 携带的是厂商自身的
-// key，而本地网关校验的是本机令牌；若不改写，转发必然 401。
+// injectAuth overrides the auth header of an intercepted request with the local access token. The intercepted SDK
+// carries the vendor's own key, while the local gateway validates the local token; without rewriting it, forwarding would always 401.
 func (p *Proxy) injectAuth(req *http.Request) {
 	p.mu.Lock()
 	token := p.accessToken
@@ -64,12 +64,12 @@ func (p *Proxy) injectAuth(req *http.Request) {
 		return
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	// Anthropic SDK 使用 x-api-key；网关只校验 Authorization，清除以避免歧义。
+	// The Anthropic SDK uses x-api-key; the gateway only validates Authorization, so remove it to avoid ambiguity.
 	req.Header.Del("x-api-key")
 }
 
-// injectMITMHeaders 注入来源标记头，供 gateway 识别被接管请求的来源工具与端点。
-// 不读取、不修改请求体，保持流式与大请求体的既有性能特征。
+// injectMITMHeaders injects source marker headers so the gateway can identify the source tool and endpoint of intercepted requests.
+// It does not read or modify the request body, preserving the existing performance characteristics for streaming and large bodies.
 func (p *Proxy) injectMITMHeaders(req *http.Request, originalHost string) {
 	req.Header.Set(config.HeaderMITMSource, "1")
 	req.Header.Set(config.HeaderMITMHost, originalHost)
@@ -79,14 +79,14 @@ func (p *Proxy) injectMITMHeaders(req *http.Request, originalHost string) {
 	}
 }
 
-// SetInterceptNotifier 设置「首次拦截某来源工具」时的回调（P3-23）。
+// SetInterceptNotifier sets the callback triggered on the first interception of a source tool (P3-23).
 func (p *Proxy) SetInterceptNotifier(fn func(target, host string)) {
 	p.mu.Lock()
 	p.notifier = fn
 	p.mu.Unlock()
 }
 
-// notifyNewIntercept 在首次拦截某个来源工具时触发一次回调，避免同一工具反复打扰。
+// notifyNewIntercept triggers the callback once on the first interception of a source tool, avoiding repeated interruptions for the same tool.
 func (p *Proxy) notifyNewIntercept(originalHost string) {
 	p.mu.Lock()
 	fn := p.notifier
@@ -111,7 +111,7 @@ func (p *Proxy) notifyNewIntercept(originalHost string) {
 	fn(key, originalHost)
 }
 
-// Start 启动代理服务器。
+// Start starts the proxy server.
 func (p *Proxy) Start(ctx context.Context) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -126,7 +126,7 @@ func (p *Proxy) Start(ctx context.Context) error {
 	}
 	p.listener = listener
 
-	// 直接使用 handler 函数而非 ServeMux——ServeMux 对 CONNECT 方法的路由行为不一致
+	// Use the handler function directly instead of ServeMux—ServeMux routes the CONNECT method inconsistently
 	p.server = &http.Server{
 		Handler:           http.HandlerFunc(p.handleRequest),
 		ReadHeaderTimeout: 30 * time.Second,
@@ -145,7 +145,7 @@ func (p *Proxy) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop 停止代理服务器。幂等。
+// Stop stops the proxy server. Idempotent.
 func (p *Proxy) Stop() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -160,7 +160,7 @@ func (p *Proxy) Stop() error {
 	return nil
 }
 
-// IsHealthy 通过本地 TCP 探活判断 Proxy 是否在运行。
+// IsHealthy determines whether the Proxy is running by probing the local TCP endpoint.
 func (p *Proxy) IsHealthy() bool {
 	p.mu.Lock()
 	listener := p.listener
@@ -177,7 +177,7 @@ func (p *Proxy) IsHealthy() bool {
 	return true
 }
 
-// handleRequest 处理所有进入的 HTTP/HTTPS 请求。
+// handleRequest handles all incoming HTTP/HTTPS requests.
 func (p *Proxy) handleRequest(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodConnect {
 		p.handleConnect(w, r)
@@ -186,25 +186,25 @@ func (p *Proxy) handleRequest(w http.ResponseWriter, r *http.Request) {
 	p.handleHTTP(w, r)
 }
 
-// gatewayAddr 返回本地网关的 host:port，避免硬编码切片导致的越界 panic。
+// gatewayAddr returns the host:port of the local gateway, avoiding an out-of-bounds panic from hardcoded slicing.
 func (p *Proxy) gatewayAddr() string {
 	return strings.TrimPrefix(p.gatewayURL, "http://")
 }
 
-// handleConnect 处理 HTTPS CONNECT 隧道请求。
-// 命中规则的域名：拦截（动态签发证书 + TLS 拦截后转发到 gateway）。
-// 未命中的域名：透传（建立 TCP 隧道，双向 io.Copy）。
+// handleConnect handles HTTPS CONNECT tunnel requests.
+// Domains matching the rules: intercept (dynamically issue certificate + forward to gateway after TLS interception).
+// Non-matching domains: passthrough (establish a TCP tunnel, bidirectional io.Copy).
 func (p *Proxy) handleConnect(w http.ResponseWriter, r *http.Request) {
-	// CONNECT 请求中 r.URL.Host 可能为空，需要从 r.Host 获取
+	// In CONNECT requests r.URL.Host may be empty, so it must be obtained from r.Host
 	host := r.URL.Host
 	if host == "" {
 		host = r.Host
 	}
-	// 去掉端口号
+	// Strip the port
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	// 禁止把本地代理当作访问回环/链路本地（含云元数据）目标的跳板（CL-S18）。
+	// Prevent the local proxy from being used as a springboard to access loopback/link-local (including cloud metadata) targets (CL-S18).
 	targetAddr := r.Host
 	if targetAddr == "" {
 		targetAddr = host
@@ -220,7 +220,7 @@ func (p *Proxy) handleConnect(w http.ResponseWriter, r *http.Request) {
 	p.passthroughConnect(w, r, host)
 }
 
-// interceptConnect 拦截 HTTPS 连接：劫持 TCP 连接 → 包装 TLS（使用动态签发的证书）→ 读取 HTTP 请求 → 转发到 gateway。
+// interceptConnect intercepts an HTTPS connection: hijack the TCP connection → wrap in TLS (using the dynamically issued certificate) → read the HTTP request → forward to the gateway.
 func (p *Proxy) interceptConnect(w http.ResponseWriter, r *http.Request, host string) {
 	hijacker, ok := w.(http.Hijacker)
 	if !ok {
@@ -235,13 +235,13 @@ func (p *Proxy) interceptConnect(w http.ResponseWriter, r *http.Request, host st
 	}
 	defer clientConn.Close()
 
-	// 回复 200 让客户端开始 TLS 握手
+	// Reply 200 so the client starts the TLS handshake
 	_, _ = clientConn.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n"))
 
-	// 使用 CA 动态签发证书
+	// Use the CA to dynamically issue a certificate
 	tlsConfig := &tls.Config{
 		GetCertificate: p.ca.GetCertificate,
-		NextProtos:     []string{"http/1.1"}, // 降级到 HTTP/1.1，不使用 HTTP/2
+		NextProtos:     []string{"http/1.1"}, // downgrade to HTTP/1.1, do not use HTTP/2
 	}
 
 	tlsConn := tls.Server(clientConn, tlsConfig)
@@ -250,11 +250,11 @@ func (p *Proxy) interceptConnect(w http.ResponseWriter, r *http.Request, host st
 	}
 	defer tlsConn.Close()
 
-	// 在 TLS 连接上读取 HTTP 请求并转发到 gateway
+	// Read the HTTP request on the TLS connection and forward it to the gateway
 	p.serveInterceptedTLS(tlsConn, host)
 }
 
-// serveInterceptedTLS 在已拦截的 TLS 连接上读取 HTTP 请求并转发到本地 gateway。
+// serveInterceptedTLS reads HTTP requests on an intercepted TLS connection and forwards them to the local gateway.
 func (p *Proxy) serveInterceptedTLS(tlsConn net.Conn, originalHost string) {
 	bufReader := newBufReader(tlsConn)
 	for {
@@ -263,21 +263,21 @@ func (p *Proxy) serveInterceptedTLS(tlsConn net.Conn, originalHost string) {
 			return
 		}
 
-		// 重写请求目标为本地 gateway
+		// Rewrite the request target to the local gateway
 		req.URL.Scheme = "http"
 		req.URL.Host = p.gatewayAddr()
-		// 注入本机访问令牌：被接管 SDK 携带的是厂商 key，网关校验的是本机令牌。
+		// Inject the local access token: the intercepted SDK carries the vendor key, while the gateway validates the local token.
 		p.injectAuth(req)
-		// 注入来源标记头（来源工具/原始域名/端点），供网关做路由映射。
+		// Inject source marker headers (source tool / original domain / endpoint) for the gateway's routing mapping.
 		p.injectMITMHeaders(req, originalHost)
-		// P3-23：首次拦截该来源工具时提醒一次。
+		// P3-23: notify once on the first interception of this source tool.
 		p.notifyNewIntercept(originalHost)
 
-		// 记录拦截日志
+		// Record the interception log
 		startTime := time.Now()
 		intercepted := true
 
-		// 转发到 gateway
+		// Forward to the gateway
 		resp, err := http.DefaultTransport.RoundTrip(req)
 		if err != nil {
 			resp = &http.Response{
@@ -307,16 +307,16 @@ func (p *Proxy) serveInterceptedTLS(tlsConn net.Conn, originalHost string) {
 			_ = resp.Body.Close()
 		}
 
-		// 如果不是 Keep-Alive 则退出
+		// Exit if not Keep-Alive
 		if req.Close || resp.Close {
 			return
 		}
 	}
 }
 
-// passthroughConnect 透传 HTTPS CONNECT 隧道（不拦截）。
+// passthroughConnect transparently forwards an HTTPS CONNECT tunnel (without interception).
 func (p *Proxy) passthroughConnect(w http.ResponseWriter, r *http.Request, host string) {
-	// CONNECT 请求的 r.Host 包含 host:port
+	// r.Host of a CONNECT request contains host:port
 	targetAddr := r.Host
 	if targetAddr == "" {
 		targetAddr = host + ":443"
@@ -344,7 +344,7 @@ func (p *Proxy) passthroughConnect(w http.ResponseWriter, r *http.Request, host 
 
 	_, _ = clientConn.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n"))
 
-	// 双向 io.Copy 管道，60s 超时防止泄漏
+	// Bidirectional io.Copy pipe with a 60s timeout to prevent leaks
 	done := make(chan struct{}, 2)
 	go func() {
 		_, _ = io.Copy(targetConn, clientConn)
@@ -361,7 +361,7 @@ func (p *Proxy) passthroughConnect(w http.ResponseWriter, r *http.Request, host 
 	}
 }
 
-// handleHTTP 处理明文 HTTP 请求（非 HTTPS）。
+// handleHTTP handles plaintext HTTP requests (non-HTTPS).
 func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	host := r.Host
 	if p.rules.Match(host) {
@@ -371,18 +371,18 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	p.passthroughHTTP(host, w, r)
 }
 
-// interceptRequest 拦截命中规则的 HTTP 请求，转发到本地 gateway。
+// interceptRequest intercepts an HTTP request matching the rules and forwards it to the local gateway.
 func (p *Proxy) interceptRequest(host string, w http.ResponseWriter, r *http.Request) {
 	startTime := time.Now()
 
-	// 重写请求目标为本地 gateway
+	// Rewrite the request target to the local gateway
 	r.URL.Scheme = "http"
 	r.URL.Host = p.gatewayAddr()
-	// 注入本机访问令牌
+	// Inject the local access token
 	p.injectAuth(r)
-	// 注入来源标记头
+	// Inject source marker headers
 	p.injectMITMHeaders(r, host)
-	// P3-23：首次拦截该来源工具时提醒一次。
+	// P3-23: notify once on the first interception of this source tool.
 	p.notifyNewIntercept(host)
 
 	resp, err := http.DefaultTransport.RoundTrip(r)
@@ -403,7 +403,7 @@ func (p *Proxy) interceptRequest(host string, w http.ResponseWriter, r *http.Req
 	}
 	defer resp.Body.Close()
 
-	// 复制响应头
+	// Copy response headers
 	for k, vs := range resp.Header {
 		for _, v := range vs {
 			w.Header().Add(k, v)
@@ -425,7 +425,7 @@ func (p *Proxy) interceptRequest(host string, w http.ResponseWriter, r *http.Req
 	}
 }
 
-// passthroughHTTP 透传未命中规则的 HTTP 请求到原站。
+// passthroughHTTP transparently forwards an HTTP request that does not match the rules to the origin server.
 func (p *Proxy) passthroughHTTP(host string, w http.ResponseWriter, r *http.Request) {
 	r.URL.Scheme = "http"
 	r.URL.Host = host

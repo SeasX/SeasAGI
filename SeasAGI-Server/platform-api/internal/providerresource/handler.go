@@ -56,7 +56,7 @@ func generateID() string {
 	return hex.EncodeToString(b)
 }
 
-// validateLimits 校验并发/限流等数值参数非负，避免写入非法配置。
+// validateLimits verifies that numeric parameters such as concurrency and rate limits are non-negative, preventing invalid configuration from being written.
 func validateLimits(req CreateResourceRequest) error {
 	if req.Weight < 0 || req.Priority < 0 || req.RateLimitRPM < 0 || req.MaxConcurrency < 0 {
 		return fmt.Errorf("weight, priority, rate_limit_rpm and max_concurrency must be non-negative")
@@ -136,8 +136,8 @@ func CreateResource(c *gin.Context) {
 		return
 	}
 
-	// 占位符必须与列一一对应：enabled/healthy 为字面量 1，
-	// max_concurrency 使用参数，避免此前错位导致配置恒为 0。
+	// Placeholders must map one-to-one with columns: enabled/healthy are literal 1,
+	// while max_concurrency uses a parameter, avoiding a previous misalignment that left the config stuck at 0.
 	_, err := database.DB.Exec(
 		`INSERT INTO provider_resources
 		 (resource_id, channel_id, resource_name, encrypted_api_key, region, environment,

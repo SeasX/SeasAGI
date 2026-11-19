@@ -2,8 +2,9 @@ package usage
 
 import "strings"
 
-// UsageRaw 是归一化前的厂商原始用量。cache 写入可选按 TTL 拆分；
-// 未拆分时使用 CacheWriteTokens 并按 5 分钟档计价。
+// UsageRaw is the raw vendor-reported usage before normalization. Cache writes
+// may optionally be split by TTL; when not split, CacheWriteTokens is used and
+// priced at the 5-minute rate.
 type UsageRaw struct {
 	InputTokens  int64
 	OutputTokens int64
@@ -17,8 +18,9 @@ type UsageRaw struct {
 	ServiceTier     string
 }
 
-// cacheInclusiveProviders 的 input token 已经包含缓存命中（cached tokens 是
-// prompt_tokens 的子集）。Anthropic 语义相反：input_tokens 不含缓存读写。
+// cacheInclusiveProviders have input tokens that already include cache hits
+// (cached tokens are a subset of prompt_tokens). Anthropic semantics are the
+// opposite: input_tokens excludes cache reads/writes.
 var cacheInclusiveProviders = map[string]bool{
 	"openai": true, "azure": true, "azure-openai": true, "gemini": true,
 	"google": true, "vertex": true, "vertexai": true, "deepseek": true,
@@ -27,10 +29,11 @@ var cacheInclusiveProviders = map[string]bool{
 	"mistral": true, "openrouter": true, "ollama": true, "ollama-cloud": true,
 }
 
-// NormalizeUsage 把厂商语义的原始用量归一为 v2 明细，保证
+// NormalizeUsage normalizes vendor-specific raw usage into v2 details, ensuring
 //   InputTokens == Uncached + CacheRead + CacheWrite
 //   OutputTokens == NonReasoning + Reasoning
-// 对 cache 写入已按 TTL 拆分的输入，会同步回填 CacheWriteTokens 总量。
+// For inputs whose cache writes are already split by TTL, it also backfills the
+// CacheWriteTokens total.
 func NormalizeUsage(provider string, raw UsageRaw) UsageDetail {
 	d := UsageDetail{
 		InputTokens:         raw.InputTokens,
@@ -50,15 +53,17 @@ func NormalizeUsage(provider string, raw UsageRaw) UsageDetail {
 
 	cacheTotal := d.CacheReadTokens + d.CacheWriteTokens
 	if isCacheInclusiveProvider(provider) {
-		// OpenAI 语义：prompt_tokens 含缓存命中，扣减后得到真实未缓存输入。
+		// OpenAI semantics: prompt_tokens includes cache hits; subtract to get the
+		// true uncached input.
 		uncached := d.InputTokens - cacheTotal
 		if uncached < 0 {
-			// 上游只返回部分明细时不做负数修正，把差异留给 token quality 判定。
+			// When upstream returns only partial details, do not correct to negative;
+			// leave the discrepancy to the token quality check.
 			uncached = 0
 		}
 		d.UncachedInputTokens = uncached
 	} else {
-		// Anthropic 语义：input_tokens 不含缓存，总量需要叠加。
+		// Anthropic semantics: input_tokens excludes cache, so the total must add it.
 		d.UncachedInputTokens = d.InputTokens
 		d.InputTokens += cacheTotal
 	}
@@ -69,8 +74,9 @@ func NormalizeUsage(provider string, raw UsageRaw) UsageDetail {
 	return d
 }
 
-// isCacheInclusiveProvider 判断 provider 是否使用「缓存已含在输入」语义。
-// 未知 provider 按包含语义处理，与旧网关行为一致。
+// isCacheInclusiveProvider reports whether a provider uses "cache included in
+// input" semantics. Unknown providers are treated as inclusive, matching the
+// legacy gateway behavior.
 func isCacheInclusiveProvider(provider string) bool {
 	p := strings.ToLower(strings.TrimSpace(provider))
 	if p == "" {
@@ -85,8 +91,9 @@ func isCacheInclusiveProvider(provider string) bool {
 	return true
 }
 
-// ParseCacheWriteTTL 从 Anthropic 风格的 cache_creation 明细中提取 5 分钟与
-// 1 小时 TTL 的 cache 写入 token；字段缺失时返回 0，调用方回退到总量。
+// ParseCacheWriteTTL extracts the 5-minute and 1-hour TTL cache write tokens
+// from an Anthropic-style cache_creation detail; when fields are missing it
+// returns 0 and the caller falls back to the total.
 func ParseCacheWriteTTL(usage map[string]any) (ttl5m, ttl1h int64) {
 	if usage == nil {
 		return 0, 0

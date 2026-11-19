@@ -43,7 +43,7 @@ func TestCircuitBreakerRecoversAfterTimeout(t *testing.T) {
 	if !cb.Allow() {
 		t.Fatal("should allow after reset timeout")
 	}
-	// Allow() 在超时后重置计数
+	// Allow() resets the counter after the timeout
 	if cb.State() != "closed" {
 		t.Fatalf("state after reset = %s, want closed", cb.State())
 	}
@@ -53,7 +53,7 @@ func TestCircuitBreakerHalfOpenState(t *testing.T) {
 	cb := NewCircuitBreaker(1, 40*time.Millisecond)
 	cb.RecordFailure()
 	time.Sleep(60 * time.Millisecond)
-	// 未调用 Allow（未触发重置）时，计数仍超阈值但窗口已过 → half-open
+	// When Allow is not called (no reset), the count still exceeds the threshold but the window has passed → half-open
 	if cb.State() != "half-open" {
 		t.Fatalf("state = %s, want half-open", cb.State())
 	}
@@ -67,7 +67,7 @@ func TestCircuitBreakerRecordSuccessResets(t *testing.T) {
 	if cb.State() != "closed" {
 		t.Fatalf("state after success = %s, want closed", cb.State())
 	}
-	// 计数已重置，再两次失败仍未达阈值
+	// The counter has been reset; two more failures still stay below the threshold
 	cb.RecordFailure()
 	cb.RecordFailure()
 	if cb.State() != "closed" {

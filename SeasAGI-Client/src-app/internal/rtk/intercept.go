@@ -1,12 +1,13 @@
 package rtk
 
-// ApplyPipelineToMessages 压缩请求消息中的工具结果（role=tool/function），
-// 在转发给上游模型前截断/去重大段命令输出，降低 token 消耗。
-// 未识别的输出格式原样保留（applyFilter 对 TypeUnknown 不做处理）。
+// ApplyPipelineToMessages compresses tool results in request messages (role=tool/function),
+// truncating/deduplicating large command outputs before forwarding to the upstream model to reduce token consumption.
+// Unrecognized output formats are kept as-is (applyFilter leaves TypeUnknown untouched).
 //
-// 注意：只压缩请求方向（工具输出 → 模型）。响应方向（模型 → 客户端）必须
-// 原样透传：模型生成的 tool_calls arguments 是工具入参、message.content 是
-// 最终回答，对其截断/去重会直接损坏工具输入与用户可见答案，且无上游 token 收益。
+// Note: only the request direction (tool output → model) is compressed. The response direction
+// (model → client) must pass through unchanged: the model-generated tool_calls arguments are tool
+// inputs and message.content is the final answer; truncating/deduplicating them would directly corrupt
+// tool inputs and user-visible answers without any upstream token savings.
 func ApplyPipelineToMessages(messages []map[string]any, pipeline *Pipeline) []map[string]any {
 	if pipeline == nil || !pipeline.Enabled {
 		return messages

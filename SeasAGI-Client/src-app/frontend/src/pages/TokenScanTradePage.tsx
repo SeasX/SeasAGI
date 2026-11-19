@@ -17,7 +17,7 @@ export function TokenScanTradePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  // 确认/取消操作错误（独立于页面级 error，避免整页被错误信息替换）
+  // Confirm/cancel action error (separate from page-level error so the whole page is not replaced by the error message)
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export function TokenScanTradePage() {
           commission: orderData.commission_amount,
           payout: orderData.settlement_amount,
         });
-        // 渲染真实二维码图形，便于面对面扫码核对
+        // Render the real QR code image so the two parties can visually verify it face-to-face
         if (orderData.scan_code) {
           try {
             const url = await QRCode.toDataURL(orderData.scan_code, { width: 220, margin: 1 });
@@ -100,7 +100,7 @@ export function TokenScanTradePage() {
   if (error) return <div className="page-container"><div className="form-error">{error}</div></div>;
   if (!order) return <div className="page-container"><div className="empty-state"><p>{t("tokenMarket.orderNotFound")}</p></div></div>;
 
-  // P5: 解析二维码过期时间
+  // P5: parse the QR code expiry time
   const expMatch = order.scan_code.match(/exp=(\d+)/);
   const isExpired = expMatch ? Date.now() / 1000 > parseInt(expMatch[1]) : false;
 
@@ -112,7 +112,7 @@ export function TokenScanTradePage() {
       </div>
 
       <div className="scan-trade-container">
-        {/* 二维码区域 */}
+        {/* QR code area */}
         <div className="qr-section">
           <div className="qr-placeholder">
             {qrDataUrl ? (
@@ -130,7 +130,7 @@ export function TokenScanTradePage() {
           </div>
         </div>
 
-        {/* 交易确认区域 */}
+        {/* Trade confirmation area */}
         <div className="trade-confirm-section">
           <h2>{t("tokenMarket.tradeSummary")}</h2>
           <div className="detail-row">

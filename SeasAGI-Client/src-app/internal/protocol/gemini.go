@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// ParseGeminiPath 从 Gemini 原生路径中解析模型与动作：
-// /v1beta/models/{model}:generateContent → ("{model}", "generateContent")。
+// ParseGeminiPath parses the model and action from a native Gemini path:
+// /v1beta/models/{model}:generateContent → ("{model}", "generateContent").
 func ParseGeminiPath(path string) (model, action string) {
 	const marker = "/models/"
 	idx := strings.Index(path, marker)
@@ -87,7 +87,7 @@ func (GeminiTranslator) ToCanonical(body map[string]any) (*CanonicalRequest, err
 				mimeType, _ := inlineData["mimeType"].(string)
 				data, _ := inlineData["data"].(string)
 				contentParts = append(contentParts, map[string]any{
-					"type":     "image_url",
+					"type": "image_url",
 					"image_url": map[string]any{
 						"url": fmt.Sprintf("data:%s;base64,%s", mimeType, data),
 					},
@@ -184,8 +184,8 @@ func CanonicalToGemini(req *CanonicalRequest) map[string]any {
 	}
 
 	result := map[string]any{
-		"model":     req.Model,
-		"contents":  contents,
+		"model":    req.Model,
+		"contents": contents,
 	}
 
 	if len(systemParts) > 0 {

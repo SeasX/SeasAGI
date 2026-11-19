@@ -5,20 +5,20 @@ import (
 	"time"
 )
 
-// ReasoningCache reasoning_content 缓存，用于多轮对话重注入
+// ReasoningCache caches reasoning_content for reinjection in multi-turn conversations
 type ReasoningCache struct {
-	mu       sync.Mutex
-	store    map[string][]ReasoningEntry
-	ttl      time.Duration
+	mu    sync.Mutex
+	store map[string][]ReasoningEntry
+	ttl   time.Duration
 }
 
-// ReasoningEntry 推理缓存条目
+// ReasoningEntry is a reasoning cache entry
 type ReasoningEntry struct {
 	Content   string    `json:"content"`
 	Timestamp time.Time `json:"timestamp"`
 }
 
-// NewReasoningCache 创建推理缓存
+// NewReasoningCache creates a reasoning cache
 func NewReasoningCache(ttlHours int) *ReasoningCache {
 	if ttlHours <= 0 {
 		ttlHours = 1
@@ -29,7 +29,7 @@ func NewReasoningCache(ttlHours int) *ReasoningCache {
 	}
 }
 
-// Put 存储推理内容
+// Put stores the reasoning content
 func (c *ReasoningCache) Put(sessionKey string, reasoning string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -39,7 +39,7 @@ func (c *ReasoningCache) Put(sessionKey string, reasoning string) {
 	})
 }
 
-// Get 获取推理内容
+// Get gets the reasoning content
 func (c *ReasoningCache) Get(sessionKey string) ([]string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -47,7 +47,7 @@ func (c *ReasoningCache) Get(sessionKey string) ([]string, bool) {
 	if !ok || len(entries) == 0 {
 		return nil, false
 	}
-	// 过滤过期条目
+	// Filter out expired entries
 	var result []string
 	now := time.Now()
 	for _, e := range entries {
@@ -62,20 +62,20 @@ func (c *ReasoningCache) Get(sessionKey string) ([]string, bool) {
 	return result, true
 }
 
-// Reinject 将缓存的推理内容重注入到 messages
+// Reinject reinjects the cached reasoning content into messages
 func (c *ReasoningCache) Reinject(messages []map[string]any, sessionKey string) []map[string]any {
 	reasonings, ok := c.Get(sessionKey)
 	if !ok || len(reasonings) == 0 {
 		return messages
 	}
 
-	// 找到第一个 assistant 消息位置，在其前注入 reasoning
+	// Find the position of the first assistant message and inject reasoning before it
 	var result []map[string]any
 	injected := false
 	for _, msg := range messages {
 		role, _ := msg["role"].(string)
 		if !injected && role == "assistant" {
-			// 注入 reasoning 作为 assistant 消息前缀
+			// Inject reasoning as the prefix of the assistant message
 			for _, r := range reasonings {
 				result = append(result, map[string]any{
 					"role":    "assistant",
@@ -87,7 +87,7 @@ func (c *ReasoningCache) Reinject(messages []map[string]any, sessionKey string) 
 		result = append(result, msg)
 	}
 	if !injected {
-		// 没有 assistant 消息，追加到末尾
+		// No assistant message, append to the end
 		for _, r := range reasonings {
 			result = append(messages, map[string]any{
 				"role":    "assistant",
@@ -99,7 +99,7 @@ func (c *ReasoningCache) Reinject(messages []map[string]any, sessionKey string) 
 	return result
 }
 
-// Cleanup 清理过期条目
+// Cleanup purges expired entries
 func (c *ReasoningCache) Cleanup() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -119,7 +119,7 @@ func (c *ReasoningCache) Cleanup() {
 	}
 }
 
-// Delete 删除会话的推理缓存
+// Delete deletes the session's reasoning cache
 func (c *ReasoningCache) Delete(sessionKey string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

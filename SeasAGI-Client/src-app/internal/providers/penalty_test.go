@@ -11,7 +11,7 @@ func TestPenaltyManagerAccumulateAndCap(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		pm.RecordRateLimit("k")
 	}
-	// 首次 3，之后每命中 +3，累计封顶 10
+	// 3 on the first hit, then +3 per hit, capped at 10
 	if got := pm.GetPenalty("k"); got != pm.maxPenalty {
 		t.Fatalf("penalty = %d, want capped at %d", got, pm.maxPenalty)
 	}
@@ -25,7 +25,7 @@ func TestPenaltyManagerSuccessDecays(t *testing.T) {
 		t.Fatalf("penalty after success = %d, want 2", got)
 	}
 	pm.RecordSuccess("k") // 1
-	pm.RecordSuccess("k") // 0 → 删除
+	pm.RecordSuccess("k") // 0 → deleted
 	if got := pm.GetPenalty("k"); got != 0 {
 		t.Fatalf("penalty after full decay = %d, want 0", got)
 	}
@@ -56,7 +56,7 @@ func TestPenaltyManagerTimeDecay(t *testing.T) {
 	pm.RecordRateLimit("k") // 3
 	pm.RecordRateLimit("k") // 6
 
-	time.Sleep(45 * time.Millisecond) // 至少经历一步衰减
+	time.Sleep(45 * time.Millisecond) // Go through at least one decay step
 	got := pm.GetPenalty("k")
 	if got >= 6 {
 		t.Fatalf("penalty should decay over time, still %d", got)
@@ -73,7 +73,7 @@ func TestPenaltyManagerSetPenaltyPer429(t *testing.T) {
 	if got := pm.GetPenalty("k"); got != 5 {
 		t.Fatalf("penalty = %d, want 5", got)
 	}
-	// 非法值应被忽略
+	// Invalid values should be ignored
 	pm.SetPenaltyPer429(0)
 	pm.Reset("k")
 	pm.RecordRateLimit("k")
@@ -86,7 +86,7 @@ func TestCooldownManagerLifecycle(t *testing.T) {
 	cm := NewCooldownManager(80 * time.Millisecond)
 	defer cm.Stop()
 
-	// 原始 key 明文不应作为状态键落库
+	// The raw plaintext key must not be persisted as the state key
 	cm.SetCooldown("sk-secret-plaintext")
 	if !cm.IsOnCooldown("sk-secret-plaintext") {
 		t.Fatal("key should be on cooldown")
@@ -110,7 +110,7 @@ func TestCooldownManagerLifecycle(t *testing.T) {
 		t.Fatal("key should not be on cooldown after Clear")
 	}
 
-	// 过期后自动失效
+	// Expires automatically after the deadline
 	cm.SetCooldownWithReason("k2", "key_failed")
 	time.Sleep(120 * time.Millisecond)
 	if cm.IsOnCooldown("k2") {

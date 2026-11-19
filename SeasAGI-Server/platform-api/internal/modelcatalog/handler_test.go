@@ -67,7 +67,7 @@ func TestUpsertModelPersistsMicroPriceAndEndpoints(t *testing.T) {
 	}
 }
 
-// 后台改价后（source=admin），再次同步 YAML 不得覆盖后台值。
+// After an admin price change (source=admin), a subsequent YAML sync must not overwrite the admin value.
 func TestUpsertModelPreservesAdminOverride(t *testing.T) {
 	initTestDB(t)
 	if err := upsertModel(sampleEntry("gpt-4o", 2_500_000)); err != nil {

@@ -12,7 +12,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
 
-// ResponseCacheStats 是缓存命中/未命中的统计快照（ENH-6）。
+// ResponseCacheStats is a snapshot of cache hit/miss statistics (ENH-6).
 type ResponseCacheStats struct {
 	Enabled        bool    `json:"enabled"`
 	HitCount       int64   `json:"hit_count"`
@@ -29,7 +29,7 @@ var cacheParamKeys = []string{
 	"tools", "reasoning_effort", "modalities", "user",
 }
 
-// responseCacheManager 按当前配置返回缓存管理器；配置变更时重建。
+// responseCacheManager returns the cache manager for the current config; it is rebuilt when config changes.
 func (s *Service) responseCacheManager() *cache.Manager {
 	cfg := s.configSvc.GetResponseCacheConfig()
 	s.cacheMu.Lock()
@@ -48,8 +48,8 @@ func (s *Service) responseCacheManager() *cache.Manager {
 	return s.responseCacheMgr
 }
 
-// cacheKeyFor 判断请求是否可缓存并生成隔离 key。
-// 仅缓存非流式文本 chat；敏感请求、tools、多模态、流式一律不缓存。
+// cacheKeyFor decides whether a request is cacheable and generates an isolation key.
+// Only non-streaming text chat is cached; sensitive requests, tools, multimodal, and streaming are never cached.
 func (s *Service) cacheKeyFor(r *http.Request, req *protocol.CanonicalRequest, rawBody map[string]any, requestedModel string, sensitive bool) (string, bool) {
 	if s == nil || req == nil || req.Stream || sensitive {
 		return "", false
@@ -92,7 +92,7 @@ func (s *Service) cacheKeyFor(r *http.Request, req *protocol.CanonicalRequest, r
 			}
 		}
 	}
-	// 隔离维度：调用方凭据 + 租户/用户头，保证跨 key / 跨租户不复用。
+	// Isolation dimensions: caller credentials + tenant/user headers, ensuring no reuse across keys / tenants.
 	params["auth"] = hashHeader(r.Header.Get("Authorization"))
 	params["tenant"] = r.Header.Get("X-Tenant-Id")
 	params["user"] = firstNonEmptyHeader(r, "X-User-Id", "X-Device-Id")
@@ -100,7 +100,7 @@ func (s *Service) cacheKeyFor(r *http.Request, req *protocol.CanonicalRequest, r
 	return cache.GenerateKey(strings.TrimSpace(requestedModel), req.Messages, params), true
 }
 
-// cacheLookup 读取缓存；命中时累计命中统计。
+// cacheLookup reads the cache; on a hit, increments the hit statistics.
 func (s *Service) cacheLookup(key, model string) ([]byte, bool) {
 	mgr := s.responseCacheManager()
 	if mgr == nil || !s.configSvc.GetResponseCacheConfig().Enabled {
@@ -117,7 +117,7 @@ func (s *Service) cacheLookup(key, model string) ([]byte, bool) {
 	return entry.Response, true
 }
 
-// cacheStore 写入缓存（仅成功响应）。
+// cacheStore writes to the cache (successful responses only).
 func (s *Service) cacheStore(key string, body []byte) {
 	mgr := s.responseCacheManager()
 	if mgr == nil || !s.configSvc.GetResponseCacheConfig().Enabled {
@@ -153,7 +153,7 @@ func (s *Service) recordCacheHit(model string, body []byte) {
 	s.cacheMu.Unlock()
 }
 
-// ResponseCacheStats 返回缓存统计，供热加载的用量页展示。
+// ResponseCacheStats returns cache statistics for the hot-loaded usage page.
 func (s *Service) ResponseCacheStats() ResponseCacheStats {
 	cfg := s.configSvc.GetResponseCacheConfig()
 	meta := ResponseCacheStats{Enabled: cfg.Enabled}
@@ -173,7 +173,7 @@ func (s *Service) ResponseCacheStats() ResponseCacheStats {
 	return meta
 }
 
-// ResetResponseCache 清空缓存与统计。
+// ResetResponseCache clears the cache and statistics.
 func (s *Service) ResetResponseCache() {
 	if mgr := s.responseCacheManager(); mgr != nil {
 		mgr.Flush()

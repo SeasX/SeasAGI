@@ -51,6 +51,7 @@ export function TokenProviderEarningsPage() {
   const [subs, setSubs] = useState<Subscriber[]>([]);
   const [settled, setSettled] = useState(0);
   const [pending, setPending] = useState(0);
+  const [outstanding, setOutstanding] = useState(0);
   const [rate, setRate] = useState(0.05);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -75,6 +76,7 @@ export function TokenProviderEarningsPage() {
       setItems((data.items || []) as Item[]);
       setSettled(data.settled_net_total || 0);
       setPending(data.pending_net || 0);
+      setOutstanding(data.outstanding_clawback || 0);
       setRate(data.relay_fee_rate || 0.05);
       setSubs((subsBody.data || []) as Subscriber[]);
     } catch (e) {
@@ -123,7 +125,13 @@ export function TokenProviderEarningsPage() {
           <div className="stat-label">{t("tokenMarket.relayFee")}</div>
           <div className="stat-value">{(rate * 100).toFixed(0)}%</div>
         </div>
+        <div>
+          <div className="stat-label">{t("tokenMarket.outstandingClawback")}</div>
+          <div className="stat-value">{outstanding.toFixed(2)} USD</div>
+        </div>
       </div>
+
+      <p className="form-hint" style={{ marginBottom: 16 }}>{t("tokenMarket.earningsSettlementNote")}</p>
 
       <h2>{t("tokenMarket.providerSubscriptions")}</h2>
       {subs.length === 0 ? (

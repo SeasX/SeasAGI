@@ -109,9 +109,10 @@ func (t *CloudflareTunnel) GetURL() string {
 	return t.url
 }
 
-// 锁定的 cloudflared 版本与官方发布的 SHA-256。
-// 版本固定可避免「latest」被上游替换；摘要来自 Cloudflare 官方 GitHub Release，
-// 校验失败时不执行、不缓存，避免第三方二进制落地。
+// Pinned cloudflared version and the official published SHA-256.
+// Pinning the version prevents "latest" from being replaced upstream; the digest
+// comes from Cloudflare's official GitHub Release, and on verification failure the
+// binary is neither run nor cached, avoiding third-party binaries landing on disk.
 const (
 	cloudflaredVersion     = "2025.10.0"
 	cloudflaredMaxDownload = 200 << 20 // 200MB
@@ -120,7 +121,7 @@ const (
 type cloudflaredAsset struct {
 	Name    string
 	SHA256  string
-	Archive bool // darwin 发布物为 .tgz，需要解包出 cloudflared
+	Archive bool // the darwin artifact is a .tgz, which must be unpacked to get cloudflared
 }
 
 var cloudflaredAssets = map[string]cloudflaredAsset{
@@ -136,8 +137,9 @@ func cloudflaredAssetFor(goos, goarch string) (cloudflaredAsset, bool) {
 	return asset, ok
 }
 
-// ensureCloudflared 只使用 SeasAGI 自管的固定版本二进制，绝不从 PATH 解析，
-// 避免命中用户/攻击者放置的同名可执行文件。
+// ensureCloudflared only uses the SeasAGI-managed pinned-version binary and never
+// resolves from PATH, avoiding a same-named executable planted by the user or an
+// attacker.
 func ensureCloudflared() (string, error) {
 	asset, ok := cloudflaredAssetFor(runtime.GOOS, runtime.GOARCH)
 	if !ok {
@@ -158,7 +160,7 @@ func ensureCloudflared() (string, error) {
 		if err := verifyCachedCloudflared(binPath, asset); err == nil {
 			return binPath, nil
 		}
-		// 缓存损坏或摘要不一致：删除后重新下载。
+		// Cache corrupted or digest mismatch: delete and re-download.
 		_ = os.Remove(binPath)
 		_ = os.Remove(binPath + ".sha256")
 	}
@@ -169,7 +171,7 @@ func ensureCloudflared() (string, error) {
 	return binPath, nil
 }
 
-// cloudflaredCacheDir 返回 0700 的自管缓存目录。
+// cloudflaredCacheDir returns the 0700 self-managed cache directory.
 func cloudflaredCacheDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -188,7 +190,8 @@ func cloudflaredCacheDir() (string, error) {
 func verifyCachedCloudflared(binPath string, asset cloudflaredAsset) error {
 	expected := asset.SHA256
 	if asset.Archive {
-		// 解包后的二进制摘要无法由 tgz 摘要直接推导，首次安装时记录到 0600 sidecar。
+		// The extracted binary's digest cannot be derived directly from the tgz
+		// digest, so record it to a 0600 sidecar on first install.
 		marker, err := os.ReadFile(binPath + ".sha256")
 		if err != nil {
 			return fmt.Errorf("read cached cloudflared digest: %w", err)
@@ -290,7 +293,8 @@ func downloadCloudflared(binPath string, asset cloudflaredAsset) error {
 	}
 	_ = os.Chmod(binPath, 0o700)
 
-	// 为解包安装记录二进制自身摘要，后续启动时校验缓存未被替换。
+	// Record the binary's own digest for the unpacked install, so later startups can
+	// verify the cache was not replaced.
 	binSum := sha256.Sum256(binary)
 	if err := os.WriteFile(binPath+".sha256", []byte(hex.EncodeToString(binSum[:])), 0o600); err != nil {
 		_ = os.Remove(binPath)
@@ -299,7 +303,7 @@ func downloadCloudflared(binPath string, asset cloudflaredAsset) error {
 	return nil
 }
 
-// extractCloudflared 从官方 .tgz 中取出 cloudflared 可执行文件。
+// extractCloudflared extracts the cloudflared executable from the official .tgz.
 func extractCloudflared(tgz []byte) ([]byte, error) {
 	gz, err := gzip.NewReader(bytes.NewReader(tgz))
 	if err != nil {

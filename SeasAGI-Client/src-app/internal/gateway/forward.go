@@ -20,7 +20,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 )
 
-// grantClient 返回 Grant 中继 HTTP 客户端（构造期已初始化，once 兜底测试字面量）。
+// grantClient returns the Grant relay HTTP client (initialized during construction; once is a fallback for test literals).
 func (s *Service) grantClient() *http.Client {
 	s.grantHTTPClientOnce.Do(func() {
 		if s.grantHTTPClient == nil {
@@ -104,9 +104,9 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 			continue
 		}
 
-		// 多 key 轮询：在一个候选渠道内依次尝试多个 key。处于冷却（等价于"拉黑"）的 key
-		// 会被跳过，鉴权失败/限流的 key 会被记入冷却——避免永远只用 keys[0]，也避免因单个
-		// 坏 key 而跳过整个渠道。
+		// Multi-key rotation: try multiple keys in sequence within one candidate channel. Keys on cooldown (equivalent to "blocked")
+		// are skipped, and keys that fail auth / hit rate limits are put on cooldown -- avoiding always using keys[0] and avoiding
+		// skipping the whole channel because of a single bad key.
 		keyCandidates := step.Channel.APIKeys
 		rotateKeys := len(keyCandidates) > 1
 
@@ -118,13 +118,13 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 			lastErr = fmt.Errorf("channel %s at concurrency limit", step.Channel.ChannelID)
 			continue
 		}
-		// 流式请求下槽位必须持有到响应体读完/关闭，否则 MaxConcurrent 对流式形同虚设（CL-15）。
+		// For streaming requests the slot must be held until the response body is fully read/closed, otherwise MaxConcurrent is meaningless for streaming (CL-15).
 		var releaseOnce sync.Once
 		releaseSlot := func() {
 			releaseOnce.Do(func() { s.concurrencyLimiter.Release(step.Channel.ChannelID) })
 		}
 
-		// reasoning 占位符按本候选渠道判定：不修改原始请求，回退到其它厂商时不受影响（CL-14）。
+		// The reasoning placeholder is determined per candidate channel: it does not modify the original request, so fallback to other providers is unaffected (CL-14).
 		messages := req.Messages
 		if protocol.NeedsReasoningContent(step.Channel.ProviderType, step.UpstreamModel) {
 			messages = messagesWithReasoningPlaceholder(req.Messages)
@@ -190,7 +190,7 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 			attempts = append(attempts, attempt)
 			body := upstreamResp.Body
 			if body != nil {
-				// 槽位所有权转移给响应体：只有 Body.Close（或流结束关闭）才释放（CL-15）。
+				// Slot ownership is transferred to the response body: it is released only on Body.Close (or stream-end close) (CL-15).
 				body = &releaseOnCloseBody{ReadCloser: body, release: releaseSlot}
 			} else {
 				releaseSlot()
@@ -201,10 +201,10 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 				Body:       body,
 			}, &step, attempts, nil
 		}
-		// 失败/回退：立即归还槽位，避免错误路径泄漏并发配额。
+		// Failure/fallback: return the slot immediately to avoid leaking concurrency quota on the error path.
 		releaseSlot()
 
-		// 熔断只对服务端/网络类错误计数，避免单个坏 key 触发的 4xx 把整渠道熔断。
+		// The circuit breaker counts only server/network errors, avoiding a 4xx triggered by a single bad key from tripping the whole channel.
 		if circuitBreakerCounts(execErr) {
 			cb.RecordFailure()
 		}
@@ -212,7 +212,7 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		if cooldownSkipped > 0 {
 			errMsg = fmt.Sprintf("%s (%d key(s) skipped on cooldown)", errMsg, cooldownSkipped)
 		}
-		// 上游错误体可能回显 key，落库/回前端前统一脱敏（CL-S13）。
+		// The upstream error body may echo the key, so sanitize it uniformly before persisting/returning to the frontend (CL-S13).
 		attempt.Error = s.sanitizeClientError(errMsg)
 		lastErr = execErr
 
@@ -301,7 +301,7 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 
 	// OAuth token refresh (P2-21): if channel has OAuth config, ensure valid token
 	if channel.OAuthRefreshToken != "" && channel.OAuthTokenURL != "" {
-		// 优先使用内存中最新轮换的 refresh token，避免重复使用已失效的旧令牌（CL-11）。
+		// Prefer the latest rotated refresh token in memory to avoid reusing a stale, invalidated token (CL-11).
 		refreshToken := channel.OAuthRefreshToken
 		if cached := s.oauthRefresher.GetToken(channel.ChannelID); cached != nil && cached.RefreshToken != "" {
 			refreshToken = cached.RefreshToken
@@ -388,9 +388,9 @@ func (s *Service) recordPenaltyRateLimit(step routing.PlanStep) {
 	s.penaltyMgr.RecordRateLimit(s.penaltyKey(step))
 }
 
-// circuitBreakerCounts 判断一次上游失败是否应计入熔断器。仅服务端错误（5xx）与网络类
-// 错误计数；客户端错误（401/403/404/429 等 4xx）不计，避免单个坏 key 或单次限流把
-// 整个渠道熔断。
+// circuitBreakerCounts decides whether an upstream failure should count toward the circuit breaker. Only server errors (5xx) and network
+// errors count; client errors (401/403/404/429 and other 4xx) do not, avoiding a single bad key or a single rate limit from
+// tripping the whole channel's circuit breaker.
 func circuitBreakerCounts(err error) bool {
 	if err == nil {
 		return false
@@ -435,10 +435,10 @@ func summarizeAttemptTrace(attempts []logs.RouteStep) string {
 // forwardViaGrant routes a request through the enterprise relay gateway using the
 // user's active Token Market grant.
 //
-// 协议与模型处理：
-//   - 按请求来源协议选择 relay 端点（/relay/messages、/relay/responses、/relay/gemini/*、
-//     /relay/chat/completions），由 relay 透传到 A 的上游；响应保持同一协议，客户端无需转换。
-//   - upstreamModel 非空时改写请求体 model，并附 X-Upstream-Model 供 relay 记账与覆盖。
+// Protocol and model handling:
+//   - Select the relay endpoint by request source protocol (/relay/messages, /relay/responses, /relay/gemini/*,
+//     /relay/chat/completions), passed through by the relay to A's upstream; the response keeps the same protocol, so the client needs no conversion.
+//   - When upstreamModel is non-empty it rewrites the request body model and attaches X-Upstream-Model for the relay to account and override.
 func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string, sourceFormat protocol.Format,
 	upstreamModel, requestedPath string, bodyBytes []byte) (*http.Response, error) {
 	client := s.grantClient()
@@ -465,7 +465,7 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 	if upstreamModel != "" {
 		req.Header.Set("X-Upstream-Model", upstreamModel)
 	}
-	// 透传 SDK 依赖的协议版本头。
+	// Pass through the protocol version headers the SDK depends on.
 	for _, h := range []string{"anthropic-version", "anthropic-beta", "openai-beta", "x-goog-user-project"} {
 		if v := reqHeaderValue(ctx, h); v != "" {
 			req.Header.Set(h, v)
@@ -484,7 +484,7 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 	return resp, nil
 }
 
-// grantRelayPath 按来源协议选择 relay 端点。
+// grantRelayPath selects the relay endpoint by source protocol.
 func grantRelayPath(sourceFormat protocol.Format, requestedPath string) string {
 	switch sourceFormat {
 	case protocol.FormatAnthropic:
@@ -501,7 +501,7 @@ func grantRelayPath(sourceFormat protocol.Format, requestedPath string) string {
 	}
 }
 
-// reqHeaderValue 从 context 中取调用方请求头（由 handleChat 注入）。
+// reqHeaderValue gets the caller's request header from the context (injected by handleChat).
 func reqHeaderValue(ctx context.Context, key string) string {
 	if h, ok := ctx.Value(grantHeaderCtxKey{}).(http.Header); ok {
 		return h.Get(key)

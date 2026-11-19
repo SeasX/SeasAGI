@@ -12,8 +12,8 @@ import (
 
 type linuxProxySetter struct{}
 
-// NewSystemProxySetter 返回 Linux 平台的 SystemProxySetter。
-// 仅支持 GNOME 桌面环境，其他环境返回明确错误。
+// NewSystemProxySetter returns the SystemProxySetter for Linux.
+// Only the GNOME desktop environment is supported; other environments return an explicit error.
 func NewSystemProxySetter() interface {
 	Set(addr string) error
 	Clear() error
@@ -37,11 +37,11 @@ func (l *linuxProxySetter) Set(addr string) error {
 	if output, err := exec.Command("gsettings", "set", "org.gnome.system.proxy", "mode", "manual").CombinedOutput(); err != nil {
 		return fmt.Errorf("gsettings set mode: %w: %s", err, string(output))
 	}
-	// 设置 host
+	// Set host
 	if output, err := exec.Command("gsettings", "set", "org.gnome.system.proxy.http", "host", host).CombinedOutput(); err != nil {
 		return fmt.Errorf("gsettings set http host: %w: %s", err, string(output))
 	}
-	// 设置 port
+	// Set port
 	if output, err := exec.Command("gsettings", "set", "org.gnome.system.proxy.http", "port", port).CombinedOutput(); err != nil {
 		return fmt.Errorf("gsettings set http port: %w: %s", err, string(output))
 	}
@@ -80,9 +80,9 @@ func isGNOME() bool {
 	return desktop == "GNOME" || desktop == "ubuntu:GNOME"
 }
 
-// CurrentAddr 返回当前生效的 HTTP 代理地址（host:port）。
-// 未启用或无法解析时返回空字符串，便于调用方区分「本客户端的代理」与
-// 「用户自有的代理」。
+// CurrentAddr returns the currently active HTTP proxy address (host:port).
+// It returns an empty string when the proxy is disabled or cannot be parsed,
+// so callers can distinguish "this client's proxy" from "the user's own proxy".
 func (l *linuxProxySetter) CurrentAddr() (string, error) {
 	if !isGNOME() {
 		return "", nil
@@ -98,7 +98,7 @@ func (l *linuxProxySetter) CurrentAddr() (string, error) {
 	return host + ":" + port, nil
 }
 
-// gsettingsGet 读取 gsettings 键值并去掉输出外层引号与空白。
+// gsettingsGet reads a gsettings key and strips the surrounding quotes and whitespace from the output.
 func gsettingsGet(schema, key string) (string, error) {
 	output, err := exec.Command("gsettings", "get", schema, key).Output()
 	if err != nil {
@@ -110,7 +110,7 @@ func gsettingsGet(schema, key string) (string, error) {
 func splitHostPortLinux(addr string) (string, string, error) {
 	parts := filepath.SplitList(addr)
 	_ = parts
-	// 简单分割
+	// Simple split
 	for i, c := range addr {
 		if c == ':' {
 			return addr[:i], addr[i+1:], nil

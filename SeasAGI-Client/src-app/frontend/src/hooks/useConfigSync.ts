@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useAppStore } from "../stores/appStore";
 import { platformRequest, asPlatformRecord } from "../utils/commands";
 
-// 轮询间隔为常量，保证 effect 依赖收敛到稳定值（不随渲染变化而重置定时器）。
+// The polling interval is a constant so the effect dependencies collapse to a stable value (the timer is not reset on every render).
 const SYNC_INTERVAL_MS = 60000;
 
 export function useConfigSync() {
@@ -12,13 +12,13 @@ export function useConfigSync() {
   const syncState = useAppStore((s) => s.syncState);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // 用 ref 持有最新配置，供同步逻辑读取；避免把配置写回自身依赖导致重复同步。
+  // Hold the latest config in a ref for the sync logic to read; this avoids writing the config back into its own dependencies and re-syncing repeatedly.
   const appConfigRef = useRef(appConfig);
   appConfigRef.current = appConfig;
 
   const isTeamsOrAbove = cloudBilling?.plan_id === "teams" || cloudBilling?.plan_id === "enterprise";
   const isEnterprise = cloudBilling?.plan_id === "enterprise";
-  // 配置异步加载完成后再开始同步，避免首个定时器建立在空配置上。
+  // Start syncing only after the config has loaded asynchronously, so the first timer is not based on an empty config.
   const configReady = appConfig !== null;
 
   const doSync = useCallback(async () => {

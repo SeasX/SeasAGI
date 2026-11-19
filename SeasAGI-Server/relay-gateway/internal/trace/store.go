@@ -30,9 +30,9 @@ var (
 )
 
 const (
-	// traceBatchSize 达到后立即唤醒写入协程，避免缓冲区无限增长。
+	// traceBatchSize, once reached, immediately wakes the writer goroutine to avoid unbounded buffer growth.
 	traceBatchSize = 256
-	// traceBatchWindow 是后台批量落盘的最大延迟。
+	// traceBatchWindow is the maximum delay for background batch persistence.
 	traceBatchWindow = 200 * time.Millisecond
 )
 
@@ -88,8 +88,8 @@ func GetStore() *TraceStore {
 	return store
 }
 
-// Insert 只把记录放入内存缓冲区，由后台协程成批写入。
-// 单请求不再创建 goroutine、也不再各自提交事务，避免逐行 fsync。
+// Insert only places the record into an in-memory buffer; a background goroutine writes them in batches.
+// Individual requests no longer create a goroutine or commit transactions separately, avoiding per-row fsync.
 func (s *TraceStore) Insert(rec Record) {
 	if s == nil || s.db == nil {
 		return
@@ -127,7 +127,7 @@ func (s *TraceStore) writeLoop() {
 	}
 }
 
-// Flush 把缓冲区在一个事务内批量写入；查询前会隐式调用以保证读己之写。
+// Flush writes the buffer in a single transaction; it is called implicitly before queries to guarantee read-your-writes.
 func (s *TraceStore) Flush() error {
 	if s == nil || s.db == nil {
 		return nil
@@ -171,7 +171,7 @@ func (s *TraceStore) flushLocked() error {
 	return nil
 }
 
-// Close 停止后台写入并落盘剩余记录。主要用于测试与优雅退出。
+// Close stops background writes and persists remaining records. Mainly used for tests and graceful shutdown.
 func (s *TraceStore) Close() {
 	if s == nil {
 		return
@@ -195,7 +195,7 @@ func (s *TraceStore) QueryByTraceID(traceID string) (*Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 兼容历史 RFC3339 数据：读取时统一为 SQLite 时间格式。
+	// Compatible with legacy RFC3339 data: normalized to SQLite time format on read.
 	rec.CreatedAt = timeutil.Normalize(rec.CreatedAt)
 	return &rec, nil
 }
@@ -248,8 +248,8 @@ func (s *TraceStore) QueryRecent(limit int) ([]Record, error) {
 	return scanRecords(rows)
 }
 
-// PurgeBefore 删除早于指定时间的 trace。
-// 使用 datetime() 比较，兼容历史 RFC3339 与 SQLite 空格格式混存的数据。
+// PurgeBefore deletes traces older than the specified time.
+// Comparison uses datetime() to handle data mixing legacy RFC3339 and SQLite space-separated formats.
 func (s *TraceStore) PurgeBefore(before time.Time) (int64, error) {
 	if s == nil || s.db == nil {
 		return 0, nil
@@ -269,7 +269,7 @@ func scanRecords(rows *sql.Rows) ([]Record, error) {
 		if err := rows.Scan(&rec.TraceID, &rec.UserID, &rec.DeviceID, &rec.TenantID, &rec.ChannelID, &rec.Model, &rec.Method, &rec.Path, &rec.StatusCode, &rec.LatencyMs, &rec.ClientIP, &rec.CreatedAt); err != nil {
 			continue
 		}
-		// 兼容历史 RFC3339 数据：读取时统一为 SQLite 时间格式。
+		// Compatible with legacy RFC3339 data: normalized to SQLite time format on read.
 		rec.CreatedAt = timeutil.Normalize(rec.CreatedAt)
 		items = append(items, rec)
 	}

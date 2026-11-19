@@ -24,7 +24,7 @@ func TestPluginRegister(t *testing.T) {
 		t.Fatal("插件应已注册")
 	}
 
-	// 验证 hook 已注册
+	// Verify the hook is registered
 	hooks := registry.GetHooks(HookOnRequest)
 	if len(hooks) != 1 {
 		t.Fatalf("onRequest 应有 1 个 hook，实际 %d", len(hooks))
@@ -143,7 +143,7 @@ func TestPluginRateLimit(t *testing.T) {
 
 	ctx := &PluginContext{RequestID: "req-1"}
 
-	// 调用 100 次（不应被限流）
+	// Call 100 times (should not be rate limited)
 	for i := 0; i < 100; i++ {
 		registry.RunOnRequest(ctx)
 	}
@@ -152,7 +152,7 @@ func TestPluginRateLimit(t *testing.T) {
 		t.Fatalf("前 100 次应全部执行，实际执行 %d 次", callCount)
 	}
 
-	// 第 101 次应被限流
+	// The 101st call should be rate limited
 	registry.RunOnRequest(ctx)
 	if callCount != 100 {
 		t.Fatalf("第 101 次应被限流，实际执行了 %d 次", callCount)
@@ -163,7 +163,7 @@ func TestPluginChainBlocking(t *testing.T) {
 	registry := NewRegistry()
 	defer registry.Reset()
 
-	// 插件 A：priority 10，添加 metadata
+	// Plugin A: priority 10, adds metadata
 	pA := &Plugin{
 		Name:     "plugin-a",
 		Priority: 10,
@@ -175,13 +175,13 @@ func TestPluginChainBlocking(t *testing.T) {
 		},
 	}
 
-	// 插件 B：priority 20，看到 A 的 metadata，添加自己的
+	// Plugin B: priority 20, sees A's metadata and adds its own
 	pB := &Plugin{
 		Name:     "plugin-b",
 		Priority: 20,
 		Enabled:  true,
 		OnRequest: func(ctx *PluginContext) *BlockingResult {
-			// ctx.Metadata 应包含 step: "a"
+			// ctx.Metadata should contain step: "a"
 			if ctx.Metadata == nil || ctx.Metadata["step"] != "a" {
 				t.Fatal("插件 B 应看到插件 A 的 metadata")
 			}
@@ -197,7 +197,7 @@ func TestPluginChainBlocking(t *testing.T) {
 	ctx := &PluginContext{RequestID: "req-1"}
 	result := registry.RunOnRequest(ctx)
 
-	// 最终 metadata 应包含 step 和 step2
+	// The final metadata should contain step and step2
 	if result.Metadata["step"] != "a" {
 		t.Fatal("链式 metadata 应包含 step: a")
 	}
@@ -205,7 +205,7 @@ func TestPluginChainBlocking(t *testing.T) {
 		t.Fatal("链式 metadata 应包含 step2: b")
 	}
 
-	// 验证优先级排序
+	// Verify priority ordering
 	hooks := registry.GetHooks(HookOnRequest)
 	if len(hooks) != 2 {
 		t.Fatalf("应有 2 个 hook，实际 %d", len(hooks))
@@ -225,7 +225,7 @@ func TestPluginPriority(t *testing.T) {
 	execOrder := []string{}
 	var mu sync.Mutex
 
-	// 三个插件，优先级不同
+	// Three plugins with different priorities
 	p1 := &Plugin{
 		Name:     "p1",
 		Priority: 30,
@@ -267,7 +267,7 @@ func TestPluginPriority(t *testing.T) {
 	ctx := &PluginContext{RequestID: "req-1"}
 	registry.RunOnRequest(ctx)
 
-	// 应按优先级升序执行：p2(10) → p3(20) → p1(30)
+	// Should execute in priority ascending order: p2(10) → p3(20) → p1(30)
 	if len(execOrder) != 3 {
 		t.Fatalf("应执行 3 个插件，实际 %d", len(execOrder))
 	}
@@ -297,24 +297,24 @@ func TestPluginEnableDisable(t *testing.T) {
 
 	registry.Register(p)
 
-	// 初始已启用
+	// Enabled initially
 	if !registry.IsEnabled("toggle-plugin") {
 		t.Fatal("插件应已启用")
 	}
 
-	// 禁用
+	// Disable
 	registry.Disable("toggle-plugin")
 	if registry.IsEnabled("toggle-plugin") {
 		t.Fatal("插件应已禁用")
 	}
 
-	// 禁用后 hook 不应被调用
+	// The hook should not be called after disabling
 	hooks := registry.GetHooks(HookOnRequest)
 	if len(hooks) != 0 {
 		t.Fatalf("禁用后不应有 hook，实际 %d", len(hooks))
 	}
 
-	// 重新启用
+	// Re-enable
 	registry.Enable("toggle-plugin")
 	if !registry.IsEnabled("toggle-plugin") {
 		t.Fatal("插件应已重新启用")
@@ -391,7 +391,7 @@ func TestBuiltinEvents(t *testing.T) {
 		t.Fatalf("应有 14 个内置事件，实际 %d", len(BuiltinEvents))
 	}
 
-	// 验证每个事件不重复
+	// Verify each event is unique
 	seen := make(map[HookEvent]bool)
 	for _, event := range BuiltinEvents {
 		if seen[event] {

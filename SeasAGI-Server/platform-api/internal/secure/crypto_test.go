@@ -11,7 +11,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	// 数据密钥不再有内置默认值，测试统一注入固定密钥。
+	// The data key no longer has a built-in default value; tests inject a fixed key.
 	if os.Getenv("SEASAGI_DATA_KEY") == "" {
 		os.Setenv("SEASAGI_DATA_KEY", "test-only-seasagi-data-key-32bytes!")
 	}
@@ -136,7 +136,7 @@ func TestDataKey_Derives32Bytes(t *testing.T) {
 	if len(result) != 32 {
 		t.Fatalf("expected 32 bytes, got %d", len(result))
 	}
-	// HKDF 派生结果不应等于原始口令，避免直接当 AES 密钥使用。
+	// The HKDF result must not equal the raw passphrase, to avoid using it directly as an AES key.
 	if string(result) == key32 {
 		t.Fatal("derived key must differ from the raw secret")
 	}
@@ -151,7 +151,7 @@ func TestDataKey_LongKeyUsesAllEntropy(t *testing.T) {
 	if len(result) != 32 {
 		t.Fatalf("expected 32 bytes, got %d", len(result))
 	}
-	// 与旧实现的截断结果不同，说明超长密钥的后半段熵也参与派生。
+	// It differs from the old truncation result, showing that entropy beyond the first 32 bytes also contributes to derivation.
 	if string(result) == longKey[:32] {
 		t.Fatal("derived key must not be a plain truncation of the secret")
 	}
@@ -276,7 +276,7 @@ func TestEncryptDecrypt_EnvVarChanged(t *testing.T) {
 	}
 }
 
-// 历史密文（无 v2: 前缀）必须仍能用旧派生方式解密，保证升级不丢数据。
+// Legacy ciphertext (without the v2: prefix) must still decrypt with the legacy derivation so no data is lost on upgrade.
 func TestDecryptString_LegacyCiphertext(t *testing.T) {
 	key, err := legacyDataKey(os.Getenv("SEASAGI_DATA_KEY"))
 	if err != nil {

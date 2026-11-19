@@ -12,9 +12,9 @@ import (
 	"time"
 )
 
-// ENH-8 T2：本地批量任务。
-// 不走上游 Batch API，而是在本机以固定并发调用自身网关，
-// 复用完整鉴权/限流/治理/记账链路，job 状态保存在内存中，结果可直接下载。
+// ENH-8 T2: local batch jobs.
+// Instead of using an upstream Batch API, it calls its own gateway locally with fixed concurrency,
+// reusing the full auth/rate limiting/governance/accounting chain; job state is kept in memory and results can be downloaded directly.
 
 const (
 	batchStatusInProgress = "in_progress"
@@ -24,14 +24,14 @@ const (
 	defaultBatchWorkers = 3
 )
 
-// batchItem 是一条批量请求。
+// batchItem is a single batch request.
 type batchItem struct {
 	CustomID string          `json:"custom_id"`
 	URL      string          `json:"url"`
 	Body     json.RawMessage `json:"body"`
 }
 
-// batchResult 是单条请求的执行结果。
+// batchResult is the execution result of a single request.
 type batchResult struct {
 	CustomID string          `json:"custom_id"`
 	Status   int             `json:"status"`
@@ -39,7 +39,7 @@ type batchResult struct {
 	Error    string          `json:"error,omitempty"`
 }
 
-// batchJob 是一个批量任务的状态快照。
+// batchJob is a state snapshot of a batch job.
 type batchJob struct {
 	mu          sync.Mutex
 	ID          string        `json:"id"`
@@ -52,7 +52,7 @@ type batchJob struct {
 	Results     []batchResult `json:"results,omitempty"`
 }
 
-// snapshot 返回加锁后的浅拷贝，避免读写并发（不复制 mutex）。
+// snapshot returns a locked shallow copy to avoid read/write races (it does not copy the mutex).
 func (j *batchJob) snapshot() *batchJob {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -115,7 +115,7 @@ func (m *batchManager) delete(id string) bool {
 	return true
 }
 
-// handleBatchRoot 处理 POST /v1/batches（创建）与 GET /v1/batches（列表）。
+// handleBatchRoot handles POST /v1/batches (create) and GET /v1/batches (list).
 func (s *Service) handleBatchRoot(w http.ResponseWriter, r *http.Request) {
 	if !s.validateToken(r) {
 		writeJSONError(w, http.StatusUnauthorized, "Invalid access token")
@@ -131,7 +131,7 @@ func (s *Service) handleBatchRoot(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleBatchSub 处理 /v1/batches/{id} 与 /v1/batches/{id}/output。
+// handleBatchSub handles /v1/batches/{id} and /v1/batches/{id}/output.
 func (s *Service) handleBatchSub(w http.ResponseWriter, r *http.Request) {
 	if !s.validateToken(r) {
 		writeJSONError(w, http.StatusUnauthorized, "Invalid access token")
@@ -218,7 +218,7 @@ func (s *Service) createBatch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, job.snapshot())
 }
 
-// runBatch 以固定并发执行批量请求，并回写 job 状态。
+// runBatch executes batch requests with fixed concurrency and writes back the job status.
 func (s *Service) runBatch(job *batchJob, items []batchItem, token string) {
 	workers := defaultBatchWorkers
 	if len(items) < workers {
@@ -259,9 +259,9 @@ func (s *Service) runBatch(job *batchJob, items []batchItem, token string) {
 	job.mu.Unlock()
 }
 
-// parseBatchItems 支持两种输入：
+// parseBatchItems supports two input forms:
 //  1. {"requests":[{"custom_id","url","body"}]}
-//  2. {"input":"<JSONL，每行一条 {custom_id,url,body}>"}
+//  2. {"input":"<JSONL, one {custom_id,url,body} per line>"}
 func parseBatchItems(body []byte) ([]batchItem, error) {
 	var payload struct {
 		Requests []batchItem `json:"requests"`
@@ -299,7 +299,7 @@ func isBatchSupportedEndpoint(url string) bool {
 	return false
 }
 
-// writeUnsupportedEndpoint 是批量任务的端点级错误，放在这里复用 handler_modal 的实现。
+// writeUnsupportedEndpoint is the endpoint-level error for batch jobs; it is placed here reusing handler_modal's implementation.
 func writeUnsupportedEndpoint(w http.ResponseWriter, endpoint string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)
@@ -321,7 +321,7 @@ func newBatchID() string {
 	return "batch_" + hex.EncodeToString(buf)
 }
 
-// writeJSON 是简单 JSON 响应助手。
+// writeJSON is a simple JSON response helper.
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

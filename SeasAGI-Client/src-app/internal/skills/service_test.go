@@ -100,8 +100,8 @@ func TestResolveInstallPathRejectsEscape(t *testing.T) {
 	}
 }
 
-// TestInstallFromGitHubRejectsInvalidRepoURL 确保非 github / 非 https / userinfo
-// 与以 "-" 开头的输入都在创建任何目录之前被拒绝。
+// TestInstallFromGitHubRejectsInvalidRepoURL ensures non-github / non-https / userinfo
+// inputs, as well as inputs starting with "-", are all rejected before any directory is created.
 func TestInstallFromGitHubRejectsInvalidRepoURL(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -128,8 +128,8 @@ func TestInstallFromGitHubRejectsInvalidRepoURL(t *testing.T) {
 	}
 }
 
-// TestInstallFromGitHubRejectsInvalidNameWithoutCreatingDir 确保路径穿越名称
-// 不会创建技能目录。
+// TestInstallFromGitHubRejectsInvalidNameWithoutCreatingDir ensures a path traversal name
+// does not create the skills directory.
 func TestInstallFromGitHubRejectsInvalidNameWithoutCreatingDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

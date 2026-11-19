@@ -2,55 +2,55 @@ package eval
 
 import "time"
 
-// TargetType Eval 目标类型。
+// TargetType is an Eval target type.
 type TargetType string
 
 const (
-	// TargetSuiteDefault 在 suite-default 上运行（默认配置）
+	// TargetSuiteDefault runs on suite-default (default configuration).
 	TargetSuiteDefault TargetType = "suite-default"
-	// TargetModel 在指定模型上运行
+	// TargetModel runs on the specified model.
 	TargetModel TargetType = "model"
-	// TargetCombo 在指定 combo 上运行
+	// TargetCombo runs on the specified combo.
 	TargetCombo TargetType = "combo"
 )
 
-// MatchStrategy 匹配策略。
+// MatchStrategy is the matching strategy.
 type MatchStrategy string
 
 const (
-	// MatchContains 输出包含期望字符串
+	// MatchContains checks that the output contains the expected string.
 	MatchContains MatchStrategy = "contains"
-	// MatchExact 输出完全等于期望字符串
+	// MatchExact checks that the output equals the expected string exactly.
 	MatchExact MatchStrategy = "exact"
-	// MatchRegex 输出匹配正则表达式
+	// MatchRegex checks that the output matches the regular expression.
 	MatchRegex MatchStrategy = "regex"
-	// MatchCustom 自定义匹配函数
+	// MatchCustom uses a custom match function.
 	MatchCustom MatchStrategy = "custom"
 )
 
-// CaseStatus 单个用例状态。
+// CaseStatus is the status of a single case.
 type CaseStatus string
 
 const (
-	CasePassed CaseStatus = "passed"
-	CaseFailed CaseStatus = "failed"
-	CaseError  CaseStatus = "error"
+	CasePassed  CaseStatus = "passed"
+	CaseFailed  CaseStatus = "failed"
+	CaseError   CaseStatus = "error"
 	CaseSkipped CaseStatus = "skipped"
 )
 
-// EvalCase 单个测试用例。
+// EvalCase is a single test case.
 type EvalCase struct {
-	ID          string                 `json:"id"`
-	Name        string                 `json:"name"`
-	Prompt      string                 `json:"prompt"`
-	Expected    string                 `json:"expected"`
-	Match       MatchStrategy          `json:"match"`
-	MatchFunc   func(string) bool      `json:"-"`
-	Timeout     int                    `json:"timeout,omitempty"` // 秒
-	Metadata    map[string]interface{} `json:"metadata,omitempty"`
+	ID        string                 `json:"id"`
+	Name      string                 `json:"name"`
+	Prompt    string                 `json:"prompt"`
+	Expected  string                 `json:"expected"`
+	Match     MatchStrategy          `json:"match"`
+	MatchFunc func(string) bool      `json:"-"`
+	Timeout   int                    `json:"timeout,omitempty"` // seconds
+	Metadata  map[string]interface{} `json:"metadata,omitempty"`
 }
 
-// EvalSuite 测试套件。
+// EvalSuite is a test suite.
 type EvalSuite struct {
 	ID          string     `json:"id"`
 	Name        string     `json:"name"`
@@ -62,7 +62,7 @@ type EvalSuite struct {
 	UpdatedAt   string     `json:"updated_at"`
 }
 
-// CaseResult 单个用例运行结果。
+// CaseResult is the run result of a single case.
 type CaseResult struct {
 	CaseID    string     `json:"case_id"`
 	CaseName  string     `json:"case_name"`
@@ -72,7 +72,7 @@ type CaseResult struct {
 	Error     string     `json:"error,omitempty"`
 }
 
-// PersistedEvalRun 持久化的 Eval 运行记录。
+// PersistedEvalRun is a persisted Eval run record.
 type PersistedEvalRun struct {
 	ID           string       `json:"id"`
 	SuiteID      string       `json:"suite_id"`
@@ -90,23 +90,23 @@ type PersistedEvalRun struct {
 	CreatedAt    string       `json:"created_at"`
 }
 
-// EvalScorecard 记分卡。
+// EvalScorecard is a scorecard.
 type EvalScorecard struct {
-	SuiteID      string  `json:"suite_id"`
-	SuiteName    string  `json:"suite_name"`
+	SuiteID      string     `json:"suite_id"`
+	SuiteName    string     `json:"suite_name"`
 	TargetType   TargetType `json:"target_type"`
-	TargetRef    string  `json:"target_ref"`
-	PassRate     float64 `json:"pass_rate"`
-	Total        int     `json:"total"`
-	Passed       int     `json:"passed"`
-	Failed       int     `json:"failed"`
-	Errors       int     `json:"errors"`
-	Skipped      int     `json:"skipped"`
-	AvgLatencyMs int64   `json:"avg_latency_ms"`
-	GeneratedAt  string  `json:"generated_at"`
+	TargetRef    string     `json:"target_ref"`
+	PassRate     float64    `json:"pass_rate"`
+	Total        int        `json:"total"`
+	Passed       int        `json:"passed"`
+	Failed       int        `json:"failed"`
+	Errors       int        `json:"errors"`
+	Skipped      int        `json:"skipped"`
+	AvgLatencyMs int64      `json:"avg_latency_ms"`
+	GeneratedAt  string     `json:"generated_at"`
 }
 
-// ScorecardSummary 汇总记分卡。
+// ScorecardSummary is an aggregated scorecard.
 type ScorecardSummary struct {
 	OverallPassRate float64         `json:"overall_pass_rate"`
 	PerSuite        []EvalScorecard `json:"per_suite"`
@@ -114,7 +114,7 @@ type ScorecardSummary struct {
 	GeneratedAt     string          `json:"generated_at"`
 }
 
-// nowFormatted 返回 RFC3339 格式时间戳。
+// nowFormatted returns a timestamp in RFC3339 format.
 func nowFormatted() string {
 	return time.Now().UTC().Format(time.RFC3339)
 }

@@ -17,11 +17,11 @@ import (
 )
 
 const (
-	// sessionCookieName 是管理后台会话 Cookie 名，HttpOnly，前端 JS 不可读取。
+	// sessionCookieName is the admin console session cookie name; it is HttpOnly and unreadable by frontend JS.
 	sessionCookieName = "seasagi_admin_session"
-	// adminSessionTTL 是短时会话有效期，过期后必须重新用 ADMIN_SECRET 登录。
+	// adminSessionTTL is the short-lived session validity; after expiry the ADMIN_SECRET must be used to log in again.
 	adminSessionTTL = 12 * time.Hour
-	// 登录爆破防护：单 IP 每分钟最多 10 次尝试。
+	// Login brute-force protection: at most 10 attempts per IP per minute.
 	sessionMaxAttemptsPerMinute = 10
 )
 
@@ -35,8 +35,8 @@ type sessionAttempt struct {
 	resetAt time.Time
 }
 
-// allowSessionAttempt 是进程内限流，替代企业版依赖的 auth.RateLimiter / audit 模块。
-// 社区版是单进程自托管形态，限流不需跨实例共享；重启后计数清零不影响安全性。
+// allowSessionAttempt is an in-process rate limiter, replacing the auth.RateLimiter / audit modules the enterprise edition depends on.
+// The community edition is a single-process self-hosted form, so rate limiting does not need to be shared across instances; counters reset on restart without affecting security.
 func allowSessionAttempt(ip string) bool {
 	sessionAttemptsMu.Lock()
 	defer sessionAttemptsMu.Unlock()
@@ -61,8 +61,8 @@ func allowSessionAttempt(ip string) bool {
 	return true
 }
 
-// CreateSession 用 ADMIN_SECRET 换取一次短时会话。
-// 会话令牌只写入 HttpOnly Cookie，前端不再把长期管理员密钥留在 sessionStorage。
+// CreateSession exchanges ADMIN_SECRET for a short-lived session.
+// The session token is only written to an HttpOnly Cookie, so the frontend no longer keeps the long-lived admin secret in sessionStorage.
 func CreateSession(c *gin.Context) {
 	adminSecret := strings.TrimSpace(os.Getenv("ADMIN_SECRET"))
 	if adminSecret == "" {
@@ -98,11 +98,11 @@ func CreateSession(c *gin.Context) {
 		return
 	}
 	expiresAt := time.Now().UTC().Add(adminSessionTTL)
-	// 顺手清理过期会话，避免表随登录次数无限增长（只在登录时触发，开销可忽略）。
+	// Clean up expired sessions along the way to prevent the table from growing unbounded with logins (triggered only at login, so overhead is negligible).
 	_, _ = database.DB.Exec(
 		`DELETE FROM admin_sessions WHERE expires_at < ?`, time.Now().UTC().Format(time.RFC3339),
 	)
-	// 数据库只存令牌摘要，即使库文件泄露也无法直接重放会话。
+	// The database stores only the token digest, so a leaked database file cannot be used to replay sessions directly.
 	if _, err := database.DB.Exec(
 		`INSERT INTO admin_sessions (session_id, token_hash, admin_id, expires_at) VALUES (?, ?, ?, ?)`,
 		sessionID, hashToken(token), "admin", expiresAt.Format(time.RFC3339),
@@ -116,7 +116,7 @@ func CreateSession(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"expires_at": expiresAt.Format(time.RFC3339)}})
 }
 
-// GetSession 供前端挂载时确认登录态；无效或过期会话一律 401。
+// GetSession lets the frontend confirm login state on mount; invalid or expired sessions always return 401.
 func GetSession(c *gin.Context) {
 	token, err := c.Cookie(sessionCookieName)
 	if err != nil || token == "" {
@@ -138,7 +138,7 @@ func GetSession(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"admin_id": adminID, "expires_at": expiresAt}})
 }
 
-// DeleteSession 注销当前会话并清理 Cookie。
+// DeleteSession logs out the current session and clears the Cookie.
 func DeleteSession(c *gin.Context) {
 	if token, err := c.Cookie(sessionCookieName); err == nil && token != "" {
 		_, _ = database.DB.Exec(`DELETE FROM admin_sessions WHERE token_hash = ?`, hashToken(token))
@@ -148,7 +148,7 @@ func DeleteSession(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "logged out"})
 }
 
-// resolveSession 校验会话令牌摘要与有效期，过期记录顺手清理。
+// resolveSession verifies the session token digest and validity period, cleaning up expired records along the way.
 func resolveSession(token string) (string, bool) {
 	if token == "" || database.DB == nil {
 		return "", false
@@ -184,8 +184,8 @@ func randomToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// requestIsSecure 判断请求是否经 TLS 到达，用于 Cookie 的 Secure 标记。
-// 生产模式一律强制 Secure，避免反向代理头缺失导致 Cookie 明文下发。
+// requestIsSecure determines whether the request arrived via TLS, for the Cookie's Secure flag.
+// Production mode always forces Secure, to avoid the Cookie being sent in plaintext when reverse-proxy headers are missing.
 func requestIsSecure(c *gin.Context) bool {
 	if os.Getenv("GIN_MODE") == "release" || os.Getenv("SEASAGI_ENV") == "production" {
 		return true

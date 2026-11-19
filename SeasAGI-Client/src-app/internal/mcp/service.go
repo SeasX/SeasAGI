@@ -53,7 +53,7 @@ func (s *Service) persist() {
 	if err != nil {
 		return
 	}
-	// env 中可能包含 API_KEY：目录 0700、文件 0600，仅当前用户可读（CL-S8）。
+	// env may contain an API_KEY: directory 0700, file 0600, readable only by the current user (CL-S8).
 	os.MkdirAll(filepath.Dir(s.path), 0700)
 	_ = os.Chmod(filepath.Dir(s.path), 0700)
 	tmpFile := s.path + ".tmp"
@@ -158,7 +158,7 @@ func (s *Service) writeClaudeConfig(configPath string, servers []MCPServer) erro
 		config = make(map[string]interface{})
 	}
 
-	// 合并而非覆盖用户既有 mcpServers，避免清掉其它客户端配置（CL-S8）。
+	// Merge rather than overwrite the user's existing mcpServers to avoid wiping other client config (CL-S8).
 	mcpServers := make(map[string]interface{})
 	if existing, ok := config["mcpServers"].(map[string]interface{}); ok {
 		for name, entry := range existing {
@@ -183,7 +183,7 @@ func (s *Service) writeClaudeConfig(configPath string, servers []MCPServer) erro
 	if err != nil {
 		return err
 	}
-	// env 中可能包含 API_KEY：目录 0700、文件 0600，仅当前用户可读。
+	// env may contain an API_KEY: directory 0700, file 0600, readable only by the current user.
 	if err := os.MkdirAll(filepath.Dir(configPath), 0700); err != nil {
 		return err
 	}

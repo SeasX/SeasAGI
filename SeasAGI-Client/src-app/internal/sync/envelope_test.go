@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// TestSealOpenV2RoundTrip 断言 v2 信封加密后不含明文密钥，且可被正确还原。
+// TestSealOpenV2RoundTrip asserts that an encrypted v2 envelope contains no plaintext key and can be correctly restored.
 func TestSealOpenV2RoundTrip(t *testing.T) {
 	key := "test-sync-key"
 	payload := []byte(`[{"name":"mcp","env":{"API_KEY":"sk-secret-value"}}]`)
@@ -47,7 +47,7 @@ func TestSealOpenV2RoundTrip(t *testing.T) {
 	}
 }
 
-// TestOpenSyncPayloadLegacyV1 断言手工构造的 v1 信封仍可被读取（向后兼容）。
+// TestOpenSyncPayloadLegacyV1 asserts that a manually constructed v1 envelope can still be read (backward compatible).
 func TestOpenSyncPayloadLegacyV1(t *testing.T) {
 	key := "test-sync-key"
 	payload := []byte(`[{"name":"legacy"}]`)
@@ -72,7 +72,7 @@ func TestOpenSyncPayloadLegacyV1(t *testing.T) {
 	}
 }
 
-// TestOpenSyncPayloadDetectsTampering 断言 v2 信封任一字段被篡改均会被拒绝。
+// TestOpenSyncPayloadDetectsTampering asserts that tampering with any field of a v2 envelope is rejected.
 func TestOpenSyncPayloadDetectsTampering(t *testing.T) {
 	key := "test-sync-key"
 	sealed, err := sealSyncPayload([]byte(`{"k":"v"}`), key)
@@ -123,7 +123,7 @@ func TestOpenSyncPayloadDetectsTampering(t *testing.T) {
 	})
 }
 
-// TestOpenSyncPayloadRejectsExpired 断言签发时间超过 30 天的信封即使签名正确也会被拒绝。
+// TestOpenSyncPayloadRejectsExpired asserts that an envelope issued more than 30 days ago is rejected even with a valid signature.
 func TestOpenSyncPayloadRejectsExpired(t *testing.T) {
 	key := "test-sync-key"
 	sealed, err := sealSyncPayload([]byte(`{"k":"v"}`), key)
@@ -136,7 +136,7 @@ func TestOpenSyncPayloadRejectsExpired(t *testing.T) {
 	}
 
 	env.IssuedAt = time.Now().Add(-31 * 24 * time.Hour).Unix()
-	// 用正确密钥重新签名，确保失败原因是过期而非验签。
+	// Re-sign with the correct key to ensure the failure is due to expiry, not signature verification.
 	env.Signature = NewHMACSigner(key).Sign(syncEnvelopeCanonical(env.Version, env.Algorithm, env.Cipher, env.Nonce, env.IssuedAt, env.Payload))
 	raw, err := json.Marshal(env)
 	if err != nil {
@@ -147,7 +147,7 @@ func TestOpenSyncPayloadRejectsExpired(t *testing.T) {
 	}
 }
 
-// TestOpenSyncPayloadRejectsWrongKey 断言密钥不匹配时解密失败。
+// TestOpenSyncPayloadRejectsWrongKey asserts that decryption fails on a key mismatch.
 func TestOpenSyncPayloadRejectsWrongKey(t *testing.T) {
 	sealed, err := sealSyncPayload([]byte(`{"k":"v"}`), "key-a")
 	if err != nil {

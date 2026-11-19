@@ -27,15 +27,15 @@ export function TokenListingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [purchasing, setPurchasing] = useState(false);
-  // 下单操作错误（独立于页面级 error，避免整页被错误信息替换）
+  // Purchase action error (separate from page-level error so the whole page is not replaced by the error message)
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
-  // 订阅参数：listings 的价格为周价，月付按 4 周计费（与服务端 CreateSubscription 一致）
+  // Subscription params: listing price is weekly; monthly bills 4 weeks (matches server-side CreateSubscription)
   const [period, setPeriod] = useState<"weekly" | "monthly">("weekly");
   const [autoRenew, setAutoRenew] = useState(true);
   const [subscribeNotice, setSubscribeNotice] = useState<string | null>(null);
   const [sellerReviews, setSellerReviews] = useState<SellerReviewData | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
-  // 我的市场余额：用于下单前提示余额是否充足
+  // My market balance: used to hint whether the balance is sufficient before ordering
   const [myBalance, setMyBalance] = useState<number | null>(null);
 
   useEffect(() => {
@@ -47,14 +47,14 @@ export function TokenListingDetailPage() {
         if (resp.status >= 400) throw new Error(`HTTP ${resp.status}`);
         const data = asPlatformRecord(resp.body);
         setListing(data.data as MarketListing);
-        // 拉取我的市场余额（下单前置提示）
+        // Fetch my market balance (pre-order hint)
         platformRequest("GET", "/token-market/account")
           .then((r) => (r.status < 400 ? asPlatformRecord(r.body) : null))
           .then((d) => {
             if (typeof d?.data?.balance === "number") setMyBalance(d.data.balance);
           })
           .catch(() => {});
-        // P11: 拉取卖家评价
+        // P11: fetch seller reviews
         if (data.data?.seller_user_id) {
           fetchSellerReviews(data.data.seller_user_id);
         }
@@ -67,7 +67,7 @@ export function TokenListingDetailPage() {
     fetchListing();
   }, [id]);
 
-  // P11: 拉取卖家评价
+  // P11: fetch seller reviews
   const fetchSellerReviews = async (sellerID: string) => {
     setReviewLoading(true);
     try {
@@ -93,7 +93,7 @@ export function TokenListingDetailPage() {
         throw new Error(String(errData.error || `HTTP ${resp.status}`));
       }
       const data = asPlatformRecord(resp.body);
-      // 跳转到扫码交易页
+      // Navigate to the scan-trade page
       navigate(`/token-market/scan-trade?order=${data.data.order_id}`);
     } catch (err) {
       setPurchaseError(err instanceof Error ? err.message : String(err));
@@ -102,7 +102,7 @@ export function TokenListingDetailPage() {
     }
   };
 
-  // 订阅型上架必须走 /subscriptions：买断接口会按周价授予整仓额度并锁死上架。
+  // Subscription listings must go through /subscriptions: the buyout endpoint grants the whole quota at the weekly price and locks the listing.
   const handleSubscribe = async () => {
     if (!listing) return;
     setPurchasing(true);
@@ -131,8 +131,8 @@ export function TokenListingDetailPage() {
   if (!listing) return <div className="page-container"><div className="empty-state"><p>{t("tokenMarket.listingNotFound")}</p></div></div>;
 
   const isSubscription = listing.sale_type === "subscription";
-  // 成交价：fixed_price 为原价；discount 为折扣后实付价；subscription 为所选周期费用
-  //（listing.price 是周价，月付 = 4 周，与服务端 CreateSubscription 的计算一致）。
+  // Deal price: fixed_price is the original price; discount is the discounted actual price; subscription is the fee for the selected period
+  // (listing.price is the weekly price; monthly = weekly × 4, both with a 28-day delivery period, consistent with the server).
   const weeklyPrice = listing.price;
   const dealAmount = isSubscription
     ? (period === "monthly" ? weeklyPrice * 4 : weeklyPrice)
@@ -178,6 +178,16 @@ export function TokenListingDetailPage() {
         </div>
         {isSubscription && (
           <>
+            <div className="detail-row">
+              <span className="detail-key">{t("tokenMarket.billingCycle")}</span>
+              <span className="detail-value">
+                {period === "monthly" ? t("tokenMarket.monthlyCycleNote") : t("tokenMarket.weeklyCycleNote")}
+              </span>
+            </div>
+            <div className="detail-row">
+              <span className="detail-key">{t("tokenMarket.quotaUsageNote")}</span>
+              <span className="detail-value">{t("tokenMarket.quotaUsageNoteText")}</span>
+            </div>
             <div className="detail-row">
               <span className="detail-key">{t("tokenMarket.quotaPerSlot")}</span>
               <span className="detail-value">${(listing.quota_per_slot_usd ?? 0).toFixed(2)}</span>
@@ -270,7 +280,7 @@ export function TokenListingDetailPage() {
         {purchaseError && <div className="form-error">{purchaseError}</div>}
       </div>
 
-      {/* P11: 卖家评价 */}
+      {/* P11: seller reviews */}
       <div className="detail-card" style={{ marginTop: "16px" }}>
         <h3 style={{ marginBottom: "12px" }}>{t("tokenMarket.sellerReviews") || "Seller Reviews"}</h3>
         {reviewLoading && <div className="loading-state">{t("common.loading")}</div>}

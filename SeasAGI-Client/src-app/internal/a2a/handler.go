@@ -7,18 +7,18 @@ import (
 	"time"
 )
 
-// Handler A2A 请求处理器
+// Handler handles A2A requests
 type Handler struct {
 	mu    sync.Mutex
 	tasks map[string]*Task
 }
 
-// NewHandler 创建 A2A 处理器
+// NewHandler creates an A2A handler
 func NewHandler() *Handler {
 	return &Handler{tasks: make(map[string]*Task)}
 }
 
-// HandleJSONRPC 处理 JSON-RPC 请求
+// HandleJSONRPC handles a JSON-RPC request
 func (h *Handler) HandleJSONRPC(req *JSONRPCRequest) *JSONRPCResponse {
 	switch req.Method {
 	case MethodTaskSend:
@@ -32,7 +32,7 @@ func (h *Handler) HandleJSONRPC(req *JSONRPCRequest) *JSONRPCResponse {
 	}
 }
 
-// handleTaskSend 处理 tasks/send
+// handleTaskSend handles tasks/send
 func (h *Handler) handleTaskSend(req *JSONRPCRequest) *JSONRPCResponse {
 	var params SendTaskParams
 	if err := json.Unmarshal(req.Params, &params); err != nil {
@@ -57,7 +57,7 @@ func (h *Handler) handleTaskSend(req *JSONRPCRequest) *JSONRPCResponse {
 	return successResponse(req.ID, result)
 }
 
-// handleTaskGet 处理 tasks/get
+// handleTaskGet handles tasks/get
 func (h *Handler) handleTaskGet(req *JSONRPCRequest) *JSONRPCResponse {
 	var params GetTaskParams
 	if err := json.Unmarshal(req.Params, &params); err != nil {
@@ -76,7 +76,7 @@ func (h *Handler) handleTaskGet(req *JSONRPCRequest) *JSONRPCResponse {
 	return successResponse(req.ID, result)
 }
 
-// handleTaskCancel 处理 tasks/cancel
+// handleTaskCancel handles tasks/cancel
 func (h *Handler) handleTaskCancel(req *JSONRPCRequest) *JSONRPCResponse {
 	var params CancelTaskParams
 	if err := json.Unmarshal(req.Params, &params); err != nil {
@@ -98,7 +98,7 @@ func (h *Handler) handleTaskCancel(req *JSONRPCRequest) *JSONRPCResponse {
 	return successResponse(req.ID, result)
 }
 
-// GetAgentMetadata 返回 Agent 元数据
+// GetAgentMetadata returns the agent metadata
 func GetAgentMetadata(endpoint string) AgentMetadata {
 	return AgentMetadata{
 		Name:         "SeasAGI Agent",
@@ -109,7 +109,7 @@ func GetAgentMetadata(endpoint string) AgentMetadata {
 	}
 }
 
-// successResponse 创建成功响应
+// successResponse creates a success response
 func successResponse(id any, result json.RawMessage) *JSONRPCResponse {
 	return &JSONRPCResponse{
 		JSONRPC: "2.0",
@@ -118,7 +118,7 @@ func successResponse(id any, result json.RawMessage) *JSONRPCResponse {
 	}
 }
 
-// errorResponse 创建错误响应
+// errorResponse creates an error response
 func errorResponse(id any, code int, message string, data any) *JSONRPCResponse {
 	return &JSONRPCResponse{
 		JSONRPC: "2.0",
@@ -127,7 +127,7 @@ func errorResponse(id any, code int, message string, data any) *JSONRPCResponse 
 	}
 }
 
-// generateTaskID 生成任务 ID
+// generateTaskID generates a task ID
 func generateTaskID() string {
 	return fmt.Sprintf("task_%d", time.Now().UnixNano())
 }

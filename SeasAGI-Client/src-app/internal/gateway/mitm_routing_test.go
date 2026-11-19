@@ -161,7 +161,7 @@ func TestSortedMITMRulesEnterpriseLast(t *testing.T) {
 
 func TestResolveMITMRouteHeaderMismatch(t *testing.T) {
 	h := mitmHeader("cursor", "/v1/chat/completions")
-	h.Set(config.HeaderMITMHost, "api.anthropic.com") // 实际属于 claude-code
+	h.Set(config.HeaderMITMHost, "api.anthropic.com") // actually belongs to claude-code
 	got := resolveMITMRoute(h, config.MITMRoutingConfig{Enabled: true, DefaultAction: config.MITMActionPassThrough}, "gpt-4o")
 	if !got.HeaderMismatch {
 		t.Fatalf("expected header mismatch, got %+v", got)

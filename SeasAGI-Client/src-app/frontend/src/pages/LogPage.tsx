@@ -47,7 +47,7 @@ export function LogPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [channelOptions, setChannelOptions] = useState<string[]>([]);
 
-  // 卸载标记 + 请求序号：卸载或筛选变更后的过期响应不再写入状态。
+  // Unmount flag + request sequence: stale responses after unmount or filter change are no longer written to state.
   const mountedRef = useRef(true);
   const requestSeq = useRef(0);
 
@@ -82,7 +82,7 @@ export function LogPage() {
     }
   }, [channelFilter, setLogs, statusFilter]);
 
-  // 进入页面、切换筛选（搜索/状态/通道/排序）或重试时重新拉取。
+  // Refetch on page entry, filter change (search/status/channel/sort), or retry.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void refreshLogs();
@@ -203,7 +203,7 @@ export function LogPage() {
     savePresets(newPresets);
   };
 
-  // P3-16：Log-to-Rule——按日志来源元数据回填并跳转到 MITM 路由编辑器。
+  // P3-16: Log-to-Rule — backfill from the log source metadata and jump to the MITM routing editor.
   const handleCreateRule = (log: RequestLog) => {
     const params = new URLSearchParams({ tab: "mitm" });
     if (log.mitm_target) params.set("rule_target", log.mitm_target);
@@ -462,7 +462,7 @@ export function LogPage() {
                     <div className="log-list-side">
                       <span className="log-duration-pill">{formatDuration(log.duration_ms)}</span>
                       <div className="log-card-actions">
-                        {/* P3-16：未命中规则的接管请求可一键创建映射规则 */}
+                        {/* P3-16: intercepted requests that matched no rule can create a mapping rule in one click */}
                         {log.mitm_target && !log.resolved_target && (
                           <button
                             onClick={() => handleCreateRule(log)}

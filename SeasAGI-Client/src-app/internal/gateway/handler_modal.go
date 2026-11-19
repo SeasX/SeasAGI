@@ -224,7 +224,7 @@ func (s *Service) handleSTT(w http.ResponseWriter, r *http.Request) {
 	var model string
 
 	if strings.HasPrefix(contentType, "multipart/form-data") {
-		// multipart 的 32MB 只是内存阈值，超出部分会落临时文件；先限制总请求体（CL-S7）。
+		// The 32MB for multipart is only an in-memory threshold; the overflow spills to temp files; limit the total request body first (CL-S7).
 		r.Body = http.MaxBytesReader(w, r.Body, maxMultipartRequestBody)
 		if err := r.ParseMultipartForm(32 << 20); err != nil {
 			writeJSONError(w, http.StatusBadRequest, "Failed to parse multipart form")
@@ -384,7 +384,7 @@ func (s *Service) forwardMultipartSTT(r *http.Request, providerCfg *providers.Pr
 	return http.DefaultClient.Do(httpReq)
 }
 
-// writeUnsupportedEndpoint 返回稳定的 unsupported_endpoint 错误码，便于客户端据此降级（ENH-8 T5）。
+// writeUnsupportedEndpoint returns a stable unsupported_endpoint error code so clients can degrade accordingly (ENH-8 T5).
 func (s *Service) writeUnsupportedEndpoint(w http.ResponseWriter, model, endpoint string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)
@@ -398,9 +398,9 @@ func (s *Service) writeUnsupportedEndpoint(w http.ResponseWriter, model, endpoin
 	})
 }
 
-// handleRerank 转发 rerank 请求（ENH-8 T1）。
-// 同时兼容 cohere 形态（documents: [{text}]）与 together/jina 形态（documents: [string]），
-// 请求体原样透传给上游 /v1/rerank，仅本地按「请求数 + 文档 token」计量。
+// handleRerank forwards rerank requests (ENH-8 T1).
+// It supports both the cohere form (documents: [{text}]) and the together/jina form (documents: [string]),
+// passing the request body through to upstream /v1/rerank verbatim and only metering locally by "request count + document tokens".
 func (s *Service) handleRerank(w http.ResponseWriter, r *http.Request) {
 	if !s.validateToken(r) {
 		writeJSONError(w, http.StatusUnauthorized, "Invalid access token")
@@ -450,8 +450,8 @@ func (s *Service) handleRerank(w http.ResponseWriter, r *http.Request) {
 	}
 	defer upstreamResp.Body.Close()
 
-	// rerank 响应通常不含 usage，Always=true 保证至少记录一次请求计数；
-	// FallbackInputTokens 用 query+documents 的粗估 token 计入用量。
+	// rerank responses usually have no usage, so Always=true ensures at least one request count is recorded;
+	// FallbackInputTokens uses the rough estimate of query+documents tokens for usage.
 	capture := newUsageCapture(w, false)
 	w = capture
 	defer s.recordUsageAndTokens(capture, usageMeta{
@@ -469,7 +469,7 @@ func (s *Service) handleRerank(w http.ResponseWriter, r *http.Request) {
 	io.Copy(w, upstreamResp.Body)
 }
 
-// estimateRerankTokens 粗略估算 rerank 的 query + documents token 数（约 4 字符 1 token）。
+// estimateRerankTokens roughly estimates the rerank query + documents token count (about 4 chars per token).
 func estimateRerankTokens(payload map[string]any) int64 {
 	var chars int64
 	if q, ok := payload["query"].(string); ok {

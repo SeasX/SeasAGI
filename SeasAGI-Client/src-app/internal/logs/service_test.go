@@ -7,7 +7,7 @@ func TestGetIntentScenarioStats(t *testing.T) {
 		{IntentScenario: "code_logic"},
 		{IntentScenario: "code_logic"},
 		{IntentScenario: "image_gen"},
-		{}, // 无场景的旧日志应被跳过
+		{}, // legacy logs without a scenario should be skipped
 	}}
 	stats := s.GetIntentScenarioStats()
 	if len(stats) != 2 {

@@ -47,7 +47,7 @@ func TestRulesAddRemove(t *testing.T) {
 		t.Errorf("count after Add: got %d, want 1", r.Count())
 	}
 
-	// Add again (幂等)
+	// Add again (idempotent)
 	r.Add("api.test.com")
 	if r.Count() != 1 {
 		t.Errorf("count after duplicate Add: got %d, want 1", r.Count())
@@ -62,7 +62,7 @@ func TestRulesAddRemove(t *testing.T) {
 		t.Errorf("count after Remove: got %d, want 0", r.Count())
 	}
 
-	// Remove again (幂等)
+	// Remove again (idempotent)
 	r.Remove("api.test.com")
 	if r.Count() != 0 {
 		t.Errorf("count after duplicate Remove: got %d, want 0", r.Count())
@@ -80,7 +80,7 @@ func TestRulesList(t *testing.T) {
 		t.Fatalf("List len: got %d, want 3", len(list))
 	}
 
-	// 验证返回的是副本（修改不影响内部状态）
+	// Verify a copy is returned (mutating it does not affect internal state)
 	list[0] = "modified.com"
 	if r.Match("modified.com") {
 		t.Error("List returned internal slice, not a copy")
@@ -102,7 +102,7 @@ func TestRulesPersistenceRoundTrip(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 
-	// 新实例载入后应保持用户的增删
+	// A new instance should preserve the user's additions and removals after loading
 	r2 := NewRulesWithBase([]string{"api.base.com"})
 	r2.SetStorePath(storePath)
 	if err := r2.Load(); err != nil {
@@ -165,7 +165,7 @@ func TestDefaultBaseDomainsIncludesSupportedTargetHosts(t *testing.T) {
 		}
 		set[d] = true
 	}
-	// 所有 viability=supported 目标的 Hosts 必须落在基线内（展示与拦截一致）
+	// The Hosts of all viability=supported targets must fall within the baseline (display and interception stay consistent)
 	for _, tg := range MergedTargets() {
 		if tg.Viability != "supported" {
 			continue

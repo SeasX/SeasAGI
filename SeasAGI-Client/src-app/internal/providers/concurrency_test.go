@@ -7,13 +7,13 @@ import (
 
 func TestConcurrencyLimiterUnlimitedByDefault(t *testing.T) {
 	cl := NewConcurrencyLimiter()
-	// 未配置 limit（0）→ 无限，总是可获取
+	// No limit configured (0) → unlimited, always acquirable
 	for i := 0; i < 100; i++ {
 		if !cl.Acquire("ch") {
 			t.Fatal("unlimited channel should always acquire")
 		}
 	}
-	// 未配置时为 0，且不应因 Acquire 而累加计数
+	// 0 when unconfigured, and the counter must not increase from Acquire
 	if got := cl.Inflight("ch"); got != 0 {
 		t.Fatalf("inflight = %d, want 0 for unlimited channel", got)
 	}
@@ -48,7 +48,7 @@ func TestConcurrencyLimiterCapacity(t *testing.T) {
 func TestConcurrencyLimiterReleaseNoop(t *testing.T) {
 	cl := NewConcurrencyLimiter()
 	cl.SetLimit("ch", 1)
-	// 未 Acquire 直接 Release 不应变成负数
+	// Releasing without Acquire must not make the count negative
 	cl.Release("ch")
 	cl.Release("unknown")
 	if got := cl.Inflight("ch"); got != 0 {
@@ -65,7 +65,7 @@ func TestConcurrencyLimiterRemoveChannel(t *testing.T) {
 	if got := cl.Inflight("ch"); got != 0 {
 		t.Fatalf("inflight after remove = %d, want 0", got)
 	}
-	// 移除后无限制 → 总能获取
+	// Unlimited after removal → always acquirable
 	if !cl.Acquire("ch") {
 		t.Fatal("channel should be unlimited after removal")
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// NormalizeStrategyPref：UI/云端别名 → 路由打分标准形（修复策略拼写断层）
+// NormalizeStrategyPref: UI/cloud aliases → route-scoring standard form (fixes the strategy spelling gap)
 // ---------------------------------------------------------------------------
 
 func TestNormalizeStrategyPref(t *testing.T) {
@@ -25,7 +25,7 @@ func TestNormalizeStrategyPref(t *testing.T) {
 		{"quality-first", "quality-first"},
 		{"balanced", "balanced"},
 		{"tools_first", "tools-first"},
-		{"cloud-only-alias", "cloud-only-alias"}, // 未知值规范化后原样返回（视为均衡）
+		{"cloud-only-alias", "cloud-only-alias"}, // Unrecognized values are returned as-is after normalization (treated as balanced)
 	}
 	for _, tc := range cases {
 		if got := NormalizeStrategyPref(tc.in); got != tc.want {
@@ -35,14 +35,14 @@ func TestNormalizeStrategyPref(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// UI 实际产出的别名必须真实影响路由排序（回归：此前 cost_first/stable_first/
-// speed_first 因拼写断层从不生效）
+// Aliases actually produced by the UI must genuinely affect routing order (regression: previously
+// cost_first/stable_first/speed_first never took effect due to the spelling gap)
 // ---------------------------------------------------------------------------
 
 func TestApplyIntentRouting_UIStrategyAliases(t *testing.T) {
 	r := &Resolver{}
 
-	// cost_first（UI 下划线拼写）+ code_logic：DeepSeek 应排到 GPT-4o 之前（+35+15 vs 0）
+	// cost_first (UI underscore spelling) + code_logic: DeepSeek should rank before GPT-4o (+35+15 vs 0)
 	steps := stepsFor("gpt-4o", "deepseek-chat")
 	ordered, err := r.applyIntentRouting(steps, &IntentContext{
 		Scenario: "code_logic", RequiredIQ: "balanced", SecurityLevel: "public",
@@ -54,7 +54,7 @@ func TestApplyIntentRouting_UIStrategyAliases(t *testing.T) {
 		t.Errorf("cost_first: first = %q, want deepseek first", ordered[0].UpstreamModel)
 	}
 
-	// stable_first：research_audit 无场景加成，稳定性 +15 让 Sonnet 超过 mini
+	// stable_first: research_audit has no scenario bonus; the +15 stability bonus puts Sonnet ahead of mini
 	steps = stepsFor("gpt-4o-mini", "claude-3.5-sonnet")
 	ordered, err = r.applyIntentRouting(steps, &IntentContext{
 		Scenario: "research_audit", SecurityLevel: "public",
@@ -66,7 +66,7 @@ func TestApplyIntentRouting_UIStrategyAliases(t *testing.T) {
 		t.Errorf("stable_first: first = %q, want sonnet first", ordered[0].UpstreamModel)
 	}
 
-	// quality_first：与稳定优先同等对待，Sonnet 应排到 mini 之前
+	// quality_first: treated the same as stability-first; Sonnet should rank before mini
 	steps = stepsFor("gpt-4o-mini", "claude-3.5-sonnet")
 	ordered, err = r.applyIntentRouting(steps, &IntentContext{
 		Scenario: "research_audit", SecurityLevel: "public",
@@ -78,7 +78,7 @@ func TestApplyIntentRouting_UIStrategyAliases(t *testing.T) {
 		t.Errorf("quality_first: first = %q, want sonnet first", ordered[0].UpstreamModel)
 	}
 
-	// speed_first：Flash 的 +15 应超过无加成的 Sonnet
+	// speed_first: Flash's +15 should exceed the bonus-free Sonnet
 	steps = stepsFor("claude-3.5-sonnet", "gemini-2.0-flash")
 	ordered, err = r.applyIntentRouting(steps, &IntentContext{
 		Scenario: "research_audit", SecurityLevel: "public",
@@ -90,7 +90,7 @@ func TestApplyIntentRouting_UIStrategyAliases(t *testing.T) {
 		t.Errorf("speed_first: first = %q, want flash first", ordered[0].UpstreamModel)
 	}
 
-	// balanced：无策略加成，保持原始顺序
+	// balanced: no strategy bonus, keep the original order
 	steps = stepsFor("command-r", "mistral-large")
 	ordered, err = r.applyIntentRouting(steps, &IntentContext{
 		Scenario: "research_audit", SecurityLevel: "public",
@@ -104,7 +104,7 @@ func TestApplyIntentRouting_UIStrategyAliases(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Combo 端到端：combo.QuickStrategy（UI 持久化值）驱动 ResolveChatPlan 排序
+// Combo end-to-end: combo.QuickStrategy (the UI-persisted value) drives the ResolveChatPlan ordering
 // ---------------------------------------------------------------------------
 
 func newComboTestService(t *testing.T) *config.Service {
@@ -175,7 +175,7 @@ func TestResolveChatPlan_ComboWithoutQuickStrategyKeepsOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 均衡（无快速策略）：code_logic 场景无加成差异，保持主→备原序
+	// Balanced (no quick strategy): no bonus differences in the code_logic scenario; keep the primary→backup original order
 	if steps[0].UpstreamModel != "gpt-4o" {
 		t.Errorf("first step = %q, want gpt-4o (original order)", steps[0].UpstreamModel)
 	}

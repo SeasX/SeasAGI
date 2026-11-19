@@ -26,15 +26,15 @@ func (a *App) SyncPlatformChannels() error {
 	return a.configSvc.UpsertPlatformChannels(convertPlatformChannels(platformChannels))
 }
 
-// FetchFreeChannels 从企业服务端（优先）或平台 API 拉取免费通道种子列表，供 Token 市场展示。
+// FetchFreeChannels pulls the free channel seed list from the enterprise server (preferred) or the platform API for display in the Token market.
 func (a *App) FetchFreeChannels() []map[string]any {
 	if !a.authSvc.IsLoggedIn() {
 		return []map[string]any{}
 	}
 	seeds, err := a.authSvc.FetchFreeChannels(a.ctx)
 	if err != nil {
-		// 返回空列表而不是包含 error 字段的对象：前端 Token 市场直接访问 ch.models.length，
-		// 缺少 models 字段的数据会导致页面崩溃白屏。
+		// Return an empty list instead of an object with an error field: the frontend Token market
+		// accesses ch.models.length directly, and data without the models field would crash the page into a blank screen.
 		return []map[string]any{}
 	}
 	if seeds == nil {
@@ -43,8 +43,8 @@ func (a *App) FetchFreeChannels() []map[string]any {
 	return seeds
 }
 
-// FetchEnterpriseChannels 从企业服务端拉取通道列表，含 provider_type、base_url、models。
-// 客户端据此将企业服务端配置的通道同步到本地。
+// FetchEnterpriseChannels pulls the channel list from the enterprise server, including provider_type, base_url, and models.
+// The client uses it to sync the channels configured on the enterprise server to the local side.
 func (a *App) FetchEnterpriseChannels() []map[string]any {
 	if !a.authSvc.IsLoggedIn() {
 		return []map[string]any{}
@@ -59,7 +59,7 @@ func (a *App) FetchEnterpriseChannels() []map[string]any {
 	return channels
 }
 
-// FetchModelCatalog 从企业服务端拉取模型目录，供通道配置页面按 provider 自动补全模型列表。
+// FetchModelCatalog pulls the model catalog from the enterprise server so the channel configuration page can auto-complete the model list by provider.
 func (a *App) FetchModelCatalog() []map[string]any {
 	if !a.authSvc.IsLoggedIn() {
 		return []map[string]any{}
@@ -74,8 +74,8 @@ func (a *App) FetchModelCatalog() []map[string]any {
 	return models
 }
 
-// FetchModelIndex 拉取 AI 模型指数榜单（公开资讯，无需登录；企业服务端优先，降级平台 API）。
-// 返回 {category, updated_at, entries:[...]}，异常时返回 {"error": ...}。
+// FetchModelIndex pulls the AI model index ranking (public data, no login required; enterprise server preferred, falling back to the platform API).
+// Returns {category, updated_at, entries:[...]}; returns {"error": ...} on failure.
 func (a *App) FetchModelIndex(category string) map[string]any {
 	data, err := a.authSvc.FetchModelIndex(a.ctx, category)
 	if err != nil {
@@ -95,14 +95,14 @@ func (a *App) SaveCustomChannel(channel config.Channel) (string, error) {
 	if channel.ChannelID == "" {
 		channel.ChannelID = fmt.Sprintf("ch_%d", time.Now().UnixNano())
 	}
-	// 单 key 存入 keychain
+	// Store the single key in the keychain
 	if channel.APIKey != "" {
 		if err := keychain.SaveChannelKey(channel.ChannelID, channel.APIKey); err != nil {
 			return "", err
 		}
 	}
-	// 多 key 存入 keychain（不落盘 config.json）。首个 key 同时写入单 key 槽位，
-	// 兼容只读取单 key 的调用路径。
+	// Store multiple keys in the keychain (never written to config.json). The first key is also written to the
+	// single-key slot for compatibility with call paths that only read the single key.
 	if len(channel.APIKeys) > 0 {
 		if err := keychain.SaveChannelKeys(channel.ChannelID, channel.APIKeys); err != nil {
 			return "", err
@@ -284,7 +284,7 @@ func (a *App) DiscoverModels(channelID string) ([]discovery.DiscoveredModel, err
 }
 
 func (a *App) FetchModelsFromURL(modelsURL, apiKey string) (map[string]any, error) {
-	// 用户填写的地址会附带渠道 Key：限制协议与目标，并禁止跨主权重定向（CL-S19）。
+	// The user-provided URL is sent along with the channel key: restrict the scheme and target, and forbid cross-host redirects (CL-S19).
 	if err := urlguard.ValidateSecureURL(modelsURL, true); err != nil {
 		return nil, err
 	}
@@ -367,7 +367,7 @@ func (a *App) SyncCustomChannelsToCloud(channels []map[string]any) (map[string]a
 	return result, nil
 }
 
-// wireProtocolForChannel 依据 provider 与 base_url 推断线协议。
+// wireProtocolForChannel infers the wire protocol from provider and base_url.
 func wireProtocolForChannel(ch config.Channel) string {
 	provider := strings.ToLower(ch.ProviderType)
 	base := strings.ToLower(ch.BaseURL)

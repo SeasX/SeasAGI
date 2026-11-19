@@ -2,7 +2,7 @@
 
 package network
 
-// NewSystemProxySetter 在不支持的平台返回 noop 实现。
+// NewSystemProxySetter returns the noop implementation on unsupported platforms.
 func NewSystemProxySetter() interface {
 	Set(addr string) error
 	Clear() error

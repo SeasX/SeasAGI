@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-server.sh — SeasAGI-Server 单元测试 + 编译验证
+# test-server.sh — SeasAGI-Server unit tests + build verification
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,7 +12,7 @@ echo "=========================================="
 
 FAIL=0
 
-# ── 平台 API ──
+# ── Platform API ──
 echo ""
 echo "[1/4] Platform API — build + test ..."
 cd "$SERVER_DIR/platform-api"
@@ -46,7 +46,7 @@ else
   fi
 fi
 
-# ── 企业版（如果存在）──
+# ── Enterprise edition (if present) ──
 echo ""
 if [ -d "$ENTERPRISE_DIR" ]; then
   echo "[3/4] Enterprise Server — build + test ..."
@@ -84,7 +84,7 @@ else
   echo "[3/4] Enterprise Server — skipped (not found)"
 fi
 
-# ── Admin 前端 ──
+# ── Admin frontend ──
 echo ""
 echo "[4/4] Admin frontend — TypeScript type check ..."
 if [ -d "$SERVER_DIR/src-admin" ]; then

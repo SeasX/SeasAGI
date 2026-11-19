@@ -8,7 +8,7 @@ import (
 	"runtime"
 )
 
-// CLITool CLI 工具配置定义
+// CLITool defines a CLI tool config
 type CLITool struct {
 	Name         string `json:"name"`
 	DisplayName  string `json:"display_name"`
@@ -16,7 +16,7 @@ type CLITool struct {
 	ConfigFormat string `json:"config_format"` // json / yaml / toml
 }
 
-// SupportedTools 返回支持的 CLI 工具列表
+// SupportedTools returns the list of supported CLI tools
 func SupportedTools() []CLITool {
 	home, _ := os.UserHomeDir()
 	return []CLITool{
@@ -53,7 +53,7 @@ func SupportedTools() []CLITool {
 	}
 }
 
-// SetupConfig 配置 CLI 工具指向 SeasAGI
+// SetupConfig configures the CLI tool to point at SeasAGI
 func SetupConfig(toolName, gatewayURL, apiKey string) error {
 	tools := SupportedTools()
 	var tool *CLITool
@@ -67,19 +67,19 @@ func SetupConfig(toolName, gatewayURL, apiKey string) error {
 		return fmt.Errorf("unknown CLI tool: %s", toolName)
 	}
 
-	// 确保目录存在；配置中含 api_key，目录仅限当前用户访问。
+	// Ensure the directory exists; the config contains api_key, so the dir is restricted to the current user.
 	dir := filepath.Dir(tool.ConfigPath)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create config dir: %w", err)
 	}
 
-	// 构建配置
+	// Build the config
 	config := map[string]any{
 		"api_base_url": gatewayURL + "/v1",
 		"api_key":      apiKey,
 	}
 
-	// 读取现有配置并合并
+	// Read the existing config and merge it
 	if existing, err := os.ReadFile(tool.ConfigPath); err == nil {
 		var existingMap map[string]any
 		if err := json.Unmarshal(existing, &existingMap); err == nil {
@@ -90,7 +90,7 @@ func SetupConfig(toolName, gatewayURL, apiKey string) error {
 		}
 	}
 
-	// 写入配置
+	// Write the config
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal config: %w", err)
@@ -99,7 +99,7 @@ func SetupConfig(toolName, gatewayURL, apiKey string) error {
 	if err := os.WriteFile(tool.ConfigPath, data, 0o600); err != nil {
 		return fmt.Errorf("write config: %w", err)
 	}
-	// 既有配置文件可能是旧版本以 0644 写入的，显式收紧权限。
+	// The existing config file may have been written with 0644 by an older version, so tighten permissions explicitly.
 	if err := os.Chmod(tool.ConfigPath, 0o600); err != nil {
 		return fmt.Errorf("chmod config: %w", err)
 	}
@@ -107,7 +107,7 @@ func SetupConfig(toolName, gatewayURL, apiKey string) error {
 	return nil
 }
 
-// GetToolConfigPath 返回工具配置文件路径
+// GetToolConfigPath returns the tool's config file path
 func GetToolConfigPath(toolName string) (string, error) {
 	tools := SupportedTools()
 	for _, t := range tools {
@@ -118,7 +118,7 @@ func GetToolConfigPath(toolName string) (string, error) {
 	return "", fmt.Errorf("unknown tool: %s", toolName)
 }
 
-// IsSupported 检查工具是否支持
+// IsSupported checks whether the tool is supported
 func IsSupported(toolName string) bool {
 	tools := SupportedTools()
 	for _, t := range tools {
@@ -129,7 +129,7 @@ func IsSupported(toolName string) bool {
 	return false
 }
 
-// PlatformSupported 当前平台是否支持
+// PlatformSupported reports whether the current platform is supported
 func PlatformSupported() bool {
 	return runtime.GOOS == "darwin" || runtime.GOOS == "linux" || runtime.GOOS == "windows"
 }

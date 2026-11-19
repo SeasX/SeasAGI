@@ -54,7 +54,7 @@ export function SettingsPage() {
     void loadMITMState();
   }, []);
 
-  // P3-16：支持 ?tab=mitm 深链（从日志页「创建映射规则」跳转）。
+  // P3-16: support the ?tab=mitm deep link (jumped from the log page's "create mapping rule").
   useEffect(() => {
     const tab = searchParams.get("tab");
     const valid = ["account", "routing", "rtk", "caveman", "mitm", "rate-limit", "performance", "mcp-gateway", "market-node", "security", "advanced"];
@@ -96,7 +96,7 @@ export function SettingsPage() {
   const rtkEnabled = appConfig?.rtk_enabled ?? true;
   const cavemanEnabled = appConfig?.caveman_enabled ?? false;
 
-  // 保存 RTK/Caveman 设置到后端（持久化 + 热更新网关），成功后再更新前端状态。
+  // Save RTK/Caveman settings to the backend (persist + hot-reload gateway), then update frontend state on success.
   const saveRTKSettings = async (next: { rtk_enabled?: boolean; caveman_enabled?: boolean; caveman_style?: string }) => {
     if (!appConfig) return;
     const merged = {
@@ -417,7 +417,7 @@ export function SettingsPage() {
 
       {activeTab === "mitm" && (
         <div className="settings-stack">
-          {/* 一键开关 */}
+          {/* One-click toggle */}
           <div className="tab-content section-card">
             <div className="section-heading">
               <h2>MITM Proxy</h2>
@@ -493,7 +493,7 @@ export function SettingsPage() {
             </div>
           </div>
 
-          {/* 域名配置 + 连通性检查 */}
+          {/* Domain config + connectivity check */}
           <div className="tab-content section-card">
             <div className="section-heading">
               <h2>{t("settings.mitmDomainsTitle")}</h2>
@@ -595,15 +595,15 @@ export function SettingsPage() {
             </div>
           </div>
 
-          {/* 路由映射编辑器 + 接管概览 */}
+          {/* Routing mapping editor + interception overview */}
           <MITMRoutingPanel />
 
-          {/* 拦截日志 */}
+          {/* Interception log */}
           {mitmStatus?.state === "running" && (
             <MITMInterceptLog />
           )}
 
-          {/* CLI 兼容提示 */}
+          {/* CLI compatibility hint */}
           <div className="tab-content section-card">
             <div className="section-heading">
               <h2>{t("settings.mitmCliCompatTitle")}</h2>
@@ -612,7 +612,7 @@ export function SettingsPage() {
             <MITMEnvHint running={mitmStatus?.state === "running"} />
           </div>
 
-          {/* 已知局限（不接管） */}
+          {/* Known limitations (not intercepted) */}
           <div className="tab-content section-card">
             <div className="section-heading">
               <h2>{t("settings.mitmLimitationsTitle")}</h2>
@@ -1173,8 +1173,8 @@ function MITMEnvHint({ running }: { running: boolean }) {
   );
 }
 
-// MarketNodePanel 是 A 端节点（Inbound Relay）设置面板（P2-1）。
-// 凭证留在本机，企业 relay 仅经签名请求把流量转发到该节点。
+// MarketNodePanel is the A-side node (Inbound Relay) settings panel (P2-1).
+// Credentials stay on this machine; the enterprise relay only forwards traffic to this node via signed requests.
 function MarketNodePanel() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<Record<string, any> | null>(null);
@@ -1242,6 +1242,14 @@ function MarketNodePanel() {
 
   const enabled = Boolean(status?.enabled);
   const remote = (status?.remote || {}) as Record<string, any>;
+  const remoteStatus = String(remote.status || "");
+  const remoteStatusLabel = remoteStatus === "online"
+    ? t("settings.marketNodeOnline")
+    : remoteStatus === "degraded"
+      ? t("settings.marketNodeDegraded")
+      : remoteStatus === "offline"
+        ? t("settings.marketNodeOffline")
+        : "";
 
   return (
     <>
@@ -1254,6 +1262,11 @@ function MarketNodePanel() {
           <span className={`badge ${enabled ? "badge-green" : "badge-gray"}`}>
             {enabled ? t("settings.marketNodeStatusEnabled") : t("settings.marketNodeStatusDisabled")}
           </span>
+          {remoteStatusLabel && (
+            <span className={`badge ${remoteStatus === "online" ? "badge-green" : remoteStatus === "degraded" ? "badge-yellow" : "badge-red"}`}>
+              {remoteStatusLabel}
+            </span>
+          )}
           <span className="hint" style={{ marginBottom: 0 }}>
             {t("settings.marketNodeListenPort", { port: String(status?.listen_port ?? "-") })}
             {" · "}
@@ -1331,7 +1344,7 @@ function MarketNodePanel() {
   );
 }
 
-// SecurityPanel 汇总内容治理（ENH-5）与响应缓存（ENH-6）配置与命中可视化。
+// SecurityPanel aggregates content governance (ENH-5) and response cache (ENH-6) config and hit visualization.
 function SecurityPanel() {
   const { t } = useTranslation();
   const [security, setSecurity] = useState<SecurityConfig | null>(null);

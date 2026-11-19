@@ -20,7 +20,7 @@ func initSessionTest(t *testing.T) {
 	t.Cleanup(database.Close)
 }
 
-// 登录端点必须把令牌写进 HttpOnly Cookie，且响应体不含令牌本身。
+// The login endpoint must write the token into an HttpOnly Cookie, and the response body must not contain the token itself.
 func TestCreateSessionSetsHttpOnlyCookie(t *testing.T) {
 	initSessionTest(t)
 	t.Setenv("ADMIN_SECRET", "session-test-secret")
@@ -62,7 +62,7 @@ func TestCreateSessionSetsHttpOnlyCookie(t *testing.T) {
 	}
 }
 
-// 错误密钥不得签发会话；登录限流生效。
+// A wrong secret must not issue a session; login rate limiting takes effect.
 func TestCreateSessionRejectsWrongSecret(t *testing.T) {
 	initSessionTest(t)
 	t.Setenv("ADMIN_SECRET", "session-test-secret")
@@ -102,7 +102,7 @@ func loginSession(t *testing.T) *http.Cookie {
 	return nil
 }
 
-// 会话 Cookie 可独立通过 Middleware；无凭证、注销后必须拒绝；Bearer 回退仍兼容 CLI。
+// The session Cookie can independently pass Middleware; without credentials or after logout it must be rejected; the Bearer fallback remains compatible with the CLI.
 func TestMiddlewareAcceptsSessionCookieAndRevokesOnLogout(t *testing.T) {
 	initSessionTest(t)
 	cookie := loginSession(t)

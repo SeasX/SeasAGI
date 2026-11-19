@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// mockTrustInstaller 是 TrustInstaller 的测试 mock。
+// mockTrustInstaller is a test mock of TrustInstaller.
 type mockTrustInstaller struct {
 	installed   bool
 	installErr  error
@@ -36,7 +36,7 @@ func (m *mockTrustInstaller) IsInstalled() (bool, error) {
 	return m.installed, nil
 }
 
-// mockSystemProxySetter 是 SystemProxySetter 的测试 mock。
+// mockSystemProxySetter is a test mock of SystemProxySetter.
 type mockSystemProxySetter struct {
 	mu         sync.Mutex
 	active     bool
@@ -86,7 +86,7 @@ func (m *mockSystemProxySetter) CurrentAddr() (string, error) {
 	return m.addr, nil
 }
 
-// freePort 预留一个空闲端口，避免并发测试争用固定 8080。
+// freePort reserves a free port to avoid concurrent tests contending for a fixed 8080.
 func freePort(t *testing.T) int {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -105,7 +105,7 @@ func setupTestManagerWithPort(t *testing.T, port int) *Manager {
 		t.Fatalf("NewCA: %v", err)
 	}
 	rules := NewDefaultRules()
-	mgr := NewManagerWithPort(ca, rules, "http://127.0.0.1:9999", port) // 不存在的 gateway，测试不实际转发
+	mgr := NewManagerWithPort(ca, rules, "http://127.0.0.1:9999", port) // nonexistent gateway; the test does not actually forward
 	return mgr
 }
 
@@ -149,7 +149,7 @@ func TestStartIdempotent(t *testing.T) {
 	_ = mgr.Start(ctx)
 	time.Sleep(50 * time.Millisecond)
 
-	// 再次 Start 不应报错
+	// Starting again should not error
 	if err := mgr.Start(ctx); err != nil {
 		t.Fatalf("second Start should be idempotent: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestStopIdempotent(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 
 	_ = mgr.Stop()
-	// 再次 Stop 不应 panic
+	// Stopping again should not panic
 	if err := mgr.Stop(); err != nil {
 		t.Fatalf("second Stop should be idempotent: %v", err)
 	}
@@ -219,14 +219,14 @@ func TestStartProxyFailureRollback(t *testing.T) {
 		t.Fatalf("NewCA: %v", err)
 	}
 
-	// 先占用 8080 端口使 Proxy 启动失败
-	// 使用一个已占用的端口——创建第一个 Manager 占用端口
+	// Occupy port 8080 first to make the Proxy fail to start
+	// Use an already-occupied port -- create the first Manager to occupy the port
 	mgr1 := setupTestManager(t)
 	ctx := context.Background()
 	_ = mgr1.Start(ctx)
 	time.Sleep(50 * time.Millisecond)
 
-	// 第二个 Manager 尝试用同一端口
+	// The second Manager tries to use the same port
 	rules := NewDefaultRules()
 	mgr2 := NewManagerWithPort(ca, rules, "http://127.0.0.1:9999", mgr1.status.ProxyPort)
 
@@ -286,7 +286,7 @@ func TestManagerStartWithTrustAndProxy(t *testing.T) {
 
 	_ = mgr.Stop()
 
-	// Stop 后系统代理应清除
+	// The system proxy should be cleared after Stop
 	proxy.mu.Lock()
 	clearCount := proxy.clearCount
 	proxy.mu.Unlock()
@@ -334,7 +334,7 @@ func TestStartCleansResidualSystemProxy(t *testing.T) {
 	mgr := NewManager(ca, rules, "http://127.0.0.1:9999")
 
 	proxy := &mockSystemProxySetter{}
-	// 模拟遗留自本客户端的系统代理（地址指向本地 MITM 端口）
+	// Simulate a residual system proxy left by this client (address points to the local MITM port)
 	proxy.active = true
 	proxy.addr = mgr.proxyAddr
 	mgr.SetSystemProxySetter(proxy)
@@ -343,7 +343,7 @@ func TestStartCleansResidualSystemProxy(t *testing.T) {
 	_ = mgr.Start(ctx)
 	time.Sleep(50 * time.Millisecond)
 
-	// 残留代理（指向本客户端）应先被清除，随后再重新设置
+	// A residual proxy (pointing to this client) should be cleared first, then set again
 	proxy.mu.Lock()
 	clearCount := proxy.clearCount
 	setCount := proxy.setCount
@@ -368,7 +368,7 @@ func TestStartKeepsForeignSystemProxy(t *testing.T) {
 	mgr := NewManager(ca, rules, "http://127.0.0.1:9999")
 
 	proxy := &mockSystemProxySetter{}
-	// 模拟用户自有代理（非本客户端地址）
+	// Simulate the user's own proxy (not this client's address)
 	proxy.active = true
 	proxy.addr = "10.0.0.1:3128"
 	mgr.SetSystemProxySetter(proxy)
@@ -377,7 +377,7 @@ func TestStartKeepsForeignSystemProxy(t *testing.T) {
 	_ = mgr.Start(ctx)
 	time.Sleep(50 * time.Millisecond)
 
-	// 用户自有代理不应在 Start 阶段被清除
+	// The user's own proxy should not be cleared during Start
 	proxy.mu.Lock()
 	clearCountBeforeStop := proxy.clearCount
 	proxy.mu.Unlock()
@@ -385,15 +385,15 @@ func TestStartKeepsForeignSystemProxy(t *testing.T) {
 		t.Errorf("foreign system proxy must not be cleared on start, clearCount=%d", clearCountBeforeStop)
 	}
 
-	// 但启动会写入本客户端的代理配置（覆盖）
+	// But startup writes this client's proxy config (overwriting)
 	proxy.mu.Lock()
 	proxy.active = true
-	proxy.addr = "10.0.0.1:3128" // 模拟用户在运行期间改回自有代理
+	proxy.addr = "10.0.0.1:3128" // Simulate the user switching back to their own proxy while running
 	proxy.mu.Unlock()
 
 	_ = mgr.Stop()
 
-	// 用户在运行期间改成自有代理后，Stop 也不应清除
+	// After the user switches to their own proxy while running, Stop should not clear it either
 	proxy.mu.Lock()
 	clearCountAfterStop := proxy.clearCount
 	proxy.mu.Unlock()
@@ -409,7 +409,7 @@ func TestStartIdempotentAlreadyRunning(t *testing.T) {
 	_ = mgr.Start(ctx)
 	time.Sleep(50 * time.Millisecond)
 
-	// 再次 Start 不应报错且不应改变状态
+	// Starting again should not error and should not change the state
 	if err := mgr.Start(ctx); err != nil {
 		t.Fatalf("second Start should be idempotent: %v", err)
 	}
@@ -431,13 +431,13 @@ func TestStartProxyNotHealthyGate(t *testing.T) {
 	rules := NewDefaultRules()
 	proxy := &mockSystemProxySetter{}
 
-	// 先占用同一端口使 Proxy 启动失败
+	// Occupy the same port first to make the Proxy fail to start
 	mgr1 := setupTestManager(t)
 	ctx := context.Background()
 	_ = mgr1.Start(ctx)
 	time.Sleep(50 * time.Millisecond)
 
-	// mgr2 启动会因端口占用失败，proxy 不健康，不应设置系统代理
+	// Starting mgr2 fails due to the occupied port and the proxy is unhealthy, so the system proxy should not be set
 	mgr := NewManagerWithPort(ca, rules, "http://127.0.0.1:9999", mgr1.status.ProxyPort)
 	mgr.SetSystemProxySetter(proxy)
 

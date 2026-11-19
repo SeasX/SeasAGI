@@ -2,12 +2,12 @@ package main
 
 import "fmt"
 
-// === ENH-9 T5：Agent 接入向导 ===
-// 为 Claude Code / Cursor / Codex 生成可直接粘贴的配置片段，
-// 把它们的调用导入本地网关（base_url + 本地访问令牌）。
+// === ENH-9 T5: Agent onboarding wizard ===
+// Generates copy-paste-ready configuration snippets for Claude Code / Cursor / Codex,
+// pointing their calls at the local gateway (base_url + local access token).
 
-// GetAgentOnboardingConfigs 返回各 Agent 客户端的接入配置。
-// 令牌以占位符形式给出，实际值通过「复制本地令牌」获取，避免明文进入渲染层。
+// GetAgentOnboardingConfigs returns the onboarding configuration for each agent client.
+// Tokens are provided as placeholders; the actual value comes from "Copy local token", keeping plaintext out of the rendering layer.
 func (a *App) GetAgentOnboardingConfigs() map[string]any {
 	port := a.configSvc.GetConfig().ListenPort
 	if port <= 0 {

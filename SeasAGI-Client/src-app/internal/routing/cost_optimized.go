@@ -4,23 +4,23 @@ import (
 	"sort"
 )
 
-// CostCandidate cost-optimized 策略候选
+// CostCandidate is a cost-optimized strategy candidate
 type CostCandidate struct {
-	Model         string
-	ChannelID     string
-	InputPricePer1M  float64 // 每百万 token 输入价格 (USD)
-	OutputPricePer1M float64 // 每百万 token 输出价格 (USD)
-	HasPricing    bool
+	Model            string
+	ChannelID        string
+	InputPricePer1M  float64 // Input price per 1M tokens (USD)
+	OutputPricePer1M float64 // Output price per 1M tokens (USD)
+	HasPricing       bool
 }
 
-// CostOptimizedStrategy 从候选列表中选择 $/请求 最低的目标
+// CostOptimizedStrategy selects the target with the lowest $/request from the candidate list
 type CostOptimizedStrategy struct {
 	estimatedInputTokens  int
 	estimatedOutputTokens int
 }
 
-// NewCostOptimizedStrategy 创建 cost-optimized 策略
-// estimatedInputTokens/outputTokens 用于估算单次请求成本
+// NewCostOptimizedStrategy creates a cost-optimized strategy
+// estimatedInputTokens/outputTokens are used to estimate the cost of a single request
 func NewCostOptimizedStrategy(estimatedInputTokens, estimatedOutputTokens int) *CostOptimizedStrategy {
 	if estimatedInputTokens <= 0 {
 		estimatedInputTokens = 1000
@@ -34,13 +34,13 @@ func NewCostOptimizedStrategy(estimatedInputTokens, estimatedOutputTokens int) *
 	}
 }
 
-// Select 从候选列表中选择成本最低的
+// Select selects the lowest-cost candidate from the candidate list
 func (s *CostOptimizedStrategy) Select(candidates []CostCandidate) (CostCandidate, error) {
 	if len(candidates) == 0 {
 		return CostCandidate{}, &RoutingError{Type: "no_candidates", Message: "no candidates available"}
 	}
 
-	// 计算每个候选的估算成本并排序
+	// Compute the estimated cost of each candidate and sort
 	scored := make([]scoredCandidate, len(candidates))
 	for i, c := range candidates {
 		cost := s.estimateCost(c)
@@ -48,24 +48,24 @@ func (s *CostOptimizedStrategy) Select(candidates []CostCandidate) (CostCandidat
 	}
 
 	sort.Slice(scored, func(i, j int) bool {
-		// 有定价的优先，无定价的排最后
+		// Candidates with pricing come first; those without go last
 		if !scored[i].candidate.HasPricing && scored[j].candidate.HasPricing {
 			return false
 		}
 		if scored[i].candidate.HasPricing && !scored[j].candidate.HasPricing {
 			return true
 		}
-		// 都有定价或都无定价 → 按成本排序
+		// Both priced or both unpriced → sort by cost
 		return scored[i].score < scored[j].score
 	})
 
 	return scored[0].candidate, nil
 }
 
-// estimateCost 估算单次请求成本 (USD)
+// estimateCost estimates the cost of a single request (USD)
 func (s *CostOptimizedStrategy) estimateCost(c CostCandidate) float64 {
 	if !c.HasPricing {
-		return 999999 // 无定价数据排最后
+		return 999999 // No pricing data, sort last
 	}
 	inputCost := float64(s.estimatedInputTokens) / 1_000_000 * c.InputPricePer1M
 	outputCost := float64(s.estimatedOutputTokens) / 1_000_000 * c.OutputPricePer1M

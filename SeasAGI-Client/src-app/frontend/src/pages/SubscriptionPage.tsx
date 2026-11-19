@@ -66,7 +66,7 @@ export function SubscriptionPage() {
     })();
   }, [auth.is_logged_in]);
 
-  // 付款回跳后切回客户端窗口时，自动刷新订阅状态（webhook 已在服务端激活订阅）
+  // When switching back to the client window after the payment redirect, auto-refresh subscription status (the webhook already activated it server-side)
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible" && auth.is_logged_in) {

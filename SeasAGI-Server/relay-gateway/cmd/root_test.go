@@ -12,14 +12,14 @@ func init() {
 	gin.SetMode(gin.TestMode)
 }
 
-// 生产模式下 "*" 必须被拒绝（原实现默认 `*`，等价于任意站点可跨域读）。
+// In production mode "*" must be rejected (the old implementation defaulted to `*`, which let any site read cross-origin).
 func TestBuildCORSPolicyRejectsWildcardInProduction(t *testing.T) {
 	if _, err := buildCORSPolicy("*", true); err == nil {
 		t.Fatal("expected wildcard to be rejected in production mode")
 	}
 }
 
-// 未配置时默认只允许本机来源；通配符不构成白名单条目。
+// When unset, only loopback origins are allowed by default; the wildcard is not stored as an allowlist entry.
 func TestBuildCORSPolicyDefaultsToLoopback(t *testing.T) {
 	policy, err := buildCORSPolicy("*", false)
 	if err != nil {
@@ -36,7 +36,7 @@ func TestBuildCORSPolicyDefaultsToLoopback(t *testing.T) {
 	}
 }
 
-// 显式白名单精确匹配。
+// An explicit allowlist uses exact matching.
 func TestBuildCORSPolicyUsesExplicitWhitelist(t *testing.T) {
 	policy, err := buildCORSPolicy("https://console.example.com", true)
 	if err != nil {
@@ -50,7 +50,7 @@ func TestBuildCORSPolicyUsesExplicitWhitelist(t *testing.T) {
 	}
 }
 
-// 中间件只对白名单 Origin 下发跨域头。
+// The middleware only emits CORS headers for allowlisted origins.
 func TestCORSMiddlewareAllowsOnlyWhitelistedOrigin(t *testing.T) {
 	t.Setenv("SEASAGI_ALLOW_DEV_SECRETS", "1")
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://console.example.com")
@@ -76,7 +76,7 @@ func TestCORSMiddlewareAllowsOnlyWhitelistedOrigin(t *testing.T) {
 	}
 }
 
-// 请求体超过上限时入口直接返回 413。
+// The entry point returns 413 immediately when the body exceeds the limit.
 func TestBodyLimitMiddlewareRejectsOversizedBody(t *testing.T) {
 	router := gin.New()
 	router.Use(bodyLimitMiddleware(8))

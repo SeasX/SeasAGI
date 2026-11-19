@@ -6,11 +6,11 @@ import (
 	"sync"
 )
 
-// TunnelPhase 隧道状态。
+// TunnelPhase is the tunnel status.
 type TunnelPhase string
 
 const (
-	PhaseUnsupported TunnelPhase = "unsupported"
+	PhaseUnsupported  TunnelPhase = "unsupported"
 	PhaseNotInstalled TunnelPhase = "not_installed"
 	PhaseStopped      TunnelPhase = "stopped"
 	PhaseNeedsAuth    TunnelPhase = "needs_auth"
@@ -19,30 +19,30 @@ const (
 	PhaseError        TunnelPhase = "error"
 )
 
-// NgrokTunnelStatus ngrok 隧道状态。
+// NgrokTunnelStatus is the ngrok tunnel status.
 type NgrokTunnelStatus struct {
-	Phase    TunnelPhase
+	Phase     TunnelPhase
 	PublicURL string
 	APIURL    string
 	Error     string
 }
 
-// NgrokTunnelManager ngrok 隧道管理器。
+// NgrokTunnelManager is the ngrok tunnel manager.
 type NgrokTunnelManager struct {
 	mu      sync.Mutex
 	status  NgrokTunnelStatus
 	running bool
 }
 
-// NewNgrokTunnelManager 创建 ngrok 隧道管理器。
+// NewNgrokTunnelManager creates an ngrok tunnel manager.
 func NewNgrokTunnelManager() *NgrokTunnelManager {
 	return &NgrokTunnelManager{
 		status: NgrokTunnelStatus{Phase: PhaseStopped},
 	}
 }
 
-// Start 启动 ngrok 隧道。
-// addr 是本地监听地址（如 "8080"），authtoken 是 ngrok authtoken。
+// Start starts the ngrok tunnel.
+// addr is the local listen address (e.g. "8080"), and authtoken is the ngrok authtoken.
 func (m *NgrokTunnelManager) Start(addr, authtoken string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -56,9 +56,9 @@ func (m *NgrokTunnelManager) Start(addr, authtoken string) error {
 		return fmt.Errorf("ngrok authtoken required")
 	}
 
-	// 模拟启动过程（实际实现需调用 ngrok SDK 或 CLI）
+	// Simulate the startup process (a real implementation would call the ngrok SDK or CLI).
 	m.status = NgrokTunnelStatus{
-		Phase:    PhaseRunning,
+		Phase:     PhaseRunning,
 		PublicURL: fmt.Sprintf("https://random-tunnel.ngrok.io"),
 		APIURL:    fmt.Sprintf("http://127.0.0.1:4040"),
 	}
@@ -66,7 +66,7 @@ func (m *NgrokTunnelManager) Start(addr, authtoken string) error {
 	return nil
 }
 
-// Stop 停止 ngrok 隧道。
+// Stop stops the ngrok tunnel.
 func (m *NgrokTunnelManager) Stop() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -80,21 +80,21 @@ func (m *NgrokTunnelManager) Stop() error {
 	return nil
 }
 
-// GetStatus 返回当前隧道状态。
+// GetStatus returns the current tunnel status.
 func (m *NgrokTunnelManager) GetStatus() NgrokTunnelStatus {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.status
 }
 
-// IsRunning 检查隧道是否正在运行。
+// IsRunning reports whether the tunnel is running.
 func (m *NgrokTunnelManager) IsRunning() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.running
 }
 
-// ParseTunnelURL 从隧道状态中解析公共 URL。
+// ParseTunnelURL parses the public URL from the tunnel status.
 func ParseTunnelURL(status NgrokTunnelStatus) string {
 	if status.Phase != PhaseRunning {
 		return ""

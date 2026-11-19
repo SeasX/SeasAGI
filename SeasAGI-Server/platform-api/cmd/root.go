@@ -52,7 +52,7 @@ func Execute() error {
 	defer database.Close()
 	logging.Info("Database initialized")
 
-	// 优雅退出上下文：trace 保留清理与 HTTP 服务共用，进程退出时一并停止。
+	// Graceful-shutdown context: shared by trace retention cleanup and the HTTP server; both stop on process exit.
 	appCtx, stopApp := context.WithCancel(context.Background())
 	defer stopApp()
 	database.StartTraceRetention(appCtx, database.TraceRetentionConfigFromEnv())
@@ -76,14 +76,14 @@ func Execute() error {
 	server := &http.Server{
 		Addr:    ":" + port,
 		Handler: r,
-		// 避免 slowloris 与连接长期占用；不设置覆盖流式响应的整体超时。
+		// Avoid slowloris and long-held connections; do not set an overall timeout that would override streaming responses.
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      5 * time.Minute,
 		IdleTimeout:       2 * time.Minute,
 	}
 
-	// 关停宽限期，默认 20s，可通过 SHUTDOWN_TIMEOUT_SEC 调整。
+	// Shutdown grace period, 20s by default, adjustable via SHUTDOWN_TIMEOUT_SEC.
 	shutdownTimeout := 20 * time.Second
 	if v := os.Getenv("SHUTDOWN_TIMEOUT_SEC"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -112,13 +112,13 @@ func Execute() error {
 	return nil
 }
 
-// BuildRouter 构建 HTTP 路由（不监听端口、不启动后台任务），
-// 供进程启动与路由安全/攻击测试复用。
+// BuildRouter builds the HTTP router (without listening on a port or starting
+// background tasks), reused by process startup and route security/attack tests.
 func BuildRouter() (*gin.Engine, error) {
 	r := gin.New()
 	r.Use(bodyLimitMiddleware(requestBodyLimit()), corsMiddleware(), traceMiddleware(), gin.Recovery(), gin.Logger())
 
-	// 仅在显式开启 SEASAGI_DEBUG_BODY=1 时记录请求/响应体，且敏感字段会被打码。
+	// Log request/response bodies only when SEASAGI_DEBUG_BODY=1 is explicitly enabled; sensitive fields are masked.
 	if os.Getenv("SEASAGI_DEBUG_BODY") == "1" {
 		logging.Warningf("SEASAGI_DEBUG_BODY is enabled — request/response bodies are logged with sensitive fields masked")
 		r.Use(debugLogMiddleware())
@@ -147,19 +147,19 @@ func BuildRouter() (*gin.Engine, error) {
 		api.GET("/version/check", version.Check)
 		api.GET("/version/migrations", version.Migrations)
 
-		// 内部服务用量上报入口：必须携带 INTERNAL_API_TOKEN（或 ADMIN_SECRET），
-		// 未配置令牌时直接 503，避免 usage_records 没有写入源。
+		// Internal usage-reporting entry: requires INTERNAL_API_TOKEN (or ADMIN_SECRET);
+		// returns 503 when no token is configured, so usage_records always has a write source.
 		internalGroup := api.Group("/internal", usage.InternalAuth())
 		{
 			internalGroup.POST("/usage", usage.IngestUsage)
-			// 供 relay-gateway 同步通道策略快照，替代此前恒 401 的匿名 /api/v1/channels。
+			// Lets relay-gateway sync the channel strategy snapshot, replacing the anonymous /api/v1/channels that always returned 401.
 			internalGroup.GET("/channels/snapshot", channel.InternalChannelSnapshot)
 		}
 
 		authenticated := api.Group("")
 		authenticated.Use(auth.Middleware())
 		{
-			// 注销：递增 token_version，立即失效已签发的 access/refresh token（P1-9）。
+			// Logout: increment token_version to immediately invalidate issued access/refresh tokens (P1-9).
 			authenticated.POST("/auth/logout", auth.Logout)
 
 			authenticated.GET("/user/profile", user.GetProfile)
@@ -193,14 +193,15 @@ func BuildRouter() (*gin.Engine, error) {
 			authenticated.GET("/usage/timeline", usage.GetUsageTimeline)
 		}
 
-		// 管理后台会话：用 ADMIN_SECRET 换一次短时 HttpOnly Cookie。
-		// 登录/注销挂在鉴权组之外，由 handler 自身校验密钥与会话令牌；
-		// 之后所有后台请求只依赖 Cookie，不再把长期密钥留在浏览器可读存储里。
+		// Admin session: exchange ADMIN_SECRET for a short-lived HttpOnly cookie.
+		// Login/logout are outside the auth group; the handler itself validates the
+		// secret and session token. Subsequent admin requests rely only on the cookie,
+		// so long-lived secrets are no longer kept in browser-readable storage.
 		api.POST("/admin/session", admin.CreateSession)
 		api.DELETE("/admin/session", admin.DeleteSession)
 
 		// Admin routes (community edition: user/channel/combo/relay basic management)
-		// 全部管理端点必须携带有效会话或 ADMIN_SECRET，禁止匿名访问。
+		// All admin endpoints require a valid session or ADMIN_SECRET; anonymous access is forbidden.
 		adminGroup := api.Group("/admin", admin.Middleware())
 		{
 			adminGroup.GET("/session", admin.GetSession)
@@ -217,7 +218,7 @@ func BuildRouter() (*gin.Engine, error) {
 			adminGroup.PUT("/channels/:id", channel.UpdateChannel)
 			adminGroup.DELETE("/channels/:id", channel.DeleteChannel)
 
-			// 通道资源（含明文解密端点）只允许管理员访问。
+			// Channel resources (including the plaintext-decryption endpoint) are restricted to admins.
 			adminGroup.GET("/channels/:id/resources", providerresource.ListResources)
 			adminGroup.GET("/channels/:id/resources/:resource_id", providerresource.GetResource)
 			adminGroup.POST("/channels/:id/resources", providerresource.CreateResource)
@@ -356,8 +357,8 @@ func traceMiddleware() gin.HandlerFunc {
 }
 
 func debugLogMiddleware() gin.HandlerFunc {
-	// 该中间件仅在显式开启 SEASAGI_DEBUG_BODY=1 时启用；
-	// 所有请求/响应体都会先做敏感字段打码，非 JSON 正文不落盘。
+	// This middleware is enabled only when SEASAGI_DEBUG_BODY=1 is explicitly set;
+	// all request/response bodies are masked for sensitive fields first, and non-JSON bodies are not logged.
 	return func(c *gin.Context) {
 		bodyBytes, _ := io.ReadAll(c.Request.Body)
 		c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
@@ -375,10 +376,10 @@ func debugLogMiddleware() gin.HandlerFunc {
 	}
 }
 
-// debugBodyLimit 限制 debug 日志中正文的最大长度。
+// debugBodyLimit caps the body length in debug logs.
 const debugBodyLimit = 2048
 
-// sensitiveBodyKeys 明确需要打码的字段名。
+// sensitiveBodyKeys lists field names that must be masked.
 var sensitiveBodyKeys = map[string]struct{}{
 	"password":           {},
 	"passwd":             {},
@@ -396,7 +397,7 @@ var sensitiveBodyKeys = map[string]struct{}{
 	"internal_api_token": {},
 }
 
-// isSensitiveKey 判断字段是否需要打码（兼容 *_token / *_secret / *_password / *_api_key）。
+// isSensitiveKey reports whether a field needs masking (also matches *_token / *_secret / *_password / *_api_key).
 func isSensitiveKey(key string) bool {
 	k := strings.ToLower(key)
 	if _, ok := sensitiveBodyKeys[k]; ok {
@@ -410,7 +411,7 @@ func isSensitiveKey(key string) bool {
 	return false
 }
 
-// maskSensitiveBody 对 JSON 正文递归打码；非 JSON 正文直接省略，避免明文密钥入库日志。
+// maskSensitiveBody recursively masks a JSON body; non-JSON bodies are omitted to avoid logging plaintext secrets.
 func maskSensitiveBody(body []byte) string {
 	trimmed := bytes.TrimSpace(body)
 	if len(trimmed) == 0 {
@@ -458,18 +459,18 @@ func (w *bodyLogWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-// corsPolicy 保存 CORS 白名单匹配规则。
-// origins 为显式来源白名单；未配置时 allowLoopback 为 true，仅放行本机来源。
+// corsPolicy holds the CORS whitelist matching rules.
+// origins is the explicit origin whitelist; when unset, allowLoopback is true and only loopback origins are allowed.
 type corsPolicy struct {
 	origins       map[string]bool
 	allowLoopback bool
 }
 
-// buildCORSPolicy 解析 CORS_ALLOWED_ORIGINS（逗号分隔，兼容旧变量 CORS_ALLOW_ORIGIN）。
-// 规则：
-//   - 仅做精确匹配，通配符 "*" 永远不构成白名单条目；
-//   - 生产模式下出现 "*" 直接返回错误（拒绝启动），避免退化成反射任意 Origin；
-//   - 未配置任何来源时默认只允许本机来源（localhost / 127.0.0.1 / [::1]）。
+// buildCORSPolicy parses CORS_ALLOWED_ORIGINS (comma-separated; also accepts the
+// legacy CORS_ALLOW_ORIGIN variable). Rules:
+//   - exact matching only; the wildcard "*" never becomes a whitelist entry;
+//   - "*" in production returns an error (refuse startup) to avoid echoing any origin;
+//   - when no origins are configured, only loopback origins are allowed (localhost / 127.0.0.1 / [::1]).
 func buildCORSPolicy(raw string, production bool) (corsPolicy, error) {
 	policy := corsPolicy{origins: make(map[string]bool)}
 	wildcard := false
@@ -496,7 +497,7 @@ func buildCORSPolicy(raw string, production bool) (corsPolicy, error) {
 	return policy, nil
 }
 
-// allows 判断给定 Origin 是否命中白名单。
+// allows reports whether the given Origin matches the whitelist.
 func (p corsPolicy) allows(origin string) bool {
 	origin = strings.TrimSuffix(strings.TrimSpace(origin), "/")
 	if origin == "" {
@@ -508,7 +509,7 @@ func (p corsPolicy) allows(origin string) bool {
 	return p.allowLoopback && isLoopbackOrigin(origin)
 }
 
-// isLoopbackOrigin 判断 Origin 是否指向本机（任意端口）。
+// isLoopbackOrigin reports whether Origin points to the local machine (any port).
 func isLoopbackOrigin(origin string) bool {
 	u, err := url.Parse(origin)
 	if err != nil || u.Host == "" {
@@ -525,7 +526,7 @@ func isLoopbackOrigin(origin string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// isProductionMode 与 secpolicy 保持一致：未显式开启开发模式即视为生产。
+// isProductionMode stays consistent with secpolicy: anything other than explicitly enabling dev mode is production.
 func isProductionMode() bool {
 	if os.Getenv("SEASAGI_ALLOW_DEV_SECRETS") == "1" {
 		return false
@@ -533,8 +534,8 @@ func isProductionMode() bool {
 	return os.Getenv("GIN_MODE") != "debug"
 }
 
-// corsMiddleware 依据 CORS 白名单下发跨域响应头。
-// 只有命中白名单才回显 Origin 并允许凭证，不会出现 * + Credentials 的组合。
+// corsMiddleware sets cross-origin response headers based on the CORS whitelist.
+// Origin is echoed and credentials allowed only on a whitelist hit, so "*" + Credentials never co-occur.
 func corsMiddleware() gin.HandlerFunc {
 	raw := os.Getenv("CORS_ALLOWED_ORIGINS")
 	if strings.TrimSpace(raw) == "" {
@@ -565,10 +566,10 @@ func corsMiddleware() gin.HandlerFunc {
 	}
 }
 
-// defaultMaxRequestBodyBytes 是 platform-api 单请求正文上限（8MB）。
+// defaultMaxRequestBodyBytes is the platform-api per-request body limit (8MB).
 const defaultMaxRequestBodyBytes int64 = 8 << 20
 
-// requestBodyLimit 读取 MAX_REQUEST_BODY_BYTES，未配置时使用默认值。
+// requestBodyLimit reads MAX_REQUEST_BODY_BYTES and falls back to the default when unset.
 func requestBodyLimit() int64 {
 	if v := strings.TrimSpace(os.Getenv("MAX_REQUEST_BODY_BYTES")); v != "" {
 		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
@@ -578,7 +579,7 @@ func requestBodyLimit() int64 {
 	return defaultMaxRequestBodyBytes
 }
 
-// bodyLimitMiddleware 限制单请求正文大小，避免超大 body 打满内存。
+// bodyLimitMiddleware limits the per-request body size to avoid oversized bodies exhausting memory.
 func bodyLimitMiddleware(limit int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.ContentLength > limit {

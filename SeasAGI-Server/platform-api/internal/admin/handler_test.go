@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 管理端必须拒绝匿名/错误密钥，只接受正确的 ADMIN_SECRET（P0-05 回归）。
+// The admin endpoint must reject anonymous/wrong secrets and only accept the correct ADMIN_SECRET (P0-05 regression).
 func TestMiddlewareRequiresAdminSecret(t *testing.T) {
 	t.Setenv("ADMIN_SECRET", "test-admin-secret")
 	gin.SetMode(gin.TestMode)

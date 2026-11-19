@@ -1,5 +1,5 @@
-// SeasAGI 官网首页脚本。
-// 注意：站点响应头为 script-src 'self'，因此本文件必须外链、且不得使用内联事件属性。
+// SeasAGI official website homepage script.
+// Note: the site response header sets script-src 'self', so this file must be external and must not use inline event attributes.
 (function(){
 // header scroll shadow
 var h=document.querySelector(".site-header");
@@ -41,8 +41,8 @@ if(entModal){
 }
 if(entForm){entForm.addEventListener("submit",function(e){e.preventDefault();submitEntForm();});}
 
-// AI model index — same-origin API，支持分类标签切换（「综合」为后端跨分类聚合榜）。
-// 版块与导航/页脚入口始终可见；无数据或请求失败时显示空状态（#miEmpty）而不是隐藏整段。
+// AI model index — same-origin API; supports category tab switching ("Overall" is the backend's cross-category aggregate ranking).
+// The section and nav/footer entries stay visible at all times; when there is no data or the request fails, show an empty state (#miEmpty) instead of hiding the whole block.
 (function(){
   var sec=document.getElementById("model-index");
   if(!sec)return;
@@ -55,7 +55,7 @@ if(entForm){entForm.addEventListener("submit",function(e){e.preventDefault();sub
   function showData(){if(dataBox)dataBox.hidden=false;if(emptyBox)emptyBox.hidden=true;}
   var EV={sufficient:{en:"Sufficient",zh:"较充分",ja:"十分",ko:"충분"},accumulating:{en:"Accumulating",zh:"持续积累",ja:"蓄積中",ko:"축적 중"},sensitive:{en:"Sensitive",zh:"证据敏感",ja:"センシティブ",ko:"민감"}};
   function price(v){return v>0?("¥"+v):"–"}
-  // 与后端 validCategories 对齐；"overall" 由后端跨分类聚合产生。
+  // Aligned with the backend validCategories; "overall" is produced by the backend's cross-category aggregation.
   var CATEGORIES=[
     {key:"overall",en:"Overall",zh:"综合",ja:"総合",ko:"종합"},
     {key:"coding",en:"Coding",zh:"编程",ja:"コーディング",ko:"코딩"},

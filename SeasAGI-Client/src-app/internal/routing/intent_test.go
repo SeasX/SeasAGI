@@ -70,7 +70,7 @@ func TestDetectIntent_Tags(t *testing.T) {
 }
 
 func TestDetectIntent_TaskTypePassthrough(t *testing.T) {
-	// 意图检测须沿用既有任务类型启发式
+	// Intent detection must reuse the existing task type heuristics
 	if got := DetectIntent(msg("hello")).TaskType; got != "chat" {
 		t.Errorf("task_type = %q, want chat", got)
 	}
@@ -106,7 +106,7 @@ func stepsFor(models ...string) []PlanStep {
 func TestApplyIntentRouting_ReorderByScenario(t *testing.T) {
 	r := &Resolver{}
 
-	// code_logic + high IQ：Sonnet 应排在 Flash 之前
+	// code_logic + high IQ: Sonnet should rank before Flash
 	steps := stepsFor("gemini-1.5-flash", "claude-3.5-sonnet")
 	ordered, err := r.applyIntentRouting(steps, &IntentContext{
 		Scenario: "code_logic", RequiredIQ: "high", SecurityLevel: "public",
@@ -118,7 +118,7 @@ func TestApplyIntentRouting_ReorderByScenario(t *testing.T) {
 		t.Errorf("first = %q, want sonnet first", ordered[0].UpstreamModel)
 	}
 
-	// image_gen：dall-e-3 应排在 gpt-4o 之前
+	// image_gen: dall-e-3 should rank before gpt-4o
 	steps = stepsFor("gpt-4o", "dall-e-3")
 	ordered, err = r.applyIntentRouting(steps, &IntentContext{
 		Scenario: "image_gen", SecurityLevel: "public",
@@ -130,7 +130,7 @@ func TestApplyIntentRouting_ReorderByScenario(t *testing.T) {
 		t.Errorf("first = %q, want dall-e first", ordered[0].UpstreamModel)
 	}
 
-	// casual：轻量模型应排前
+	// casual: lightweight models should rank first
 	steps = stepsFor("gpt-4o", "gpt-4o-mini")
 	ordered, err = r.applyIntentRouting(steps, &IntentContext{
 		Scenario: "casual", SecurityLevel: "public",
@@ -171,7 +171,7 @@ func TestApplyIntentRouting_SensitiveForcesLocalOnly(t *testing.T) {
 		t.Fatalf("ordered = %+v, want only local channel", ordered)
 	}
 
-	// 全云渠道 + 敏感意图 → 直接报错，不允许敏感数据出云
+	// All-cloud channels + sensitive intent → error out directly; sensitive data must not leave the cloud
 	cloudOnly := []PlanStep{
 		{Channel: config.Channel{ChannelID: "cloud", ChannelType: "platform", Enabled: true}, UpstreamModel: "gpt-4o"},
 	}

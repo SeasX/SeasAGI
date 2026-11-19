@@ -17,23 +17,23 @@ func newPlatformTrustInstaller() TrustInstaller {
 	return &linuxTrustInstaller{}
 }
 
-// NewTrustInstaller 是平台公共入口，返回当前平台的 TrustInstaller。
+// NewTrustInstaller is the platform-common entry point, returning the TrustInstaller for the current platform.
 func NewTrustInstaller() TrustInstaller {
 	return newPlatformTrustInstaller()
 }
 
-// Install 将 CA 证书复制到系统 CA 目录并运行 update-ca-certificates。
+// Install copies the CA certificate into the system CA directory and runs update-ca-certificates.
 func (l *linuxTrustInstaller) Install(caPEM []byte) error {
 	if installed, _ := l.IsInstalled(); installed {
 		return nil
 	}
 
-	// 写入到系统 CA 目录（需要 root）
+	// Write to the system CA directory (requires root)
 	if err := os.WriteFile(linuxCertPath, caPEM, 0o644); err != nil {
 		return fmt.Errorf("write CA to system dir: %w", err)
 	}
 
-	// 运行 update-ca-certificates
+	// Run update-ca-certificates
 	cmd := exec.Command("update-ca-certificates")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("update-ca-certificates: %w: %s", err, string(output))
@@ -41,7 +41,7 @@ func (l *linuxTrustInstaller) Install(caPEM []byte) error {
 	return nil
 }
 
-// Uninstall 删除 CA 证书并更新。
+// Uninstall removes the CA certificate and updates.
 func (l *linuxTrustInstaller) Uninstall() error {
 	if _, err := os.Stat(linuxCertPath); os.IsNotExist(err) {
 		return nil
@@ -56,7 +56,7 @@ func (l *linuxTrustInstaller) Uninstall() error {
 	return nil
 }
 
-// IsInstalled 检查 CA 证书文件是否存在。
+// IsInstalled checks whether the CA certificate file exists.
 func (l *linuxTrustInstaller) IsInstalled() (bool, error) {
 	_, err := os.Stat(filepath.Clean(linuxCertPath))
 	if os.IsNotExist(err) {

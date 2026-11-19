@@ -6,8 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ChannelSnapshot 是 relay-gateway 策略缓存所需的最小通道视图。
-// 只包含路由与模型选择必需字段，任何凭证字段都不得进入服务间响应。
+// ChannelSnapshot is the minimal channel view required by the relay-gateway policy cache.
+// It contains only the fields needed for routing and model selection; no credential field may enter inter-service responses.
 type ChannelSnapshot struct {
 	ChannelID    string   `json:"channel_id"`
 	ProviderType string   `json:"provider_type"`
@@ -17,14 +17,15 @@ type ChannelSnapshot struct {
 	SortOrder    int      `json:"sort_order"`
 }
 
-// InternalChannelSnapshot 供 relay-gateway 拉取通道快照。
-// 只能挂在 /internal 组（已由 usage.InternalAuth 校验服务间令牌）下：
-// 此前网关对需要用户 JWT 的 /api/v1/channels 发匿名 http.Get，恒 401，
-// 控制面与数据面实际断开。
+// InternalChannelSnapshot lets relay-gateway fetch the channel snapshot.
+// It may only be mounted under the /internal group (where inter-service tokens are
+// validated by usage.InternalAuth): previously the gateway issued an anonymous http.Get
+// to /api/v1/channels, which required a user JWT, so it always got 401 and the control
+// plane was effectively disconnected from the data plane.
 func InternalChannelSnapshot(c *gin.Context) {
 	channels, err := fetchAllChannels()
 	if err != nil {
-		// 不回显数据库错误，避免内部路径与 schema 细节外泄。
+		// Do not echo database errors, to avoid leaking internal paths and schema details.
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load channel snapshot"})
 		return
 	}

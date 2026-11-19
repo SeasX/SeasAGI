@@ -17,7 +17,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 )
 
-// A 端节点（Inbound Relay）相关常量，需与 relay-gateway 保持一致。
+// Constants related to the A-side node (Inbound Relay); must stay consistent with relay-gateway.
 const (
 	nodeHeaderTs    = "X-SeasAGI-Node-Ts"
 	nodeHeaderSig   = "X-SeasAGI-Node-Sig"
@@ -34,14 +34,14 @@ var (
 	nodeSecretValue string
 )
 
-// SetNodeSecret 设置节点共享密钥；空字符串表示未启用节点模式。
+// SetNodeSecret sets the node shared secret; an empty string means node mode is disabled.
 func SetNodeSecret(secret string) {
 	nodeSecretMu.Lock()
 	nodeSecretValue = secret
 	nodeSecretMu.Unlock()
 }
 
-// NodeSecretConfigured 报告是否已配置节点密钥。
+// NodeSecretConfigured reports whether a node secret is configured.
 func NodeSecretConfigured() bool {
 	nodeSecretMu.RLock()
 	defer nodeSecretMu.RUnlock()
@@ -54,8 +54,8 @@ func currentNodeSecret() string {
 	return nodeSecretValue
 }
 
-// NodeProxy 是 A 端节点入口：校验企业 relay 的 HMAC 签名后复用本地转发链路。
-// 仅暴露该入口，节点不需要对公网开放 /v1/* 本地接口。
+// NodeProxy is the A-side node entry point: after verifying the enterprise relay's HMAC signature, it reuses the local forwarding chain.
+// Only this entry point is exposed, so nodes do not need to expose the local /v1/* endpoints to the public internet.
 func (s *Service) NodeProxy(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 64<<20))
 	if err != nil {
@@ -78,7 +78,7 @@ func (s *Service) NodeProxy(w http.ResponseWriter, r *http.Request) {
 	s.handleChat(w, r, formatForPath(path))
 }
 
-// verifyNodeSignature 校验 HMAC-SHA256(secret, ts + "\n" + path + "\n" + sha256(body)) 与时间窗。
+// verifyNodeSignature validates HMAC-SHA256(secret, ts + "\n" + path + "\n" + sha256(body)) and the time window.
 func verifyNodeSignature(r *http.Request, body []byte) bool {
 	secret := currentNodeSecret()
 	if secret == "" {
@@ -110,7 +110,7 @@ func verifyNodeSignature(r *http.Request, body []byte) bool {
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(sig)) == 1
 }
 
-// formatForPath 依据请求路径推断源协议。
+// formatForPath infers the source protocol from the request path.
 func formatForPath(path string) protocol.Format {
 	switch {
 	case strings.HasPrefix(path, "/v1/messages"):

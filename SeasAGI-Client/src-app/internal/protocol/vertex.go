@@ -46,8 +46,8 @@ func (VertexTranslator) ToCanonical(body map[string]any) (*CanonicalRequest, err
 	}, nil
 }
 
-// CanonicalToVertexAI 构造 Vertex AI generateContent 请求体（Gemini 请求格式）。
-// Vertex 的 Gemini 模型端点不接受 :predict/instances，也不接受顶层 model 字段。
+// CanonicalToVertexAI builds a Vertex AI generateContent request body (Gemini request format).
+// The Vertex Gemini model endpoints accept neither :predict/instances nor a top-level model field.
 func CanonicalToVertexAI(req *CanonicalRequest, projectID, location string) map[string]any {
 	body := CanonicalToGemini(req)
 	delete(body, "model")
@@ -61,13 +61,13 @@ func CanonicalToVertexAI(req *CanonicalRequest, projectID, location string) map[
 	return body
 }
 
-// BuildVertexAIURL 构造 generateContent 端点。
+// BuildVertexAIURL builds the generateContent endpoint.
 func BuildVertexAIURL(baseURL, projectID, location, model string) string {
 	return fmt.Sprintf("%s/v1/projects/%s/locations/%s/publishers/google/models/%s:generateContent",
 		vertexBaseURL(baseURL), vertexPathSegment(projectID, "default-project"), vertexPathSegment(location, "us-central1"), model)
 }
 
-// BuildVertexAIStreamURL 构造 streamGenerateContent 端点，使用 SSE 便于逐块转发。
+// BuildVertexAIStreamURL builds the streamGenerateContent endpoint, using SSE for chunk-by-chunk forwarding.
 func BuildVertexAIStreamURL(baseURL, projectID, location, model string) string {
 	return fmt.Sprintf("%s/v1/projects/%s/locations/%s/publishers/google/models/%s:streamGenerateContent?alt=sse",
 		vertexBaseURL(baseURL), vertexPathSegment(projectID, "default-project"), vertexPathSegment(location, "us-central1"), model)

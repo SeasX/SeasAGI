@@ -22,14 +22,14 @@ const (
 )
 
 // WSBridge handles WebSocket connections for real-time chat.
-// 所有经 WebSocket 进入的请求都会复用网关 HTTP 主链路（鉴权 / 限流 / DLP / 路由 /
-// 转发 / 记账），确保 WebSocket 不是治理盲区。
+// All requests entering via WebSocket reuse the gateway HTTP main chain (auth / rate limiting / DLP / routing /
+// forwarding / accounting), ensuring WebSocket is not a governance blind spot.
 type WSBridge struct {
 	upgrader websocket.Upgrader
 	svc      *Service
 	mu       sync.RWMutex
-	conns    map[*websocket.Conn]string // conn -> 已校验的访问令牌
-	writeMu  sync.Mutex                 // gorilla 连接不支持并发写，统一串行化
+	conns    map[*websocket.Conn]string // conn -> verified access token
+	writeMu  sync.Mutex                 // gorilla connections do not support concurrent writes; serialize all writes
 }
 
 // NewWSBridge creates a new WebSocket bridge bound to the gateway service.
@@ -39,8 +39,8 @@ func NewWSBridge(svc *Service) *WSBridge {
 			ReadBufferSize:  1024,
 			WriteBufferSize: 1024,
 			CheckOrigin: func(r *http.Request) bool {
-				// 无 Origin 的客户端（CLI/SDK）直接放行；浏览器必须来自本机或与 Host 同源，
-				// 防止任意网页借用用户浏览器连接本地网关（CL-S9）。
+				// Clients without an Origin (CLI/SDK) are allowed; browsers must come from the local machine or be same-origin with Host,
+				// preventing arbitrary web pages from using the user's browser to connect to the local gateway (CL-S9).
 				origin := strings.TrimSpace(r.Header.Get("Origin"))
 				if origin == "" {
 					return true
@@ -91,7 +91,7 @@ func (wb *WSBridge) HandleWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
-	// ENH-8 T3：记录 realtime 会话时长与消息数，计入用量观测。
+	// ENH-8 T3: record realtime session duration and message count for usage observability.
 	sessionStart := time.Now()
 	messageCount := 0
 	defer func() {
@@ -167,8 +167,8 @@ func (wb *WSBridge) HandleWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// authorize 校验 WebSocket 客户端的访问令牌：优先 Authorization: Bearer，
-// 其次 ?token= 查询参数（浏览器 WebSocket API 无法自定义请求头）。
+// authorize validates the WebSocket client's access token: prefer Authorization: Bearer,
+// then fall back to the ?token= query parameter (the browser WebSocket API cannot set custom request headers).
 func (wb *WSBridge) authorize(r *http.Request) (string, bool) {
 	if wb.svc == nil {
 		return "", false
@@ -183,8 +183,8 @@ func (wb *WSBridge) authorize(r *http.Request) (string, bool) {
 	return token, wb.svc.tokenMatches(token)
 }
 
-// handleChatRequest 将 WebSocket 上收到的 chat 请求复用 HTTP 主链路处理，
-// 返回真实上游响应（鉴权 / 限流 / DLP / 路由 / 记账全部生效）。
+// handleChatRequest handles a chat request received over WebSocket by reusing the HTTP main chain,
+// returning the real upstream response (auth / rate limiting / DLP / routing / accounting all take effect).
 func (wb *WSBridge) handleChatRequest(conn *websocket.Conn, msg WSMessage) {
 	token := wb.tokenFor(conn)
 	status, body := wb.svc.ServeGatewayRequest("/v1/chat/completions", msg.Request, token)
@@ -207,7 +207,7 @@ func (wb *WSBridge) handleModelsRequest(conn *websocket.Conn, msg WSMessage) {
 	})
 }
 
-// tokenFor 返回连接建立时校验通过的访问令牌。
+// tokenFor returns the access token verified when the connection was established.
 func (wb *WSBridge) tokenFor(conn *websocket.Conn) string {
 	wb.mu.RLock()
 	defer wb.mu.RUnlock()

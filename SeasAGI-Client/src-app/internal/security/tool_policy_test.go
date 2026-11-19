@@ -26,7 +26,7 @@ func TestToolPolicyAllowlist(t *testing.T) {
 		t.Fatalf("expected dangerous_tool denied, got %v", result.Denied)
 	}
 
-	// 全部在白名单中
+	// All in the allowlist
 	result = p.Evaluate([]string{"safe_tool", "read_file"})
 	if !result.Allowed {
 		t.Fatal("allowlist should allow listed tools")
@@ -46,7 +46,7 @@ func TestToolPolicyDenylist(t *testing.T) {
 		t.Fatalf("expected rm_rf denied, got %v", result.Denied)
 	}
 
-	// 不在黑名单中
+	// Not in the denylist
 	result = p.Evaluate([]string{"safe_tool"})
 	if !result.Allowed {
 		t.Fatal("denylist should allow unlisted tools")
@@ -99,13 +99,13 @@ func TestToolPolicyExtractTools(t *testing.T) {
 
 func TestToolPolicyRuntimeOverride(t *testing.T) {
 	p := NewToolPolicy()
-	// 默认 disabled → 全部允许
+	// Default disabled → allow all
 	result := p.Evaluate([]string{"any_tool"})
 	if !result.Allowed {
 		t.Fatal("disabled should allow all")
 	}
 
-	// 运行时切换到 denylist
+	// Switch to denylist at runtime
 	p.SetMode(ToolPolicyDenylist)
 	p.SetDenylist([]string{"blocked"})
 	result = p.Evaluate([]string{"blocked"})
@@ -113,7 +113,7 @@ func TestToolPolicyRuntimeOverride(t *testing.T) {
 		t.Fatal("denylist should block listed tool")
 	}
 
-	// 运行时切换回 disabled
+	// Switch back to disabled at runtime
 	p.SetMode(ToolPolicyDisabled)
 	result = p.Evaluate([]string{"blocked"})
 	if !result.Allowed {

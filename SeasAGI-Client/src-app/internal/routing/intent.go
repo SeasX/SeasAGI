@@ -4,19 +4,20 @@ import (
 	"strings"
 )
 
-// IntentContext 是意图协同引擎的统一意图表征（v0.2.0，场景 + 属性矩阵）。
-// ponytail: v0.2.0-lite 由纯启发式直接产出（<1ms）；计划中的 go-llama 内嵌
-// 模型 Slow Path 暂缓，待启发式出现实测误路由再接入，本结构即为两者共用契约。
+// IntentContext is the unified intent representation of the intent coordination engine (v0.2.0, scenario + attribute matrix).
+// ponytail: v0.2.0-lite is produced directly by pure heuristics (<1ms); the planned go-llama embedded
+// model Slow Path is deferred until the heuristics produce observed misroutes, and this structure is the
+// shared contract for both.
 type IntentContext struct {
-	TaskType      string   `json:"task_type"`      // 兼容既有 task_detect 结果
+	TaskType      string   `json:"task_type"`      // Compatible with existing task_detect results
 	Scenario      string   `json:"scenario"`       // code_logic / image_gen / research_audit / data_extract / creative / casual
 	RequiredIQ    string   `json:"required_iq"`    // high / balanced / low
-	SecurityLevel string   `json:"security_level"` // public / sensitive（sensitive 强制 local_only）
-	Tags          []string `json:"tags,omitempty"` // math / react / sql / svg 等
-	Confidence    float64  `json:"confidence"`     // 启发式命中置信度 0.0-1.0
+	SecurityLevel string   `json:"security_level"` // public / sensitive (sensitive forces local_only)
+	Tags          []string `json:"tags,omitempty"` // math / react / sql / svg, etc.
+	Confidence    float64  `json:"confidence"`     // Heuristic hit confidence 0.0-1.0
 }
 
-// scenarioRules 按优先级排列：先命中先赢（image_gen > code_logic > research > extract > creative）。
+// scenarioRules are ordered by priority: first hit wins (image_gen > code_logic > research > extract > creative).
 var scenarioRules = []struct {
 	scenario string
 	keywords []string
@@ -42,7 +43,7 @@ var tagRules = []struct {
 	{"svg", []string{"svg"}},
 }
 
-// DetectIntent 从消息文本中提取场景化意图（Fast Path，纯启发式）。
+// DetectIntent extracts scenario-based intent from message text (Fast Path, pure heuristics).
 func DetectIntent(messages []map[string]interface{}) *IntentContext {
 	intent := &IntentContext{
 		TaskType:      DetectTaskType(messages),
@@ -58,7 +59,7 @@ func DetectIntent(messages []map[string]interface{}) *IntentContext {
 	text, _, _ := messageScanText(messages)
 	content := strings.ToLower(text)
 
-	// 场景识别：先命中先赢
+	// Scenario recognition: first hit wins
 	for _, rule := range scenarioRules {
 		hits := 0
 		for _, kw := range rule.keywords {
@@ -76,7 +77,7 @@ func DetectIntent(messages []map[string]interface{}) *IntentContext {
 		}
 	}
 
-	// 智商要求：复杂编程/推理信号或超长 prompt → high；短闲聊 → low
+	// IQ requirement: complex coding/reasoning signals or a very long prompt → high; short casual chat → low
 	hasHighIQSignal := false
 	for _, kw := range highIQSignals {
 		if strings.Contains(content, kw) {
@@ -91,7 +92,7 @@ func DetectIntent(messages []map[string]interface{}) *IntentContext {
 		intent.RequiredIQ = "low"
 	}
 
-	// 安全等级：出现敏感凭据/PII 信号 → sensitive（路由层强制 local_only）
+	// Security level: sensitive credential/PII signals → sensitive (the routing layer forces local_only)
 	for _, kw := range sensitiveSignals {
 		if strings.Contains(content, kw) {
 			intent.SecurityLevel = "sensitive"
@@ -99,7 +100,7 @@ func DetectIntent(messages []map[string]interface{}) *IntentContext {
 		}
 	}
 
-	// 动态标签
+	// Dynamic tags
 	for _, rule := range tagRules {
 		for _, kw := range rule.keywords {
 			if strings.Contains(content, kw) {

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// 对外投影不得包含上游凭证（P0-06 回归）。
+// The external projection must not contain upstream credentials (P0-06 regression).
 func TestPublicChannelOmitsAPIKey(t *testing.T) {
 	ch := Channel{
 		ChannelID:    "ch_1",
@@ -38,7 +38,7 @@ func TestPublicChannelOmitsAPIKey(t *testing.T) {
 	}
 }
 
-// GetChannel 必须返回副本，调用方修改不得影响内部状态。
+// GetChannel must return a copy; caller mutations must not affect internal state.
 func TestGetChannelReturnsCopy(t *testing.T) {
 	store := newStoreAt(t.TempDir())
 	defer store.Close()
@@ -69,7 +69,7 @@ func TestGetChannelReturnsCopy(t *testing.T) {
 	}
 }
 
-// 健康更新走异步批量落库；Close 时应保证最后一次变更已写入。
+// Health updates go through asynchronous batch persistence; Close must guarantee the last change is written.
 func TestUpdateHealthPersistsOnClose(t *testing.T) {
 	dir := t.TempDir()
 	store := newStoreAt(dir)
@@ -91,7 +91,7 @@ func TestUpdateHealthPersistsOnClose(t *testing.T) {
 	}
 }
 
-// 并发健康更新不得丢失最终状态，也不得触发写冲突。
+// Concurrent health updates must not lose the final state or trigger write conflicts.
 func TestConcurrentHealthUpdatesKeepLastState(t *testing.T) {
 	store := newStoreAt(t.TempDir())
 	defer store.Close()
@@ -117,7 +117,7 @@ func TestConcurrentHealthUpdatesKeepLastState(t *testing.T) {
 	}
 }
 
-// 重复 Close 不得 panic。
+// Repeated Close must not panic.
 func TestCloseIsIdempotent(t *testing.T) {
 	store := newStoreAt(t.TempDir())
 	if err := store.Close(); err != nil {
@@ -128,14 +128,14 @@ func TestCloseIsIdempotent(t *testing.T) {
 	}
 }
 
-// 旧目录的美元单价必须换算为微单位，供 relay 的模型列表继续展示。
+// Legacy catalog USD unit prices must be converted to micro units for relay's model list to keep displaying them.
 func TestCatalogModelNormalizedPricing(t *testing.T) {
 	m := catalogModel{InputPriceUSDPer1M: 2.5, OutputPriceUSDPer1M: 10}
 	p := m.normalizedPricing()
 	if p.InputMicroPer1M != 2500000 || p.OutputMicroPer1M != 10000000 {
 		t.Fatalf("legacy price not converted: %+v", p)
 	}
-	// 新格式优先，不做二次换算。
+	// The new format takes precedence; no double conversion.
 	m2 := catalogModel{
 		Pricing:            catalogPricing{InputMicroPer1M: 123},
 		InputPriceUSDPer1M: 9,
@@ -145,7 +145,7 @@ func TestCatalogModelNormalizedPricing(t *testing.T) {
 	}
 }
 
-// metadata.endpoints 逗号字符串需升级为 endpoints 列表。
+// The metadata.endpoints comma string must be upgraded to an endpoints list.
 func TestCatalogModelNormalizedEndpoints(t *testing.T) {
 	m := catalogModel{Metadata: map[string]string{"endpoints": "chat/completions, responses"}}
 	eps := m.normalizedEndpoints()

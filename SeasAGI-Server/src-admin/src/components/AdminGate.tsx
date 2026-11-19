@@ -9,13 +9,14 @@ import {
 } from "../utils/api";
 
 /**
- * 社区版内嵌后台的登录门。ADMIN_SECRET 只在登录请求的 body 中提交一次，
- * 服务端据此签发 HttpOnly 会话 Cookie；前端 JS 不再持有任何长期凭据。
- * 服务端返回 401/403 时 apiFetch 广播事件，这里回到登录态。
+ * Login gate for the embedded admin console of the community edition. ADMIN_SECRET is submitted
+ * only once in the login request body, and the server issues an HttpOnly session Cookie from it;
+ * frontend JS no longer holds any long-lived credential. When the server returns 401/403,
+ * apiFetch broadcasts an event and this component returns to the login state.
  */
 export function AdminGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
-  // null = 正在向服务端确认已有会话；true = 已登录；false = 需要登录。
+  // null = confirming an existing session with the server; true = logged in; false = login required.
   const [authed, setAuthed] = useState<boolean | null>(
     isAuthenticated() ? null : false,
   );
@@ -24,8 +25,9 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    // 只在挂载时确认一次已有会话；依赖不能含 authed，否则状态切换会
-    // 触发 cleanup 把 active 置 false，导致验证结果丢失、页面卡在检查中。
+    // Confirm an existing session only once on mount; the deps must not include authed,
+    // otherwise a state change would trigger cleanup, set active to false, and lose the
+    // verification result, leaving the page stuck in the checking state.
     if (!isAuthenticated()) return;
     let active = true;
     verifySession().then((ok) => {

@@ -1,9 +1,9 @@
-// Package a2a 提供 A2A（Agent-to-Agent）协议的服务端实现。
+// Package a2a provides a server-side implementation of the A2A (Agent-to-Agent) protocol.
 //
-// 状态：未接入生产路径（ENH-9 T3 决定收敛入口而非补齐闭环）：
-// gateway 不注册 /a2a 路由，前端也不暴露相关配置，因此产品层面不宣称支持 A2A。
-// 本包仅保留协议骨架与测试；若未来要重新启用，必须先补齐鉴权、Host/Origin
-// 校验与请求体上限，并同步更新对外文档，避免「文档写了、实际不可用」。
+// Status: not wired into the production path (ENH-9 T3 chose to converge the entry point rather than complete the loop):
+// the gateway does not register the /a2a route and the frontend does not expose related config, so the product does not claim A2A support.
+// This package keeps only the protocol skeleton and tests; if it is re-enabled in the future, authentication, Host/Origin
+// validation, and request body limits must be added first, and the public docs updated in sync to avoid "documented but unusable".
 package a2a
 
 import (
@@ -13,13 +13,13 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/httpguard"
 )
 
-// Server A2A HTTP 服务器
+// Server is the A2A HTTP server
 type Server struct {
 	handler  *Handler
 	metadata AgentMetadata
 }
 
-// NewServer 创建 A2A 服务器
+// NewServer creates an A2A server
 func NewServer(endpoint string) *Server {
 	return &Server{
 		handler:  NewHandler(),
@@ -27,7 +27,7 @@ func NewServer(endpoint string) *Server {
 	}
 }
 
-// ServeHTTP 处理 HTTP 请求；仅允许本机 Host/Origin 访问并限制请求体大小。
+// ServeHTTP handles HTTP requests; it only allows local Host/Origin access and limits the request body size.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	httpguard.LocalOnly(http.HandlerFunc(s.serveHTTP)).ServeHTTP(w, r)
 }
@@ -43,13 +43,13 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleMetadata 返回 Agent 元数据
+// handleMetadata returns the agent metadata
 func (s *Server) handleMetadata(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(s.metadata)
 }
 
-// handleA2A 处理 JSON-RPC 请求
+// handleA2A handles a JSON-RPC request
 func (s *Server) handleA2A(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -68,7 +68,7 @@ func (s *Server) handleA2A(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(resp)
 }
 
-// GetHandler 获取处理器（用于测试）
+// GetHandler returns the handler (for tests)
 func (s *Server) GetHandler() *Handler {
 	return s.handler
 }

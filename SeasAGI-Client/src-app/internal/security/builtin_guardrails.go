@@ -1,9 +1,9 @@
 package security
 
-// RegisterBuiltinGuardrails 注册内置规则：
-//   - injection        pre_call    提示注入检测（warn/block）
-//   - pii_dlp          pre_call    PII / 私钥 / secret 检测与脱敏（warn/mask/block）
-//   - response_pii     post_call   响应侧 PII 检测（只记录，不改写响应）
+// RegisterBuiltinGuardrails registers the built-in rules:
+//   - injection        pre_call    prompt injection detection (warn/block)
+//   - pii_dlp          pre_call    PII / private key / secret detection and masking (warn/mask/block)
+//   - response_pii     post_call   response-side PII detection (record only, no response rewrite)
 func RegisterBuiltinGuardrails(e *Engine) {
 	if e == nil {
 		return
@@ -97,6 +97,6 @@ func (g *responseGuardrail) Run(in *Input, mode Mode) Result {
 	if len(findings) == 0 {
 		return Result{Action: ModeOff}
 	}
-	// 响应侧第一版只记录，不改写上游返回内容。
+	// The first version of the response side only records and does not rewrite the upstream response.
 	return Result{Action: ModeWarn, Findings: findings}
 }

@@ -11,15 +11,15 @@ import (
 	"time"
 )
 
-// RotationConfig 日志轮转配置。
+// RotationConfig is the log rotation configuration.
 type RotationConfig struct {
-	MaxFileSize   int64         // 单文件最大字节数（默认 50MB）
-	RetentionDays int           // 保留天数（默认 7）
-	MaxFiles      int           // 最大文件数（默认 20）
-	CheckInterval time.Duration // 检查间隔（默认 60s）
+	MaxFileSize   int64         // maximum size per file in bytes (default 50MB)
+	RetentionDays int           // retention days (default 7)
+	MaxFiles      int           // maximum number of files (default 20)
+	CheckInterval time.Duration // check interval (default 60s)
 }
 
-// DefaultRotationConfig 默认轮转配置。
+// DefaultRotationConfig is the default rotation configuration.
 func DefaultRotationConfig() RotationConfig {
 	return RotationConfig{
 		MaxFileSize:   50 * 1024 * 1024, // 50MB
@@ -29,12 +29,12 @@ func DefaultRotationConfig() RotationConfig {
 	}
 }
 
-// LogRotator 日志轮转器。
+// LogRotator is a log rotator.
 //
-// 支持两种模式：
-//   - 单文件模式：logPath 指向一个日志文件（如 app.log），超过 MaxFileSize 时重命名轮转。
-//   - 目录模式：logPath 指向日志目录（如 ~/.seasagi/logs/client），
-//     写入方按日自行滚动文件（YYYYMMDD.log），本器只负责保留策略。
+// Two modes are supported:
+//   - Single-file mode: logPath points to a log file (e.g. app.log), which is renamed for rotation once it exceeds MaxFileSize.
+//   - Directory mode: logPath points to a log directory (e.g. ~/.seasagi/logs/client),
+//     where the writer rolls files daily (YYYYMMDD.log) and this rotator only handles the retention policy.
 type LogRotator struct {
 	mu      sync.Mutex
 	config  RotationConfig
@@ -42,7 +42,7 @@ type LogRotator struct {
 	stopCh  chan struct{}
 }
 
-// NewLogRotator 创建日志轮转器。logPath 可以是日志文件或日志目录。
+// NewLogRotator creates a log rotator. logPath can be a log file or a log directory.
 func NewLogRotator(logPath string, config RotationConfig) *LogRotator {
 	return &LogRotator{
 		config:  config,
@@ -51,14 +51,14 @@ func NewLogRotator(logPath string, config RotationConfig) *LogRotator {
 	}
 }
 
-// Config 返回当前配置副本。
+// Config returns a copy of the current configuration.
 func (r *LogRotator) Config() RotationConfig {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.config
 }
 
-// UpdateConfig 更新配置。若正在 Start() 定时运行，新的 CheckInterval 将在下次循环生效。
+// UpdateConfig updates the configuration. If Start() is running its timer, the new CheckInterval takes effect on the next loop.
 func (r *LogRotator) UpdateConfig(config RotationConfig) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -77,12 +77,12 @@ func (r *LogRotator) UpdateConfig(config RotationConfig) {
 	r.config = config
 }
 
-// LogPath 返回被管理的日志文件或目录路径。
+// LogPath returns the managed log file or directory path.
 func (r *LogRotator) LogPath() string {
 	return r.logPath
 }
 
-// TotalSize 返回被管理日志的当前总字节数。目录模式下统计目录内所有 *.log。
+// TotalSize returns the current total bytes of the managed logs. In directory mode it counts all *.log in the directory.
 func (r *LogRotator) TotalSize() (int64, error) {
 	info, err := os.Stat(r.logPath)
 	if err != nil {
@@ -112,8 +112,8 @@ func (r *LogRotator) TotalSize() (int64, error) {
 	return total, nil
 }
 
-// CheckAndRotate 检查当前日志文件大小，必要时轮转。
-// 目录模式下日志由写入方按日滚动，本方法只执行保留清理。
+// CheckAndRotate checks the current log file size and rotates if necessary.
+// In directory mode logs are rolled daily by the writer, so this method only performs retention cleanup.
 func (r *LogRotator) CheckAndRotate() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -134,7 +134,7 @@ func (r *LogRotator) CheckAndRotate() error {
 		return nil
 	}
 
-	// 轮转：重命名为 app.YYYY-MM-DD_HHmmss.log
+	// Rotate: rename to app.YYYY-MM-DD_HHmmss.log
 	timestamp := time.Now().Format("2006-01-02_150405")
 	dir := filepath.Dir(r.logPath)
 	ext := filepath.Ext(r.logPath)
@@ -148,20 +148,20 @@ func (r *LogRotator) CheckAndRotate() error {
 	return nil
 }
 
-// CleanRetention 按保留天数和最大文件数清理旧日志。
+// CleanRetention removes old logs based on retention days and the maximum number of files.
 func (r *LogRotator) CleanRetention() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.cleanRetentionLocked()
 }
 
-// cleanRetentionLocked 执行保留清理。调用方需持锁。
+// cleanRetentionLocked performs retention cleanup. The caller must hold the lock.
 func (r *LogRotator) cleanRetentionLocked() error {
 	dir := filepath.Dir(r.logPath)
 	ext := filepath.Ext(r.logPath)
 	prefix := strings.TrimSuffix(filepath.Base(r.logPath), ext) + "."
 
-	// 目录模式：目录内所有 *.log 均为候选（日志按日滚动，无统一前缀）。
+	// Directory mode: all *.log in the directory are candidates (logs are rolled daily with no common prefix).
 	if info, err := os.Stat(r.logPath); err == nil && info.IsDir() {
 		dir = r.logPath
 		ext = ".log"
@@ -191,7 +191,7 @@ func (r *LogRotator) cleanRetentionLocked() error {
 		if err != nil {
 			continue
 		}
-		// 按保留天数清理
+		// Clean up by retention days
 		if info.ModTime().Before(cutoff) {
 			if err := os.Remove(filepath.Join(dir, name)); err != nil {
 				errs = append(errs, fmt.Errorf("remove expired log %s: %w", name, err))
@@ -201,7 +201,7 @@ func (r *LogRotator) cleanRetentionLocked() error {
 		files = append(files, fileInfo{Path: filepath.Join(dir, name), ModTime: info.ModTime()})
 	}
 
-	// 按最大文件数清理（保留最新的 MaxFiles 个）
+	// Clean up by maximum file count (keep the newest MaxFiles files)
 	if len(files) > r.config.MaxFiles {
 		sort.Slice(files, func(i, j int) bool {
 			return files[i].ModTime.Before(files[j].ModTime)
@@ -217,23 +217,23 @@ func (r *LogRotator) cleanRetentionLocked() error {
 	return errors.Join(errs...)
 }
 
-// Start 启动定时检查。重复调用（在 Stop 之前）不会启动多个 goroutine。
+// Start begins the periodic check. Repeated calls (before Stop) will not start multiple goroutines.
 func (r *LogRotator) Start() {
 	r.mu.Lock()
-	if r.stopCh != nil { // 已在运行
+	if r.stopCh != nil { // already running
 		r.mu.Unlock()
 		return
 	}
-	// 每次 Start 都创建新的 stopCh，避免 Stop→Start 后 goroutine 因 nil channel
-	// 永远阻塞而泄漏。
+	// Create a new stopCh on every Start to prevent the goroutine from blocking forever
+	// on a nil channel and leaking after Stop→Start.
 	r.stopCh = make(chan struct{})
 	stopCh := r.stopCh
 	r.mu.Unlock()
 
 	go func() {
 		for {
-			// 每次循环重新读取间隔，使 UpdateConfig 修改的 CheckInterval 能在
-			// 下一个周期生效。
+			// Re-read the interval on each loop so that CheckInterval changes made by UpdateConfig
+			// take effect in the next cycle.
 			interval := r.Config().CheckInterval
 			if interval <= 0 {
 				interval = DefaultRotationConfig().CheckInterval
@@ -255,7 +255,7 @@ func (r *LogRotator) Start() {
 	}()
 }
 
-// Stop 停止定时检查。幂等。
+// Stop stops the periodic check. Idempotent.
 func (r *LogRotator) Stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()

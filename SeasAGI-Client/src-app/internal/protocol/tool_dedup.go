@@ -62,9 +62,10 @@ func DedupTools(mcpTools []ToolDef, builtinTools []ToolDef) []ToolDef {
 	return result
 }
 
-// DedupToolsInRequest 在请求体层面按「工具名」去重：仅当已存在等价的 MCP 工具时，
-// 才移除内建工具。原始工具对象（input_schema / function 外壳 / cache_control 等）
-// 全部原样保留，不做任何重建，避免丢失 schema 细节。
+// DedupToolsInRequest deduplicates by "tool name" at the request body level: a built-in tool
+// is removed only when an equivalent MCP tool already exists. The original tool objects
+// (input_schema / function wrapper / cache_control, etc.) are kept exactly as-is without any
+// reconstruction, so schema details are not lost.
 func DedupToolsInRequest(body map[string]any) map[string]any {
 	toolsRaw, ok := body["tools"]
 	if !ok {
@@ -76,7 +77,7 @@ func DedupToolsInRequest(body map[string]any) map[string]any {
 		return body
 	}
 
-	// 收集被 MCP 工具覆盖的内建工具名（只做名称级匹配）。
+	// Collect the names of built-in tools covered by MCP tools (name-level matching only).
 	covered := make(map[string]bool)
 	hasMCP := false
 	for _, raw := range toolsList {
@@ -116,10 +117,10 @@ func DedupToolsInRequest(body map[string]any) map[string]any {
 		}
 		name := toolName(toolMap)
 		if name != "" && seen[name] {
-			continue // 同名工具只保留首次出现
+			continue // Keep only the first occurrence of a same-named tool
 		}
 		if covered[name] && !isMCPTool(name) {
-			continue // 已被等价 MCP 工具覆盖的内建工具
+			continue // Built-in tool already covered by an equivalent MCP tool
 		}
 		if name != "" {
 			seen[name] = true
@@ -138,7 +139,7 @@ func DedupToolsInRequest(body map[string]any) map[string]any {
 	return result
 }
 
-// toolName 提取工具名，兼容 OpenAI 的 {"type":"function","function":{"name":...}} 外壳。
+// toolName extracts the tool name, supporting OpenAI's {"type":"function","function":{"name":...}} wrapper.
 func toolName(tool map[string]any) string {
 	if name, ok := tool["name"].(string); ok && name != "" {
 		return name

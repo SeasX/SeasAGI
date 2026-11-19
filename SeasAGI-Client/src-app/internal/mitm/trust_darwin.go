@@ -23,20 +23,22 @@ func newPlatformTrustInstaller() TrustInstaller {
 	return &darwinTrustInstaller{certLabel: darwinCertLabel}
 }
 
-// NewTrustInstaller 是平台公共入口，返回当前平台的 TrustInstaller。
+// NewTrustInstaller is the platform-wide entry point and returns the TrustInstaller for the current platform.
 func NewTrustInstaller() TrustInstaller {
 	return newPlatformTrustInstaller()
 }
 
-// Install 将 CA 证书安装到 macOS 系统钥匙串。
-// 优先安装到当前用户钥匙串，避免因为系统钥匙串权限导致“已存在旧证书但当前 CA 未被信任”。
+// Install installs the CA certificate into the macOS system keychain.
+// It prefers the current user keychain to avoid the case where "an old certificate already exists
+// but the current CA is not trusted" because of system keychain permissions.
 func (d *darwinTrustInstaller) Install(caPEM []byte) error {
 	fingerprint, err := pemSHA256Fingerprint(caPEM)
 	if err != nil {
 		return fmt.Errorf("parse CA PEM: %w", err)
 	}
 
-	// 仅当同名证书且指纹一致时才认为已安装，避免“旧证书残留”导致误判。
+	// Only treat the certificate as installed when a certificate with the same name has a matching
+	// fingerprint, to avoid false positives caused by a "leftover old certificate".
 	if installed, _ := d.isInstalledFingerprint(fingerprint); installed {
 		return nil
 	}
@@ -49,16 +51,19 @@ func (d *darwinTrustInstaller) Install(caPEM []byte) error {
 
 	userKeychain := darwinUserKeychainPath()
 
-	// 同名旧证书会让 StartMITM 误以为已信任，这里先尝试清理。
+	// An old certificate with the same name would make StartMITM wrongly assume it is trusted,
+	// so try to clean it up first.
 	_ = d.uninstallFromKeychain(userKeychain)
 	_ = d.uninstallFromKeychain("/Library/Keychains/System.keychain")
 
-	// 优先安装到用户钥匙串。macOS 的 native trust / reqwest 通常会读取这里，且不需要管理员权限。
+	// Prefer installing into the user keychain. macOS native trust / reqwest usually read from
+	// here, and it does not require administrator privileges.
 	if err := d.installToKeychain(userKeychain, tmpFile); err != nil {
 		return err
 	}
 
-	// 尝试同步到 System.keychain；如果没有管理员权限，不影响用户态客户端信任链。
+	// Try to also sync to System.keychain; without administrator privileges this does not affect
+	// the user-level client trust chain.
 	_ = d.installToKeychain("/Library/Keychains/System.keychain", tmpFile)
 
 	if installed, _ := d.isInstalledFingerprint(fingerprint); !installed {
@@ -67,14 +72,14 @@ func (d *darwinTrustInstaller) Install(caPEM []byte) error {
 	return nil
 }
 
-// Uninstall 从用户/系统钥匙串卸载 CA 证书。
+// Uninstall removes the CA certificate from the user/system keychains.
 func (d *darwinTrustInstaller) Uninstall() error {
 	userKeychain := darwinUserKeychainPath()
 	if err := d.uninstallFromKeychain(userKeychain); err != nil {
 		return err
 	}
 	if err := d.uninstallFromKeychain("/Library/Keychains/System.keychain"); err != nil {
-		// System.keychain 没有权限时不阻断用户态清理。
+		// Lack of permission on System.keychain should not block user-level cleanup.
 		if !isDarwinPermissionErr(err) {
 			return err
 		}
@@ -82,7 +87,7 @@ func (d *darwinTrustInstaller) Uninstall() error {
 	return nil
 }
 
-// IsInstalled 检查 CA 证书是否已安装在用户或系统钥匙串中。
+// IsInstalled reports whether the CA certificate is already installed in the user or system keychain.
 func (d *darwinTrustInstaller) IsInstalled() (bool, error) {
 	userKeychain := darwinUserKeychainPath()
 	for _, keychain := range []string{userKeychain, "/Library/Keychains/System.keychain"} {

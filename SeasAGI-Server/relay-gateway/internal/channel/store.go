@@ -39,7 +39,7 @@ type HealthStatus struct {
 	ConsecFail int    `json:"consec_fail"`
 }
 
-// PublicChannel 是对外投影：移除 APIKey 等上游凭证，供运维/列表接口使用。
+// PublicChannel is the external projection: it removes upstream credentials such as APIKey, for ops/list endpoints.
 type PublicChannel struct {
 	ChannelID    string            `json:"channel_id"`
 	ProviderType string            `json:"provider_type"`
@@ -57,7 +57,7 @@ type PublicChannel struct {
 	HasAPIKey    bool              `json:"has_api_key"`
 }
 
-// Public 返回不含凭证的渠道视图。
+// Public returns a channel view without credentials.
 func (ch Channel) Public() PublicChannel {
 	return PublicChannel{
 		ChannelID:    ch.ChannelID,
@@ -77,7 +77,7 @@ func (ch Channel) Public() PublicChannel {
 	}
 }
 
-// PublicList 批量投影为对外视图。
+// PublicList projects a batch into external views.
 func PublicList(in []Channel) []PublicChannel {
 	out := make([]PublicChannel, 0, len(in))
 	for _, ch := range in {
@@ -100,8 +100,8 @@ type Store struct {
 	dbPath   string
 	db       *sql.DB
 
-	// saveCh 只做「有变更」标记；persistLoop 是唯一写库协程，
-	// 合并高频健康更新后批量落库，避免每请求全表重写与写冲突。
+	// saveCh only sets a "changed" marker; persistLoop is the only DB-writing goroutine,
+	// merging high-frequency health updates into batches to avoid full-table rewrites and write conflicts per request.
 	saveCh          chan struct{}
 	stopCh          chan struct{}
 	doneCh          chan struct{}
@@ -109,7 +109,7 @@ type Store struct {
 	persistInterval time.Duration
 }
 
-// defaultPersistInterval 是内存状态合并落库的间隔。
+// defaultPersistInterval is the interval for merging in-memory state to the database.
 const defaultPersistInterval = 500 * time.Millisecond
 
 var globalStore *Store
@@ -119,7 +119,7 @@ func NewStore() *Store {
 	return newStoreAt(filepath.Join(homeDir, ".seasagi"))
 }
 
-// newStoreAt 在指定目录初始化存储；测试可用临时目录隔离。
+// newStoreAt initializes storage at the given directory; tests can use a temp dir for isolation.
 func newStoreAt(baseDir string) *Store {
 	s := &Store{
 		channels:        make(map[string]*Channel),
@@ -178,8 +178,8 @@ func (s *Store) openDB() {
 		upstream_model TEXT NOT NULL,
 		PRIMARY KEY(logical_model, channel_id)
 	)`)
-	// model_catalog 是可从 data/model-catalog.yaml 重建的派生缓存，
-	// 启动时直接重建，避免为价格列演进维护一套本地迁移。
+	// model_catalog is a derived cache that can be rebuilt from data/model-catalog.yaml,
+	// so it is rebuilt on startup to avoid maintaining a local migration for pricing column evolution.
 	_, _ = s.db.Exec(`DROP TABLE IF EXISTS model_catalog`)
 	_, _ = s.db.Exec(`CREATE TABLE IF NOT EXISTS model_catalog (
 		model_id TEXT PRIMARY KEY,
@@ -285,7 +285,7 @@ func (s *Store) save() {
 	s.saveToDB()
 }
 
-// persistLoop 是唯一落库协程：把短时间内的多次变更合并成一次写入。
+// persistLoop is the only DB-writing goroutine: it merges several changes within a short window into a single write.
 func (s *Store) persistLoop() {
 	ticker := time.NewTicker(s.persistInterval)
 	defer ticker.Stop()
@@ -301,7 +301,7 @@ func (s *Store) persistLoop() {
 				dirty = false
 			}
 		case <-s.stopCh:
-			// 停止前把尚在通道中的变更标记合并进本次落库。
+			// Before stopping, merge any pending change marker still in the channel into this persistence pass.
 			select {
 			case <-s.saveCh:
 				dirty = true
@@ -316,7 +316,7 @@ func (s *Store) persistLoop() {
 	}
 }
 
-// requestSave 非阻塞地标记「需要落库」，由 persistLoop 合并处理。
+// requestSave non-blockingly marks "needs persistence", handled later by persistLoop.
 func (s *Store) requestSave() {
 	select {
 	case s.saveCh <- struct{}{}:
@@ -382,7 +382,7 @@ func (s *Store) saveToDB() {
 	_ = tx.Commit()
 }
 
-// Close 停止落库协程并关闭数据库；重复调用安全。
+// Close stops the persistence goroutine and closes the database; repeated calls are safe.
 func (s *Store) Close() error {
 	var err error
 	s.closeOnce.Do(func() {
@@ -428,7 +428,7 @@ func (s *Store) RemoveChannel(channelID string) {
 	s.requestSave()
 }
 
-// GetChannel 返回渠道副本，避免调用方直接修改内部状态造成读写竞争。
+// GetChannel returns a copy of the channel to prevent callers from mutating internal state and causing read/write races.
 func (s *Store) GetChannel(channelID string) (*Channel, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -575,7 +575,7 @@ func (s *Store) ResolveChannel(logicalModel string) (*Channel, string) {
 	return &cp, logicalModel
 }
 
-// catalogPricing 是目录 YAML 中的多维价格，单位：微美元/1M token。
+// catalogPricing is the multi-dimensional pricing in the catalog YAML, in micro-USD per 1M tokens.
 type catalogPricing struct {
 	InputMicroPer1M        int64 `yaml:"input_micro_per_1m"`
 	OutputMicroPer1M       int64 `yaml:"output_micro_per_1m"`
@@ -608,7 +608,7 @@ type catalogModel struct {
 	DeprecatedAt        string            `yaml:"deprecated_at"`
 	Aliases             []string          `yaml:"aliases"`
 
-	// 旧目录只有美元单价，读取时换算为微单位。
+	// The legacy catalog only has USD unit prices, converted to micro units on read.
 	InputPriceUSDPer1M  float64 `yaml:"input_price_usd_per_1m"`
 	OutputPriceUSDPer1M float64 `yaml:"output_price_usd_per_1m"`
 }
@@ -645,7 +645,7 @@ func (m catalogModel) normalizedEndpoints() []string {
 	return endpoints
 }
 
-// orEmptyStrings 把 nil 切片归一为空切片，避免 JSON 序列化后写成 null。
+// orEmptyStrings normalizes a nil slice to an empty slice to avoid writing null after JSON serialization.
 func orEmptyStrings(v []string) []string {
 	if v == nil {
 		return []string{}

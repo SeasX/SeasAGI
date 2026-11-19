@@ -13,17 +13,17 @@ import (
 	"strings"
 )
 
-// 非 macOS 平台的持久化实现：凭证以密文落盘，绝不再写入进程环境变量。
-// 文件与目录权限固定为 0600 / 0700；读取失败（文件损坏、解密失败、权限不足）
-// 一律返回错误，由上层决定是否视为「未配置」。
+// Persistence implementation for non-macOS platforms: credentials are persisted as ciphertext and are never written to process environment variables.
+// File and directory permissions are fixed at 0600 / 0700; read failures (corrupted file, decryption failure, insufficient permissions)
+// always return an error, and the caller decides whether to treat it as "not configured".
 const (
 	keychainDirMode  os.FileMode = 0o700
 	keychainFileMode os.FileMode = 0o600
 	masterKeySize                = 32
 )
 
-// keychainRoot 返回凭证存储根目录。SEASAGI_KEYCHAIN_DIR 仅用于测试/便携部署，
-// 默认 ~/.seasagi/keychain。
+// keychainRoot returns the credential storage root directory. SEASAGI_KEYCHAIN_DIR is only used for tests/portable deployments;
+// the default is ~/.seasagi/keychain.
 func keychainRoot() (string, error) {
 	if v := strings.TrimSpace(os.Getenv("SEASAGI_KEYCHAIN_DIR")); v != "" {
 		return v, nil
@@ -35,7 +35,7 @@ func keychainRoot() (string, error) {
 	return filepath.Join(home, ".seasagi", "keychain"), nil
 }
 
-// entryFilePath 用 keyID 的 SHA-256 作为文件名，避免路径穿越与特殊字符问题。
+// entryFilePath uses the SHA-256 of keyID as the filename to avoid path traversal and special-character issues.
 func entryFilePath(keyID string) (string, error) {
 	root, err := keychainRoot()
 	if err != nil {
@@ -53,7 +53,7 @@ func masterKeyPath() (string, error) {
 	return filepath.Join(root, "master.key"), nil
 }
 
-// loadMasterKey 仅读取已存在的主密钥；不存在时返回错误。
+// loadMasterKey only reads an existing master key; returns an error if it does not exist.
 func loadMasterKey() ([]byte, error) {
 	path, err := masterKeyPath()
 	if err != nil {
@@ -69,7 +69,7 @@ func loadMasterKey() ([]byte, error) {
 	return key, nil
 }
 
-// loadOrCreateMasterKey 读取主密钥，不存在时生成并以 0600 独占创建。
+// loadOrCreateMasterKey reads the master key, generating and exclusively creating it with 0600 if absent.
 func loadOrCreateMasterKey() ([]byte, error) {
 	key, err := loadMasterKey()
 	if err == nil {
@@ -110,8 +110,8 @@ func loadOrCreateMasterKey() ([]byte, error) {
 	return key, nil
 }
 
-// encryptEntry 使用 AES-256-GCM 加密单条凭证，keyID 作为附加认证数据，
-// 防止密文在不同条目之间被挪用。
+// encryptEntry encrypts a single credential with AES-256-GCM, using keyID as additional authenticated data
+// to prevent ciphertext from being moved between entries.
 func encryptEntry(keyID string, plaintext, masterKey []byte) ([]byte, error) {
 	block, err := aes.NewCipher(masterKey)
 	if err != nil {
@@ -148,7 +148,7 @@ func decryptEntry(keyID string, ciphertext, masterKey []byte) ([]byte, error) {
 	return plaintext, nil
 }
 
-// writeKeyFile 以 0600 原子写入（同目录临时文件 + rename）。
+// writeKeyFile writes atomically with 0600 permissions (temp file in the same directory + rename).
 func writeKeyFile(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, keychainDirMode); err != nil {
@@ -186,7 +186,7 @@ func writeKeyFile(path string, data []byte) error {
 	return nil
 }
 
-// fileStoreSave 使用 AES-256-GCM 加密后落盘。
+// fileStoreSave encrypts with AES-256-GCM before persisting.
 func fileStoreSave(keyID, secret string) error {
 	masterKey, err := loadOrCreateMasterKey()
 	if err != nil {
@@ -203,7 +203,7 @@ func fileStoreSave(keyID, secret string) error {
 	return writeKeyFile(path, ciphertext)
 }
 
-// fileStoreGet 读取并解密；任何失败都返回错误。
+// fileStoreGet reads and decrypts; any failure returns an error.
 func fileStoreGet(keyID string) (string, error) {
 	masterKey, err := loadMasterKey()
 	if err != nil {
@@ -224,7 +224,7 @@ func fileStoreGet(keyID string) (string, error) {
 	return string(plaintext), nil
 }
 
-// fileStoreDelete 删除条目；不存在时视为成功。
+// fileStoreDelete deletes an entry; a missing entry is treated as success.
 func fileStoreDelete(keyID string) error {
 	path, err := entryFilePath(keyID)
 	if err != nil {

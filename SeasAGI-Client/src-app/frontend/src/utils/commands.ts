@@ -67,6 +67,8 @@ type WailsAppApi = {
   SetSelectedGrant(grantID: string, relayURL: string): Promise<void>;
   GetSelectedGrant(): Promise<Record<string, any>>;
   ClearSelectedGrant(): Promise<void>;
+  GetGrantFallbackToBYOK(): Promise<boolean>;
+  SetGrantFallbackToBYOK(enabled: boolean): Promise<void>;
   ChatCompletion(messages: Record<string, any>[], model: string): Promise<Record<string, any>>;
   ChatCompletionForChannel(channelId: string, messages: Record<string, any>[], model: string): Promise<Record<string, any>>;
   ImageGeneration(prompt: string, model: string, params: Record<string, any>): Promise<Record<string, any>>;
@@ -218,17 +220,17 @@ export async function syncCustomChannelsToCloud(channels: Record<string, any>[])
   return getAppApi().SyncCustomChannelsToCloud(channels);
 }
 
-// exportLocalAssets 从本地通道生成可上架资产（含凭证与指纹）。
+// exportLocalAssets generates listable assets from local channels (including credentials and fingerprints).
 export async function exportLocalAssets(): Promise<Record<string, any>[]> {
   return getAppApi().ExportLocalAssets();
 }
 
-// syncAssetsToCloud 把资产注册到企业端（企业端 KMS 加密落库）。
+// syncAssetsToCloud registers assets with the enterprise side (encrypted at rest with the enterprise KMS).
 export async function syncAssetsToCloud(assets: Record<string, any>[]): Promise<Record<string, any>> {
   return getAppApi().SyncAssetsToCloud(assets);
 }
 
-// listMyAssets 拉取企业端资产注册表（不含凭证）。
+// listMyAssets fetches the enterprise asset registry (without credentials).
 export async function listMyAssets(): Promise<Record<string, any>[]> {
   return getAppApi().ListMyAssets();
 }
@@ -282,34 +284,34 @@ export async function createCheckoutSession(planId: string, quantity?: number): 
 
 export interface PlatformResponse {
   status: number;
-  // body 使用 unknown：后端在异常时可能返回字符串或 HTML 错误页，
-  // 直接标注 any 会让调用点把错误体误当成对象/列表。调用方须用下方类型守卫解析。
+  // body is typed as unknown: on errors the backend may return a string or an HTML error page,
+  // and annotating it as any would let call sites mistake the error body for an object/list. Callers must use the type guards below to parse it.
   body: unknown;
 }
 
-// 是否为普通对象（非数组、非字符串、非 null）。
+// Whether the value is a plain object (not an array, string, or null).
 export function isPlatformRecord(value: unknown): value is Record<string, any> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// 归一化平台响应体为对象；字符串/HTML 错误体返回空对象，避免误当列表渲染。
+// Normalizes a platform response body into an object; string/HTML error bodies return an empty object to avoid rendering them as a list.
 export function asPlatformRecord(body: unknown): Record<string, any> {
   return isPlatformRecord(body) ? body : {};
 }
 
-// 读取 body.data；字符串/HTML 错误体不会命中。
+// Reads body.data; string/HTML error bodies never match.
 export function getPlatformData<T = any>(body: unknown): T | undefined {
   const record = asPlatformRecord(body);
   return record.data as T | undefined;
 }
 
-// 读取 body.data 并保证为数组；非数组时返回空数组（调用前应先确认请求成功）。
+// Reads body.data and guarantees an array; returns an empty array when it is not an array (callers should confirm the request succeeded first).
 export function getPlatformArray<T = any>(body: unknown): T[] {
   const data = getPlatformData<T[]>(body);
   return Array.isArray(data) ? data : [];
 }
 
-// 从响应体提取可读错误信息：优先 JSON error/message，其次剥离 HTML 标签的文本。
+// Extracts a readable error message from the response body: prefers JSON error/message, otherwise strips HTML tags from the text.
 export function describePlatformError(resp: PlatformResponse): string {
   const body = resp.body;
   if (typeof body === "string") {
@@ -323,8 +325,8 @@ export function describePlatformError(resp: PlatformResponse): string {
   return `HTTP ${resp.status}`;
 }
 
-// platformRequest 统一经 Go 后端代理平台 API：前端不再持有并外发平台 Token。
-// method: HTTP 方法；path: 平台相对路径（须以 / 开头）；body: 可选请求体（会自动 JSON 序列化）。
+// platformRequest proxies all platform API calls through the Go backend: the frontend no longer holds or sends platform tokens.
+// method: HTTP method; path: platform-relative path (must start with /); body: optional request body (automatically JSON-serialized).
 export async function platformRequest(method: string, path: string, body?: unknown): Promise<PlatformResponse> {
   const payload = body === undefined || body === null ? "" : JSON.stringify(body);
   return getAppApi().PlatformRequest(method, path, payload);
@@ -531,14 +533,14 @@ export async function getOverageUsage(): Promise<OverageRecord | null> {
   return getAppApi().GetOverageUsage();
 }
 
-// getInvoices 经 Go 后端代理平台发票列表接口，返回当前用户的发票记录。
+// getInvoices proxies the platform invoice list endpoint through the Go backend and returns the current user's invoices.
 export async function getInvoices(): Promise<Invoice[]> {
   const res = await platformRequest("GET", "/invoices");
   if (res.status !== 200) throw new Error(describePlatformError(res));
   if (Array.isArray(res.body)) return res.body as Invoice[];
   const data = getPlatformData<Invoice[]>(res.body);
   if (Array.isArray(data)) return data;
-  // 字符串/HTML 错误体不能被当成「没有发票」
+  // A string/HTML error body must not be treated as "no invoices"
   if (typeof res.body === "string" && res.body.trim()) {
     throw new Error(describePlatformError(res));
   }
@@ -559,6 +561,14 @@ export async function getSelectedGrant(): Promise<Record<string, any>> {
 
 export async function clearSelectedGrant(): Promise<void> {
   return getAppApi().ClearSelectedGrant();
+}
+
+export async function getGrantFallbackToBYOK(): Promise<boolean> {
+  return getAppApi().GetGrantFallbackToBYOK();
+}
+
+export async function setGrantFallbackToBYOK(enabled: boolean): Promise<void> {
+  return getAppApi().SetGrantFallbackToBYOK(enabled);
 }
 
 export async function getRecommendedCombos(): Promise<CloudCombo[]> {

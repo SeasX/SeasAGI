@@ -64,7 +64,7 @@ func (m *Manager) Parse(rawURL string) (*DeepLinkAction, error) {
 		}
 	}
 
-	// 深链可能出现在浏览器历史、系统日志和他机剪贴板中，禁止承载任何凭证（CL-S23）。
+	// Deep links may surface in browser history, system logs, and other machines' clipboards, so they must never carry credentials (CL-S23).
 	if err := rejectCredentialParams(u.Query()); err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func (m *Manager) Parse(rawURL string) (*DeepLinkAction, error) {
 	}, nil
 }
 
-// rejectCredentialParams 拒绝携带密钥类参数的深链，避免凭证进入 URL（CL-S23）。
+// rejectCredentialParams rejects deep links carrying secret-like params to keep credentials out of the URL (CL-S23).
 func rejectCredentialParams(values url.Values) error {
 	for key := range values {
 		if isCredentialParam(key) {
@@ -93,7 +93,7 @@ func rejectCredentialParams(values url.Values) error {
 	return nil
 }
 
-// isCredentialParam 判断参数名是否属于凭证字段（兼容 api-key / accessToken 等写法）。
+// isCredentialParam reports whether a param name is a credential field (also accepts spellings like api-key / accessToken).
 func isCredentialParam(name string) bool {
 	key := strings.ToLower(strings.TrimSpace(name))
 	key = strings.ReplaceAll(key, "-", "_")
@@ -154,8 +154,8 @@ func (m *Manager) ProcessPending() {
 	}
 }
 
-// BuildImportProviderURL 生成提供商导入深链。
-// 刻意不包含 api_key：凭证必须在导入确认后由用户填写，避免出现在 URL/系统日志中（CL-S23）。
+// BuildImportProviderURL builds a provider import deep link.
+// It deliberately omits api_key: credentials must be entered by the user after confirming the import, keeping them out of URLs and system logs (CL-S23).
 func BuildImportProviderURL(name, providerType, baseURL string) string {
 	return fmt.Sprintf("seasagi://import-provider?name=%s&type=%s&base_url=%s",
 		url.QueryEscape(name),

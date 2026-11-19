@@ -1152,12 +1152,12 @@ func TestSetSecurityConfigPersists(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// RTK/Caveman 启用链路：默认值、持久化、开关守卫
+// RTK/Caveman enablement path: defaults, persistence, toggle guards
 // ---------------------------------------------------------------------------
 
-// TestLoadOrDefaultFreshInstallDefaultsRTK 保证新鲜安装（无配置文件）时后端
-// RTK 默认开启，与前端 SettingsPage 的 `rtk_enabled ?? true` 兜底一致；
-// 否则 UI 显示开启而网关实际关闭，启用开关第一次点击不生效。
+// TestLoadOrDefaultFreshInstallDefaultsRTK ensures that on a fresh install (no config file) the backend
+// has RTK enabled by default, matching the frontend SettingsPage fallback `rtk_enabled ?? true`;
+// otherwise the UI shows on while the gateway is actually off, and the first toggle click has no effect.
 func TestLoadOrDefaultFreshInstallDefaultsRTK(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 
@@ -1178,7 +1178,7 @@ func TestLoadOrDefaultFreshInstallDefaultsRTK(t *testing.T) {
 		t.Errorf("fresh install CavemanStyle = %q, want concise", cfg.CavemanStyle)
 	}
 
-	// 默认配置应已落盘，重启后一致。
+	// The default config should already be persisted and stay consistent after restart.
 	var state persistedState
 	if err := json.Unmarshal(mustReadFile(t, defaultConfigPath()), &state); err != nil {
 		t.Fatalf("unmarshal persisted config: %v", err)
@@ -1188,8 +1188,8 @@ func TestLoadOrDefaultFreshInstallDefaultsRTK(t *testing.T) {
 	}
 }
 
-// TestLoadOrDefaultRespectsExistingRTKConfig 保证已有配置文件不被默认值覆盖：
-// 显式关闭 RTK 的老用户升级后保持关闭。
+// TestLoadOrDefaultRespectsExistingRTKConfig ensures that an existing config file is not overridden by defaults:
+// old users who explicitly disabled RTK stay disabled after upgrading.
 func TestLoadOrDefaultRespectsExistingRTKConfig(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("HOME", tmp)
@@ -1218,13 +1218,13 @@ func TestLoadOrDefaultRespectsExistingRTKConfig(t *testing.T) {
 	}
 }
 
-// TestSetRTKAndCavemanConfigTogglePersist 覆盖绑定层 SetRTKSettings 落到
-// config 服务的语义：maxChars=0 / 空风格不覆盖既有值，且重启后读回一致。
+// TestSetRTKAndCavemanConfigTogglePersist covers the semantics of the binding layer's SetRTKSettings reaching
+// the config service: maxChars=0 / empty style does not override existing values, and reads are consistent after restart.
 func TestSetRTKAndCavemanConfigTogglePersist(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	svc := NewServiceWithPath(AppConfig{}, path)
 
-	// maxOutputChars<=0 应被忽略，不覆盖既有值。
+	// maxOutputChars<=0 should be ignored and not override the existing value.
 	if err := svc.SetRTKConfig(true, 0); err != nil {
 		t.Fatalf("SetRTKConfig(true, 0): %v", err)
 	}
@@ -1235,7 +1235,7 @@ func TestSetRTKAndCavemanConfigTogglePersist(t *testing.T) {
 		t.Fatalf("SetRTKConfig(true, 2500): %v", err)
 	}
 
-	// 空风格应被忽略；随后切换开关不丢风格。
+	// An empty style should be ignored; toggling afterward does not lose the style.
 	if err := svc.SetCavemanConfig(true, ""); err != nil {
 		t.Fatalf("SetCavemanConfig(true, \"\"): %v", err)
 	}
@@ -1245,12 +1245,12 @@ func TestSetRTKAndCavemanConfigTogglePersist(t *testing.T) {
 	if err := svc.SetCavemanConfig(true, "terse"); err != nil {
 		t.Fatalf("SetCavemanConfig(true, terse): %v", err)
 	}
-	// 关闭 Caveman 不应清空已选风格（重新开启时无需重选）。
+	// Disabling Caveman should not clear the selected style (no need to reselect when re-enabling).
 	if err := svc.SetCavemanConfig(false, ""); err != nil {
 		t.Fatalf("SetCavemanConfig(false, \"\"): %v", err)
 	}
 
-	// 模拟重启：从磁盘重建，验证持久化往返。
+	// Simulate a restart: rebuild from disk to verify the persistence round-trip.
 	reloaded := NewServiceWithPath(AppConfig{}, path)
 	got := reloaded.GetConfig()
 	if !got.RTKEnabled || got.RTKMaxOutputChars != 2500 {
@@ -1270,7 +1270,7 @@ func mustReadFile(t *testing.T, path string) []byte {
 	return data
 }
 
-// TestListChannels_StripsAllCredentials 断言对外渠道列表不含任何凭证字段（CL-S1）。
+// TestListChannels_StripsAllCredentials asserts that the external channel list contains no credential fields (CL-S1).
 func TestListChannels_StripsAllCredentials(t *testing.T) {
 	svc := newTestService(t)
 	svc.channels = []Channel{{
@@ -1309,17 +1309,17 @@ func TestListChannels_StripsAllCredentials(t *testing.T) {
 			t.Fatalf("ListChannels 输出不应包含凭证字段 %s: %s", field, raw)
 		}
 	}
-	// 非敏感展示字段必须保留，避免脱敏把列表清空。
+	// Non-sensitive display fields must be kept so that sanitization doesn't empty the list.
 	if channels[0].DisplayName != "secret-channel" || channels[0].BaseURL != "https://api.example.com" {
 		t.Fatalf("脱敏后展示字段缺失: %+v", channels[0])
 	}
 }
 
 // ---------------------------------------------------------------------------
-// 原子写 / 权限 / 凭证迁移 / URL 校验
+// Atomic writes / permissions / credential migration / URL validation
 // ---------------------------------------------------------------------------
 
-// fakeCredentialStore 在内存中模拟系统安全存储，避免测试触碰真实钥匙串。
+// fakeCredentialStore simulates the system secure store in memory so tests never touch the real keychain.
 type fakeCredentialStore struct {
 	single  map[string]string
 	multi   map[string][]string
@@ -1370,7 +1370,7 @@ func (f *fakeCredentialStore) GetSecret(name string) (string, error) {
 	return "", fmt.Errorf("secret not found: %s", name)
 }
 
-// TestSaveLockedUsesPrivatePermissions 断言配置目录 0700、配置文件 0600。
+// TestSaveLockedUsesPrivatePermissions asserts the config directory is 0700 and the config file is 0600.
 func TestSaveLockedUsesPrivatePermissions(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "private")
 	svc := &Service{
@@ -1401,8 +1401,8 @@ func TestSaveLockedUsesPrivatePermissions(t *testing.T) {
 	}
 }
 
-// TestRestoreChannelSecretsMigratesSingleKey 断言旧配置中的单 key 会迁移进安全存储，
-// 落盘 JSON 不再包含明文，且重启后仍可从安全存储读回。
+// TestRestoreChannelSecretsMigratesSingleKey asserts that a single key in an old config is migrated into the secure store,
+// the on-disk JSON no longer contains plaintext, and the value can still be read back after a restart.
 func TestRestoreChannelSecretsMigratesSingleKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	legacy := `{"config":{},"channels":[{"channel_id":"ch_single","channel_type":"custom","display_name":"single","base_url":"https://api.example.com","api_key":"sk-legacy-single","enabled":true}]}`
@@ -1449,7 +1449,7 @@ func TestRestoreChannelSecretsMigratesSingleKey(t *testing.T) {
 	}
 }
 
-// TestSaveCustomChannelRejectsInsecureBaseURL 断言明文 http 与链路本地地址被拒绝。
+// TestSaveCustomChannelRejectsInsecureBaseURL asserts that plaintext http and link-local addresses are rejected.
 func TestSaveCustomChannelRejectsInsecureBaseURL(t *testing.T) {
 	svc := newTestService(t)
 	for _, rawURL := range []string{"http://example.com", "http://169.254.169.254", "https://169.254.169.254"} {
@@ -1462,7 +1462,7 @@ func TestSaveCustomChannelRejectsInsecureBaseURL(t *testing.T) {
 	}
 }
 
-// TestSetPlatformAPIBaseURLRejectsInsecure 断言平台地址同样拒绝明文/链路本地目标。
+// TestSetPlatformAPIBaseURLRejectsInsecure asserts the platform URL likewise rejects plaintext/link-local targets.
 func TestSetPlatformAPIBaseURLRejectsInsecure(t *testing.T) {
 	svc := newTestService(t)
 	for _, rawURL := range []string{"http://example.com", "http://169.254.169.254"} {
@@ -1475,7 +1475,7 @@ func TestSetPlatformAPIBaseURLRejectsInsecure(t *testing.T) {
 	}
 }
 
-// TestUpsertPlatformChannelsRejectsInsecureBaseURL 断言平台渠道同样执行 URL 校验。
+// TestUpsertPlatformChannelsRejectsInsecureBaseURL asserts platform channels also undergo URL validation.
 func TestUpsertPlatformChannelsRejectsInsecureBaseURL(t *testing.T) {
 	svc := newTestService(t)
 	err := svc.UpsertPlatformChannels([]Channel{{

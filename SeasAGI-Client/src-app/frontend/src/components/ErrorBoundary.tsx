@@ -8,7 +8,7 @@ interface State {
   error: Error | null;
 }
 
-// 捕获子树渲染期异常，显示可操作的错误界面，避免整个应用白屏。
+// Catches render-time errors in the subtree and shows an actionable error UI instead of a blank screen for the whole app.
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
 

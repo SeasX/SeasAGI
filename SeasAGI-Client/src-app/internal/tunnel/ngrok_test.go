@@ -5,7 +5,7 @@ import "testing"
 func TestNgrokTunnelStart(t *testing.T) {
 	mgr := NewNgrokTunnelManager()
 
-	// 无 authtoken 应报错
+	// Missing authtoken should error
 	err := mgr.Start("8080", "")
 	if err == nil {
 		t.Fatal("expected error for missing authtoken")
@@ -16,7 +16,7 @@ func TestNgrokTunnelStart(t *testing.T) {
 		t.Fatalf("expected needs_auth, got %s", status.Phase)
 	}
 
-	// 有 authtoken 应成功
+	// With authtoken should succeed
 	err = mgr.Start("8080", "test-token")
 	if err != nil {
 		t.Fatalf("Start failed: %v", err)
@@ -73,7 +73,7 @@ func TestNgrokTunnelDoubleStart(t *testing.T) {
 
 func TestNgrokTunnelParseURL(t *testing.T) {
 	status := NgrokTunnelStatus{
-		Phase:    PhaseRunning,
+		Phase:     PhaseRunning,
 		PublicURL: "https://my-tunnel.ngrok.io",
 	}
 	url := ParseTunnelURL(status)
@@ -81,7 +81,7 @@ func TestNgrokTunnelParseURL(t *testing.T) {
 		t.Fatalf("expected my-tunnel.ngrok.io, got %s", url)
 	}
 
-	// 非运行状态应返回空
+	// Non-running state should return empty
 	status.Phase = PhaseStopped
 	url = ParseTunnelURL(status)
 	if url != "" {

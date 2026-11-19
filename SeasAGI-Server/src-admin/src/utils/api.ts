@@ -1,11 +1,12 @@
 export const API_BASE = "/api/v1/admin";
 
-/** 401/403 时广播，供 AdminGate 回到登录态。 */
+/** Broadcast on 401/403 so AdminGate can return to the login state. */
 export const ADMIN_UNAUTHORIZED_EVENT = "seasagi:admin-unauthorized";
 
-// 只记录「本次标签页是否登录过」的非敏感标记，用于减少挂载时的登录页闪烁。
-// 真正的凭据是服务端签发的 HttpOnly Cookie，浏览器 JS 读不到，
-// 因此这里绝不存放 ADMIN_SECRET 或会话令牌。
+// A non-sensitive flag recording whether this tab has logged in before,
+// used to reduce the login-page flash on mount.
+// The real credential is the server-issued HttpOnly Cookie, which browser JS cannot read,
+// so ADMIN_SECRET or session tokens are never stored here.
 const SESSION_FLAG_KEY = "seasagi.admin.session";
 
 export function isAuthenticated(): boolean {
@@ -20,7 +21,7 @@ function setAuthenticated(): void {
   try {
     sessionStorage.setItem(SESSION_FLAG_KEY, "1");
   } catch {
-    // 隐私模式下 sessionStorage 可能不可写；Cookie 仍是唯一凭据，不影响鉴权。
+    // sessionStorage may be unwritable in private mode; the Cookie remains the only credential, so auth is unaffected.
   }
 }
 
@@ -36,8 +37,9 @@ function clearAuthenticated(broadcast = true): void {
 }
 
 /**
- * 后台统一请求入口。会话随 Cookie 由浏览器自动携带（credentials: same-origin），
- * 前端不再注入 Authorization，也不再持有长期管理员密钥。
+ * Unified request entry for the admin console. The session travels with the Cookie and is
+ * automatically sent by the browser (credentials: same-origin); the frontend no longer injects
+ * Authorization and no longer holds a long-lived admin secret.
  */
 export async function apiFetch<T = unknown>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
@@ -60,7 +62,7 @@ export async function apiFetch<T = unknown>(path: string, init?: RequestInit): P
   return res.json();
 }
 
-/** 挂载时向服务端确认会话是否仍有效；Cookie 无效或过期时返回 false。 */
+/** Confirm with the server on mount whether the session is still valid; returns false when the Cookie is invalid or expired. */
 export async function verifySession(): Promise<boolean> {
   try {
     const res = await fetch(`${API_BASE}/session`, { credentials: "same-origin" });
@@ -75,7 +77,7 @@ export async function verifySession(): Promise<boolean> {
   }
 }
 
-/** 用 ADMIN_SECRET 换取一次短时 HttpOnly 会话；密钥只在本次请求体中提交。 */
+/** Exchange ADMIN_SECRET for a short-lived HttpOnly session; the secret is submitted only in this request body. */
 export async function loginAdmin(secret: string): Promise<boolean> {
   const trimmed = secret.trim();
   if (!trimmed) return false;
@@ -94,7 +96,7 @@ export async function loginAdmin(secret: string): Promise<boolean> {
   }
 }
 
-/** 注销并清理本地标记。 */
+/** Log out and clear local markers. */
 export async function logoutAdmin(): Promise<void> {
   try {
     await fetch(`${API_BASE}/session`, {
@@ -102,8 +104,8 @@ export async function logoutAdmin(): Promise<void> {
       credentials: "same-origin",
     });
   } catch {
-    // 网络失败时服务端会话仍在，仍需清理本地状态回到登录页。
+    // On network failure the server session still exists, but local state must still be cleared to return to the login page.
   }
-  // 主动注销不广播 401 事件，避免登录门误显示「登录已失效」。
+  // An explicit logout does not broadcast the 401 event, to avoid the login gate falsely showing "session expired".
   clearAuthenticated(false);
 }

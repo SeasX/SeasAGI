@@ -12,10 +12,10 @@ import (
 	"sync"
 )
 
-// skillNamePattern 限制技能名只能是单段安全文件名，禁止路径分隔符与隐藏前缀。
+// skillNamePattern restricts skill names to a single safe path segment, disallowing path separators and hidden prefixes.
 var skillNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
-// validateSkillName 校验技能名，拒绝 "."、".." 以及任何可用作路径穿越的名称。
+// validateSkillName validates a skill name, rejecting ".", "..", and any name usable for path traversal.
 func validateSkillName(name string) error {
 	name = strings.TrimSpace(name)
 	if name == "." || name == ".." || !skillNamePattern.MatchString(name) {
@@ -24,7 +24,7 @@ func validateSkillName(name string) error {
 	return nil
 }
 
-// resolveInstallPath 在 skillsDir 下解析安装路径，并复核结果不会逃逸出该目录。
+// resolveInstallPath resolves the install path under skillsDir and re-checks that the result cannot escape that directory.
 func resolveInstallPath(skillsDir, name string) (string, error) {
 	if err := validateSkillName(name); err != nil {
 		return "", err
@@ -85,7 +85,7 @@ func (s *Service) persist() {
 	if err != nil {
 		return
 	}
-	// 技能清单可能包含本地路径等隐私信息，目录/文件仅限当前用户访问。
+	// The skill manifest may contain private information such as local paths; restrict the directory/file to the current user.
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return
 	}
@@ -105,8 +105,8 @@ func (s *Service) ListSkills() []Skill {
 	return result
 }
 
-// validateGitHubRepoURL 只接受 https://github.com/<owner>/<repo>[.git] 形式的仓库地址，
-// 拒绝其它协议、主机与 userinfo，避免把任意输入交给 git 或触发凭证泄露。
+// validateGitHubRepoURL only accepts repository URLs of the form https://github.com/<owner>/<repo>[.git],
+// rejecting other schemes, hosts, and userinfo to avoid passing arbitrary input to git or leaking credentials.
 func validateGitHubRepoURL(rawURL string) error {
 	if rawURL == "" {
 		return fmt.Errorf("repo url is empty")
@@ -148,7 +148,7 @@ func (s *Service) InstallFromGitHub(repoURL, name string) error {
 
 	homeDir, _ := os.UserHomeDir()
 	skillsDir := filepath.Join(homeDir, ".claude", "skills")
-	// 先完成名称/路径校验，校验失败时不得创建技能目录。
+	// Validate the name/path first; the skills directory must not be created if validation fails.
 	installPath, err := resolveInstallPath(skillsDir, name)
 	if err != nil {
 		return err
@@ -161,7 +161,7 @@ func (s *Service) InstallFromGitHub(repoURL, name string) error {
 		_ = os.RemoveAll(installPath)
 	}
 
-	// "--" 终止选项解析，防止仓库地址或路径被 git 当作参数。
+	// "--" terminates option parsing so the repository URL or path is not treated as a git argument.
 	cmd := exec.Command("git", "clone", "--depth", "1", "--", repoURL, installPath)
 	if err := cmd.Run(); err != nil {
 		return err
@@ -205,7 +205,7 @@ func (s *Service) InstallFromLocal(srcPath, name string) error {
 
 	homeDir, _ := os.UserHomeDir()
 	skillsDir := filepath.Join(homeDir, ".claude", "skills")
-	// 先完成名称/路径校验，校验失败时不得创建技能目录。
+	// Validate the name/path first; the skills directory must not be created if validation fails.
 	installPath, err := resolveInstallPath(skillsDir, name)
 	if err != nil {
 		return err
@@ -214,7 +214,7 @@ func (s *Service) InstallFromLocal(srcPath, name string) error {
 		return err
 	}
 
-	// "--" 终止选项解析，防止源路径或目标被当作命令行选项。
+	// "--" terminates option parsing so the source path or destination is not treated as a command-line option.
 	cmd := exec.Command("ln", "-sf", "--", srcPath, installPath)
 	if err := cmd.Run(); err != nil {
 		cmd2 := exec.Command("cp", "-r", "--", srcPath, installPath)

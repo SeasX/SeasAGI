@@ -15,7 +15,7 @@ func TestGenerateAndLoadCA(t *testing.T) {
 		t.Fatalf("NewCA: %v", err)
 	}
 
-	// 首次生成
+	// First generation
 	if err := ca.EnsureCA(); err != nil {
 		t.Fatalf("EnsureCA first: %v", err)
 	}
@@ -23,7 +23,7 @@ func TestGenerateAndLoadCA(t *testing.T) {
 		t.Fatal("CA cert or key is nil after EnsureCA")
 	}
 
-	// 验证文件存在
+	// Verify the files exist
 	if _, err := os.Stat(filepath.Join(dir, "ca.pem")); err != nil {
 		t.Fatalf("ca.pem not created: %v", err)
 	}
@@ -31,10 +31,10 @@ func TestGenerateAndLoadCA(t *testing.T) {
 		t.Fatalf("ca-key.pem not created: %v", err)
 	}
 
-	// 记录指纹
+	// Record the fingerprint
 	origFingerprint := ca.caCert.SerialNumber
 
-	// 重新加载
+	// Reload
 	ca2, err := NewCA(dir)
 	if err != nil {
 		t.Fatalf("NewCA second: %v", err)
@@ -43,7 +43,7 @@ func TestGenerateAndLoadCA(t *testing.T) {
 		t.Fatalf("EnsureCA reload: %v", err)
 	}
 
-	// 验证 SerialNumber 一致（同一 CA）
+	// Verify the SerialNumber matches (same CA)
 	if ca2.caCert.SerialNumber.Cmp(origFingerprint) != 0 {
 		t.Error("CA serial number mismatch after reload")
 	}
@@ -67,18 +67,18 @@ func TestSignLeafCert(t *testing.T) {
 		t.Fatal("leaf cert is nil")
 	}
 
-	// 验证证书链包含 CA
+	// Verify the certificate chain includes the CA
 	if len(leaf.Certificate) < 2 {
 		t.Fatalf("expected at least 2 certs in chain, got %d", len(leaf.Certificate))
 	}
 
-	// 解析叶子证书
+	// Parse the leaf certificate
 	parsed, err := x509.ParseCertificate(leaf.Certificate[0])
 	if err != nil {
 		t.Fatalf("parse leaf cert: %v", err)
 	}
 
-	// 验证 SAN 包含目标域名
+	// Verify the SAN contains the target domain
 	found := false
 	for _, san := range parsed.DNSNames {
 		if san == "api.openai.com" {
@@ -90,7 +90,7 @@ func TestSignLeafCert(t *testing.T) {
 		t.Errorf("leaf cert SAN does not contain api.openai.com, got %v", parsed.DNSNames)
 	}
 
-	// 验证 CA 签名链
+	// Verify the CA signing chain
 	if err := parsed.CheckSignatureFrom(ca.caCert); err != nil {
 		t.Errorf("leaf cert not signed by CA: %v", err)
 	}
@@ -106,19 +106,19 @@ func TestLeafCertCacheHit(t *testing.T) {
 		t.Fatalf("EnsureCA: %v", err)
 	}
 
-	// 第一次签发
+	// First issuance
 	leaf1, err := ca.SignLeafCert("api.anthropic.com")
 	if err != nil {
 		t.Fatalf("first SignLeafCert: %v", err)
 	}
 
-	// 第二次应命中缓存
+	// The second call should hit the cache
 	leaf2, err := ca.SignLeafCert("api.anthropic.com")
 	if err != nil {
 		t.Fatalf("second SignLeafCert: %v", err)
 	}
 
-	// 验证是同一个证书对象（缓存命中）
+	// Verify it is the same certificate object (cache hit)
 	if leaf1 != leaf2 {
 		t.Error("cache miss: second call returned different cert object")
 	}
@@ -178,7 +178,7 @@ func TestPEMBytes(t *testing.T) {
 		t.Fatal("PEMBytes returned empty")
 	}
 
-	// 验证可解析
+	// Verify it is parseable
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(pemBytes) {
 		t.Error("failed to parse PEM bytes as certificate")

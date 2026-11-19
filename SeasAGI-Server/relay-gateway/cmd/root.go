@@ -51,7 +51,7 @@ func Execute() error {
 	trace.InitStore(store.DBPath())
 	policy.InitCache()
 
-	// 优雅退出上下文：trace 保留清理与 HTTP 服务共用，进程退出时一并停止。
+	// Graceful shutdown context: shared by trace retention cleanup and the HTTP server so both stop on process exit.
 	appCtx, stopApp := context.WithCancel(context.Background())
 	defer stopApp()
 	trace.StartRetention(appCtx, trace.GetStore(), trace.RetentionConfigFromEnv())
@@ -92,8 +92,8 @@ func Execute() error {
 	return nil
 }
 
-// BuildRouter 构建 relay 数据面路由（不监听端口、不启动健康检查/后台循环），
-// 供进程启动与路由安全/攻击测试复用。
+// BuildRouter builds the relay data-plane router (it does not listen on a port or start
+// health checks/background loops); reused by process startup and route security/attack tests.
 func BuildRouter() (*gin.Engine, error) {
 	store := channel.NewStore()
 	routerStore = store
@@ -126,7 +126,7 @@ func BuildRouter() (*gin.Engine, error) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 	r.GET("/metrics", middleware.MetricsHandler)
-	// 运维面统一鉴权：/ops 全部端点必须携带 ADMIN_SECRET，且输出不含上游凭证。
+	// Unified auth for the ops surface: every /ops endpoint must carry ADMIN_SECRET and responses must not include upstream credentials.
 	opsGroup := r.Group("/ops", middleware.AdminAuth())
 	{
 		opsGroup.GET("/channels", func(c *gin.Context) {
@@ -145,7 +145,7 @@ func BuildRouter() (*gin.Engine, error) {
 		opsGroup.PUT("/channels/:channel_id/weight", ops.SetChannelWeight)
 		opsGroup.PUT("/channels/:channel_id/gray", ops.SetChannelGray)
 		opsGroup.GET("/alerts", ops.GetAlertPanel)
-		// 按 key（user:/device:/ip:）下发运行时 RPM 策略；rpm<=0 表示删除策略回退到全局速率。
+		// Apply runtime RPM policies by key (user:/device:/ip:); rpm<=0 removes the policy and falls back to the global rate.
 		opsGroup.PUT("/rate-limit/policies", func(c *gin.Context) {
 			var req struct {
 				Key string `json:"key"`
@@ -176,15 +176,15 @@ func BuildRouter() (*gin.Engine, error) {
 	return r, nil
 }
 
-// corsPolicy 保存 CORS 白名单匹配规则：显式来源列表 + 未配置时的本机来源回退。
+// corsPolicy holds CORS allowlist matching rules: an explicit origin list plus a loopback fallback when none is configured.
 type corsPolicy struct {
 	origins       map[string]bool
 	allowLoopback bool
 }
 
-// buildCORSPolicy 解析 CORS_ALLOWED_ORIGINS（逗号分隔，兼容旧变量 CORS_ALLOW_ORIGIN）。
-// 与 platform-api 保持一致：仅精确匹配；生产模式拒绝 "*"；
-// 未配置时默认只允许本机来源（localhost / 127.0.0.1 / [::1]）。
+// buildCORSPolicy parses CORS_ALLOWED_ORIGINS (comma-separated, also accepts the legacy CORS_ALLOW_ORIGIN).
+// Kept consistent with platform-api: exact matching only; "*" is rejected in production;
+// when unset, only loopback origins are allowed by default (localhost / 127.0.0.1 / [::1]).
 func buildCORSPolicy(raw string, production bool) (corsPolicy, error) {
 	policy := corsPolicy{origins: make(map[string]bool)}
 	wildcard := false
@@ -211,7 +211,7 @@ func buildCORSPolicy(raw string, production bool) (corsPolicy, error) {
 	return policy, nil
 }
 
-// allows 判断给定 Origin 是否命中白名单。
+// allows reports whether the given origin matches the allowlist.
 func (p corsPolicy) allows(origin string) bool {
 	origin = strings.TrimSuffix(strings.TrimSpace(origin), "/")
 	if origin == "" {
@@ -223,7 +223,7 @@ func (p corsPolicy) allows(origin string) bool {
 	return p.allowLoopback && isLoopbackOrigin(origin)
 }
 
-// isLoopbackOrigin 判断 Origin 是否指向本机（任意端口）。
+// isLoopbackOrigin reports whether the origin points to the local machine (any port).
 func isLoopbackOrigin(origin string) bool {
 	u, err := url.Parse(origin)
 	if err != nil || u.Host == "" {
@@ -240,7 +240,7 @@ func isLoopbackOrigin(origin string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// isProductionMode 与 secpolicy 保持一致：未显式开启开发模式即视为生产。
+// isProductionMode stays consistent with secpolicy: anything but an explicit dev mode counts as production.
 func isProductionMode() bool {
 	if os.Getenv("SEASAGI_ALLOW_DEV_SECRETS") == "1" {
 		return false
@@ -277,11 +277,11 @@ func corsMiddleware() gin.HandlerFunc {
 	}
 }
 
-// defaultMaxRequestBodyBytes 是 relay-gateway 单请求正文兜底上限（64MB，覆盖 multipart）。
+// defaultMaxRequestBodyBytes is the fallback per-request body limit for relay-gateway (64MB, covers multipart).
 const defaultMaxRequestBodyBytes int64 = 64 << 20
 
-// requestBodyLimit 读取 RELAY_MAX_REQUEST_BODY_BYTES，未配置时使用默认值。
-// 与 platform-api 的 MAX_REQUEST_BODY_BYTES 分开命名，避免共用 .env 时把网关上限压到 8MB。
+// requestBodyLimit reads RELAY_MAX_REQUEST_BODY_BYTES and uses the default when unset.
+// It is named separately from platform-api's MAX_REQUEST_BODY_BYTES so a shared .env does not cap the gateway at 8MB.
 func requestBodyLimit() int64 {
 	if v := strings.TrimSpace(os.Getenv("RELAY_MAX_REQUEST_BODY_BYTES")); v != "" {
 		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
@@ -291,7 +291,7 @@ func requestBodyLimit() int64 {
 	return defaultMaxRequestBodyBytes
 }
 
-// bodyLimitMiddleware 限制单请求正文大小，避免超大 body 打满内存。
+// bodyLimitMiddleware limits the per-request body size so oversized bodies cannot exhaust memory.
 func bodyLimitMiddleware(limit int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.ContentLength > limit {

@@ -90,7 +90,7 @@ func TestParseTokenBreakdownNil(t *testing.T) {
 	}
 }
 
-// OpenAI 语义：prompt_tokens 含缓存命中，未缓存输入 = input - cacheRead - cacheWrite。
+// OpenAI semantics: prompt_tokens includes cache hits, so uncached input = input - cacheRead - cacheWrite.
 func TestNormalizeUsageOpenAIInclusive(t *testing.T) {
 	d := NormalizeUsage("openai", UsageRaw{
 		InputTokens:     100,
@@ -106,7 +106,7 @@ func TestNormalizeUsageOpenAIInclusive(t *testing.T) {
 	}
 }
 
-// Anthropic 语义：input_tokens 不含缓存，总量需要叠加缓存读写。
+// Anthropic semantics: input_tokens excludes cache, so the total must add cache reads/writes.
 func TestNormalizeUsageAnthropicIndependent(t *testing.T) {
 	d := NormalizeUsage("anthropic", UsageRaw{
 		InputTokens:      100,
@@ -122,7 +122,7 @@ func TestNormalizeUsageAnthropicIndependent(t *testing.T) {
 	}
 }
 
-// TTL 拆分优先于总量，并回填 CacheWriteTokens。
+// TTL split takes precedence over the total, and backfills CacheWriteTokens.
 func TestNormalizeUsageCacheWriteTTL(t *testing.T) {
 	d := NormalizeUsage("anthropic", UsageRaw{
 		InputTokens:        100,
@@ -137,7 +137,7 @@ func TestNormalizeUsageCacheWriteTTL(t *testing.T) {
 	}
 }
 
-// 上游仅返回部分明细时，未缓存输入不能为负。
+// When upstream returns only partial details, the uncached input must not go negative.
 func TestNormalizeUsageClampsNegativeUncached(t *testing.T) {
 	d := NormalizeUsage("openai", UsageRaw{
 		InputTokens:     10,
@@ -148,7 +148,7 @@ func TestNormalizeUsageClampsNegativeUncached(t *testing.T) {
 	}
 }
 
-// 未知 provider 与旧网关行为一致：按缓存包含语义处理。
+// Unknown providers match the legacy gateway behavior: treated with cache-inclusive semantics.
 func TestNormalizeUsageUnknownProviderIsInclusive(t *testing.T) {
 	d := NormalizeUsage("", UsageRaw{InputTokens: 100, CacheReadTokens: 40})
 	if d.UncachedInputTokens != 60 {
@@ -196,15 +196,15 @@ func TestExtractRateLimitHeadersVariants(t *testing.T) {
 }
 
 func TestExtractRateLimitHeadersEdgeCases(t *testing.T) {
-	// 空值切片应跳过
+	// Empty value slices should be skipped
 	if r, l, reset := ExtractRateLimitHeaders(map[string][]string{"x-ratelimit-remaining": {}}); r != 0 || l != 0 || reset != 0 {
 		t.Fatalf("empty value should be skipped, got (%d,%d,%d)", r, l, reset)
 	}
-	// 非数字串按遇到的首个非数字位截断 → 0
+	// A non-numeric string is truncated at the first non-digit it hits → 0
 	if r, _, _ := ExtractRateLimitHeaders(map[string][]string{"x-ratelimit-remaining": {"abc"}}); r != 0 {
 		t.Fatalf("non-numeric should parse to 0, got %d", r)
 	}
-	// 前缀数字解析
+	// Parse leading digits
 	if r, _, _ := ExtractRateLimitHeaders(map[string][]string{"x-ratelimit-remaining": {"12abc"}}); r != 12 {
 		t.Fatalf("prefix digits should parse, got %d", r)
 	}

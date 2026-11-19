@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// IsMarketGrantChannelID 判断渠道 ID 是否为 Token 市场 Grant 引用。
+// IsMarketGrantChannelID reports whether a channel ID is a Token market Grant reference.
 func IsMarketGrantChannelID(channelID string) bool {
 	return strings.HasPrefix(channelID, MarketGrantChannelPrefix)
 }
@@ -18,7 +18,7 @@ func NewService(cfg AppConfig) *Service {
 	return NewServiceWithPath(cfg, defaultConfigPath())
 }
 
-// NewServiceWithPath 与 NewService 相同，但配置持久化到指定路径（测试隔离用）。
+// NewServiceWithPath is the same as NewService, but persists the config to the given path (for test isolation).
 func NewServiceWithPath(cfg AppConfig, path string) *Service {
 	svc := &Service{
 		config:         cfg,
@@ -92,9 +92,9 @@ func LoadOrDefault() (AppConfig, error) {
 		LogRetentionDays:   30,
 		AnalyticsEnabled:   false,
 		PlatformAPIBaseURL: "https://seasagi.seasx.ai/api/v1",
-		// RTK/Caveman 默认值须与前端兜底一致（SettingsPage：rtk_enabled ?? true、
-		// caveman_style ?? "concise"），否则新鲜安装时后端关闭而 UI 显示开启，
-		// 启用开关第一次点击不生效。已有配置文件由 load() 覆盖，不受影响。
+		// The RTK/Caveman defaults must match the frontend fallbacks (SettingsPage: rtk_enabled ?? true,
+		// caveman_style ?? "concise"), otherwise on a fresh install the backend is off while the UI shows on,
+		// so the first toggle click has no effect. Existing config files are overridden by load() and are unaffected.
 		RTKEnabled:        true,
 		RTKMaxOutputChars: 8000,
 		CavemanStyle:      "concise",
@@ -125,7 +125,7 @@ func (s *Service) load() error {
 }
 
 func (s *Service) saveLocked() error {
-	// 配置目录/文件包含渠道与令牌元数据，仅限当前用户访问。
+	// The config directory/files contain channel and token metadata and are restricted to the current user.
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return err
 	}
@@ -134,7 +134,7 @@ func (s *Service) saveLocked() error {
 	if s.savedSecretSig == nil {
 		s.savedSecretSig = make(map[string]string)
 	}
-	// 先重试此前失败的凭证写入，避免带着未落库的凭证继续走下去。
+	// Retry previously failed credential writes first to avoid proceeding with unpersisted credentials.
 	if err := s.flushPendingSecretsLocked(store); err != nil {
 		return fmt.Errorf("retry pending keychain writes: %w", err)
 	}
@@ -142,8 +142,8 @@ func (s *Service) saveLocked() error {
 	channels := make([]Channel, 0, len(s.channels))
 	for i := range s.channels {
 		ch := s.channels[i]
-		// 明文凭证不落盘：单 key、多 key 与 OAuth 令牌都在 keychain 中保存。
-		// 写入失败必须 fail-closed：返回错误、保留待重试副本，且不把凭证从内存里清掉。
+		// Plaintext credentials are not persisted: single keys, multiple keys, and OAuth tokens are all stored in the keychain.
+		// Write failures must be fail-closed: return an error, keep a copy for retry, and do not clear credentials from memory.
 		if secretSignature(ch) != s.savedSecretSig[ch.ChannelID] {
 			if err := s.persistChannelSecretsLocked(store, ch); err != nil {
 				s.rememberPendingSecretsLocked(ch)
@@ -170,12 +170,12 @@ func (s *Service) saveLocked() error {
 	if err := writeFileAtomic(s.path, data, 0o600); err != nil {
 		return err
 	}
-	// 既有配置文件可能是旧版本以 0644 写入的，显式收紧权限。
+	// The existing config file may have been written with 0644 by an older version, so tighten permissions explicitly.
 	return os.Chmod(s.path, 0o600)
 }
 
-// writeFileAtomic 在同目录写临时文件后 rename，避免崩溃时留下半截配置；
-// 临时文件与最终文件权限均固定为 perm。
+// writeFileAtomic writes a temp file in the same directory then renames it, to avoid leaving a half-written config on crash;
+// both the temp file and the final file use the given perm.
 func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".config-*.tmp")
 	if err != nil {

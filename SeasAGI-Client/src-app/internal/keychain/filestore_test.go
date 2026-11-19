@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// setupKeychainDir 将加密文件存储隔离到临时目录，避免污染真实用户目录。
+// setupKeychainDir isolates the encrypted file store into a temporary directory to avoid polluting the real user directory.
 func setupKeychainDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -29,7 +29,7 @@ func TestFileStoreRoundTrip(t *testing.T) {
 		t.Fatalf("fileStoreGet = %q, want %q", got, "sk-plain-secret")
 	}
 
-	// 密文文件不得包含明文
+	// The ciphertext file must not contain plaintext
 	path, err := entryFilePath("channel_demo")
 	if err != nil {
 		t.Fatalf("entryFilePath: %v", err)
@@ -42,7 +42,7 @@ func TestFileStoreRoundTrip(t *testing.T) {
 		t.Fatal("凭证以明文落盘")
 	}
 
-	// 主密钥文件权限必须为 0600
+	// The master key file must have 0600 permissions
 	keyPath := filepath.Join(dir, "master.key")
 	info, err := os.Stat(keyPath)
 	if err != nil {
@@ -52,7 +52,7 @@ func TestFileStoreRoundTrip(t *testing.T) {
 		t.Fatalf("master key perm = %o, want %o", perm, keychainFileMode)
 	}
 
-	// 条目文件权限同理
+	// Same for the entry file permissions
 	entryInfo, err := os.Stat(path)
 	if err != nil {
 		t.Fatalf("stat entry: %v", err)
@@ -73,7 +73,7 @@ func TestFileStoreRejectsTamperedEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read entry: %v", err)
 	}
-	// 篡改密文最后一个字节
+	// Tamper with the last byte of the ciphertext
 	raw[len(raw)-1] ^= 0xff
 	if err := os.WriteFile(path, raw, keychainFileMode); err != nil {
 		t.Fatalf("write tampered entry: %v", err)
@@ -104,7 +104,7 @@ func TestFileStoreDelete(t *testing.T) {
 	if _, err := fileStoreGet("tmp"); err == nil {
 		t.Fatal("删除后仍可读取")
 	}
-	// 重复删除应幂等
+	// Repeated deletion should be idempotent
 	if err := fileStoreDelete("tmp"); err != nil {
 		t.Fatalf("second fileStoreDelete: %v", err)
 	}

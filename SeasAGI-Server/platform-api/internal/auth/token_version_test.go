@@ -60,7 +60,7 @@ func probeAuth(token string) int {
 	return w.Code
 }
 
-// 注销后 token_version 递增，旧 access token 立即失效（P1-9）。
+// After logout token_version is incremented, so the old access token is immediately invalidated (P1-9).
 func TestLogoutRevokesAccessToken(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("JWT_SECRET", "token-version-secret")
@@ -88,7 +88,7 @@ func TestLogoutRevokesAccessToken(t *testing.T) {
 	}
 }
 
-// 注销同样使旧 refresh token 失效，且新签发的令牌携带当前版本。
+// Logout likewise invalidates the old refresh token, and newly issued tokens carry the current version.
 func TestRefreshTokenRejectsRevokedVersion(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("JWT_SECRET", "token-version-secret")
@@ -115,7 +115,7 @@ func TestRefreshTokenRejectsRevokedVersion(t *testing.T) {
 		t.Fatalf("revoked refresh token status = %d, want 401: %s", w.Code, w.Body.String())
 	}
 
-	// 重新登录后签发的令牌版本与数据库一致，可以正常使用。
+	// After re-login the issued token version matches the database and can be used normally.
 	database.DB.Exec(`UPDATE users SET token_version = 0 WHERE user_id = 'u-revoke'`)
 	newToken, err := generateAccessToken("u-revoke", "revoke@example.com")
 	if err != nil {

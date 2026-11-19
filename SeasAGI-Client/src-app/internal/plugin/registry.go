@@ -5,7 +5,7 @@ import (
 	"sync"
 )
 
-// Registry 插件注册表。
+// Registry is the plugin registry.
 type Registry struct {
 	mu          sync.RWMutex
 	plugins     map[string]*Plugin
@@ -13,16 +13,16 @@ type Registry struct {
 	rateLimiter *RateLimiter
 }
 
-// NewRegistry 创建注册表。
+// NewRegistry creates a registry.
 func NewRegistry() *Registry {
 	return &Registry{
 		plugins:     make(map[string]*Plugin),
 		hookMap:     make(map[HookEvent][]HookRegistration),
-		rateLimiter: NewRateLimiter(100, 1000), // 100 次/秒
+		rateLimiter: NewRateLimiter(100, 1000), // 100 calls/second
 	}
 }
 
-// Register 注册插件。
+// Register registers a plugin.
 func (r *Registry) Register(p *Plugin) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -33,13 +33,13 @@ func (r *Registry) Register(p *Plugin) {
 
 	r.plugins[p.Name] = p
 
-	// 注册所有非 nil 的 hook
+	// Register all non-nil hooks
 	if p.Enabled {
 		r.registerHooksUnlocked(p)
 	}
 }
 
-// registerHooksUnlocked 注册插件的所有 hook（不加锁）。
+// registerHooksUnlocked registers all hooks of a plugin (without locking).
 func (r *Registry) registerHooksUnlocked(p *Plugin) {
 	hooks := r.getPluginHooks(p)
 	for event, handler := range hooks {
@@ -50,7 +50,7 @@ func (r *Registry) registerHooksUnlocked(p *Plugin) {
 	}
 }
 
-// getPluginHooks 获取插件的所有 hook。
+// getPluginHooks returns all hooks of a plugin.
 func (r *Registry) getPluginHooks(p *Plugin) map[HookEvent]HookHandler {
 	return map[HookEvent]HookHandler{
 		HookOnRequest:       p.OnRequest,
@@ -70,14 +70,14 @@ func (r *Registry) getPluginHooks(p *Plugin) map[HookEvent]HookHandler {
 	}
 }
 
-// addHookUnlocked 添加 hook 注册（不加锁）。
+// addHookUnlocked adds a hook registration (without locking).
 func (r *Registry) addHookUnlocked(event HookEvent, pluginName string, handler HookHandler, priority int) {
 	list, ok := r.hookMap[event]
 	if !ok {
 		list = []HookRegistration{}
 	}
 
-	// 防止重复注册
+	// Prevent duplicate registration
 	for _, reg := range list {
 		if reg.PluginName == pluginName {
 			return
@@ -90,7 +90,7 @@ func (r *Registry) addHookUnlocked(event HookEvent, pluginName string, handler H
 		Priority:   priority,
 	})
 
-	// 按 priority 升序排序（数值小的先执行）
+	// Sort by priority ascending (lower values execute first)
 	sort.Slice(list, func(i, j int) bool {
 		return list[i].Priority < list[j].Priority
 	})
@@ -98,14 +98,14 @@ func (r *Registry) addHookUnlocked(event HookEvent, pluginName string, handler H
 	r.hookMap[event] = list
 }
 
-// Unregister 注销插件。
+// Unregister unregisters a plugin.
 func (r *Registry) Unregister(pluginName string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	delete(r.plugins, pluginName)
 
-	// 从所有 hook 列表中移除
+	// Remove from all hook lists
 	for event, list := range r.hookMap {
 		filtered := make([]HookRegistration, 0, len(list))
 		for _, reg := range list {
@@ -116,11 +116,11 @@ func (r *Registry) Unregister(pluginName string) {
 		r.hookMap[event] = filtered
 	}
 
-	// 清除限流状态
+	// Clear the rate limit state
 	r.rateLimiter.Reset(pluginName)
 }
 
-// Enable 启用插件。
+// Enable enables a plugin.
 func (r *Registry) Enable(pluginName string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -135,7 +135,7 @@ func (r *Registry) Enable(pluginName string) bool {
 	return true
 }
 
-// Disable 禁用插件。
+// Disable disables a plugin.
 func (r *Registry) Disable(pluginName string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -147,7 +147,7 @@ func (r *Registry) Disable(pluginName string) bool {
 
 	p.Enabled = false
 
-	// 从所有 hook 列表中移除
+	// Remove from all hook lists
 	for event, list := range r.hookMap {
 		filtered := make([]HookRegistration, 0, len(list))
 		for _, reg := range list {
@@ -161,7 +161,7 @@ func (r *Registry) Disable(pluginName string) bool {
 	return true
 }
 
-// IsEnabled 检查插件是否启用。
+// IsEnabled checks whether a plugin is enabled.
 func (r *Registry) IsEnabled(pluginName string) bool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -173,7 +173,7 @@ func (r *Registry) IsEnabled(pluginName string) bool {
 	return p.Enabled
 }
 
-// GetPlugin 获取插件。
+// GetPlugin returns a plugin.
 func (r *Registry) GetPlugin(pluginName string) *Plugin {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -181,7 +181,7 @@ func (r *Registry) GetPlugin(pluginName string) *Plugin {
 	return r.plugins[pluginName]
 }
 
-// ListPlugins 列出所有插件。
+// ListPlugins lists all plugins.
 func (r *Registry) ListPlugins() []*Plugin {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -193,7 +193,7 @@ func (r *Registry) ListPlugins() []*Plugin {
 	return result
 }
 
-// GetHooks 获取某事件的所有 hook（按优先级排序）。
+// GetHooks returns all hooks for an event (sorted by priority).
 func (r *Registry) GetHooks(event HookEvent) []HookRegistration {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -201,7 +201,7 @@ func (r *Registry) GetHooks(event HookEvent) []HookRegistration {
 	return r.hookMap[event]
 }
 
-// GetActiveEvents 获取有注册 handler 的事件列表。
+// GetActiveEvents returns the events that have registered handlers.
 func (r *Registry) GetActiveEvents() []HookEvent {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -215,7 +215,7 @@ func (r *Registry) GetActiveEvents() []HookEvent {
 	return events
 }
 
-// Reset 清空所有注册（用于测试）。
+// Reset clears all registrations (used for testing).
 func (r *Registry) Reset() {
 	r.mu.Lock()
 	defer r.mu.Unlock()

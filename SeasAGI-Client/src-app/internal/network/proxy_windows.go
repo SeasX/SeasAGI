@@ -10,7 +10,7 @@ import (
 
 type windowsProxySetter struct{}
 
-// NewSystemProxySetter 返回 Windows 平台的 SystemProxySetter。
+// NewSystemProxySetter returns the SystemProxySetter for Windows.
 func NewSystemProxySetter() interface {
 	Set(addr string) error
 	Clear() error
@@ -21,15 +21,15 @@ func NewSystemProxySetter() interface {
 }
 
 func (w *windowsProxySetter) Set(addr string) error {
-	// 通过 reg 命令设置注册表
+	// Set the registry entries through the reg command
 	// HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings
 	regBase := `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`
 
-	// 设置 ProxyEnable=1
+	// Set ProxyEnable=1
 	if output, err := exec.Command("reg", "add", regBase, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "1", "/f").CombinedOutput(); err != nil {
 		return fmt.Errorf("reg add ProxyEnable: %w: %s", err, string(output))
 	}
-	// 设置 ProxyServer
+	// Set ProxyServer
 	if output, err := exec.Command("reg", "add", regBase, "/v", "ProxyServer", "/t", "REG_SZ", "/d", addr, "/f").CombinedOutput(); err != nil {
 		return fmt.Errorf("reg add ProxyServer: %w: %s", err, string(output))
 	}
@@ -51,16 +51,16 @@ func (w *windowsProxySetter) IsActive() (bool, error) {
 	return strings.Contains(string(output), "0x1"), nil
 }
 
-// CurrentAddr 返回当前生效的代理地址（host:port）。
-// 未配置或无法解析时返回空字符串，便于调用方区分「本客户端的代理」与
-// 「用户自有的代理」。
+// CurrentAddr returns the currently active proxy address (host:port).
+// It returns an empty string when the proxy is not configured or cannot be parsed,
+// so callers can distinguish "this client's proxy" from "the user's own proxy".
 func (w *windowsProxySetter) CurrentAddr() (string, error) {
 	cmd := exec.Command("reg", "query", `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`, "/v", "ProxyServer")
 	output, err := cmd.Output()
 	if err != nil {
 		return "", nil
 	}
-	// 输出形如: "    ProxyServer    REG_SZ    127.0.0.1:8080"
+	// Output looks like: "    ProxyServer    REG_SZ    127.0.0.1:8080"
 	for _, line := range strings.Split(string(output), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) >= 3 && strings.EqualFold(fields[0], "ProxyServer") {

@@ -2,7 +2,7 @@ package a2a
 
 import "encoding/json"
 
-// JSONRPCRequest JSON-RPC 2.0 请求
+// JSONRPCRequest is a JSON-RPC 2.0 request
 type JSONRPCRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      any             `json:"id"`
@@ -10,7 +10,7 @@ type JSONRPCRequest struct {
 	Params  json.RawMessage `json:"params,omitempty"`
 }
 
-// JSONRPCResponse JSON-RPC 2.0 响应
+// JSONRPCResponse is a JSON-RPC 2.0 response
 type JSONRPCResponse struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      any             `json:"id"`
@@ -18,14 +18,14 @@ type JSONRPCResponse struct {
 	Error   *JSONRPCError   `json:"error,omitempty"`
 }
 
-// JSONRPCError JSON-RPC 2.0 错误
+// JSONRPCError is a JSON-RPC 2.0 error
 type JSONRPCError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 	Data    any    `json:"data,omitempty"`
 }
 
-// AgentMetadata Agent 元数据（/.well-known/agent.json）
+// AgentMetadata is agent metadata (/.well-known/agent.json)
 type AgentMetadata struct {
 	Name         string   `json:"name"`
 	Description  string   `json:"description"`
@@ -34,7 +34,7 @@ type AgentMetadata struct {
 	Endpoint     string   `json:"endpoint"`
 }
 
-// Task A2A 任务
+// Task is an A2A task
 type Task struct {
 	ID     string         `json:"id"`
 	Status string         `json:"status"` // pending / working / completed / failed / canceled
@@ -43,22 +43,22 @@ type Task struct {
 	Error  string         `json:"error,omitempty"`
 }
 
-// SendTaskParams tasks/send 参数
+// SendTaskParams are the tasks/send params
 type SendTaskParams struct {
 	Message map[string]any `json:"message"`
 }
 
-// GetTaskParams tasks/get 参数
+// GetTaskParams are the tasks/get params
 type GetTaskParams struct {
 	TaskID string `json:"task_id"`
 }
 
-// CancelTaskParams tasks/cancel 参数
+// CancelTaskParams are the tasks/cancel params
 type CancelTaskParams struct {
 	TaskID string `json:"task_id"`
 }
 
-// 错误码
+// Error codes
 const (
 	CodeParseError     = -32700
 	CodeInvalidRequest = -32600
@@ -67,7 +67,7 @@ const (
 	CodeInternalError  = -32603
 )
 
-// A2A 方法名
+// A2A method names
 const (
 	MethodTaskSend   = "tasks/send"
 	MethodTaskGet    = "tasks/get"

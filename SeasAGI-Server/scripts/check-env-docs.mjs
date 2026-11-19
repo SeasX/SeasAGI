@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// 校验 deploy/.env.example 与 README.md 环境变量表的一致性。
+// Validates that deploy/.env.example stays consistent with the environment variable table in README.md.
 //
-// 规则：
-//   1. .env.example 中的每个 KEY 必须出现在 README 环境变量表；
-//   2. README 环境变量表中的每个 KEY 必须出现在 .env.example，或在允许清单中
-//      （允许清单只包含确实由组件读取、但不需要写进 .env.example 的可选项）。
-// 失败时打印明细并以 exit 1 退出。
+// Rules:
+//   1. Every KEY in .env.example must appear in the README environment variable table;
+//   2. Every KEY in the README environment variable table must appear in .env.example, or be in the allowlist
+//      (the allowlist contains only optional variables that components actually read but that need not be written to .env.example).
+// On failure, print details and exit with code 1.
 
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -15,7 +15,7 @@ const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const envPath = resolve(rootDir, "deploy", ".env.example");
 const readmePath = resolve(rootDir, "README.md");
 
-// 仅存在于文档、不需要写进 .env.example 的可选变量。
+// Optional variables that exist only in the docs and need not be written to .env.example.
 const DOC_ONLY_ALLOWLIST = new Set([
   "SEASAGI_LOCALES_DIR",
   "BACKUP_DIR",

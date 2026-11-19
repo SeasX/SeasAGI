@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// NotionClient Notion API 客户端。
+// NotionClient is a Notion API client.
 type NotionClient struct {
 	apiKey     string
 	apiBase    string
@@ -19,7 +19,7 @@ type NotionClient struct {
 	maxRetries int
 }
 
-// NewNotionClient 创建 Notion 客户端。
+// NewNotionClient creates a Notion client.
 func NewNotionClient(apiKey string) *NotionClient {
 	return &NotionClient{
 		apiKey:     apiKey,
@@ -30,10 +30,10 @@ func NewNotionClient(apiKey string) *NotionClient {
 	}
 }
 
-// NotionError Notion API 错误类型。
+// NotionError is the Notion API error type.
 type NotionError struct {
-	Type    string // "auth" / "not_found" / "rate_limit" / "validation" / "server" / "timeout"
-	Message string
+	Type       string // "auth" / "not_found" / "rate_limit" / "validation" / "server" / "timeout"
+	Message    string
 	RetryAfter int
 }
 
@@ -41,7 +41,7 @@ func (e *NotionError) Error() string {
 	return fmt.Sprintf("notion %s error: %s", e.Type, e.Message)
 }
 
-// classifyNotionError 根据状态码分类错误。
+// classifyNotionError classifies errors by status code.
 func classifyNotionError(status int, code, message string) *NotionError {
 	switch status {
 	case 401, 403:
@@ -62,13 +62,13 @@ func classifyNotionError(status int, code, message string) *NotionError {
 	}
 }
 
-// doRequest 执行请求（含指数退避重试）。
+// doRequest performs a request (with exponential backoff retries).
 func (c *NotionClient) doRequest(method, path string, body interface{}) ([]byte, error) {
 	var lastErr error
 
 	for attempt := 0; attempt <= c.maxRetries; attempt++ {
 		if attempt > 0 {
-			// 指数退避: 200ms, 400ms, 800ms
+			// Exponential backoff: 200ms, 400ms, 800ms
 			delay := time.Duration(math.Pow(2, float64(attempt-1))) * 200 * time.Millisecond
 			time.Sleep(delay)
 		}
@@ -104,7 +104,7 @@ func (c *NotionClient) doRequest(method, path string, body interface{}) ([]byte,
 			return respBody, nil
 		}
 
-		// 解析错误
+		// Parse the error
 		var errResp struct {
 			Status  int    `json:"status"`
 			Code    string `json:"code"`
@@ -114,7 +114,7 @@ func (c *NotionClient) doRequest(method, path string, body interface{}) ([]byte,
 
 		notionErr := classifyNotionError(resp.StatusCode, errResp.Code, errResp.Message)
 
-		// 仅对服务器错误和速率限制重试
+		// Retry only on server errors and rate limits
 		if notionErr.Type == "server" || notionErr.Type == "rate_limit" {
 			lastErr = notionErr
 			if notionErr.Type == "rate_limit" && notionErr.RetryAfter > 0 {
@@ -123,14 +123,14 @@ func (c *NotionClient) doRequest(method, path string, body interface{}) ([]byte,
 			continue
 		}
 
-		// 非重试类错误直接返回
+		// Return non-retryable errors directly
 		return nil, notionErr
 	}
 
 	return nil, lastErr
 }
 
-// SearchPagesAndDatabases 搜索页面和数据库。
+// SearchPagesAndDatabases searches pages and databases.
 func (c *NotionClient) SearchPagesAndDatabases(query string, pageSize int) (map[string]interface{}, error) {
 	body := map[string]interface{}{
 		"query":     query,
@@ -147,7 +147,7 @@ func (c *NotionClient) SearchPagesAndDatabases(query string, pageSize int) (map[
 	return result, nil
 }
 
-// GetPage 获取页面。
+// GetPage retrieves a page.
 func (c *NotionClient) GetPage(pageID string) (map[string]interface{}, error) {
 	data, err := c.doRequest("GET", "/pages/"+pageID, nil)
 	if err != nil {
@@ -160,7 +160,7 @@ func (c *NotionClient) GetPage(pageID string) (map[string]interface{}, error) {
 	return result, nil
 }
 
-// AppendBlocks 向页面追加内容块。
+// AppendBlocks appends content blocks to a page.
 func (c *NotionClient) AppendBlocks(pageID string, blocks []interface{}) (map[string]interface{}, error) {
 	body := map[string]interface{}{
 		"children": blocks,
@@ -176,7 +176,7 @@ func (c *NotionClient) AppendBlocks(pageID string, blocks []interface{}) (map[st
 	return result, nil
 }
 
-// CreatePage 创建页面。
+// CreatePage creates a page.
 func (c *NotionClient) CreatePage(parentID string, title string, parentType string) (map[string]interface{}, error) {
 	body := map[string]interface{}{
 		"parent": map[string]interface{}{
@@ -203,7 +203,7 @@ func (c *NotionClient) CreatePage(parentID string, title string, parentType stri
 	return result, nil
 }
 
-// UpdatePageProperties 更新页面属性。
+// UpdatePageProperties updates page properties.
 func (c *NotionClient) UpdatePageProperties(pageID string, properties map[string]interface{}) (map[string]interface{}, error) {
 	body := map[string]interface{}{
 		"properties": properties,
@@ -219,7 +219,7 @@ func (c *NotionClient) UpdatePageProperties(pageID string, properties map[string
 	return result, nil
 }
 
-// GetDatabase 获取数据库。
+// GetDatabase retrieves a database.
 func (c *NotionClient) GetDatabase(databaseID string) (map[string]interface{}, error) {
 	data, err := c.doRequest("GET", "/databases/"+databaseID, nil)
 	if err != nil {
@@ -232,7 +232,7 @@ func (c *NotionClient) GetDatabase(databaseID string) (map[string]interface{}, e
 	return result, nil
 }
 
-// QueryDatabase 查询数据库。
+// QueryDatabase queries a database.
 func (c *NotionClient) QueryDatabase(databaseID string, filter map[string]interface{}) (map[string]interface{}, error) {
 	data, err := c.doRequest("POST", "/databases/"+databaseID+"/query", filter)
 	if err != nil {

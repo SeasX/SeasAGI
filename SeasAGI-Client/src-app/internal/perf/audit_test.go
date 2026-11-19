@@ -29,7 +29,7 @@ func TestPerfAuditColdStart(t *testing.T) {
 		t.Fatalf("应有 3 个阶段，实际 %d", len(result.Phases))
 	}
 
-	// 验证阶段名称
+	// Verify phase names
 	if result.Phases[0].Name != "init_db" {
 		t.Fatal("第一阶段应为 init_db")
 	}
@@ -40,12 +40,12 @@ func TestPerfAuditColdStart(t *testing.T) {
 		t.Fatal("第三阶段应为 start_server")
 	}
 
-	// init_db 耗时应最长
+	// init_db should take the longest
 	if result.Phases[0].DurationMs < result.Phases[1].DurationMs {
 		t.Fatal("init_db 耗时应 >= load_config")
 	}
 
-	// 应有 goroutine 和内存信息
+	// Should contain goroutine and memory info
 	if result.GoroutineCount <= 0 {
 		t.Fatal("goroutine 数量应 > 0")
 	}
@@ -58,10 +58,10 @@ func TestPerfAuditDBQuery(t *testing.T) {
 	auditor := NewAuditor()
 	defer auditor.Reset()
 
-	// 记录正常查询
+	// Record a normal query
 	auditor.RecordDBQuery("SELECT * FROM combos", 5, 10)
 
-	// 记录慢查询
+	// Record a slow query
 	auditor.RecordDBQuery("SELECT * FROM usage_logs WHERE created_at > ?", 150, 1000)
 
 	queries := auditor.GetDBQueries()
@@ -69,12 +69,12 @@ func TestPerfAuditDBQuery(t *testing.T) {
 		t.Fatalf("应有 2 条查询记录，实际 %d", len(queries))
 	}
 
-	// 第一条不是慢查询
+	// The first one is not a slow query
 	if queries[0].Slow {
 		t.Fatal("第一条查询不应为慢查询")
 	}
 
-	// 第二条是慢查询
+	// The second one is a slow query
 	if !queries[1].Slow {
 		t.Fatal("第二条查询应为慢查询")
 	}
@@ -87,7 +87,7 @@ func TestPerfAuditFindings(t *testing.T) {
 	auditor := NewAuditor()
 	defer auditor.Reset()
 
-	// 添加多个发现
+	// Add multiple findings
 	auditor.AddFinding(Finding{
 		ID:       "f1",
 		Category: "cold_start",
@@ -117,9 +117,9 @@ func TestPerfAuditFindings(t *testing.T) {
 		t.Fatalf("应有 3 个发现，实际 %d", len(findings))
 	}
 
-	// 按 Score 降序排序
+	// Sorted by Score descending
 	// f1: 2×5=10, f2: 1×4=4, f3: 3×2=6
-	// 排序后: f1(10) > f3(6) > f2(4)
+	// After sorting: f1(10) > f3(6) > f2(4)
 	if findings[0].ID != "f1" {
 		t.Fatalf("第一个应为 f1（score=10），实际 %s", findings[0].ID)
 	}
@@ -135,7 +135,7 @@ func TestPerfAuditReport(t *testing.T) {
 	auditor := NewAuditor()
 	defer auditor.Reset()
 
-	// 记录一些数据
+	// Record some data
 	auditor.RecordDBQuery("SELECT 1", 5, 1)
 	auditor.RecordDBQuery("SELECT * FROM big_table", 200, 5000)
 	auditor.AddFinding(Finding{
@@ -148,7 +148,7 @@ func TestPerfAuditReport(t *testing.T) {
 
 	report := auditor.GenerateReport()
 
-	// 慢查询自动生成 1 条 + 手动 1 条 = 2 条
+	// 1 auto-generated from the slow query + 1 manual = 2
 	if report.TotalFindings != 2 {
 		t.Fatalf("应有 2 个发现（1 手动 + 1 慢查询自动），实际 %d", report.TotalFindings)
 	}
@@ -170,7 +170,7 @@ func TestPerfAuditSlowQueryGeneratesFinding(t *testing.T) {
 	auditor := NewAuditor()
 	defer auditor.Reset()
 
-	// 慢查询应自动生成发现
+	// A slow query should automatically generate a finding
 	auditor.RecordDBQuery("SLOW QUERY", 300, 100)
 
 	findings := auditor.GetFindings()

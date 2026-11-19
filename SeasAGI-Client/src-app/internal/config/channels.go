@@ -9,7 +9,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 )
 
-// Public 从完整渠道提取对外展示字段（凭证一律丢弃）。
+// Public extracts the externally visible fields from a full channel (all credentials are dropped).
 func (ch Channel) Public() ChannelPublic {
 	authType := "none"
 	switch {
@@ -40,7 +40,7 @@ func (ch Channel) Public() ChannelPublic {
 	}
 }
 
-// toChannel 把白名单 DTO 还原为 Channel（凭证字段为零值），供保持 []Channel API 兼容的列表接口使用。
+// toChannel converts the whitelist DTO back to a Channel (credential fields are zero-valued), used by list APIs that keep the []Channel API compatibility.
 func (p ChannelPublic) toChannel() Channel {
 	return Channel{
 		ChannelID:              p.ChannelID,
@@ -87,7 +87,7 @@ func (keychainCredentialStore) GetSecret(name string) (string, error) {
 	return keychain.GetSecret(name)
 }
 
-// ListChannelsPublic 返回白名单 DTO 列表，供前端展示与配置导出使用（不含任何凭证）。
+// ListChannelsPublic returns the whitelist DTO list for frontend display and config export (contains no credentials).
 func (s *Service) ListChannelsPublic() ([]ChannelPublic, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -99,7 +99,7 @@ func (s *Service) ListChannelsPublic() ([]ChannelPublic, error) {
 	return result, nil
 }
 
-// ListChannels 保持原有 []Channel API 兼容；所有凭证字段均被白名单剔除（CL-S1）。
+// ListChannels keeps the original []Channel API compatibility; all credential fields are removed by the whitelist (CL-S1).
 func (s *Service) ListChannels() ([]Channel, error) {
 	public, err := s.ListChannelsPublic()
 	if err != nil {
@@ -112,9 +112,9 @@ func (s *Service) ListChannels() ([]Channel, error) {
 	return result, nil
 }
 
-// ListChannelsWithCredentials 返回带真实凭证的渠道副本，仅供进程内受控用途
-// （健康检查、资产导出）使用。凭证优先取内存副本，缺失时从 keychain 读取，
-// 绝不直接暴露给前端。
+// ListChannelsWithCredentials returns a copy of channels with real credentials, for controlled in-process use only
+// (health checks, asset export). Credentials are taken from the in-memory copy first, and read from the keychain when missing;
+// they are never exposed directly to the frontend.
 func (s *Service) ListChannelsWithCredentials() ([]Channel, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -192,7 +192,7 @@ func (s *Service) ValidateChannelWeights() error {
 }
 
 func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
-	// 渠道地址会被用于携带 API Key 的出站请求，先校验再落盘，避免 SSRF/明文传输。
+	// The channel address is used in outbound requests carrying the API Key; validate it before persisting to avoid SSRF/plaintext transmission.
 	if err := validateChannelBaseURL(ch.BaseURL); err != nil {
 		return "", err
 	}
@@ -224,8 +224,8 @@ func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
 			if len(ch.Models) == 0 {
 				ch.Models = existingModels
 			}
-			// 前端拿到的是脱敏后的渠道（不含明文 key）。入参未携带 key 时保留内存
-			// 中已有的 key，避免仅编辑其它字段就把凭证清空。
+			// The frontend receives the sanitized channel (without the plaintext key). When the input carries no key, keep the existing
+			// key in memory so that editing only other fields doesn't clear the credentials.
 			if ch.APIKey == "" {
 				ch.APIKey = s.channels[i].APIKey
 			}
@@ -255,7 +255,7 @@ func (s *Service) DeleteCustomChannel(channelID string) error {
 	if s.config.DefaultChannelID == channelID {
 		s.config.DefaultChannelID = ""
 	}
-	// 同步清理系统安全存储中的渠道凭证，避免残留可用的孤立密钥。
+	// Also clear the channel credentials from the system secure storage to avoid leaving usable orphaned keys.
 	_ = keychain.DeleteChannelKey(channelID)
 	_ = keychain.DeleteChannelKeys(channelID)
 	_ = keychain.DeleteSecret(oauthRefreshKeyName(channelID))
@@ -312,7 +312,7 @@ func (s *Service) UpsertPlatformChannels(channels []Channel) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// 平台下发的渠道同样会携带凭证出站，逐条校验 BaseURL（空值跳过）。
+	// Channels issued by the platform also carry credentials outbound; validate BaseURL for each (skip empty values).
 	for _, ch := range channels {
 		if err := validateChannelBaseURL(ch.BaseURL); err != nil {
 			return fmt.Errorf("platform channel %s: %w", ch.ChannelID, err)
@@ -496,10 +496,10 @@ func (s *Service) UpdateChannelModels(channelID string, models []string) error {
 	return nil
 }
 
-// restoreChannelSecretsLocked 恢复渠道密钥到内存。config.json 不再持久化明文凭证，
-// 单/多 API Key 与 OAuth 令牌统一存放在 keychain；同时兼容旧配置里残留的明文（迁移进 keychain）。
-// 迁移写入失败只告警、不清空内存凭证，后续保存会重试。
-// 调用方需持有 s.mu。
+// restoreChannelSecretsLocked restores channel keys into memory. config.json no longer persists plaintext credentials;
+// single/multiple API Keys and OAuth tokens are all stored in the keychain; it also handles leftover plaintext in old configs (migrating it into the keychain).
+// A failed migration write only logs a warning and does not clear in-memory credentials; a later save retries it.
+// The caller must hold s.mu.
 func (s *Service) restoreChannelSecretsLocked() {
 	store := s.credentialStore()
 	if s.savedSecretSig == nil {
@@ -517,8 +517,8 @@ func (s *Service) restoreChannelSecretsLocked() {
 			ch.APIKeys = keys
 		}
 
-		// 仅配置了单 key 的旧渠道同样要迁移进安全存储：否则签名已含该 key，
-		// 后续 saveLocked 会因签名一致而跳过写入，明文被清空后钥匙串却没有值。
+		// Old channels that configured only a single key must also be migrated into secure storage: otherwise the signature already contains that key,
+		// so a later saveLocked skips writing due to an identical signature, leaving the keychain without a value after the plaintext is cleared.
 		if ch.APIKey != "" {
 			if err := store.SaveChannelKey(ch.ChannelID, ch.APIKey); err != nil {
 				migrationFailed = true
@@ -526,7 +526,7 @@ func (s *Service) restoreChannelSecretsLocked() {
 			}
 		}
 
-		// OAuth 刷新令牌与客户端密钥同样是敏感凭证，迁移到系统安全存储。
+		// OAuth refresh tokens and client secrets are also sensitive credentials; migrate them into the system secure storage.
 		if token := strings.TrimSpace(ch.OAuthRefreshToken); token != "" {
 			if err := store.SaveSecret(oauthRefreshKeyName(ch.ChannelID), token); err != nil {
 				migrationFailed = true
@@ -543,8 +543,8 @@ func (s *Service) restoreChannelSecretsLocked() {
 		} else if secret, err := store.GetSecret(oauthClientSecretKeyName(ch.ChannelID)); err == nil {
 			ch.OAuthClientSecret = secret
 		}
-		// 记录当前已落库指纹，避免后续 saveLocked 重复写钥匙串；迁移失败时不记录，
-		// 让下一次 saveLocked 继续重试。
+		// Record the currently persisted signature to avoid repeated keychain writes in later saveLocked calls; do not record it when migration fails,
+		// so the next saveLocked keeps retrying.
 		if !migrationFailed {
 			s.savedSecretSig[ch.ChannelID] = secretSignature(*ch)
 		}
@@ -555,20 +555,20 @@ func oauthRefreshKeyName(channelID string) string { return "oauth_refresh_" + ch
 
 func oauthClientSecretKeyName(channelID string) string { return "oauth_client_secret_" + channelID }
 
-// secretSignature 是渠道凭证的内容指纹，用于跳过未变更的 keychain 写入。
+// secretSignature is a content fingerprint of channel credentials, used to skip keychain writes when unchanged.
 func secretSignature(ch Channel) string {
 	return strings.Join(ch.APIKeys, "\x00") + "\x01" + ch.APIKey + "\x01" +
 		ch.OAuthRefreshToken + "\x01" + ch.OAuthClientSecret
 }
 
-// persistChannelSecretsLocked 把渠道凭证写入安全存储。任何写入失败都返回错误，
-// 由调用方 fail-closed 处理（不落盘、不清空内存、保留待重试副本）。
+// persistChannelSecretsLocked writes channel credentials to secure storage. Any write failure returns an error,
+// which the caller handles fail-closed (don't persist, don't clear memory, keep a copy for retry).
 func (s *Service) persistChannelSecretsLocked(store credentialStore, ch Channel) error {
 	if len(ch.APIKeys) > 0 {
 		if err := store.SaveChannelKeys(ch.ChannelID, ch.APIKeys); err != nil {
 			return err
 		}
-		// 首个 key 同时写入单 key 槽位，兼容只读单 key 的调用路径。
+		// The first key is also written to the single-key slot for compatibility with code paths that read only a single key.
 		if ch.APIKey == "" && ch.APIKeys[0] != "" {
 			if err := store.SaveChannelKey(ch.ChannelID, ch.APIKeys[0]); err != nil {
 				return err
@@ -593,7 +593,7 @@ func (s *Service) persistChannelSecretsLocked(store credentialStore, ch Channel)
 	return nil
 }
 
-// rememberPendingSecretsLocked 保留写入失败的凭证副本，等待下次保存重试。
+// rememberPendingSecretsLocked keeps a copy of credentials whose write failed, to retry on the next save.
 func (s *Service) rememberPendingSecretsLocked(ch Channel) {
 	if s.pendingSecrets == nil {
 		s.pendingSecrets = make(map[string]pendingChannelSecrets)
@@ -606,7 +606,7 @@ func (s *Service) rememberPendingSecretsLocked(ch Channel) {
 	}
 }
 
-// flushPendingSecretsLocked 重试此前失败的 keychain 写入；仍失败则返回错误。
+// flushPendingSecretsLocked retries previously failed keychain writes; returns an error if they still fail.
 func (s *Service) flushPendingSecretsLocked(store credentialStore) error {
 	for channelID, pending := range s.pendingSecrets {
 		ch := Channel{
@@ -624,14 +624,14 @@ func (s *Service) flushPendingSecretsLocked(store credentialStore) error {
 	return nil
 }
 
-// Sanitize 返回剔除全部凭证字段的渠道副本（单/多 API Key、OAuth refresh token、
-// client secret 等敏感字段全部归零）。任何对外输出都必须经它构造（CL-S1）。
+// Sanitize returns a channel copy with all credential fields removed (single/multiple API Keys, OAuth refresh token,
+// client secret and other sensitive fields are all zeroed). Any external output must be built through it (CL-S1).
 func (ch Channel) Sanitize() Channel {
 	return ch.Public().toChannel()
 }
 
 func sanitizeChannel(ch Channel) Channel {
-	// 凭证一律不外传：通过白名单 DTO 重建敏感字段全部归零（CL-S1）。
+	// Credentials are never exposed: sensitive fields are all zeroed when rebuilding via the whitelist DTO (CL-S1).
 	return ch.Sanitize()
 }
 

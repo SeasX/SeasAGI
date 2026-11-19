@@ -10,29 +10,29 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 )
 
-// mitmDecision 描述一次 MITM 路由决策的结果。
+// mitmDecision describes the result of one MITM routing decision.
 type mitmDecision struct {
-	// Intercepted 表示请求带 MITM 标记（用于日志 [MITM] 标注，即使未改写）。
+	// Intercepted indicates the request carries the MITM marker (used for the [MITM] log tag, even when not rewritten).
 	Intercepted bool
-	// Matched 表示命中了「改写」动作（combo/model），用于 Grant 优先级判定。
+	// Matched indicates a "rewrite" action (combo/model) was hit, used for Grant priority decisions.
 	Matched bool
-	// Target 来源工具 ID。
+	// Target is the source tool ID.
 	Target string
-	// RuleID 命中的规则 ID（默认动作命中时为空）。
+	// RuleID is the matched rule ID (empty when the default action is hit).
 	RuleID string
-	// RequestedModel 工具发出的原始模型名。
+	// RequestedModel is the original model name issued by the tool.
 	RequestedModel string
-	// ResolvedTarget 改写后的目标（Combo 名或逻辑模型名）；未改写时为空。
+	// ResolvedTarget is the rewritten target (Combo name or logical model name); empty when not rewritten.
 	ResolvedTarget string
-	// GrantID 命中 market_asset 时指定的订阅授权 ID。
+	// GrantID is the subscription grant ID specified when market_asset is hit.
 	GrantID string
-	// Constraints 随映射注入的请求级约束。
+	// Constraints are request-level constraints injected with the mapping.
 	Constraints map[string]any
-	// HeaderMismatch 表示 X-SeasAGI-MITM-Target 与 Original-Host 反查结果不一致（疑似伪造）。
+	// HeaderMismatch indicates X-SeasAGI-MITM-Target disagrees with the Original-Host lookup (possibly forged).
 	HeaderMismatch bool
 }
 
-// effectiveMITMRouting 将本地规则与企业下发规则合并（企业规则置底，见 sortedMITMRules）。
+// effectiveMITMRouting merges local rules with enterprise-delivered rules (enterprise rules last; see sortedMITMRules).
 func effectiveMITMRouting(cfg config.MITMRoutingConfig) config.MITMRoutingConfig {
 	ent := mitm.EnterpriseRoutingRules()
 	if len(ent) == 0 {
@@ -43,8 +43,8 @@ func effectiveMITMRouting(cfg config.MITMRoutingConfig) config.MITMRoutingConfig
 	return merged
 }
 
-// resolveMITMRoute 根据来源标记头与配置决定 MITM 请求的路由改写。
-// 仅当请求带 X-SeasAGI-MITM 标记且配置启用时生效；否则返回零值（不干预）。
+// resolveMITMRoute decides MITM request routing rewrites based on the source marker header and config.
+// It takes effect only when the request carries the X-SeasAGI-MITM marker and config is enabled; otherwise it returns the zero value (no intervention).
 func resolveMITMRoute(header http.Header, cfg config.MITMRoutingConfig, requestedModel string) mitmDecision {
 	if header.Get(config.HeaderMITMSource) != "1" || !cfg.Enabled {
 		return mitmDecision{}
@@ -56,7 +56,7 @@ func resolveMITMRoute(header http.Header, cfg config.MITMRoutingConfig, requeste
 		RequestedModel: requestedModel,
 	}
 
-	// 头部一致性校验：用 Original-Host 反查工具 ID，与声明的 Target 比对（Q5/P2-13）。
+	// Header consistency check: use Original-Host to look up the tool ID and compare it with the declared Target (Q5/P2-13).
 	if host := header.Get(config.HeaderMITMHost); host != "" && decision.Target != "" {
 		if td := mitm.ResolveTarget(host); td != nil && !strings.EqualFold(td.ID, decision.Target) {
 			decision.HeaderMismatch = true
@@ -78,7 +78,7 @@ func resolveMITMRoute(header http.Header, cfg config.MITMRoutingConfig, requeste
 	return decision
 }
 
-// applyMITMAction 将动作结果写入决策。combo/model/market_asset 视为「命中改写」。
+// applyMITMAction writes the action result into the decision. combo/model/market_asset are treated as "matched rewrite".
 func applyMITMAction(decision *mitmDecision, action, comboName, model, grantID string, constraints map[string]any, ruleID string) {
 	decision.RuleID = ruleID
 	switch action {
@@ -91,7 +91,7 @@ func applyMITMAction(decision *mitmDecision, action, comboName, model, grantID s
 		decision.ResolvedTarget = model
 		decision.Constraints = constraints
 	case config.MITMActionMarketAsset:
-		// 直选订阅资产：不改写模型名，转发时以 grant 为准。
+		// Direct subscription asset selection: do not rewrite the model name; forwarding uses the grant instead.
 		decision.Matched = true
 		decision.GrantID = grantID
 		decision.Constraints = constraints
@@ -100,8 +100,8 @@ func applyMITMAction(decision *mitmDecision, action, comboName, model, grantID s
 	}
 }
 
-// sortedMITMRules 返回按「本地规则优先、企业规则置底」再按 priority 升序（小者优先）排列的
-// 启用规则；同级保持配置顺序。
+// sortedMITMRules returns enabled rules ordered by "local rules first, enterprise rules last", then by ascending priority (smaller first);
+// rules at the same level keep their configured order.
 func sortedMITMRules(rules []config.MITMRoutingRule) []config.MITMRoutingRule {
 	enabled := make([]config.MITMRoutingRule, 0, len(rules))
 	for _, rule := range rules {
@@ -115,15 +115,15 @@ func sortedMITMRules(rules []config.MITMRoutingRule) []config.MITMRoutingRule {
 	sort.SliceStable(enabled, func(i, j int) bool {
 		ei, ej := isEnterprise(enabled[i]), isEnterprise(enabled[j])
 		if ei != ej {
-			return !ei // 本地（非企业）优先，企业置底
+			return !ei // local (non-enterprise) first, enterprise last
 		}
 		return enabled[i].Priority < enabled[j].Priority
 	})
 	return enabled
 }
 
-// marketFirstForCombo 返回该 Combo 是否启用「市场优先」（P3-21）：
-// Combo 缺失或未显式关闭（MarketPriority == nil）时默认启用，兼容既有行为。
+// marketFirstForCombo reports whether "market first" (P3-21) is enabled for this Combo:
+// it defaults to enabled when the Combo is missing or not explicitly disabled (MarketPriority == nil), preserving existing behavior.
 func marketFirstForCombo(combo config.ModelCombo, ok bool) bool {
 	if !ok || combo.MarketPriority == nil {
 		return true
@@ -131,7 +131,7 @@ func marketFirstForCombo(combo config.ModelCombo, ok bool) bool {
 	return *combo.MarketPriority
 }
 
-// mitmRuleMatches 判断规则是否命中（三个维度全部满足才算命中）。
+// mitmRuleMatches reports whether a rule matches (all three dimensions must be satisfied).
 func mitmRuleMatches(rule config.MITMRoutingRule, target, path, model string) bool {
 	if rule.TargetID != "" && rule.TargetID != "*" && !strings.EqualFold(rule.TargetID, target) {
 		return false
@@ -145,7 +145,7 @@ func mitmRuleMatches(rule config.MITMRoutingRule, target, path, model string) bo
 	return true
 }
 
-// matchMITMModel 匹配请求模型：以 `*` 结尾时按前缀匹配，否则等值匹配。
+// matchMITMModel matches the request model: prefix match when it ends with `*`, otherwise exact match.
 func matchMITMModel(pattern, model string) bool {
 	if strings.HasSuffix(pattern, "*") {
 		return strings.HasPrefix(model, strings.TrimSuffix(pattern, "*"))
@@ -153,7 +153,7 @@ func matchMITMModel(pattern, model string) bool {
 	return pattern == model
 }
 
-// splitMarketGrantSteps 从路由计划中分离出 Token 市场 Grant 虚拟渠道步骤与其余步骤。
+// splitMarketGrantSteps separates Token market Grant virtual channel steps from the remaining steps in the routing plan.
 func splitMarketGrantSteps(plan []routing.PlanStep) (grantSteps, rest []routing.PlanStep) {
 	for _, step := range plan {
 		if step.Channel.Source == "market_grant" {
@@ -165,7 +165,7 @@ func splitMarketGrantSteps(plan []routing.PlanStep) (grantSteps, rest []routing.
 	return grantSteps, rest
 }
 
-// grantIDFromChannelID 从虚拟渠道 ID（grant://{id}）中提取 Grant ID。
+// grantIDFromChannelID extracts the Grant ID from the virtual channel ID (grant://{id}).
 func grantIDFromChannelID(channelID string) string {
 	return strings.TrimPrefix(channelID, config.MarketGrantChannelPrefix)
 }

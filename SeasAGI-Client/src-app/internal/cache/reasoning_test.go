@@ -33,7 +33,7 @@ func TestReasoningReinject(t *testing.T) {
 	}
 
 	result := c.Reinject(messages, "session-1")
-	// 应在第一个 assistant 消息前注入 reasoning
+	// reasoning should be injected before the first assistant message
 	foundReasoning := false
 	for _, msg := range result {
 		if content, ok := msg["content"].(string); ok && content == "previous reasoning" {
@@ -50,8 +50,8 @@ func TestReasoningReinject(t *testing.T) {
 }
 
 func TestReasoningCacheTTL(t *testing.T) {
-	c := NewReasoningCache(0) // 0 → 默认 1 小时
-	// 手动测试 TTL 逻辑
+	c := NewReasoningCache(0) // 0 → defaults to 1 hour
+	// Manually test the TTL logic
 	c.mu.Lock()
 	c.store["session-1"] = []ReasoningEntry{
 		{Content: "old", Timestamp: time.Now().Add(-2 * time.Hour)},
@@ -91,7 +91,7 @@ func TestReasoningReinjectNoAssistant(t *testing.T) {
 	}
 
 	result := c.Reinject(messages, "session-1")
-	// 没有 assistant 消息，应追加到末尾
+	// No assistant message, so it should be appended to the end
 	if len(result) != 2 {
 		t.Fatalf("expected 2 messages, got %d", len(result))
 	}
@@ -116,7 +116,7 @@ func TestReasoningCacheCleanup(t *testing.T) {
 	c.Put("session-1", "reasoning")
 	c.Put("session-2", "reasoning")
 
-	// 手动让 session-1 过期
+	// Manually expire session-1
 	c.mu.Lock()
 	c.store["session-1"][0].Timestamp = time.Now().Add(-2 * time.Hour)
 	c.mu.Unlock()

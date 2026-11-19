@@ -4,7 +4,7 @@ import (
 	"strings"
 )
 
-// messageScanText 汇总消息文本并标记多模态/工具调用信号，供任务类型与意图检测共用。
+// messageScanText aggregates message text and flags multimodal/tool-call signals, shared by task type and intent detection.
 func messageScanText(messages []map[string]interface{}) (text string, hasImage, hasToolCalls bool) {
 	var b strings.Builder
 	for _, msg := range messages {

@@ -19,6 +19,7 @@ type Asset = {
   base_url: string;
   models: string[];
   has_credential: boolean;
+  auth_type?: string;
 };
 
 type ModelRow = {
@@ -63,6 +64,8 @@ export function TokenListingCreatePage() {
   const currency = "USD";
 
   const selected = useMemo(() => assets.find((a) => a.asset_id === assetID), [assets, assetID]);
+  // OAuth/session assets carry no credential, so the platform instead verifies listing by "market node registered and online".
+  const oauthRequiresNode = !!selected && (!selected.has_credential || selected.auth_type === "oauth");
 
   const refreshAssets = async () => {
     try {
@@ -85,7 +88,7 @@ export function TokenListingCreatePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 选中资产后同步 label 与默认模型行，减少手填。
+  // Sync the label and default model row after selecting an asset to reduce manual input.
   useEffect(() => {
     if (!selected) return;
     if (!tokenLabel.trim()) setTokenLabel(selected.label);
@@ -240,6 +243,19 @@ export function TokenListingCreatePage() {
               style={{ marginTop: 8 }}
             >
               {importStatus.text}
+            </div>
+          )}
+          {oauthRequiresNode && (
+            <div className="hint" role="status" style={{ marginTop: 8 }}>
+              <div>{t("tokenMarket.oauthNodeRequired")}</div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ marginTop: 6 }}
+                onClick={() => navigate("/settings")}
+              >
+                {t("tokenMarket.goToMarketNode")}
+              </button>
             </div>
           )}
         </div>

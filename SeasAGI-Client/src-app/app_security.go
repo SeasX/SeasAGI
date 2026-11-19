@@ -6,19 +6,19 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/security"
 )
 
-// === ENH-5 内容治理 / ENH-6 响应缓存：对外绑定 ===
+// === ENH-5 content governance / ENH-6 response cache: external bindings ===
 
-// GetSecurityConfig 返回当前内容治理配置。
+// GetSecurityConfig returns the current content governance config.
 func (a *App) GetSecurityConfig() config.SecurityConfig {
 	return a.configSvc.GetSecurityConfig()
 }
 
-// SetSecurityConfig 保存内容治理配置。
+// SetSecurityConfig saves the content governance config.
 func (a *App) SetSecurityConfig(cfg config.SecurityConfig) error {
 	return a.configSvc.SetSecurityConfig(cfg)
 }
 
-// GetGuardrailHits 返回最近的内容治理命中（已脱敏，倒序）。
+// GetGuardrailHits returns the recent content governance hits (redacted, newest first).
 func (a *App) GetGuardrailHits(limit int) []security.Finding {
 	if a.gatewaySvc == nil {
 		return nil
@@ -26,17 +26,17 @@ func (a *App) GetGuardrailHits(limit int) []security.Finding {
 	return a.gatewaySvc.GuardrailHits(limit)
 }
 
-// GetResponseCacheConfig 返回响应缓存配置。
+// GetResponseCacheConfig returns the response cache config.
 func (a *App) GetResponseCacheConfig() config.ResponseCacheConfig {
 	return a.configSvc.GetResponseCacheConfig()
 }
 
-// SetResponseCacheConfig 保存响应缓存配置。
+// SetResponseCacheConfig saves the response cache config.
 func (a *App) SetResponseCacheConfig(cfg config.ResponseCacheConfig) error {
 	return a.configSvc.SetResponseCacheConfig(cfg)
 }
 
-// GetResponseCacheStats 返回缓存命中率与节省统计。
+// GetResponseCacheStats returns the cache hit rate and savings statistics.
 func (a *App) GetResponseCacheStats() gateway.ResponseCacheStats {
 	if a.gatewaySvc == nil {
 		return gateway.ResponseCacheStats{}
@@ -44,7 +44,7 @@ func (a *App) GetResponseCacheStats() gateway.ResponseCacheStats {
 	return a.gatewaySvc.ResponseCacheStats()
 }
 
-// ResetResponseCache 清空缓存与统计。
+// ResetResponseCache clears the cache and statistics.
 func (a *App) ResetResponseCache() {
 	if a.gatewaySvc != nil {
 		a.gatewaySvc.ResetResponseCache()

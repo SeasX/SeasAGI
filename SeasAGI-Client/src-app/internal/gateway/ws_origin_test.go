@@ -9,7 +9,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// TestWSCheckOrigin 验证跨站网页无法借用用户浏览器连接本地网关（CL-S9）。
+// TestWSCheckOrigin verifies that cross-site web pages cannot use the user's browser to connect to the local gateway (CL-S9).
 func TestWSCheckOrigin(t *testing.T) {
 	bridge := newWSTestBridge(t)
 	check := bridge.upgrader.CheckOrigin
@@ -42,7 +42,7 @@ func TestWSCheckOrigin(t *testing.T) {
 	}
 }
 
-// TestWSCrossSiteOriginRejected 验证真实握手阶段跨站 Origin 返回 403。
+// TestWSCrossSiteOriginRejected verifies that a cross-site Origin returns 403 during the real handshake.
 func TestWSCrossSiteOriginRejected(t *testing.T) {
 	bridge := newWSTestBridge(t)
 	server := httptest.NewServer(http.HandlerFunc(bridge.HandleWS))
@@ -67,7 +67,7 @@ func TestWSCrossSiteOriginRejected(t *testing.T) {
 	}
 }
 
-// TestWSLocalOriginAllowed 验证本机页面（开发服务器）的 Origin 可以完成握手。
+// TestWSLocalOriginAllowed verifies that a local page's (dev server) Origin can complete the handshake.
 func TestWSLocalOriginAllowed(t *testing.T) {
 	bridge := newWSTestBridge(t)
 	server := httptest.NewServer(http.HandlerFunc(bridge.HandleWS))

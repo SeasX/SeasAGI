@@ -22,9 +22,9 @@ const (
 	releaseCheckURL = "https://api.github.com/repos/SeasX/seasagi/releases/latest"
 	checkInterval   = 4 * time.Hour
 
-	maxChecksumManifestSize = 1 << 20    // 校验清单最大 1MB
-	maxDownloadSize         = 1 << 30    // 安装包最大 1GB，防止磁盘填满
-	checksumAssetHint       = "checksum" // 资产名包含该关键词时视为 SHA-256 清单
+	maxChecksumManifestSize = 1 << 20    // checksum manifest max 1MB
+	maxDownloadSize         = 1 << 30    // installer max 1GB, to prevent filling the disk
+	checksumAssetHint       = "checksum" // an asset name containing this keyword is treated as a SHA-256 manifest
 )
 
 type ReleaseInfo struct {
@@ -34,7 +34,8 @@ type ReleaseInfo struct {
 	Assets  []struct {
 		Name               string `json:"name"`
 		BrowserDownloadURL string `json:"browser_download_url"`
-		// Digest 由 GitHub 计算，格式为 "sha256:<hex>"（新版本 API 才有）。
+		// Digest is computed by GitHub, formatted as "sha256:<hex>" (only available
+		// in newer API versions).
 		Digest string `json:"digest"`
 	} `json:"assets"`
 }
@@ -45,9 +46,9 @@ type UpdateStatus struct {
 	HasUpdate      bool   `json:"has_update"`
 	ReleaseNotes   string `json:"release_notes"`
 	DownloadURL    string `json:"download_url"`
-	// 以下字段仅内部使用，不暴露给前端。
-	DownloadSHA256 string `json:"-"` // 直连资产摘要（GitHub digest）
-	ChecksumURL    string `json:"-"` // SHA-256 清单地址（无 digest 时回退）
+	// The following fields are internal only and not exposed to the frontend.
+	DownloadSHA256 string `json:"-"` // direct asset digest (GitHub digest)
+	ChecksumURL    string `json:"-"` // SHA-256 manifest URL (fallback when no digest)
 	AssetName      string `json:"-"`
 }
 
@@ -78,8 +79,9 @@ func PerformUpdate() error {
 		return openReleasesPage()
 	}
 
-	// 安全：先确定期望的 SHA-256，再下载。没有摘要/清单时直接中止，
-	// 绝不安装未校验的安装包（Release 被接管等于持久化后门）。
+	// Security: determine the expected SHA-256 first, then download. Abort right
+	// away when there is no digest/manifest; never install an unverified installer
+	// (a hijacked Release equals a persistence backdoor).
 	expectedSHA, err := resolveExpectedSHA256(status)
 	if err != nil {
 		return err
@@ -97,7 +99,8 @@ func PerformUpdate() error {
 	return nil
 }
 
-// resolveExpectedSHA256 优先使用 GitHub 资产 digest，其次拉取 SHA-256 清单。
+// resolveExpectedSHA256 prefers the GitHub asset digest, then falls back to
+// fetching the SHA-256 manifest.
 func resolveExpectedSHA256(status *UpdateStatus) (string, error) {
 	if status.DownloadSHA256 != "" {
 		return status.DownloadSHA256, nil
@@ -220,7 +223,9 @@ func openReleasesPage() error {
 	return exec.Command("open", "https://github.com/SeasX/seasagi/releases").Run()
 }
 
-// allowedUpdateHosts 是更新链路允许的发布域白名单，防止 API 响应或重定向把安装包导向任意主机（CL-S11）。
+// allowedUpdateHosts is the release-domain allowlist for the update pipeline,
+// preventing an API response or redirect from directing the installer to an
+// arbitrary host (CL-S11).
 var allowedUpdateHosts = map[string]bool{
 	"api.github.com":                true,
 	"github.com":                    true,
@@ -228,7 +233,9 @@ var allowedUpdateHosts = map[string]bool{
 	"raw.githubusercontent.com":     true,
 }
 
-// validateHTTPSURL 强制下载与清单地址使用 HTTPS 且命中发布域白名单，避免明文传输或域名替换。
+// validateHTTPSURL enforces that the download and manifest URLs use HTTPS and
+// hit the release-domain allowlist, avoiding plaintext transport or domain
+// substitution.
 func validateHTTPSURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -250,7 +257,8 @@ func newSecureHTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			// 每一跳都重新校验 scheme 与发布域，防止 30x 把下载导向非白名单主机。
+			// Re-validate the scheme and release domain on every hop, preventing a
+			// 30x from directing the download to a non-allowlisted host.
 			return validateHTTPSURL(req.URL.String())
 		},
 	}
@@ -280,7 +288,7 @@ func fetchChecksumManifest(rawURL string) (map[string]string, error) {
 	return manifest, nil
 }
 
-// parseChecksumManifest 解析常见的 SHA-256 清单格式：
+// parseChecksumManifest parses common SHA-256 manifest formats:
 //
 //	<hex>  <filename>
 //	<hex> *<filename>
@@ -334,7 +342,7 @@ func lookupChecksum(manifest map[string]string, name string) (string, bool) {
 	if sum, ok := manifest[base]; ok {
 		return sum, true
 	}
-	// 清单里的路径可能与资产 URL 前缀不同，统一按文件名匹配。
+	// The path in the manifest may differ from the asset URL prefix; match by file name uniformly.
 	for key, sum := range manifest {
 		if pathBase(key) == base {
 			return sum, true
@@ -347,7 +355,8 @@ func pathBase(p string) string {
 	return filepath.Base(strings.SplitN(p, "?", 2)[0])
 }
 
-// downloadDMG 下载安装包到临时文件（0600），边下边算 SHA-256，校验失败即删除。
+// downloadDMG downloads the installer to a temp file (0600), computing SHA-256
+// as it streams, and deleting it on verification failure.
 func downloadDMG(rawURL, expectedSHA256 string) (string, error) {
 	if err := validateHTTPSURL(rawURL); err != nil {
 		return "", err
@@ -422,7 +431,8 @@ func installDMG(dmgPath string) error {
 	defer os.RemoveAll(mountPoint)
 
 	exec.Command("hdiutil", "detach", mountPoint, "-quiet").Run()
-	// 只读、无浏览方式挂载，缩小校验与复制之间被替换的窗口（CL-S11）。
+	// Mount read-only and without browsing, to narrow the window for replacement
+	// between verification and copy (CL-S11).
 	if err := exec.Command("hdiutil", "attach", dmgPath, "-mountpoint", mountPoint, "-readonly", "-nobrowse", "-noautoopen", "-quiet").Run(); err != nil {
 		return fmt.Errorf("mount DMG failed: %w", err)
 	}
@@ -443,7 +453,8 @@ func installDMG(dmgPath string) error {
 		}
 	}
 
-	// 安全：安装前校验代码签名与 Gatekeeper 评估，任何一项失败都不落盘。
+	// Security: verify code signature and Gatekeeper assessment before installing;
+	// if either fails, nothing is written to disk.
 	if err := verifyAppSignature(appSource); err != nil {
 		return err
 	}
@@ -456,7 +467,7 @@ func installDMG(dmgPath string) error {
 	return nil
 }
 
-// verifyAppSignature 使用 codesign 与 spctl 校验签名/公证状态。
+// verifyAppSignature uses codesign and spctl to verify signature/notarization status.
 func verifyAppSignature(appPath string) error {
 	if out, err := exec.Command("codesign", "--verify", "--deep", "--strict", "--verbose=2", appPath).CombinedOutput(); err != nil {
 		return fmt.Errorf("codesign verification failed: %s (%w)", strings.TrimSpace(string(out)), err)
@@ -467,7 +478,8 @@ func verifyAppSignature(appPath string) error {
 	return nil
 }
 
-// installAppWithRollback 以「备份 → 复制 → 失败回滚」的方式替换应用。
+// installAppWithRollback replaces the app using a "backup → copy → rollback on
+// failure" approach.
 func installAppWithRollback(appSource, appDest string) error {
 	backup := ""
 	if _, err := os.Stat(appDest); err == nil {

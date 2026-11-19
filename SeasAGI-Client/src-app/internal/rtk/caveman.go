@@ -8,10 +8,10 @@ import (
 type CavemanStyle string
 
 const (
-	CavemanStyleConcise  CavemanStyle = "concise"
-	CavemanStyleBrief    CavemanStyle = "brief"
-	CavemanStyleMinimal  CavemanStyle = "minimal"
-	CavemanStyleTerse    CavemanStyle = "terse"
+	CavemanStyleConcise CavemanStyle = "concise"
+	CavemanStyleBrief   CavemanStyle = "brief"
+	CavemanStyleMinimal CavemanStyle = "minimal"
+	CavemanStyleTerse   CavemanStyle = "terse"
 )
 
 var cavemanPrompts = map[CavemanStyle]string{
@@ -53,7 +53,7 @@ func (ci *CavemanInjector) Inject(messages []map[string]any) []map[string]any {
 		if role == "system" {
 			hasSystem = true
 			content, ok := msg["content"].(string)
-			// 非字符串 content（如多模态数组）原样保留，不做覆盖
+			// Non-string content (such as multimodal arrays) is kept as-is and not overwritten
 			if ok &&
 				!strings.Contains(content, "Be concise") &&
 				!strings.Contains(content, "Be brief") &&
@@ -102,8 +102,9 @@ func ListCavemanStyles() []map[string]string {
 	return result
 }
 
-// IsValidCavemanStyle 判断风格 ID 是否为受支持的四风格之一。
-// 供设置层校验持久化值，避免非法风格在注入时静默降级为 concise。
+// IsValidCavemanStyle reports whether the style ID is one of the four supported styles.
+// It lets the settings layer validate persisted values, preventing invalid styles from silently
+// degrading to concise at injection time.
 func IsValidCavemanStyle(style string) bool {
 	_, ok := cavemanPrompts[CavemanStyle(style)]
 	return ok

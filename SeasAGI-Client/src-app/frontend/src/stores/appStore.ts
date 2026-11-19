@@ -66,7 +66,20 @@ export const useAppStore = create<AppStore>((set) => ({
     policy_conflicts: [],
     enterprise_locked: false,
   },
-  setAuth: (auth) => set({ auth }),
+  setAuth: (auth) => set((s) => {
+    // F-2-5: clear Token Market state when switching accounts (including logout), so the previous account's
+    // Grant / billing / subscription data does not linger in local memory.
+    if (s.auth.user_id === auth.user_id) {
+      return { auth };
+    }
+    return {
+      auth,
+      activeGrants: [],
+      selectedGrant: null,
+      cloudBilling: null,
+      cloudUsage: null,
+    };
+  }),
   setRuntime: (runtime) => set({ runtime }),
   setChannels: (channels) => set({ channels }),
   setLogs: (logs) => set({ logs }),

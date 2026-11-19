@@ -1,8 +1,8 @@
 package gateway
 
-// A6：四源协议入口 smoke test。用同一个 OpenAI 上游，验证
-// Chat / Responses / Anthropic / Gemini 四种入站协议都能 200，
-// 且关键字段（model、用户文本）完整到达上游、响应按源协议返回。
+// A6: smoke test for the four-source protocol entry points. Using the same OpenAI upstream, verify
+// that all four inbound protocols (Chat / Responses / Anthropic / Gemini) return 200,
+// key fields (model, user text) reach the upstream intact, and responses follow the source protocol.
 
 import (
 	"net/http"
@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// postProtocol 以指定路径与方法直调网关处理函数。
+// postProtocol calls the gateway handler directly with the given path and method.
 func postProtocol(t *testing.T, svc *Service, path, body string, handler http.HandlerFunc) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))

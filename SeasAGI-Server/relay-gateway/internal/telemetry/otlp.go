@@ -1,9 +1,9 @@
-// Package telemetry 提供最小 OTLP/HTTP JSON 导出（ENH-7）。
+// Package telemetry provides a minimal OTLP/HTTP JSON export (ENH-7).
 //
-// 设计目标：
-//   - 默认关闭：未设置 OTEL_EXPORTER_OTLP_ENDPOINT 时所有调用零开销；
-//   - 导出失败只写日志，永不阻塞请求；
-//   - 只导出单个 gateway.request span，避免引入 OTel SDK 依赖。
+// Design goals:
+//   - Disabled by default: all calls are zero-cost when OTEL_EXPORTER_OTLP_ENDPOINT is unset;
+//   - Export failures only log and never block requests;
+//   - Export only a single gateway.request span to avoid the OTel SDK dependency.
 package telemetry
 
 import (
@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-// Span 是一次请求的最小追踪信息。
+// Span is the minimal tracing information for a request.
 type Span struct {
 	TraceID    string
 	SpanID     string
@@ -75,13 +75,13 @@ func initExporter() {
 	}
 }
 
-// Enabled 报告 OTLP 导出是否启用。
+// Enabled reports whether OTLP export is enabled.
 func Enabled() bool {
 	once.Do(initExporter)
 	return instance != nil
 }
 
-// Export 异步导出一个 span；未启用时直接返回。
+// Export exports a span asynchronously; it returns immediately when disabled.
 func Export(span Span) {
 	if !Enabled() {
 		return

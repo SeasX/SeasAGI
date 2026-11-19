@@ -1,9 +1,9 @@
-// Package logging 提供客户端内置日志器。
+// Package logging provides the client's built-in logger.
 //
-// 说明：原实现依赖未公开发布的私有模块 github.com/SeasX/SeasLog4Go，
-// go.mod 中以开发者本机绝对路径 replace，导致外部贡献者无法复现构建。
-// 现改为标准库实现，按天分文件写入 <baseLogDir>/client/YYYY-MM-DD.log，
-// 对外 API（Init / Logger / Close / LogDir / 各级别方法）保持兼容。
+// Note: the original implementation depended on an unpublished private module, github.com/SeasX/SeasLog4Go,
+// replaced in go.mod with a developer's local absolute path, so external contributors could not reproduce the build.
+// It is now implemented with the standard library, writing daily files to <baseLogDir>/client/YYYY-MM-DD.log,
+// while keeping the public API (Init / Logger / Close / LogDir / level methods) compatible.
 package logging
 
 import (
@@ -33,7 +33,7 @@ var (
 	baseDir  string
 )
 
-// Init 初始化全局日志器。baseLogDir 为空时默认 ~/.seasagi/logs。
+// Init initializes the global logger. When baseLogDir is empty, it defaults to ~/.seasagi/logs.
 func Init(baseLogDir string) error {
 	globalMu.Lock()
 	defer globalMu.Unlock()
@@ -57,14 +57,14 @@ func Init(baseLogDir string) error {
 	return nil
 }
 
-// Logger 返回底层日志器（未初始化时为 nil）。
+// Logger returns the underlying logger (nil when not initialized).
 func Logger() *fileLogger {
 	globalMu.Lock()
 	defer globalMu.Unlock()
 	return logger
 }
 
-// Close 关闭当前日志文件句柄。后续写入会自动重新打开文件。
+// Close closes the current log file handle. Later writes automatically reopen the file.
 func Close() error {
 	l := Logger()
 	if l == nil {
@@ -82,20 +82,20 @@ func Close() error {
 	return err
 }
 
-// LogPath 返回日志根目录。
+// LogPath returns the log root directory.
 func LogPath() string {
 	globalMu.Lock()
 	defer globalMu.Unlock()
 	return baseDir
 }
 
-// LogDir 返回按日日志文件所在目录，供日志保留/清理策略使用。
+// LogDir returns the directory containing the daily log files, used by log retention/cleanup policies.
 func LogDir() string {
 	ensureInit()
 	return filepath.Join(LogPath(), clientLoggerName)
 }
 
-// LogFilePath 返回当前服务的日志目录（保持旧实现的返回语义）。
+// LogFilePath returns the log directory of the current service (preserving the legacy return semantics).
 func LogFilePath() string {
 	return LogDir()
 }
@@ -108,7 +108,7 @@ func ensureInit() {
 		return
 	}
 	if err := Init(""); err != nil {
-		// 主路径不可写时退回临时目录，保证日志不丢。
+		// Fall back to the temp directory when the main path is not writable, so no logs are lost.
 		_ = Init(filepath.Join(os.TempDir(), "seasagi-logs"))
 	}
 }
@@ -198,7 +198,7 @@ func logAt(level, msg string, context ...map[string]string) error {
 	return l.write(level, msg, context...)
 }
 
-// --- Convenience wrappers（签名与旧实现一致）---
+// --- Convenience wrappers (signatures match the legacy implementation) ---
 
 func Info(msg string, context ...map[string]string) error  { return logAt("INFO", msg, context...) }
 func Error(msg string, context ...map[string]string) error { return logAt("ERROR", msg, context...) }
@@ -215,14 +215,14 @@ func Emergency(msg string, context ...map[string]string) error {
 	return logAt("EMERGENCY", msg, context...)
 }
 
-// Fatal 以 EMERGENCY 级别记录后退出进程。
+// Fatal logs at EMERGENCY level and then exits the process.
 func Fatal(msg string) {
 	_ = Emergency(msg)
 	_ = Close()
 	os.Exit(1)
 }
 
-// Fatalf 格式化后以 EMERGENCY 级别记录并退出。
+// Fatalf formats the message, logs it at EMERGENCY level, and exits.
 func Fatalf(format string, args ...any) {
 	Fatal(fmt.Sprintf(format, args...))
 }

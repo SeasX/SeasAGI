@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// TargetDescriptor 声明式 MITM 目标描述符。
+// TargetDescriptor is a declarative MITM target descriptor.
 type TargetDescriptor struct {
 	ID               string
 	Name             string
@@ -25,14 +25,14 @@ type TargetDescriptor struct {
 	Viability        string // "supported" / "investigating" / "deprecated"
 }
 
-// TargetModel 目标支持的默认模型。
+// TargetModel is a default model supported by a target.
 type TargetModel struct {
 	ID    string
 	Name  string
 	Alias string
 }
 
-// ZedTarget Zed IDE MITM 目标。
+// ZedTarget is the Zed IDE MITM target.
 var ZedTarget = TargetDescriptor{
 	ID:               "zed",
 	Name:             "Zed",
@@ -48,7 +48,7 @@ var ZedTarget = TargetDescriptor{
 	Viability: "supported",
 }
 
-// CursorTarget Cursor IDE MITM 目标。
+// CursorTarget is the Cursor IDE MITM target.
 var CursorTarget = TargetDescriptor{
 	ID:               "cursor",
 	Name:             "Cursor",
@@ -64,7 +64,7 @@ var CursorTarget = TargetDescriptor{
 	Viability: "supported",
 }
 
-// CodexTarget Codex CLI MITM 目标。
+// CodexTarget is the Codex CLI MITM target.
 var CodexTarget = TargetDescriptor{
 	ID:               "codex",
 	Name:             "Codex",
@@ -80,7 +80,7 @@ var CodexTarget = TargetDescriptor{
 	Viability: "supported",
 }
 
-// CopilotTarget GitHub Copilot MITM 目标。
+// CopilotTarget is the GitHub Copilot MITM target.
 var CopilotTarget = TargetDescriptor{
 	ID:               "copilot",
 	Name:             "GitHub Copilot",
@@ -96,7 +96,7 @@ var CopilotTarget = TargetDescriptor{
 	Viability: "supported",
 }
 
-// ClaudeCodeTarget Claude Code MITM 目标。
+// ClaudeCodeTarget is the Claude Code MITM target.
 var ClaudeCodeTarget = TargetDescriptor{
 	ID:               "claude-code",
 	Name:             "Claude Code",
@@ -112,7 +112,7 @@ var ClaudeCodeTarget = TargetDescriptor{
 	Viability: "supported",
 }
 
-// TraeTarget Trae IDE MITM 目标。
+// TraeTarget is the Trae IDE MITM target.
 var TraeTarget = TargetDescriptor{
 	ID:               "trae",
 	Name:             "Trae",
@@ -128,7 +128,7 @@ var TraeTarget = TargetDescriptor{
 	Viability: "supported",
 }
 
-// AllTargets 所有 MITM 目标列表（有序）。
+// AllTargets is the ordered list of all MITM targets.
 var AllTargets = []TargetDescriptor{
 	CursorTarget,
 	CopilotTarget,
@@ -144,7 +144,7 @@ var AllTargets = []TargetDescriptor{
 	CodyTarget,
 }
 
-// WindsurfTarget Windsurf (Codeium) MITM 目标。
+// WindsurfTarget is the Windsurf (Codeium) MITM target.
 var WindsurfTarget = TargetDescriptor{
 	ID:               "windsurf",
 	Name:             "Windsurf",
@@ -160,7 +160,7 @@ var WindsurfTarget = TargetDescriptor{
 	Viability: "supported",
 }
 
-// ContinueTarget Continue.dev MITM 目标。
+// ContinueTarget is the Continue.dev MITM target.
 var ContinueTarget = TargetDescriptor{
 	ID:               "continue",
 	Name:             "Continue",
@@ -176,7 +176,7 @@ var ContinueTarget = TargetDescriptor{
 	Viability: "supported",
 }
 
-// ClineTarget Cline MITM 目标。
+// ClineTarget is the Cline MITM target.
 var ClineTarget = TargetDescriptor{
 	ID:               "cline",
 	Name:             "Cline",
@@ -191,7 +191,7 @@ var ClineTarget = TargetDescriptor{
 	Viability: "supported",
 }
 
-// AugmentTarget Augment Code MITM 目标。
+// AugmentTarget is the Augment Code MITM target.
 var AugmentTarget = TargetDescriptor{
 	ID:               "augment",
 	Name:             "Augment",
@@ -206,7 +206,7 @@ var AugmentTarget = TargetDescriptor{
 	Viability: "investigating",
 }
 
-// CodeiumTarget Codeium MITM 目标。
+// CodeiumTarget is the Codeium MITM target.
 var CodeiumTarget = TargetDescriptor{
 	ID:               "codeium",
 	Name:             "Codeium",
@@ -222,7 +222,7 @@ var CodeiumTarget = TargetDescriptor{
 	Viability: "investigating",
 }
 
-// CodyTarget Sourcegraph Cody MITM 目标。
+// CodyTarget is the Sourcegraph Cody MITM target.
 var CodyTarget = TargetDescriptor{
 	ID:               "cody",
 	Name:             "Sourcegraph Cody",
@@ -237,7 +237,7 @@ var CodyTarget = TargetDescriptor{
 	Viability: "investigating",
 }
 
-// ResolveTarget 根据 hostname 查找目标（大小写不敏感精确匹配）。
+// ResolveTarget looks up a target by hostname (case-insensitive exact match).
 func ResolveTarget(hostname string) *TargetDescriptor {
 	if hostname == "" {
 		return nil
@@ -254,14 +254,14 @@ func ResolveTarget(hostname string) *TargetDescriptor {
 	return nil
 }
 
-// ConnectionRoute 路由决策。
+// ConnectionRoute is a routing decision.
 type ConnectionRoute struct {
 	Kind   string // "bypass" / "target" / "passthrough"
 	Target *TargetDescriptor
 }
 
-// RouteConnection 决定 CONNECT/TLS 连接的路由。
-// 优先级：bypass list > known target host > passthrough。
+// RouteConnection decides the route for a CONNECT/TLS connection.
+// Priority: bypass list > known target host > passthrough.
 func RouteConnection(hostname string, bypassList []string) ConnectionRoute {
 	for _, b := range bypassList {
 		if strings.EqualFold(b, hostname) {
@@ -277,7 +277,7 @@ func RouteConnection(hostname string, bypassList []string) ConnectionRoute {
 	return ConnectionRoute{Kind: "passthrough"}
 }
 
-// GetTargetByID 根据 ID 获取目标。
+// GetTargetByID returns a target by ID.
 func GetTargetByID(id string) *TargetDescriptor {
 	merged := MergedTargets()
 	for i := range merged {
@@ -288,7 +288,7 @@ func GetTargetByID(id string) *TargetDescriptor {
 	return nil
 }
 
-// IsEndpointMatch 检查请求路径是否匹配目标的 endpoint patterns。
+// IsEndpointMatch checks whether a request path matches the target's endpoint patterns.
 func IsEndpointMatch(target *TargetDescriptor, path string) bool {
 	for _, pattern := range target.EndpointPatterns {
 		if strings.HasPrefix(path, pattern) {
@@ -298,7 +298,7 @@ func IsEndpointMatch(target *TargetDescriptor, path string) bool {
 	return false
 }
 
-// ---- 动态目标预设（7.3.4）----
+// ---- Dynamic target presets (7.3.4) ----
 
 var (
 	dynamicTargets   []TargetDescriptor
@@ -307,14 +307,14 @@ var (
 
 const mitmCacheFile = ".mitm-targets-cache.json"
 
-// FetchTargetsFromEnterprise 从企业服务端动态拉取 MITM 目标列表。
+// FetchTargetsFromEnterprise dynamically fetches the MITM target list from the enterprise server.
 // GET {ENTERPRISE_API_BASE_URL}/api/v1/mitm/targets
-// 与本地 AllTargets 合并，企业配置优先（同 ID 覆盖）。
-// 离线时使用本地缓存 fallback。
+// Merges with the local AllTargets; enterprise config takes precedence (same ID overrides).
+// Falls back to the local cache when offline.
 func FetchTargetsFromEnterprise(ctx context.Context, bearerToken string) error {
 	enterpriseURL := os.Getenv("ENTERPRISE_API_BASE_URL")
 	if enterpriseURL == "" {
-		return nil // 未配置企业服务端，使用本地预设
+		return nil // enterprise server not configured, use local presets
 	}
 
 	if ctx == nil {
@@ -333,7 +333,7 @@ func FetchTargetsFromEnterprise(ctx context.Context, bearerToken string) error {
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		// 网络失败，尝试加载缓存
+		// Network failure, try loading the cache
 		if cached := loadCachedTargets(); cached != nil {
 			setDynamicTargets(cached)
 			return nil
@@ -357,7 +357,7 @@ func FetchTargetsFromEnterprise(ctx context.Context, bearerToken string) error {
 		return fmt.Errorf("decode response: %w", err)
 	}
 
-	// 缓存到本地
+	// Cache locally
 	saveCachedTargets(result.Data)
 	setDynamicTargets(result.Data)
 	return nil
@@ -369,8 +369,8 @@ func setDynamicTargets(targets []TargetDescriptor) {
 	dynamicTargetsMu.Unlock()
 }
 
-// MergedTargets 返回本地预设与动态拉取目标的合并列表。
-// 动态目标按 ID 覆盖本地同 ID 目标。
+// MergedTargets returns the merged list of local presets and dynamically fetched targets.
+// Dynamic targets override local targets with the same ID.
 func MergedTargets() []TargetDescriptor {
 	dynamicTargetsMu.Lock()
 	dynamic := dynamicTargets
@@ -380,20 +380,20 @@ func MergedTargets() []TargetDescriptor {
 		return AllTargets
 	}
 
-	// 构建 ID 索引
+	// Build the ID index
 	dynamicIDs := make(map[string]bool, len(dynamic))
 	for _, t := range dynamic {
 		dynamicIDs[t.ID] = true
 	}
 
 	merged := make([]TargetDescriptor, 0, len(AllTargets)+len(dynamic))
-	// 本地目标中未被动态覆盖的保留
+	// Keep local targets that are not overridden by dynamic ones
 	for _, t := range AllTargets {
 		if !dynamicIDs[t.ID] {
 			merged = append(merged, t)
 		}
 	}
-	// 追加动态目标
+	// Append dynamic targets
 	merged = append(merged, dynamic...)
 	return merged
 }

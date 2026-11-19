@@ -14,9 +14,10 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 )
 
-// P2-12：企业端下发的 MITM 路由规则（只读、置底）。
-// 与 FetchTargetsFromEnterprise 同风格：GET {ENTERPRISE_API_BASE_URL}/mitm/routing-rules，
-// 离线时回退本地缓存。企业规则存于内存，不写入本地配置。
+// P2-12: MITM routing rules delivered by the enterprise server (read-only, sorted last).
+// Same style as FetchTargetsFromEnterprise: GET {ENTERPRISE_API_BASE_URL}/mitm/routing-rules,
+// falling back to the local cache when offline. Enterprise rules are kept in memory and
+// are not written to the local config.
 
 const mitmRoutingCacheFile = ".mitm-routing-rules-cache.json"
 
@@ -25,11 +26,12 @@ var (
 	enterpriseRules   []config.MITMRoutingRule
 )
 
-// FetchRoutingRulesFromEnterprise 从企业服务端拉取默认 MITM 路由规则并缓存到内存。
+// FetchRoutingRulesFromEnterprise fetches the default MITM routing rules from the enterprise
+// server and caches them in memory.
 func FetchRoutingRulesFromEnterprise(ctx context.Context, bearerToken string) error {
 	enterpriseURL := os.Getenv("ENTERPRISE_API_BASE_URL")
 	if enterpriseURL == "" {
-		return nil // 未配置企业服务端
+		return nil // enterprise server not configured
 	}
 
 	if ctx == nil {
@@ -71,7 +73,8 @@ func FetchRoutingRulesFromEnterprise(ctx context.Context, bearerToken string) er
 		return fmt.Errorf("decode response: %w", err)
 	}
 
-	// 统一标记来源为企业，便于 UI 只读展示与 resolver 置底排序。
+	// Mark the source as enterprise uniformly, so the UI can display it read-only and the
+	// resolver can sort it last.
 	for i := range result.Data {
 		result.Data[i].Source = config.MITMRuleSourceEnterprise
 	}
@@ -80,12 +83,13 @@ func FetchRoutingRulesFromEnterprise(ctx context.Context, bearerToken string) er
 	return nil
 }
 
-// enterpriseRulesRefreshInterval 企业规则定期刷新间隔（P4-24）。
+// enterpriseRulesRefreshInterval is the periodic refresh interval for enterprise rules (P4-24).
 const enterpriseRulesRefreshInterval = 30 * time.Minute
 
-// StartEnterpriseRulesRefresher 启动后台企业规则同步（P4-24）：
-// 启动时立即拉取一次，之后每 enterpriseRulesRefreshInterval 刷新；
-// tokenFn 提供当前平台令牌（未登录时返回空串）。未配置 ENTERPRISE_API_BASE_URL 时静默跳过。
+// StartEnterpriseRulesRefresher starts background enterprise rule syncing (P4-24):
+// it fetches once immediately at startup, then refreshes every enterpriseRulesRefreshInterval;
+// tokenFn provides the current platform token (returns an empty string when not logged in).
+// It silently skips when ENTERPRISE_API_BASE_URL is not configured.
 func StartEnterpriseRulesRefresher(ctx context.Context, tokenFn func() string) {
 	if os.Getenv("ENTERPRISE_API_BASE_URL") == "" {
 		return
@@ -117,7 +121,7 @@ func StartEnterpriseRulesRefresher(ctx context.Context, tokenFn func() string) {
 	}()
 }
 
-// EnterpriseRoutingRules 返回当前内存中的企业下发规则（副本）。
+// EnterpriseRoutingRules returns a copy of the enterprise-delivered rules currently in memory.
 func EnterpriseRoutingRules() []config.MITMRoutingRule {
 	enterpriseRulesMu.RLock()
 	defer enterpriseRulesMu.RUnlock()

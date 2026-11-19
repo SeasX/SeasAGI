@@ -8,9 +8,9 @@ import (
 	"strings"
 )
 
-// ValidateSecureURL 强制出站 URL 使用 HTTPS。
-// 仅当 allowLoopbackHTTP 为真时，允许 http://localhost、http://127.0.0.1、http://[::1] 等本机地址，
-// 以兼容本地模型服务（Ollama/vLLM）与本地企业部署。
+// ValidateSecureURL enforces HTTPS for outbound URLs.
+// Local addresses such as http://localhost, http://127.0.0.1, and http://[::1] are allowed only when allowLoopbackHTTP is true,
+// for compatibility with local model servers (Ollama/vLLM) and local enterprise deployments.
 func ValidateSecureURL(raw string, allowLoopbackHTTP bool) error {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -39,7 +39,7 @@ func ValidateSecureURL(raw string, allowLoopbackHTTP bool) error {
 	}
 }
 
-// IsLoopbackHost 判断 host[:port] 是否指向本机回环地址。
+// IsLoopbackHost reports whether host[:port] points to a loopback address.
 func IsLoopbackHost(hostport string) bool {
 	host := HostOnly(hostport)
 	if strings.EqualFold(host, "localhost") {
@@ -49,7 +49,7 @@ func IsLoopbackHost(hostport string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// HostOnly 去掉端口与 IPv6 方括号，返回纯主机部分。
+// HostOnly strips the port and IPv6 brackets and returns the bare host.
 func HostOnly(hostport string) string {
 	host := strings.TrimSpace(hostport)
 	if h, _, err := net.SplitHostPort(host); err == nil {
@@ -58,8 +58,8 @@ func HostOnly(hostport string) string {
 	return strings.Trim(host, "[]")
 }
 
-// RejectLinkLocalHost 拒绝链路本地/未指定/组播目标（含云元数据 169.254.169.254），
-// 允许回环与私网地址。用于「带凭证、目标由用户配置」的出站请求，防止被当作 SSRF 跳板。
+// RejectLinkLocalHost rejects link-local/unspecified/multicast targets (including the cloud metadata address 169.254.169.254),
+// while allowing loopback and private addresses. Used for outbound requests that carry credentials with user-configured targets, to prevent them from being used as SSRF stepping stones.
 func RejectLinkLocalHost(hostport string) error {
 	host := HostOnly(hostport)
 	if host == "" {
@@ -75,8 +75,8 @@ func RejectLinkLocalHost(hostport string) error {
 	return nil
 }
 
-// SecureRedirect 是携带凭证的出站请求统一重定向策略：
-// 最多 5 跳；禁止 https→http 降级；跨主机时剥离凭证头，避免 Key 被 30x 带到其它主机。
+// SecureRedirect is the unified redirect policy for outbound requests carrying credentials:
+// at most 5 hops; no https→http downgrade; strip credential headers across hosts so the key is not carried to other hosts by 30x responses.
 func SecureRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= 5 {
 		return fmt.Errorf("stopped after 5 redirects")
@@ -96,8 +96,8 @@ func SecureRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// ValidateProxyTarget 校验 MITM 代理的 CONNECT 目标：禁止回环、链路本地、未指定与组播。
-// 私网地址保留，以支持企业内网 API。
+// ValidateProxyTarget validates the CONNECT target of the MITM proxy: it rejects loopback, link-local, unspecified, and multicast addresses.
+// Private addresses are kept to support enterprise intranet APIs.
 func ValidateProxyTarget(hostport string) error {
 	host := HostOnly(hostport)
 	if host == "" {

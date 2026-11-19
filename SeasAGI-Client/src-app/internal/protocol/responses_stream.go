@@ -6,9 +6,9 @@ import (
 	"strings"
 )
 
-// TranslateStream 将 Chat Completions SSE 流转换为 Responses API SSE 事件流
-// 输入：Chat Completions SSE 格式（data: {...}\n\n）
-// 输出：Responses API SSE 格式（event: {...}\n\n）
+// TranslateStream converts a Chat Completions SSE stream into a Responses API SSE event stream
+// Input: Chat Completions SSE format (data: {...}\n\n)
+// Output: Responses API SSE format (event: {...}\n\n)
 func TranslateStream(chatSSELine string) (string, bool) {
 	chatSSELine = strings.TrimSpace(chatSSELine)
 	if chatSSELine == "" {
@@ -27,7 +27,7 @@ func TranslateStream(chatSSELine string) (string, bool) {
 		return "", false
 	}
 
-	// 提取 delta
+	// Extract delta
 	choices, _ := chunk["choices"].([]any)
 	if len(choices) == 0 {
 		return "", false
@@ -40,16 +40,16 @@ func TranslateStream(chatSSELine string) (string, bool) {
 		return "", false
 	}
 
-	// 转换为 Responses API 事件
+	// Convert to a Responses API event
 	event := map[string]any{
-		"type": "response.output_text.delta",
+		"type":  "response.output_text.delta",
 		"delta": content,
 	}
 	eventJSON, _ := json.Marshal(event)
 	return fmt.Sprintf("event: response.output_text.delta\ndata: %s\n\n", string(eventJSON)), true
 }
 
-// CreateResponseCreatedEvent 创建 response.created 事件
+// CreateResponseCreatedEvent creates a response.created event
 func CreateResponseCreatedEvent(model string) string {
 	event := map[string]any{
 		"type":  "response.created",
@@ -59,8 +59,8 @@ func CreateResponseCreatedEvent(model string) string {
 	return fmt.Sprintf("event: response.created\ndata: %s\n\n", string(eventJSON))
 }
 
-// ChatStreamUsage 从 Chat Completions 流式块中提取 usage（兼容 prompt/completion 与 input/output 命名）。
-// 返回 (输入 token, 输出 token, 是否携带 usage)。
+// ChatStreamUsage extracts usage from a Chat Completions streaming chunk (supports both prompt/completion and input/output naming).
+// It returns (input tokens, output tokens, whether usage is present).
 func ChatStreamUsage(chunk map[string]any) (int, int, bool) {
 	raw, ok := chunk["usage"].(map[string]any)
 	if !ok || len(raw) == 0 {
@@ -77,12 +77,12 @@ func ChatStreamUsage(chunk map[string]any) (int, int, bool) {
 	return in, out, true
 }
 
-// CreateResponseCompletedEvent 创建 response.completed 事件
+// CreateResponseCompletedEvent creates a response.completed event
 func CreateResponseCompletedEvent(model string, inputTokens, outputTokens int) string {
 	return CreateResponseCompletedEventEx(model, inputTokens, outputTokens, false)
 }
 
-// CreateResponseCompletedEventEx 创建 response.completed 事件；estimated 表示 usage 为本地估算。
+// CreateResponseCompletedEventEx creates a response.completed event; estimated indicates that usage is locally estimated.
 func CreateResponseCompletedEventEx(model string, inputTokens, outputTokens int, estimated bool) string {
 	usage := map[string]any{
 		"input_tokens":  inputTokens,

@@ -41,14 +41,14 @@ const emptyRule = (): MITMRoutingRule => ({
   model: "",
 });
 
-// 与后端 matchMITMModel 对齐：后缀 `*` 前缀通配，否则等值匹配。
+// Aligns with backend matchMITMModel: a trailing `*` means prefix wildcard, otherwise exact match.
 function matchModel(pattern: string, model: string): boolean {
   if (!pattern) return true;
   if (pattern.endsWith("*")) return model.startsWith(pattern.slice(0, -1));
   return pattern === model;
 }
 
-// 与后端 mitmRuleMatches 对齐：三维全部满足才命中（target_id 大小写不敏感）。
+// Aligns with backend mitmRuleMatches: all three dimensions must match to hit (target_id is case-insensitive).
 function ruleMatches(rule: MITMRoutingRule, target: string, path: string, model: string): boolean {
   if (rule.target_id && rule.target_id !== "*" && rule.target_id.toLowerCase() !== target.toLowerCase()) return false;
   if (rule.endpoint_path && !path.startsWith(rule.endpoint_path)) return false;
@@ -56,14 +56,14 @@ function ruleMatches(rule: MITMRoutingRule, target: string, path: string, model:
   return true;
 }
 
-// 按 priority 升序（小者优先，同级保持配置顺序）取首条命中规则；无命中则用默认动作。
+// Take the first matching rule in ascending priority order (lower wins, ties keep config order); fall back to the default action when nothing matches.
 function resolveRoute(cfg: MITMRoutingConfig, target: string, path: string, model: string) {
   if (!cfg.enabled) return { rule: null as MITMRoutingRule | null, action: "passthrough" as MITMAction, resolved: "" };
   const ordered = [...cfg.rules]
     .map((rule, index) => ({ rule, index }))
     .filter(({ rule }) => rule.enabled)
     .sort((a, b) => {
-      // 与后端 sortedMITMRules 对齐：本地规则优先、企业下发规则置底，再按 priority 升序。
+      // Aligns with backend sortedMITMRules: local rules first, enterprise-delivered rules pinned to the bottom, then sorted by ascending priority.
       const ea = a.rule.source === "enterprise" ? 1 : 0;
       const eb = b.rule.source === "enterprise" ? 1 : 0;
       if (ea !== eb) return ea - eb;
@@ -86,7 +86,7 @@ function resolveRoute(cfg: MITMRoutingConfig, target: string, path: string, mode
   };
 }
 
-// 清理空约束，避免向后端写入空串/空对象。
+// Strip empty constraints to avoid writing empty strings/objects to the backend.
 function cleanConstraints(constraints?: Record<string, any>): Record<string, any> | undefined {
   if (!constraints) return undefined;
   const out: Record<string, any> = {};
@@ -115,7 +115,7 @@ function describeMatch(
   return parts.join(" · ");
 }
 
-// P3-18：判断两条规则的匹配范围是否可能重叠（三者全部可能重叠才算冲突）。
+// P3-18: determine whether two rules' match scopes may overlap (conflict only if all three dimensions may overlap).
 function dimOverlap(a: string, b: string): boolean {
   const A = (a || "").trim();
   const B = (b || "").trim();
@@ -139,7 +139,7 @@ function ruleScopeOverlap(a: MITMRoutingRule, b: MITMRoutingRule): boolean {
     && dimOverlap(a.request_model || "", b.request_model || "");
 }
 
-// 返回「规则下标 → 与之范围重叠的其他规则下标列表」（仅启用规则）。
+// Returns "rule index → list of other rule indexes whose scope overlaps" (enabled rules only).
 function findConflicts(rules: MITMRoutingRule[]): Record<number, number[]> {
   const out: Record<number, number[]> = {};
   for (let i = 0; i < rules.length; i++) {
@@ -165,11 +165,11 @@ export function MITMRoutingPanel() {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
-  // 预览模拟器输入
+  // Preview simulator input
   const [simTarget, setSimTarget] = useState("");
   const [simModel, setSimModel] = useState("");
   const [simPath, setSimPath] = useState("");
-  // P3-15/P3-19：接管日志（用于实时命中统计与「未命中」聚合）
+  // P3-15/P3-19: interception log (used for live hit stats and "unmatched" aggregation)
   const [logs, setLogs] = useState<RequestLog[]>([]);
   const [searchParams] = useSearchParams();
   const prefillDone = useRef(false);
@@ -200,7 +200,7 @@ export function MITMRoutingPanel() {
     }
   };
 
-  // P3-16：从日志页「创建映射规则」跳转时，按 query 预填一条新规则。
+  // P3-16: when navigating from the log page's "create mapping rule", prefill a new rule from the query.
   useEffect(() => {
     if (prefillDone.current || !config) return;
     const ruleTarget = searchParams.get("rule_target") || "";
@@ -222,7 +222,7 @@ export function MITMRoutingPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config, searchParams]);
 
-  // P2-12：从企业服务端拉取下发的路由规则（只读、置底）。
+  // P2-12: fetch delivered routing rules from the enterprise server (read-only, pinned to bottom).
   const fetchEnterprise = async () => {
     setFetchingEnt(true);
     setErr("");
@@ -285,7 +285,7 @@ export function MITMRoutingPanel() {
 
   const handleSave = async () => {
     if (!config) return;
-    // 优先级按列表顺序归一化（后端按 priority 升序匹配）。
+    // Priority is normalized by list order (the backend matches by ascending priority).
     const normalized: MITMRoutingConfig = {
       ...config,
       default_combo_name: config.default_action === "combo" ? (config.default_combo_name || "").trim() : "",
@@ -322,7 +322,7 @@ export function MITMRoutingPanel() {
   const defaultResolved = (cfg: MITMRoutingConfig) =>
     cfg.default_action === "combo" ? cfg.default_combo_name : cfg.default_action === "model" ? cfg.default_model : "";
 
-  // P4-25：预览/概览纳入企业下发规则（企业置底）。
+  // P4-25: include enterprise-delivered rules in preview/overview (enterprise pinned to bottom).
   const effectiveConfig = useMemo<MITMRoutingConfig | null>(() => {
     if (!config) return config;
     if (!enterpriseRules.length) return config;
@@ -337,10 +337,10 @@ export function MITMRoutingPanel() {
     [effectiveConfig, simTarget, simPath, simModel],
   );
 
-  // P3-18：潜在冲突
+  // P3-18: potential conflicts
   const conflicts = useMemo(() => findConflicts(config?.rules || []), [config]);
 
-  // P3-15/P3-19：从接管日志派生的实时命中统计与未命中聚合
+  // P3-15/P3-19: live hit stats and unmatched aggregation derived from the interception log
   const mitmLogs = useMemo(() => logs.filter((l) => !!l.mitm_target), [logs]);
   const routeStats = useMemo(() => {
     const m = new Map<string, RequestLog>();
@@ -353,7 +353,7 @@ export function MITMRoutingPanel() {
   }, [mitmLogs]);
   const unmatched = useMemo(() => mitmLogs.filter((l) => !l.resolved_target), [mitmLogs]);
 
-  // P3-20：预览命中 Combo 时的步骤（拓扑图展开）
+  // P3-20: steps when the preview hits a Combo (topology expansion)
   const simCombo = useMemo(
     () =>
       simulation && simulation.action === "combo" && simulation.resolved
@@ -367,7 +367,7 @@ export function MITMRoutingPanel() {
 
   return (
     <div className="settings-stack">
-      {/* 全局开关与默认动作 */}
+      {/* Global toggle and default action */}
       <div className="tab-content section-card">
         <div className="section-heading">
           <h2>{t("mitmRouting.title")}</h2>
@@ -427,7 +427,7 @@ export function MITMRoutingPanel() {
           )}
         </div>
 
-        {/* P2-13：头部一致性校验模式 */}
+        {/* P2-13: header consistency check mode */}
         <div className="form-row" style={{ marginTop: 12 }}>
           <div className="form-group">
             <label>{t("mitmRouting.securityModeLabel")}</label>
@@ -450,7 +450,7 @@ export function MITMRoutingPanel() {
           </div>
         </div>
 
-        {/* 优先级链提示 */}
+        {/* Priority chain hint */}
         <div className="hint" style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <span>{t("mitmRouting.priorityChain")}</span>
           <span className="badge badge-blue">{t("mitmRouting.priorityChainRule")}</span>
@@ -468,7 +468,7 @@ export function MITMRoutingPanel() {
         </div>
       </div>
 
-      {/* 规则编辑器 */}
+      {/* Rule editor */}
       <div className="tab-content section-card">
         <div className="section-heading">
           <h2>{t("mitmRouting.rulesTitle")}</h2>
@@ -506,7 +506,7 @@ export function MITMRoutingPanel() {
         </div>
       </div>
 
-      {/* P2-12：企业下发规则（只读、置底） */}
+      {/* P2-12: enterprise-delivered rules (read-only, pinned to bottom) */}
       <div className="tab-content section-card">
         <div className="section-heading">
           <h2>{t("mitmRouting.enterpriseRulesLabel")}</h2>
@@ -555,7 +555,7 @@ export function MITMRoutingPanel() {
         )}
       </div>
 
-      {/* 实时预览 */}
+      {/* Live preview */}
       <div className="tab-content section-card">
         <div className="section-heading">
           <h2>{t("mitmRouting.previewTitle")}</h2>
@@ -616,7 +616,7 @@ export function MITMRoutingPanel() {
             </span>
           </div>
         )}
-        {/* P3-20：路由拓扑图 */}
+        {/* P3-20: routing topology */}
         {simulation && (
           <div
             className="hint"
@@ -672,7 +672,7 @@ function SortableRuleCard({
   const wildcardHint = rule.request_model?.includes("*")
     ? t("mitmRouting.wildcardHint", { prefix: rule.request_model.replace(/\*+$/, "") })
     : "";
-  // P2-11：端点细分——给出所选工具的端点预设，便于按 API 细分规则。
+  // P2-11: endpoint breakdown — provides endpoint presets for the selected tool so rules can be split per API.
   const endpointPresets = targets.find((target) => target.id === rule.target_id)?.endpoint_patterns || [];
   const datalistId = `${id}-endpoints`;
 
@@ -759,7 +759,7 @@ function SortableRuleCard({
                 <option key={c.name} value={c.name}>{c.display_name || c.name}</option>
               ))}
             </select>
-            {/* P3-17：一键跳转 Combo 详情 */}
+            {/* P3-17: one-click jump to Combo details */}
             {rule.combo_name && (
               <Link
                 to={`/combo-workbench?tab=combos&combo=${encodeURIComponent(rule.combo_name)}`}
@@ -782,7 +782,7 @@ function SortableRuleCard({
             />
           </div>
         )}
-        {/* P2-10：随映射注入的请求级约束 */}
+        {/* P2-10: request-level constraints injected with the mapping */}
         <div className="form-group" style={{ flexBasis: "100%" }}>
           <label>{t("mitmRouting.constraintsLabel")}</label>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -847,8 +847,8 @@ function SortableRuleCard({
   );
 }
 
-// MITMOverview（P1-10 / P3-15 / P3-19）：展示「工具 → 当前路由目标 + 最近命中」，
-// 并提供未命中规则的聚合视图与日志快捷入口。
+// MITMOverview (P1-10 / P3-15 / P3-19): shows "tool → current routing target + latest hit"
+// and provides an aggregated view of unmatched rules plus a log shortcut.
 function MITMOverview({
   config,
   targets,
@@ -934,7 +934,7 @@ function MITMOverview({
         </table>
       </div>
 
-      {/* P3-19：未命中规则的接管请求聚合 */}
+      {/* P3-19: aggregation of interception requests that matched no rule */}
       <div style={{ marginTop: 16 }}>
         <div className="section-heading">
           <h3 style={{ margin: 0 }}>{t("mitmRouting.unmatchedTitle", { count: unmatched.length })}</h3>

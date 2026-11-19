@@ -32,11 +32,11 @@ interface VideoResult {
   status?: string;
 }
 
-// M4.2 场景自适应渲染：代码块 + 图片 + 纯文本，零依赖（无 markdown 库）
+// M4.2 scenario-adaptive rendering: code blocks + images + plain text, zero dependency (no markdown lib)
 function MessageContent({ content }: { content: string }) {
   const { t } = useTranslation();
   const parts: React.ReactNode[] = [];
-  // 匹配 ```lang ... ``` 代码块与 ![alt](url) 图片，其余按原文输出
+  // Match ```lang ... ``` code blocks and ![alt](url) images; output everything else as-is
   const re = /```(\w*)\n?([\s\S]*?)```|!\[([^\]]*)\]\(([^)]+)\)/g;
   let last = 0;
   let key = 0;

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// mockFusionExecutor 模拟执行器
+// mockFusionExecutor is a mock executor
 type mockFusionExecutor struct {
 	mu        sync.Mutex
 	calls     int32
@@ -192,7 +192,7 @@ func TestFusionJudgeFailureFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ExecuteFusion: %v", err)
 	}
-	// 判官失败时应返回拼接
+	// Should return the concatenation when the judge fails
 	if result == "" {
 		t.Error("expected non-empty fallback result")
 	}

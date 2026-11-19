@@ -86,9 +86,9 @@ type UpdateComboRequest struct {
 	Status        *string         `json:"status,omitempty"`
 }
 
-// comboSelectColumns 是 model_combos 的统一查询列清单，
-// 必须与 scanCombo 的 Scan 顺序/数量严格一致；所有 SELECT 复用此常量，
-// 避免遗漏 quick_strategy / task_profile 导致扫描列数不匹配（17 vs 19）。
+// comboSelectColumns is the unified query column list for model_combos,
+// and must strictly match scanCombo's Scan order/count; all SELECTs reuse this constant,
+// avoiding omission of quick_strategy / task_profile that would cause a scanned column count mismatch (17 vs 19).
 const comboSelectColumns = `combo_id, scope, owner_id, tenant_id, logical_name, display_name, description,
 	tags, strategy, sticky_uses, quick_strategy, task_profile, steps_json, status, source, version,
 	created_by, created_at, updated_at`
@@ -104,7 +104,7 @@ func scanCombo(scanner interface {
 		&c.StepsJSON, &c.Status, &c.Source, &c.Version,
 		&c.CreatedBy, &c.CreatedAt, &c.UpdatedAt,
 	)
-	// 兼容历史 RFC3339 数据：读取时统一为 SQLite 时间格式。
+	// Compatible with historical RFC3339 data: normalize to the SQLite time format on read.
 	c.CreatedAt = timeutil.Normalize(c.CreatedAt)
 	c.UpdatedAt = timeutil.Normalize(c.UpdatedAt)
 	return c, err

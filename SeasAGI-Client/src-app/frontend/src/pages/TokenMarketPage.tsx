@@ -28,7 +28,7 @@ interface FreeChannel {
 type MarketViewMode = "card" | "list";
 type FreeFilterTab = "all" | "keyless" | "recurring-monthly" | "one-time-initial";
 
-// 过滤缺少 models 字段的脏数据（如错误对象），避免渲染时 ch.models.length 崩溃白屏。
+// Filter out dirty data missing the models field (e.g. error objects) to prevent ch.models.length from crashing into a blank screen on render.
 const normalizeFreeChannels = (data: unknown): FreeChannel[] => {
   if (!Array.isArray(data)) return [];
   return data.filter(
@@ -52,14 +52,14 @@ export function TokenMarketPage() {
   const [viewMode, setViewMode] = useState<MarketViewMode>("card");
   const setChannels = useAppStore((s) => s.setChannels);
   const isLoggedIn = useAppStore((s) => s.auth.is_logged_in);
-  // 免费通道导入状态
+  // Free channel import status
   const [importingId, setImportingId] = useState<string | null>(null);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   // F7: Free channel cache from store
   const freeChannelsCache = useMarketStore((s) => s.freeChannelsCache);
   const freeChannelsCacheTime = useMarketStore((s) => s.freeChannelsCacheTime);
   const setFreeChannelsCache = useMarketStore((s) => s.setFreeChannelsCache);
-  // P11: 搜索/筛选/排序
+  // P11: search/filter/sort
   const [search, setSearch] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
@@ -69,9 +69,9 @@ export function TokenMarketPage() {
   const [onlyCapacity, setOnlyCapacity] = useState(false);
   const [sortBy, setSortBy] = useState("newest");
   const [filterKey, setFilterKey] = useState(0);
-  // 我的市场余额（登录后展示；null 表示不可用/未登录）
+  // My market balance (shown after login; null means unavailable/not logged in)
   const [myBalance, setMyBalance] = useState<number | null>(null);
-  // 合规与费率公告（P3-4）：由平台下发，未配置时展示默认合规提示
+  // Compliance and fee notice (P3-4): delivered by the platform; show the default compliance hint when unset
   const [marketNotice, setMarketNotice] = useState<{ text: string; feeRate: number } | null>(null);
 
   const fetchNotice = async () => {
@@ -85,7 +85,7 @@ export function TokenMarketPage() {
         feeRate: typeof data.relay_fee_rate === "number" ? data.relay_fee_rate : 0.05,
       });
     } catch {
-      // 静默失败：公告不可用不影响市场浏览
+      // Fail silently: an unavailable notice does not affect market browsing
     }
   };
 
@@ -100,11 +100,11 @@ export function TokenMarketPage() {
       const data = getPlatformData<{ balance?: number }>(resp.body);
       if (typeof data?.balance === "number") setMyBalance(data.balance);
     } catch {
-      // 静默失败：余额展示失败不影响市场浏览
+      // Fail silently: a failed balance display does not affect market browsing
     }
   };
 
-  // 请求序号：仅最后一次发起的请求可写入状态，丢弃过期响应（竞态防护）。
+  // Request sequence number: only the last initiated request may write state; stale responses are discarded (race protection).
   const requestSeq = useRef(0);
 
   const fetchListings = async (pageNum: number, append: boolean) => {
@@ -129,16 +129,16 @@ export function TokenMarketPage() {
       if (onlyCapacity) params.set("has_capacity", "1");
       params.set("sort", sortBy);
       const resp = await platformRequest("GET", `/token-market/listings?${params}`);
-      // 过期响应（筛选变更/更晚的请求已发出）直接丢弃，避免旧数据覆盖新结果。
+      // Discard stale responses (filter changed / a newer request was sent) to avoid old data overwriting new results.
       if (reqId !== requestSeq.current) return;
       if (resp.status >= 400) throw new Error(describePlatformError(resp));
       const body = resp.body as Record<string, any>;
       const newItems = getPlatformArray(body);
       setTotal(typeof body.total === "number" ? body.total : 0);
       setTotalPages(typeof body.total_pages === "number" ? body.total_pages : 1);
-      // 函数式更新，避免基于闭包中的旧列表拼接导致丢页/重复。
+      // Functional update to avoid losing pages or duplicating when appending to a stale list from a closure.
       setMarketListings((prev) => (append ? [...prev, ...newItems] : newItems));
-      // 页码在请求成功后再推进，失败时保持原页码以便重试。
+      // Advance the page number only after a successful request; keep the original page on failure so retry works.
       setPage(pageNum);
     } catch (err) {
       if (reqId !== requestSeq.current) return;
@@ -156,7 +156,7 @@ export function TokenMarketPage() {
     fetchAccount();
     fetchNotice();
     // F7: Use cached free channels if within 5 minutes.
-    // 空列表不命中缓存：避免未登录时缓存空结果、登录后 5 分钟内仍显示为空。
+    // Empty lists do not hit the cache: avoid caching an empty result when logged out and still showing empty for 5 minutes after login.
     const now = Date.now();
     const cacheAge = now - (freeChannelsCacheTime ?? 0);
     if (freeChannelsCache && freeChannelsCache.length > 0 && cacheAge < 5 * 60 * 1000) {
@@ -184,7 +184,7 @@ export function TokenMarketPage() {
 
   const handleLoadMore = () => {
     if (loadingMore || loading || page >= totalPages) return;
-    // 页码在 fetchListings 成功后推进，避免失败后页码错位。
+    // Page number advances after fetchListings succeeds, avoiding a page offset after failures.
     fetchListings(page + 1, true);
   };
 
@@ -212,9 +212,9 @@ export function TokenMarketPage() {
     return { keyless, recurring, oneTime, totalModels };
   }, [freeChannels]);
 
-  // 免费通道导入：直接创建当前用户的自定义通道，保存后即可在"通道管理"中使用。
-  // noauth（免认证）通道导入即启用；apikey/web-cookie/oauth 通道导入后保持停用，
-  // 待用户在"通道管理"中补充凭据并启用。
+  // Free channel import: create a custom channel for the current user directly; usable in "Channel Management" once saved.
+  // noauth channels are enabled on import; apikey/web-cookie/oauth channels stay disabled after import,
+  // until the user adds credentials and enables them in "Channel Management".
   const handleImportFreeChannel = async (ch: FreeChannel) => {
     if (importingId) return;
     setImportMsg(null);
@@ -525,7 +525,7 @@ export function TokenMarketPage() {
                   aria-label={`${listing.token_label} · ${t("tokenMarket.viewListing")}`}
                   onClick={() => navigate(`/token-market/listing/${listing.listing_id}`)}
                   onKeyDown={(e) => {
-                    // 键盘用户可用 Enter/空格打开详情
+                    // Keyboard users can open the details with Enter/Space
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       navigate(`/token-market/listing/${listing.listing_id}`);

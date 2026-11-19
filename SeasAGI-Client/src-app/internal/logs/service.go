@@ -15,7 +15,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 )
 
-// genesisHash 是哈希链起点（全 0 十六进制），表示该记录之前没有更早的受保护记录。
+// genesisHash is the starting point of the hash chain (all-zero hex), meaning there is no earlier protected record before this one.
 const genesisHash = "0000000000000000000000000000000000000000000000000000000000000000"
 
 type RequestLog struct {
@@ -28,25 +28,25 @@ type RequestLog struct {
 	RouteSteps         []RouteStep `json:"route_steps,omitempty"`
 	Status             string      `json:"status"`
 	DurationMs         float64     `json:"duration_ms"`
-	HTTPStatus         int         `json:"http_status"`   // 回写客户端的 HTTP 状态码
-	TTFTMs             int64       `json:"ttft_ms"`       // 首字节延迟（毫秒），0 表示未收到
-	InputTokens        int64       `json:"input_tokens"`  // 上游返回的输入 token 数
-	OutputTokens       int64       `json:"output_tokens"` // 上游返回的输出 token 数
+	HTTPStatus         int         `json:"http_status"`   // HTTP status code returned to the client
+	TTFTMs             int64       `json:"ttft_ms"`       // time to first byte in milliseconds; 0 means not received
+	InputTokens        int64       `json:"input_tokens"`  // input token count returned by the upstream
+	OutputTokens       int64       `json:"output_tokens"` // output token count returned by the upstream
 	ErrorCode          *string     `json:"error_code"`
 	ErrorMessage       *string     `json:"error_message"`
 	AppliedConstraints string      `json:"applied_constraints,omitempty"` // JSON of constraint conditions applied
-	IntentScenario     string      `json:"intent_scenario,omitempty"`     // M4.5: 场景化意图（code_logic/image_gen/...）
-	// MITM 路由可观测字段：记录「来源工具 → 目标」的改写全过程。
-	MITMTarget     string `json:"mitm_target,omitempty"`     // 来源工具（如 cursor）
-	MITMRuleID     string `json:"mitm_rule_id,omitempty"`    // 命中的规则 ID
-	RequestedModel string `json:"requested_model,omitempty"` // 工具发出的原始模型名
-	ResolvedTarget string `json:"resolved_target,omitempty"` // 最终映射到的 Combo 名或模型名
-	// MITMHeaderMismatch 表示 Target 与 Original-Host 反查不一致（lenient 模式下仅审计）。
+	IntentScenario     string      `json:"intent_scenario,omitempty"`     // M4.5: scenario intent (code_logic/image_gen/...)
+	// MITM routing observability fields: record the full rewrite path from source tool to target.
+	MITMTarget     string `json:"mitm_target,omitempty"`     // source tool (e.g. cursor)
+	MITMRuleID     string `json:"mitm_rule_id,omitempty"`    // matched rule ID
+	RequestedModel string `json:"requested_model,omitempty"` // original model name issued by the tool
+	ResolvedTarget string `json:"resolved_target,omitempty"` // final Combo name or model name it maps to
+	// MITMHeaderMismatch indicates that Target does not match the reverse lookup of Original-Host (audit-only in lenient mode).
 	MITMHeaderMismatch bool `json:"mitm_header_mismatch,omitempty"`
-	// RequestPayload 失败请求的脱敏请求体快照（敏感字段已 REDACTED），用于排障与审计。
+	// RequestPayload is a redacted request body snapshot of a failed request (sensitive fields already REDACTED), for troubleshooting and auditing.
 	RequestPayload string `json:"request_payload,omitempty"`
-	// PrevHash / Hash 构成防篡改哈希链：Hash = SHA256(PrevHash + 规范化记录 JSON)。
-	// 任一字段被改动都会使 Hash 不匹配，从而被 VerifyIntegrity 检出（审计篡改检测）。
+	// PrevHash / Hash form a tamper-evident hash chain: Hash = SHA256(PrevHash + canonical record JSON).
+	// Any modified field makes the Hash mismatch, which is detected by VerifyIntegrity (audit tamper detection).
 	PrevHash string `json:"prev_hash,omitempty"`
 	Hash     string `json:"hash,omitempty"`
 }
@@ -63,12 +63,12 @@ type RouteStep struct {
 }
 
 const (
-	// maxLogs 是内存中保留的日志条数上限，超出后丢弃最旧记录。
+	// maxLogs is the maximum number of log entries kept in memory; the oldest records are discarded when exceeded.
 	maxLogs = 500
-	// compactAfter 是两次全量压缩之间允许追加的条数。追加日志的文件条目数
-	// 因此被限制在约 2*maxLogs 以内，避免只追加不压缩导致磁盘无界增长。
+	// compactAfter is the number of appends allowed between two full compactions. The append-log file entry count
+	// is therefore limited to about 2*maxLogs, preventing unbounded disk growth from append-only writes.
 	compactAfter = maxLogs
-	// maxLogFileBytes 是追加日志的磁盘体积上限，超过后立即压缩。
+	// maxLogFileBytes is the disk size limit of the append log; it is compacted immediately once exceeded.
 	maxLogFileBytes = 8 << 20
 )
 
@@ -76,7 +76,7 @@ type Service struct {
 	mu       sync.RWMutex
 	logs     []RequestLog
 	filePath string
-	// appended / appendedBytes 记录自上次全量压缩以来追加的条数与字节数。
+	// appended / appendedBytes record the number of entries and bytes appended since the last full compaction.
 	appended      int
 	appendedBytes int64
 }
@@ -99,8 +99,8 @@ func (s *Service) loadFromDisk() {
 		return
 	}
 
-	// 新格式为追加日志（JSONL，文件内按从旧到新排列）；旧格式为整文件 JSON 数组
-	// （最新在前），两种都要能读，保证升级后历史日志不丢。
+	// The new format is an append log (JSONL, ordered oldest to newest within the file); the old format is a whole-file JSON array
+	// (newest first). Both must be readable so historical logs are not lost after an upgrade.
 	if ordered, ok := parseLogLines(data); ok {
 		if len(ordered) > maxLogs {
 			ordered = ordered[len(ordered)-maxLogs:]
@@ -109,7 +109,7 @@ func (s *Service) loadFromDisk() {
 		for i := range ordered {
 			loaded[i] = ordered[len(ordered)-1-i]
 		}
-		// 历史（未签名）数据补算哈希链，避免旧日志被误报为"链损坏"。
+		// Backfill the hash chain for historical (unsigned) data so old logs are not falsely reported as a "broken chain".
 		if !logsHaveIntegrity(loaded) {
 			backfillHashes(loaded)
 		}
@@ -124,17 +124,17 @@ func (s *Service) loadFromDisk() {
 	if len(loaded) > maxLogs {
 		loaded = loaded[:maxLogs]
 	}
-	// 历史（未签名）数据补算哈希链，避免旧日志被误报为"链损坏"。
+	// Backfill the hash chain for historical (unsigned) data so old logs are not falsely reported as a "broken chain".
 	if !logsHaveIntegrity(loaded) {
 		backfillHashes(loaded)
 	}
 	s.logs = loaded
-	// 旧格式是整文件 JSON 数组，追加写入会破坏它；因此加载后立即迁移为 JSONL。
+	// The old format is a whole-file JSON array, which append writes would corrupt; migrate to JSONL immediately after loading.
 	s.persistToDisk()
 }
 
-// parseLogLines 按行解析追加日志。任一行不是独立 JSON 对象时返回 ok=false，
-// 由调用方回退到旧版整文件 JSON 数组解析。
+// parseLogLines parses the append log line by line. Returns ok=false if any line is not a standalone JSON object,
+// so the caller falls back to parsing the legacy whole-file JSON array.
 func parseLogLines(data []byte) ([]RequestLog, bool) {
 	var logs []RequestLog
 	sawLine := false
@@ -153,8 +153,8 @@ func parseLogLines(data []byte) ([]RequestLog, bool) {
 	return logs, sawLine
 }
 
-// computeLogHash 计算单条记录的哈希：SHA256(prevHash + 规范化 JSON)。规范化时排除
-// Hash 字段自身，使哈希只覆盖记录内容与前序链接。
+// computeLogHash computes the hash of a single record: SHA256(prevHash + canonical JSON). Canonicalization excludes
+// the Hash field itself so the hash covers only the record content and the previous link.
 func computeLogHash(prevHash string, log RequestLog) string {
 	log.Hash = ""
 	data, err := json.Marshal(log)
@@ -165,7 +165,7 @@ func computeLogHash(prevHash string, log RequestLog) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// logsHaveIntegrity 判断所有记录是否都已带哈希。
+// logsHaveIntegrity reports whether all records already carry a hash.
 func logsHaveIntegrity(logs []RequestLog) bool {
 	for i := range logs {
 		if logs[i].Hash == "" {
@@ -175,7 +175,7 @@ func logsHaveIntegrity(logs []RequestLog) bool {
 	return true
 }
 
-// backfillHashes 从最旧记录向最新记录依次补算哈希链（logs 为最新在前）。
+// backfillHashes recomputes the hash chain from the oldest record to the newest (logs are ordered newest first).
 func backfillHashes(logs []RequestLog) {
 	for i := len(logs) - 1; i >= 0; i-- {
 		prev := genesisHash
@@ -187,8 +187,8 @@ func backfillHashes(logs []RequestLog) {
 	}
 }
 
-// persistToDisk 全量重写日志文件（JSONL，按从旧到新排列）。
-// 仅在压缩、清空等低频路径调用；热路径使用 appendLogToDisk。
+// persistToDisk fully rewrites the log file (JSONL, ordered oldest to newest).
+// Only called on low-frequency paths such as compaction and clearing; the hot path uses appendLogToDisk.
 func (s *Service) persistToDisk() {
 	var buf bytes.Buffer
 	for i := len(s.logs) - 1; i >= 0; i-- {
@@ -218,7 +218,7 @@ func (s *Service) persistToDisk() {
 	s.appendedBytes = 0
 }
 
-// appendLogToDisk 追加单条记录（O(1) IO），避免每请求全量重写日志文件。
+// appendLogToDisk appends a single record (O(1) IO), avoiding a full rewrite of the log file on every request.
 func (s *Service) appendLogToDisk(log RequestLog) bool {
 	line, err := json.Marshal(log)
 	if err != nil {
@@ -244,8 +244,8 @@ func (s *Service) appendLogToDisk(log RequestLog) bool {
 	return true
 }
 
-// maybeCompact 在追加条目过多或文件过大时做一次全量压缩，把磁盘条目数收敛到
-// maxLogs。调用方必须持有 s.mu。
+// maybeCompact performs a full compaction when too many entries have been appended or the file is too large,
+// bringing the on-disk entry count down to maxLogs. The caller must hold s.mu.
 func (s *Service) maybeCompact() {
 	if s.appended >= compactAfter || s.appendedBytes >= maxLogFileBytes {
 		s.persistToDisk()
@@ -260,7 +260,7 @@ func (s *Service) RecordLog(log RequestLog) error {
 		log.CreatedAt = time.Now().Format(time.RFC3339)
 	}
 
-	// 计算防篡改哈希链：PrevHash 指向当前最新记录的哈希。
+	// Compute the tamper-evident hash chain: PrevHash points to the hash of the current newest record.
 	log.PrevHash = genesisHash
 	if len(s.logs) > 0 {
 		log.PrevHash = s.logs[0].Hash
@@ -272,7 +272,7 @@ func (s *Service) RecordLog(log RequestLog) error {
 		s.logs = s.logs[:maxLogs]
 	}
 
-	// 热路径只追加一条记录，不再每请求重写整个文件；达到阈值后再压缩。
+	// The hot path only appends one record instead of rewriting the whole file per request; compaction happens after the threshold is reached.
 	if s.appendLogToDisk(log) {
 		s.maybeCompact()
 	}
@@ -284,8 +284,8 @@ func (s *Service) ListLogs(limit, offset int) ([]RequestLog, error) {
 	return s.ListLogsFiltered(limit, offset, "", "", "", "", "")
 }
 
-// GetIntentScenarioStats 按场景聚合最近日志的意图分布（M4.5）。
-// ponytail: 500 条内存日志直接线性计数，无需索引/时间桶；需要趋势图时再加时间分桶。
+// GetIntentScenarioStats aggregates the intent distribution of recent logs by scenario (M4.5).
+// ponytail: 500 in-memory logs are counted linearly without an index/time bucket; add time bucketing when a trend chart is needed.
 func (s *Service) GetIntentScenarioStats() []map[string]any {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -418,8 +418,8 @@ func (s *Service) ClearLogs() error {
 	return nil
 }
 
-// VerifyIntegrity 校验哈希链完整性，返回首个校验失败记录的下标；-1 表示链完整。
-// 篡改（修改/删除/替换）任一记录的字段都会使其哈希或链接不匹配而被检出。
+// VerifyIntegrity validates the hash chain and returns the index of the first record that fails verification; -1 means the chain is intact.
+// Tampering (modifying/deleting/replacing) with any record field causes its hash or link to mismatch and be detected.
 func (s *Service) VerifyIntegrity() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -428,7 +428,7 @@ func (s *Service) VerifyIntegrity() int {
 		if l.Hash == "" || l.Hash != computeLogHash(l.PrevHash, l) {
 			return i
 		}
-		// 相邻链接：当前记录的 PrevHash 应等于下一条（更旧）记录的 Hash。
+		// Adjacent link: the current record's PrevHash should equal the hash of the next (older) record.
 		if i+1 < len(s.logs) && l.PrevHash != s.logs[i+1].Hash {
 			return i
 		}

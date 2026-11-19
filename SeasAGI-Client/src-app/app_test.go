@@ -11,8 +11,8 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
 )
 
-// newTestApp 直构一个仅挂载 RTK/Caveman 设置链路所需服务的 App。
-// HOME 隔离避免日志/状态存储写入真实用户目录。
+// newTestApp directly constructs an App with only the services needed for the RTK/Caveman settings path.
+// HOME isolation keeps logs/state stores from writing to the real user directory.
 func newTestApp(t *testing.T) *App {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
@@ -25,8 +25,8 @@ func newTestApp(t *testing.T) *App {
 	}
 }
 
-// TestAppSetRTKSettingsPersistsConfig 覆盖设置页「启用按钮」的绑定层：
-// SetRTKSettings 应把 RTK/Caveman 两组值完整持久化，供网关下一请求读取。
+// TestAppSetRTKSettingsPersistsConfig covers the binding layer behind the settings page "enable button":
+// SetRTKSettings must fully persist both RTK and Caveman values for the gateway's next request.
 func TestAppSetRTKSettingsPersistsConfig(t *testing.T) {
 	app := newTestApp(t)
 
@@ -46,8 +46,8 @@ func TestAppSetRTKSettingsPersistsConfig(t *testing.T) {
 	}
 }
 
-// TestAppSetRTKSettingsRejectsInvalidStyle 非法风格必须在校验层被拒，
-// 且不得写入任何配置（避免注入时静默降级为 concise）。
+// TestAppSetRTKSettingsRejectsInvalidStyle an invalid style must be rejected at the validation layer,
+// and no configuration may be written (avoiding a silent downgrade to concise during injection).
 func TestAppSetRTKSettingsRejectsInvalidStyle(t *testing.T) {
 	app := newTestApp(t)
 
@@ -55,7 +55,7 @@ func TestAppSetRTKSettingsRejectsInvalidStyle(t *testing.T) {
 		t.Fatal("SetRTKSettings with invalid style should fail")
 	}
 
-	// 拒绝后配置应保持初始值（未写入 enabled/style）。
+	// After rejection, configuration must keep its initial values (enabled/style not written).
 	cfg := app.configSvc.GetConfig()
 	if cfg.RTKEnabled {
 		t.Error("RTKEnabled must stay false after rejected call")
@@ -65,7 +65,7 @@ func TestAppSetRTKSettingsRejectsInvalidStyle(t *testing.T) {
 	}
 }
 
-// TestAppSetRTKSettingsAcceptsEmptyStyle 空风格表示「保持既有值」，应被放行。
+// TestAppSetRTKSettingsAcceptsEmptyStyle an empty style means "keep the existing value" and must be allowed.
 func TestAppSetRTKSettingsAcceptsEmptyStyle(t *testing.T) {
 	app := newTestApp(t)
 
@@ -77,8 +77,8 @@ func TestAppSetRTKSettingsAcceptsEmptyStyle(t *testing.T) {
 	}
 }
 
-// TestCurlCommandUsesCredentialPlaceholders 校验 Playground 回传的 curl 命令
-// 只使用环境变量占位符，不含任何明文凭证（CL-S2）。
+// TestCurlCommandUsesCredentialPlaceholders verifies that the curl command returned to the Playground
+// uses only environment-variable placeholders and contains no plaintext credentials (CL-S2).
 func TestCurlCommandUsesCredentialPlaceholders(t *testing.T) {
 	headers := map[string]string{
 		"channel": curlChannelKeyAuthHeader,

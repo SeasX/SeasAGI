@@ -21,7 +21,7 @@ func TestParseGeminiPath(t *testing.T) {
 	}
 }
 
-// ParseRequestAs 必须按 Gemini 语义解析，不能落到自动探测（P0-10 回归）。
+// ParseRequestAs must parse with Gemini semantics and must not fall back to auto-detection (P0-10 regression).
 func TestParseRequestAsGemini(t *testing.T) {
 	body := []byte(`{"model":"gemini-2.5-flash","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`)
 	req, err := ParseRequestAs(body, FormatGemini)

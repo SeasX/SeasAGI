@@ -15,7 +15,7 @@ func TestQuotaPersistenceReload(t *testing.T) {
 		t.Fatal("expected deduct to succeed")
 	}
 
-	// 模拟进程重启：新的管理器应从同一路径恢复额度与已用量。
+	// Simulate a process restart: the new manager should restore quota and used amount from the same path.
 	reloaded := NewPersistentKeyQuota(path)
 	limit, used, ok := reloaded.GetQuota("key-1")
 	if !ok {
@@ -102,7 +102,7 @@ func TestQuotaExceeded(t *testing.T) {
 
 func TestQuotaNoLimit(t *testing.T) {
 	q := NewKeyQuota()
-	// key-1 没有设置配额
+	// key-1 has no quota set
 	if !q.Deduct("key-1", 100.0) {
 		t.Error("expected deduct to succeed with no quota set")
 	}
@@ -121,7 +121,7 @@ func TestQuotaRemove(t *testing.T) {
 
 func TestQuotaZeroLimit(t *testing.T) {
 	q := NewKeyQuota()
-	q.SetQuota("key-1", 0.0) // 0 = 无限制
+	q.SetQuota("key-1", 0.0) // 0 = unlimited
 	if !q.Deduct("key-1", 100.0) {
 		t.Error("expected deduct to succeed with 0 limit (unlimited)")
 	}

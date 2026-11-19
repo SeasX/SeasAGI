@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestHandleConnectRejectsLocalTargets 验证代理不会成为访问本机回环或云元数据的跳板（CL-S18）。
+// TestHandleConnectRejectsLocalTargets verifies that the proxy cannot be used as a springboard to access local loopback or cloud metadata (CL-S18).
 func TestHandleConnectRejectsLocalTargets(t *testing.T) {
 	proxy := NewProxy("127.0.0.1:0", nil, nil, "http://127.0.0.1:4318", nil)
 

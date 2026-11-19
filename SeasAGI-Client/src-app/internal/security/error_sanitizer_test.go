@@ -96,7 +96,7 @@ func TestErrorSanitizerInternalHost(t *testing.T) {
 	}
 }
 
-// TestErrorSanitizerRedactsCredentials 验证上游错误体回显的凭证不会进入日志/前端（CL-S13）。
+// TestErrorSanitizerRedactsCredentials verifies that credentials echoed in upstream error bodies never reach logs/frontend (CL-S13).
 func TestErrorSanitizerRedactsCredentials(t *testing.T) {
 	s := NewErrorSanitizer(true)
 

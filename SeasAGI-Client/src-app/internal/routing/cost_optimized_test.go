@@ -34,7 +34,7 @@ func TestCostOptimizedNoPricingData(t *testing.T) {
 		t.Fatalf("Select: %v", err)
 	}
 
-	// 有定价数据的应优先于无定价数据的
+	// Candidates with pricing data should take precedence over those without
 	if selected.Model != "gpt-4o-mini" {
 		t.Errorf("expected gpt-4o-mini (has pricing), got %s", selected.Model)
 	}
@@ -52,7 +52,7 @@ func TestCostOptimizedAllNoPricing(t *testing.T) {
 		t.Fatalf("Select: %v", err)
 	}
 
-	// 都无定价时应返回第一个
+	// When none have pricing, the first one should be returned
 	if selected.Model != "model-a" {
 		t.Errorf("expected model-a (first), got %s", selected.Model)
 	}
@@ -67,20 +67,20 @@ func TestCostOptimizedEmpty(t *testing.T) {
 }
 
 func TestCostOptimizedEstimateTokens(t *testing.T) {
-	// 不同 token 估算应影响选择
+	// Different token estimates should affect the selection
 	candidates := []CostCandidate{
 		{Model: "model-a", ChannelID: "ch1", InputPricePer1M: 1.00, OutputPricePer1M: 1.00, HasPricing: true},
 		{Model: "model-b", ChannelID: "ch2", InputPricePer1M: 0.50, OutputPricePer1M: 5.00, HasPricing: true},
 	}
 
-	// 低 output 估算 → model-b 更便宜 (0.50*0.001 + 5*0.0001 = 0.001)
+	// Low output estimate → model-b is cheaper (0.50*0.001 + 5*0.0001 = 0.001)
 	s1 := NewCostOptimizedStrategy(1000, 100)
 	selected1, _ := s1.Select(candidates)
 	if selected1.Model != "model-b" {
 		t.Errorf("expected model-b for low output, got %s", selected1.Model)
 	}
 
-	// 高 output 估算 → model-a 更便宜 (1*0.001 + 1*0.01 = 0.011 vs 0.5*0.001 + 5*0.01 = 0.0505)
+	// High output estimate → model-a is cheaper (1*0.001 + 1*0.01 = 0.011 vs 0.5*0.001 + 5*0.01 = 0.0505)
 	s2 := NewCostOptimizedStrategy(1000, 10000)
 	selected2, _ := s2.Select(candidates)
 	if selected2.Model != "model-a" {
@@ -89,7 +89,7 @@ func TestCostOptimizedEstimateTokens(t *testing.T) {
 }
 
 func TestCostOptimizedWithCombo(t *testing.T) {
-	// 模拟 Combo Step 场景：多个步骤候选
+	// Simulate a Combo Step scenario: multiple step candidates
 	step1Candidates := []CostCandidate{
 		{Model: "gpt-4o", ChannelID: "ch1", InputPricePer1M: 2.50, OutputPricePer1M: 10.00, HasPricing: true},
 		{Model: "deepseek-chat", ChannelID: "ch2", InputPricePer1M: 0.27, OutputPricePer1M: 1.10, HasPricing: true},

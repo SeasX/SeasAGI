@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// i18n 文案一致性检查（纯 Node，无第三方依赖）。
+// i18n copy consistency check (pure Node, no third-party dependencies).
 //
-// 校验项：
-//   1. zh-CN / en / ja / ko 四份 locale 的 key 集合完全一致（缺失或多余都报错）；
-//   2. 任何 key 的值不得为空字符串；
-//   3. 同一 key 在四份语言中的 {{name}} 占位符集合必须一致；
-//   4. 值中不得出现单花括号占位符（如 {name}），避免插值失效。
-// 失败时打印明细并以 exit 1 退出。
+// Checks:
+//   1. The key sets of the four locales (zh-CN / en / ja / ko) must be identical (report both missing and extra keys);
+//   2. No key may have an empty string value;
+//   3. The set of {{name}} placeholders for the same key must match across all four locales;
+//   4. Values must not contain single-brace placeholders (e.g. {name}), which would break interpolation.
+// On failure, print details and exit with code 1.
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -74,7 +74,7 @@ function main() {
     }
   }
 
-  // 占位符集合一致性（仅比较四份语言都存在的 key）。
+  // Placeholder set consistency (only compare keys present in all four locales).
   for (const key of baseKeys) {
     const perLocale = new Map();
     let complete = true;

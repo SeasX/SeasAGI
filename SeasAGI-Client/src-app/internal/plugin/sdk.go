@@ -14,17 +14,17 @@ import (
 
 // PluginManifest describes a plugin's metadata and capabilities.
 type PluginManifest struct {
-	Name        string   `json:"name"`
-	Version     string   `json:"version"`
-	Author      string   `json:"author"`
-	Description string   `json:"description"`
-	Homepage    string   `json:"homepage,omitempty"`
-	Source      string   `json:"source,omitempty"` // GitHub repo URL
+	Name        string `json:"name"`
+	Version     string `json:"version"`
+	Author      string `json:"author"`
+	Description string `json:"description"`
+	Homepage    string `json:"homepage,omitempty"`
+	Source      string `json:"source,omitempty"` // GitHub repo URL
 
 	// Capability declarations
 	Hooks          []string `json:"hooks,omitempty"`           // Which hooks this plugin registers
 	Translators    []string `json:"translators,omitempty"`     // Which format translations it provides
-	CustomSelector bool     `json:"custom_selector,omitempty"`  // Can override routing selector
+	CustomSelector bool     `json:"custom_selector,omitempty"` // Can override routing selector
 	Interceptors   []string `json:"interceptors,omitempty"`    // Request interceptor types
 
 	// Entry point
@@ -48,11 +48,11 @@ func SDKInfo() map[string]string {
 type TranslationHookEvent string
 
 const (
-	HookNormalizeRequest         TranslationHookEvent = "normalizeRequest"
-	HookTranslateRequest         TranslationHookEvent = "translateRequest"
-	HookNormalizeResponseBefore  TranslationHookEvent = "normalizeResponseBefore"
-	HookTranslateResponse        TranslationHookEvent = "translateResponse"
-	HookNormalizeResponseAfter   TranslationHookEvent = "normalizeResponseAfter"
+	HookNormalizeRequest        TranslationHookEvent = "normalizeRequest"
+	HookTranslateRequest        TranslationHookEvent = "translateRequest"
+	HookNormalizeResponseBefore TranslationHookEvent = "normalizeResponseBefore"
+	HookTranslateResponse       TranslationHookEvent = "translateResponse"
+	HookNormalizeResponseAfter  TranslationHookEvent = "normalizeResponseAfter"
 )
 
 // TranslationHookHandler processes a request/response at a specific translation point.
@@ -64,13 +64,13 @@ type TranslationHookHandler func(body map[string]any, sourceFormat, targetFormat
 type TranslationHookRegistration struct {
 	PluginName string
 	Handler    TranslationHookHandler
-	Priority    int
+	Priority   int
 }
 
 // TranslationHookRegistry manages translation hook subscriptions.
 type TranslationHookRegistry struct {
-	mu       sync.RWMutex
-	hooks    map[TranslationHookEvent][]TranslationHookRegistration
+	mu    sync.RWMutex
+	hooks map[TranslationHookEvent][]TranslationHookRegistration
 }
 
 // NewTranslationHookRegistry creates a new translation hook registry.
@@ -137,18 +137,18 @@ const (
 
 // InstalledPlugin tracks an installed plugin's metadata.
 type InstalledPlugin struct {
-	Manifest  PluginManifest
-	Source    PluginSource
-	SourceURL string
+	Manifest   PluginManifest
+	Source     PluginSource
+	SourceURL  string
 	InstallDir string
-	Enabled   bool
+	Enabled    bool
 }
 
 // PluginStore manages plugin installation, updates, and removal.
 type PluginStore struct {
-	mu       sync.RWMutex
-	plugins  map[string]*InstalledPlugin
-	baseDir  string
+	mu      sync.RWMutex
+	plugins map[string]*InstalledPlugin
+	baseDir string
 }
 
 // NewPluginStore creates a plugin store with the given base directory.
@@ -205,11 +205,11 @@ func (s *PluginStore) InstallFromGitHub(repoURL, version string) error {
 	}
 
 	s.plugins[manifest.Name] = &InstalledPlugin{
-		Manifest:  manifest,
-		Source:    PluginSourceGitHub,
-		SourceURL: repoURL,
+		Manifest:   manifest,
+		Source:     PluginSourceGitHub,
+		SourceURL:  repoURL,
 		InstallDir: installDir,
-		Enabled:   false,
+		Enabled:    false,
 	}
 
 	return nil
@@ -232,11 +232,11 @@ func (s *PluginStore) InstallFromLocal(dir string) error {
 	}
 
 	s.plugins[manifest.Name] = &InstalledPlugin{
-		Manifest:  manifest,
-		Source:    PluginSourceLocal,
-		SourceURL: dir,
+		Manifest:   manifest,
+		Source:     PluginSourceLocal,
+		SourceURL:  dir,
 		InstallDir: dir,
-		Enabled:   false,
+		Enabled:    false,
 	}
 	return nil
 }
@@ -387,8 +387,8 @@ type RequestInterceptor interface {
 
 // InterceptorRegistry manages request interceptors.
 type InterceptorRegistry struct {
-	mu            sync.RWMutex
-	interceptors  []RequestInterceptor
+	mu           sync.RWMutex
+	interceptors []RequestInterceptor
 }
 
 // NewInterceptorRegistry creates a new interceptor registry.

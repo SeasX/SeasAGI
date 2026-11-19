@@ -214,6 +214,10 @@ export function GetEvalScorecard(arg1) {
   return window['go']['main']['App']['GetEvalScorecard'](arg1);
 }
 
+export function GetGrantFallbackToBYOK() {
+  return window['go']['main']['App']['GetGrantFallbackToBYOK']();
+}
+
 export function GetGuardrailHits(arg1) {
   return window['go']['main']['App']['GetGuardrailHits'](arg1);
 }
@@ -688,6 +692,10 @@ export function SetResponseCacheConfig(arg1) {
 
 export function SetSecurityConfig(arg1) {
   return window['go']['main']['App']['SetSecurityConfig'](arg1);
+}
+
+export function SetGrantFallbackToBYOK(arg1) {
+  return window['go']['main']['App']['SetGrantFallbackToBYOK'](arg1);
 }
 
 export function SetSelectedGrant(arg1, arg2) {

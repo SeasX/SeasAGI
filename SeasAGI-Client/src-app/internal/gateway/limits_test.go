@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// TestReadLimitedBodyRejectsOversize 验证请求体超过上限时返回 413，
-// 覆盖 embeddings / images / TTS / STT 等此前无上限的入口（CL-S7）。
+// TestReadLimitedBodyRejectsOversize verifies that an oversized request body returns 413,
+// covering previously unbounded entry points such as embeddings / images / TTS / STT (CL-S7).
 func TestReadLimitedBodyRejectsOversize(t *testing.T) {
 	const limit = 1024
 	body := strings.Repeat("a", limit+1)

@@ -8,7 +8,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
 
-// newUsageTestService 在隔离的 HOME 下创建用量服务，避免污染真实用户数据。
+// newUsageTestService creates a usage service under an isolated HOME to avoid polluting real user data.
 func newUsageTestService(t *testing.T) *usage.Service {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
@@ -71,7 +71,7 @@ func TestUsageCaptureStreamParsesOpenAIUsage(t *testing.T) {
 	c := newUsageCapture(rec, true)
 	c.WriteHeader(http.StatusOK)
 	c.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n"))
-	// 分片写入，验证跨 write 的行缓冲
+	// Write in chunks to verify line buffering across writes
 	c.Write([]byte("data: {\"usage\":{\"prompt_tokens\":7,"))
 	c.Write([]byte("\"completion_tokens\":3}}\n\n"))
 	c.Write([]byte("data: [DONE]\n\n"))
@@ -106,7 +106,7 @@ func TestUsageCaptureStreamParsesAnthropicUsage(t *testing.T) {
 		t.Fatalf("expected 1 record, got %d", len(records))
 	}
 	r := records[0]
-	// Anthropic 语义：总输入 = input_tokens + cache_read
+	// Anthropic semantics: total input = input_tokens + cache_read
 	if r.InputTokens != 13 || r.UncachedInputTokens != 10 || r.CacheReadTokens != 3 {
 		t.Errorf("unexpected anthropic tokens: %+v", r)
 	}
@@ -115,7 +115,7 @@ func TestUsageCaptureStreamParsesAnthropicUsage(t *testing.T) {
 	}
 }
 
-// 渠道厂商为 Anthropic 时，即使响应里出现 prompt_tokens 也按独立缓存语义归一。
+// When the channel provider is Anthropic, normalize with independent cache semantics even if prompt_tokens appears in the response.
 func TestUsageCaptureUsesProviderSemantics(t *testing.T) {
 	svc := newUsageTestService(t)
 	rec := httptest.NewRecorder()
@@ -138,7 +138,7 @@ func TestUsageCaptureUsesProviderSemantics(t *testing.T) {
 	}
 }
 
-// cache_creation TTL 明细应进入记录，供分档计价。
+// cache_creation TTL details should be recorded for tiered pricing.
 func TestUsageCaptureParsesCacheWriteTTL(t *testing.T) {
 	svc := newUsageTestService(t)
 	rec := httptest.NewRecorder()

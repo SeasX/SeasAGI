@@ -1,6 +1,6 @@
 package routing
 
-// ScoringFactor 评分因子
+// ScoringFactor is a scoring factor
 type ScoringFactor string
 
 const (
@@ -18,7 +18,7 @@ const (
 	FactorAvailability  ScoringFactor = "availability"
 )
 
-// AutoVariant auto 策略变体
+// AutoVariant is an auto strategy variant
 type AutoVariant string
 
 const (
@@ -30,14 +30,14 @@ const (
 	AutoSmart   AutoVariant = "auto/smart"
 )
 
-// RuntimeStats 运行时统计
+// RuntimeStats holds runtime statistics
 type RuntimeStats struct {
 	Healthy        bool
 	QuotaRemaining float64 // 0-1
 	CostPer1M      float64
 	LatencyMs      float64
 	SuccessRate    float64 // 0-1
-	LastUsedMs     int64   // 距上次使用的毫秒数
+	LastUsedMs     int64   // Milliseconds since the last use
 	CacheHitRate   float64 // 0-1
 	PenaltyScore   float64 // 0-10
 	ThroughputRPM  float64
@@ -46,17 +46,17 @@ type RuntimeStats struct {
 	Available      bool
 }
 
-// Scorer 12 因子评分引擎
+// Scorer is a 12-factor scoring engine
 type Scorer struct {
 	weights map[ScoringFactor]float64
 }
 
-// NewScorer 创建评分器
+// NewScorer creates a scorer
 func NewScorer(variant AutoVariant) *Scorer {
 	return &Scorer{weights: defaultWeights(variant)}
 }
 
-// Score 对候选评分（0-100，越高越好）
+// Score scores a candidate (0-100, higher is better)
 func (s *Scorer) Score(stats RuntimeStats) float64 {
 	if !stats.Available || !stats.Healthy {
 		return 0
@@ -70,52 +70,78 @@ func (s *Scorer) Score(stats RuntimeStats) float64 {
 	return total
 }
 
-// scoreFactor 对单个因子评分（0-100）
+// scoreFactor scores a single factor (0-100)
 func (s *Scorer) scoreFactor(factor ScoringFactor, stats RuntimeStats) float64 {
 	switch factor {
 	case FactorHealth:
-		if stats.Healthy { return 100 }
+		if stats.Healthy {
+			return 100
+		}
 		return 0
 	case FactorQuota:
 		return stats.QuotaRemaining * 100
 	case FactorCost:
-		if stats.CostPer1M <= 0 { return 50 }
-		if stats.CostPer1M >= 20 { return 0 }
+		if stats.CostPer1M <= 0 {
+			return 50
+		}
+		if stats.CostPer1M >= 20 {
+			return 0
+		}
 		return (1 - stats.CostPer1M/20) * 100
 	case FactorLatency:
-		if stats.LatencyMs <= 0 { return 50 }
-		if stats.LatencyMs >= 10000 { return 0 }
+		if stats.LatencyMs <= 0 {
+			return 50
+		}
+		if stats.LatencyMs >= 10000 {
+			return 0
+		}
 		return (1 - stats.LatencyMs/10000) * 100
 	case FactorSuccessRate:
 		return stats.SuccessRate * 100
 	case FactorFreshness:
-		if stats.LastUsedMs <= 0 { return 100 }
-		if stats.LastUsedMs >= 3600000 { return 0 }
+		if stats.LastUsedMs <= 0 {
+			return 100
+		}
+		if stats.LastUsedMs >= 3600000 {
+			return 0
+		}
 		return (1 - float64(stats.LastUsedMs)/3600000) * 100
 	case FactorCacheHitRate:
 		return stats.CacheHitRate * 100
 	case FactorPenalty:
 		return (1 - stats.PenaltyScore/10) * 100
 	case FactorThroughput:
-		if stats.ThroughputRPM <= 0 { return 50 }
-		if stats.ThroughputRPM >= 100 { return 100 }
+		if stats.ThroughputRPM <= 0 {
+			return 50
+		}
+		if stats.ThroughputRPM >= 100 {
+			return 100
+		}
 		return stats.ThroughputRPM
 	case FactorContextWindow:
-		if stats.ContextWindow <= 0 { return 50 }
-		if stats.ContextWindow >= 200000 { return 100 }
+		if stats.ContextWindow <= 0 {
+			return 50
+		}
+		if stats.ContextWindow >= 200000 {
+			return 100
+		}
 		return float64(stats.ContextWindow) / 200000 * 100
 	case FactorToolSupport:
-		if stats.ToolSupport { return 100 }
+		if stats.ToolSupport {
+			return 100
+		}
 		return 0
 	case FactorAvailability:
-		if stats.Available { return 100 }
+		if stats.Available {
+			return 100
+		}
 		return 0
 	default:
 		return 50
 	}
 }
 
-// defaultWeights 返回变体对应的因子权重
+// defaultWeights returns the factor weights for the variant
 func defaultWeights(variant AutoVariant) map[ScoringFactor]float64 {
 	base := map[ScoringFactor]float64{
 		FactorHealth:        0.15,
@@ -158,24 +184,24 @@ func defaultWeights(variant AutoVariant) map[ScoringFactor]float64 {
 	return base
 }
 
-// AutoStrategy auto 评分路由策略
+// AutoStrategy is the auto-scoring routing strategy
 type AutoStrategy struct {
 	scorer *Scorer
 }
 
-// NewAutoStrategy 创建 auto 策略
+// NewAutoStrategy creates an auto strategy
 func NewAutoStrategy(variant AutoVariant) *AutoStrategy {
 	return &AutoStrategy{scorer: NewScorer(variant)}
 }
 
-// AutoCandidate auto 策略候选
+// AutoCandidate is an auto strategy candidate
 type AutoCandidate struct {
 	Model     string
 	ChannelID string
 	Stats     RuntimeStats
 }
 
-// Select 从候选列表中选择评分最高的
+// Select selects the highest-scoring candidate from the candidate list
 func (s *AutoStrategy) Select(candidates []AutoCandidate) (AutoCandidate, error) {
 	if len(candidates) == 0 {
 		return AutoCandidate{}, &RoutingError{Type: "no_candidates", Message: "no candidates available"}

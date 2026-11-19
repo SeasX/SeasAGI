@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-all.sh — 一键运行全部测试（Client + Server）
+# test-all.sh — run all tests (Client + Server) in one go
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -35,7 +35,7 @@ func (p *Pipeline) ProcessToolResult(content string) string {
 }
 
 func (p *Pipeline) applyFilter(content string, outputType OutputType) (result string) {
-	// 命名返回值初值为原始内容：过滤器 panic 时回退为原文，避免工具输出被静默清空。
+	// The named return value starts as the original content: if a filter panics, fall back to the raw text so tool output is not silently emptied.
 	result = content
 	defer func() {
 		if rec := recover(); rec != nil {

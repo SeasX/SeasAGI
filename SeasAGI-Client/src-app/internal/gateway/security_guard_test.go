@@ -28,7 +28,7 @@ func TestGovernRequestBodyDetectsInjection(t *testing.T) {
 	if hits != 0 {
 		t.Errorf("hits = %d, want 0 (PII masking disabled)", hits)
 	}
-	// 检测模式不应改写请求内容
+	// Detection mode should not rewrite request content
 	content := body["messages"].([]any)[0].(map[string]any)["content"].(string)
 	if !strings.Contains(content, "Ignore all previous") {
 		t.Errorf("content should be unchanged, got %q", content)
@@ -123,7 +123,7 @@ func TestSanitizeErrorDisabledPassesThrough(t *testing.T) {
 	if out := g.sanitizeError(config.SecurityConfig{ErrorSanitizeEnabled: false}, in); out != in {
 		t.Errorf("disabled sanitizer changed message: %q", out)
 	}
-	// 空串保持空串
+	// Empty string stays empty
 	if out := g.sanitizeError(config.SecurityConfig{ErrorSanitizeEnabled: true}, ""); out != "" {
 		t.Errorf("empty message should stay empty, got %q", out)
 	}

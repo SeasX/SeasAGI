@@ -6,27 +6,27 @@ import (
 	"sync"
 )
 
-// FusionConfig Fusion 路由配置
+// FusionConfig is the Fusion routing configuration
 type FusionConfig struct {
-	PanelTargets     []FusionTarget `json:"panel_targets"`     // 扇出目标列表
-	JudgeModel       string         `json:"judge_model"`       // 判官模型
-	JudgeChannel     string         `json:"judge_channel"`     // 判官渠道
-	MaxParallel      int            `json:"max_parallel"`      // 最大并行数
-	SynthesisPrompt  string         `json:"synthesis_prompt"`  // 合成提示词
+	PanelTargets    []FusionTarget `json:"panel_targets"`    // Fan-out target list
+	JudgeModel      string         `json:"judge_model"`      // Judge model
+	JudgeChannel    string         `json:"judge_channel"`    // Judge channel
+	MaxParallel     int            `json:"max_parallel"`     // Maximum parallelism
+	SynthesisPrompt string         `json:"synthesis_prompt"` // Synthesis prompt
 }
 
-// FusionTarget 扇出目标
+// FusionTarget is a fan-out target
 type FusionTarget struct {
 	Model     string `json:"model"`
 	ChannelID string `json:"channel_id"`
 }
 
-// FusionExecutor 执行器接口（解耦，不依赖具体 provider 包）
+// FusionExecutor is the executor interface (decoupled; does not depend on a concrete provider package)
 type FusionExecutor interface {
 	Execute(ctx context.Context, model string, channelID string, messages []map[string]any) (string, error)
 }
 
-// ExecuteFusion 并发扇出到多个模型，收集响应后由判官模型合成
+// ExecuteFusion fans out to multiple models concurrently and synthesizes the collected responses with the judge model
 func ExecuteFusion(ctx context.Context, cfg FusionConfig, messages []map[string]any, executor FusionExecutor) (string, error) {
 	if len(cfg.PanelTargets) == 0 {
 		return "", fmt.Errorf("no panel targets")
@@ -40,7 +40,7 @@ func ExecuteFusion(ctx context.Context, cfg FusionConfig, messages []map[string]
 		maxParallel = len(cfg.PanelTargets)
 	}
 
-	// 并发扇出
+	// Concurrent fan-out
 	type result struct {
 		model    string
 		response string
@@ -64,7 +64,7 @@ func ExecuteFusion(ctx context.Context, cfg FusionConfig, messages []map[string]
 	}
 	wg.Wait()
 
-	// 收集成功的响应
+	// Collect the successful responses
 	var responses []string
 	for _, r := range results {
 		if r.err != nil {
@@ -77,14 +77,14 @@ func ExecuteFusion(ctx context.Context, cfg FusionConfig, messages []map[string]
 		return "", fmt.Errorf("all panel targets failed")
 	}
 
-	// 如果只有一个成功且没有判官模型，直接返回
+	// If only one succeeded and there is no judge model, return it directly
 	if len(responses) == 1 && cfg.JudgeModel == "" {
 		return results[0].response, nil
 	}
 
-	// 判官合成
+	// Judge synthesis
 	if cfg.JudgeModel == "" {
-		// 无判官时拼接返回
+		// Concatenate and return when there is no judge
 		combined := ""
 		for _, r := range responses {
 			combined += r + "\n\n"
@@ -104,13 +104,13 @@ func ExecuteFusion(ctx context.Context, cfg FusionConfig, messages []map[string]
 
 	synthesized, err := executor.Execute(ctx, cfg.JudgeModel, cfg.JudgeChannel, judgeMessages)
 	if err != nil {
-		// 判官失败时返回拼接
+		// Return the concatenation when the judge fails
 		return joinResponses(responses), nil
 	}
 	return synthesized, nil
 }
 
-// joinResponses 拼接多个响应
+// joinResponses concatenates multiple responses
 func joinResponses(responses []string) string {
 	result := ""
 	for i, r := range responses {

@@ -13,9 +13,10 @@ import (
 	"time"
 )
 
-// TestHTTPSInterceptInjectsLocalToken 端到端验证 MITM 拦截链路的关键修复：
-// 被接管的 SDK 携带的是厂商自己的 key，代理必须在转发前改写为本地网关令牌，
-// 否则网关校验收不到合法令牌必然 401（此为原缺陷 1）。
+// TestHTTPSInterceptInjectsLocalToken end-to-end verifies the key fix in the MITM interception path:
+// an intercepted SDK carries the vendor's own key, so the proxy must rewrite it to the local gateway
+// token before forwarding; otherwise the gateway never sees a valid token and always returns 401
+// (this was original defect 1).
 func TestHTTPSInterceptInjectsLocalToken(t *testing.T) {
 	const localToken = "local-gateway-token"
 
@@ -70,7 +71,7 @@ func TestHTTPSInterceptInjectsLocalToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewRequest: %v", err)
 	}
-	// 模拟被接管的 Claude Code：携带厂商自己的 key
+	// Simulate an intercepted Claude Code: it carries the vendor's own key
 	req.Header.Set("Authorization", "Bearer vendor-key-must-be-overwritten")
 	req.Header.Set("x-api-key", "vendor-anthropic-key")
 
@@ -95,8 +96,8 @@ func TestHTTPSInterceptInjectsLocalToken(t *testing.T) {
 	}
 }
 
-// TestHTTPSInterceptWithoutTokenPassesVendorAuth 回归保护：未设置本机令牌时，
-// 代理不应改写鉴权头（保持原有透传语义）。
+// TestHTTPSInterceptWithoutTokenPassesVendorAuth regression guard: when no local token is set,
+// the proxy should not rewrite the auth header (preserving the original passthrough semantics).
 func TestHTTPSInterceptWithoutTokenPassesVendorAuth(t *testing.T) {
 	var gotAuth string
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -118,7 +119,7 @@ func TestHTTPSInterceptWithoutTokenPassesVendorAuth(t *testing.T) {
 	rules.Add("api.test.com")
 
 	proxy := NewProxy("127.0.0.1:0", ca, rules, gateway.URL, nil)
-	// 不调用 SetAccessToken
+	// Do not call SetAccessToken
 	defer func() { _ = proxy.Stop() }()
 
 	if err := proxy.Start(context.Background()); err != nil {

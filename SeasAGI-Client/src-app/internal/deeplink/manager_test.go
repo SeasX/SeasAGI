@@ -30,7 +30,7 @@ func TestParseImportProvider(t *testing.T) {
 	}
 }
 
-// TestParseRejectsCredentialParams 验证深链不再承载任何凭证（CL-S23）。
+// TestParseRejectsCredentialParams verifies that deep links no longer carry any credentials (CL-S23).
 func TestParseRejectsCredentialParams(t *testing.T) {
 	m := NewManager()
 	for _, raw := range []string{

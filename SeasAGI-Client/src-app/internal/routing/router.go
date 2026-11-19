@@ -507,8 +507,8 @@ func throughputScore(channelType string) int {
 	return 1
 }
 
-// lookupChannel 解析渠道：优先命中已配置渠道；`grant://{id}` 前缀则构造 Token 市场
-// Grant 虚拟渠道（经企业 relay 转发）。
+// lookupChannel resolves a channel: it prefers a configured channel; a `grant://{id}` prefix
+// constructs a Token market Grant virtual channel (forwarded through the enterprise relay).
 func (r *Resolver) lookupChannel(channelID string) (config.Channel, bool) {
 	if ch, ok := r.configSvc.GetChannel(channelID); ok {
 		return ch, true
@@ -519,7 +519,7 @@ func (r *Resolver) lookupChannel(channelID string) (config.Channel, bool) {
 	return config.Channel{}, false
 }
 
-// marketGrantChannel 构造 Token 市场 Grant 的虚拟渠道。relay 基址取当前选中的 Grant relay。
+// marketGrantChannel constructs the virtual channel for a Token market Grant. The relay base is the currently selected Grant relay.
 func (r *Resolver) marketGrantChannel(channelID string) config.Channel {
 	return config.Channel{
 		ChannelID:    channelID,
@@ -773,11 +773,12 @@ func (r *Resolver) sortByTaskType(steps []PlanStep, taskType string) []PlanStep 
 	}
 }
 
-// NormalizeStrategyPref 归一化快速策略别名。UI（GetQuickStrategies/ComboPage）与
-// 云端 Combo 使用下划线拼写（stable_first / cost_first / quality_first / balanced），
-// 而路由打分使用连字符标准形（stability-first / cost-first / speed-first / quality-first）；
-// 不归一化会导致策略-场景映射矩阵（Combo.0830.md §3.3）对真实数据整体失效。
-// 无法识别的值规范化后原样返回（视为均衡，不加分）。
+// NormalizeStrategyPref normalizes quick strategy aliases. The UI (GetQuickStrategies/ComboPage) and
+// cloud Combos use underscore spelling (stable_first / cost_first / quality_first / balanced), while
+// route scoring uses the hyphenated standard form (stability-first / cost-first / speed-first /
+// quality-first); failing to normalize would invalidate the entire strategy-scenario mapping matrix
+// (Combo.0830.md §3.3) for real data.
+// Unrecognized values are returned as-is after normalization (treated as balanced, no bonus).
 func NormalizeStrategyPref(pref string) string {
 	p := strings.ToLower(strings.TrimSpace(strings.ReplaceAll(pref, "_", "-")))
 	if p == "stable-first" {
@@ -786,16 +787,16 @@ func NormalizeStrategyPref(pref string) string {
 	return p
 }
 
-// applyIntentRouting 按意图对候选步骤做安全过滤与适配度重排（v0.2.0 M3.1-M3.3）。
-// pref 为快速策略倾向（stability-first / cost-first / speed-first / quality-first，
-// 兼容下划线拼写与 balanced），空串视为均衡。
+// applyIntentRouting applies safety filtering and fit re-ranking to candidate steps by intent (v0.2.0 M3.1-M3.3).
+// pref is the quick strategy preference (stability-first / cost-first / speed-first / quality-first,
+// also accepting underscore spelling and balanced); an empty string is treated as balanced.
 func (r *Resolver) applyIntentRouting(steps []PlanStep, intent *IntentContext, pref string) ([]PlanStep, error) {
 	if intent == nil || len(steps) == 0 {
 		return steps, nil
 	}
 	pref = NormalizeStrategyPref(pref)
 
-	// M3.3 安全截断：敏感意图强制 local_only；无本地渠道时直接报错，避免敏感数据出云
+	// M3.3 safety truncation: sensitive intents force local_only; error out when there is no local channel, to keep sensitive data from leaving the cloud
 	if intent.SecurityLevel == "sensitive" {
 		filtered := r.FilterCandidatesByConstraints(steps, map[string]any{"data_policy": "local_only"})
 		if len(filtered) == 0 {
@@ -808,7 +809,7 @@ func (r *Resolver) applyIntentRouting(steps []PlanStep, intent *IntentContext, p
 		return steps, nil
 	}
 
-	// 基于场景 + 策略组合重排序，得分高者为首选（Primary）
+	// Re-rank by scenario + strategy combination; the highest score becomes the primary
 	ordered := make([]PlanStep, len(steps))
 	copy(ordered, steps)
 	sort.SliceStable(ordered, func(i, j int) bool {
@@ -818,10 +819,11 @@ func (r *Resolver) applyIntentRouting(steps []PlanStep, intent *IntentContext, p
 	return ordered, nil
 }
 
-// calculateIntentFitScore 计算“步骤 × 意图 × 策略”适配度得分（v0.2.0 M3.1/M3.2）。
-// 策略-场景映射矩阵（§3.3）以加成形式实现：stability/quality 侧重大模型（W_iq=0.8），
-// cost 侧重轻量与高性价比模型（W_cost=0.7），speed 侧重低延迟模型。
-// ponytail: 规则基于模型名关键词启发式；需精确打分时改读 model-catalog 定价与 P95 延迟。
+// calculateIntentFitScore computes the "step × intent × strategy" fit score (v0.2.0 M3.1/M3.2).
+// The strategy-scenario mapping matrix (§3.3) is implemented as bonuses: stability/quality favor
+// large models (W_iq=0.8), cost favors lightweight high-value models (W_cost=0.7), and speed favors
+// low-latency models.
+// ponytail: rules are heuristic based on model-name keywords; for precise scoring, read pricing and P95 latency from model-catalog.
 func (r *Resolver) calculateIntentFitScore(step PlanStep, intent *IntentContext, pref string) float64 {
 	score := 100.0
 	model := strings.ToLower(step.UpstreamModel)
@@ -829,11 +831,11 @@ func (r *Resolver) calculateIntentFitScore(step PlanStep, intent *IntentContext,
 	switch intent.Scenario {
 	case "code_logic":
 		if intent.RequiredIQ == "high" {
-			// 高智商需求：优先 Claude Sonnet / GPT-4 系 / DeepSeek
+			// High-IQ requirement: prefer Claude Sonnet / GPT-4 family / DeepSeek
 			if strings.Contains(model, "sonnet") || strings.Contains(model, "gpt-4") || strings.Contains(model, "deepseek") {
 				score += 50
 			}
-			// 小模型 / Flash 版减分
+			// Small models / Flash variants lose points
 			if strings.Contains(model, "flash") || strings.Contains(model, "mini") || strings.Contains(model, "haiku") {
 				score -= 40
 			}
@@ -844,7 +846,7 @@ func (r *Resolver) calculateIntentFitScore(step PlanStep, intent *IntentContext,
 			}
 		}
 	case "image_gen":
-		// 图像生成模型优先，文本模型大幅减分
+		// Image generation models come first; text models lose a lot of points
 		if strings.Contains(model, "dall-e") || strings.Contains(model, "midjourney") || strings.Contains(model, "stable-diffusion") || strings.Contains(model, "flux") {
 			score += 60
 		}
@@ -857,35 +859,35 @@ func (r *Resolver) calculateIntentFitScore(step PlanStep, intent *IntentContext,
 			}
 		}
 	case "creative", "casual":
-		// 创意/闲聊优先低成本、低延迟轻量模型
+		// Creative/casual chat favors low-cost, low-latency lightweight models
 		if strings.Contains(model, "flash") || strings.Contains(model, "mini") || strings.Contains(model, "haiku") {
 			score += 40
 		}
 	}
 
-	// 规则 D：意图标签微调
+	// Rule D: fine-tune by intent tag
 	for _, tag := range intent.Tags {
 		switch tag {
 		case "math":
 			if strings.Contains(model, "reasoner") {
-				score += 30 // 数学/CoT 优先深度推理模型
+				score += 30 // Math/CoT favors deep reasoning models
 			}
 		case "react":
 			if strings.Contains(model, "claude") {
-				score += 20 // React 生态 Claude 有优势
+				score += 20 // Claude has an edge in the React ecosystem
 			}
 		case "svg":
 			if strings.Contains(model, "stable-diffusion") {
-				score += 25 // 矢量/绘图 SD 擅长
+				score += 25 // Vector/drawing: SD excels
 			}
 		}
 	}
 
-	// 策略加权（§3.3 权重矩阵的加成实现）
+	// Strategy weighting (the bonus implementation of the §3.3 weight matrix)
 	switch pref {
 	case "stability-first", "quality-first":
-		// 大模型加成；注意 gpt-4o-mini 等轻量变体虽含 "gpt-4" 子串，
-		// 但属于小模型，不应获得质量/稳定性加成
+		// Large-model bonus; note that lightweight variants such as gpt-4o-mini contain the "gpt-4"
+		// substring but are small models and should not receive quality/stability bonuses
 		lightweight := strings.Contains(model, "mini") || strings.Contains(model, "flash") || strings.Contains(model, "haiku")
 		if !lightweight && (strings.Contains(model, "sonnet") || strings.Contains(model, "gpt-4") || strings.Contains(model, "opus")) {
 			score += 15

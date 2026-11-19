@@ -9,7 +9,7 @@ import (
 
 func TestCLISetupClaudeCode(t *testing.T) {
 	tmpDir := t.TempDir()
-	// 重写 SupportedTools 的路径为临时目录
+	// Rewrite SupportedTools paths to a temp directory
 	originalHome := os.Getenv("HOME")
 	os.Setenv("HOME", tmpDir)
 	defer os.Setenv("HOME", originalHome)
@@ -19,7 +19,7 @@ func TestCLISetupClaudeCode(t *testing.T) {
 		t.Fatalf("SetupConfig: %v", err)
 	}
 
-	// 验证配置文件存在
+	// Verify the config file exists
 	tools := SupportedTools()
 	var configPath string
 	for _, tool := range tools {
@@ -119,20 +119,20 @@ func TestCLIMergeExistingConfig(t *testing.T) {
 	os.Setenv("HOME", tmpDir)
 	defer os.Setenv("HOME", originalHome)
 
-	// 先写入现有配置
+	// Write an existing config first
 	configPath := filepath.Join(tmpDir, ".claude", "settings.json")
 	os.MkdirAll(filepath.Dir(configPath), 0755)
 	existing := map[string]any{"theme": "dark"}
 	data, _ := json.Marshal(existing)
 	os.WriteFile(configPath, data, 0644)
 
-	// 执行配置
+	// Run setup
 	err := SetupConfig("claude-code", "http://127.0.0.1:4318", "test-key")
 	if err != nil {
 		t.Fatalf("SetupConfig: %v", err)
 	}
 
-	// 验证合并
+	// Verify the merge
 	result, _ := os.ReadFile(configPath)
 	var config map[string]any
 	json.Unmarshal(result, &config)

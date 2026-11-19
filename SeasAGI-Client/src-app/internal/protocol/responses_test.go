@@ -64,8 +64,8 @@ func TestResponsesToChatWithInstructions(t *testing.T) {
 
 func TestResponsesFromChatBasic(t *testing.T) {
 	chatResp := map[string]any{
-		"id":     "chatcmpl-123",
-		"model":  "gpt-4o",
+		"id":    "chatcmpl-123",
+		"model": "gpt-4o",
 		"choices": []any{
 			map[string]any{
 				"message": map[string]any{
@@ -188,7 +188,7 @@ func TestResponsesUsageMapping(t *testing.T) {
 }
 
 func TestResponsesErrorFormat(t *testing.T) {
-	// 无效 input 应返回错误
+	// Invalid input should return an error
 	req := &ResponsesRequest{
 		Model: "gpt-4o",
 		Input: json.RawMessage(`{invalid}`),

@@ -29,7 +29,7 @@ func TestHealthProbeHealthy(t *testing.T) {
 }
 
 func TestHealthProbeUnhealthy(t *testing.T) {
-	// 创建一个未启动的 proxy，IsHealthy 返回 false
+	// Create a proxy that has not been started; IsHealthy returns false
 	proxy := NewProxy(":0", nil, nil, "http://127.0.0.1:9999", nil)
 
 	var triggered int32

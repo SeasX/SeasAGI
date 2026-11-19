@@ -53,8 +53,8 @@ func (a *App) GetComboRouteMetrics() []map[string]any {
 	return result
 }
 
-// GetLocalAccessTokenStatus 返回本地令牌是否存在与掩码值。
-// 渲染层不再持有完整令牌，复制动作由后端直接写入系统剪贴板（CL-S5）。
+// GetLocalAccessTokenStatus returns whether the local token exists and its masked value.
+// The renderer no longer holds the full token; copy actions are written to the system clipboard by the backend directly (CL-S5).
 func (a *App) GetLocalAccessTokenStatus() (map[string]any, error) {
 	token, err := a.localTokenStore.Get()
 	if err != nil || token == "" {
@@ -66,7 +66,7 @@ func (a *App) GetLocalAccessTokenStatus() (map[string]any, error) {
 	return map[string]any{"present": token != "", "masked": maskToken(token)}, nil
 }
 
-// CopyLocalAccessToken 把完整本地令牌写入系统剪贴板；明文不经过渲染层。
+// CopyLocalAccessToken writes the full local token to the system clipboard; the plaintext never passes through the renderer.
 func (a *App) CopyLocalAccessToken() error {
 	token, err := a.localTokenStore.GetOrCreate()
 	if err != nil {
@@ -75,7 +75,7 @@ func (a *App) CopyLocalAccessToken() error {
 	return runtime.ClipboardSetText(a.ctx, token)
 }
 
-// CopyGatewaySnippet 复制接入片段（Base URL + API Key），明文由后端拼接。
+// CopyGatewaySnippet copies the integration snippet (Base URL + API Key); the plaintext is assembled by the backend.
 func (a *App) CopyGatewaySnippet() error {
 	token, err := a.localTokenStore.GetOrCreate()
 	if err != nil {
@@ -85,21 +85,21 @@ func (a *App) CopyGatewaySnippet() error {
 	return runtime.ClipboardSetText(a.ctx, text)
 }
 
-// ResetLocalAccessToken 轮换本地令牌并返回新的掩码状态（不返回明文）。
+// ResetLocalAccessToken rotates the local token and returns the new masked status (never the plaintext).
 func (a *App) ResetLocalAccessToken() (map[string]any, error) {
 	token, err := a.localTokenStore.Reset()
 	if err != nil {
 		return nil, err
 	}
 	a.gatewaySvc.SetAccessToken(token)
-	// MITM 拦截转发注入的令牌需同步更新，避免被接管请求因旧令牌 401。
+	// The token injected into MITM intercepted forwards must be updated in sync, so intercepted requests are not rejected with 401 due to the old token.
 	if a.mitmMgr != nil {
 		a.mitmMgr.SetAccessToken(token)
 	}
 	return map[string]any{"present": true, "masked": maskToken(token)}, nil
 }
 
-// maskToken 仅保留首尾各 4 位，避免渲染层拿到可用凭证。
+// maskToken keeps only the first and last 4 characters so the renderer never receives usable credentials.
 func maskToken(token string) string {
 	if len(token) <= 8 {
 		return strings.Repeat("•", len(token))
@@ -118,7 +118,7 @@ func (a *App) ChatCompletion(messages []map[string]any, model string) (map[strin
 	body := map[string]any{
 		"model":    model,
 		"messages": messages,
-		// 本地网关识别该标记后，在非流式响应中附加 _combo_steps/_intent 诊断字段
+		// The local gateway detects this flag and appends _combo_steps/_intent diagnostic fields to non-streaming responses
 		"_seasagi_debug": true,
 	}
 	bodyBytes, err := json.Marshal(body)
@@ -199,8 +199,8 @@ func (a *App) ChatCompletion(messages []map[string]any, model string) (map[strin
 	result["_gateway_port"] = gatewayPort
 
 	// Build curl command for debugging。
-	// 安全：真实令牌绝不回传给前端（会被截图/复制外泄），统一使用环境变量占位符，
-	// 用户在自己的终端执行时再导出同名变量即可复现。
+	// Security: the real token must never be returned to the frontend (it could leak via screenshots/copy), so an environment variable placeholder is used uniformly.
+	// Users can export a variable with the same name in their own terminal to reproduce.
 	result["_curl_command"] = buildCurlCommand(
 		fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", gatewayPort),
 		curlChannelKeyAuthHeader,
@@ -210,11 +210,11 @@ func (a *App) ChatCompletion(messages []map[string]any, model string) (map[strin
 	return result, nil
 }
 
-// curlChannelKeyAuthHeader 是 Playground 回传 curl 命令时使用的上游渠道 Key 占位符。
-// 真实的渠道 Key / 本机令牌只保留在进程内，绝不出现在任何回传数据里。
+// curlChannelKeyAuthHeader is the upstream channel key placeholder used when Playground returns a curl command.
+// The real channel key / local token stays in-process only and never appears in any returned data.
 const curlChannelKeyAuthHeader = "Bearer $SEASAGI_CHANNEL_KEY"
 
-// curlLocalTokenAuthHeader 是访问本机网关时使用的令牌占位符（CL-S2）。
+// curlLocalTokenAuthHeader is the token placeholder used when calling the local gateway (CL-S2).
 const curlLocalTokenAuthHeader = "Bearer $SEASAGI_LOCAL_TOKEN"
 
 func buildCurlCommand(url, authHeader, bodyJSON string) string {
@@ -274,8 +274,8 @@ func (a *App) ChatCompletionForChannel(channelID string, messages []map[string]a
 	result["_status_code"] = resp.StatusCode
 
 	// Build curl command for debugging。
-	// 安全：上游渠道 Key 绝不能出现在回传内容中（Playground 截图/日志会外泄），
-	// 只返回环境变量占位符。
+	// Security: the upstream channel key must never appear in returned content (it would leak via Playground screenshots/logs),
+	// so only the environment variable placeholder is returned.
 	result["_curl_command"] = buildCurlCommand(
 		baseURL+"/chat/completions",
 		curlChannelKeyAuthHeader,
@@ -335,7 +335,7 @@ func (a *App) ImageGeneration(prompt string, model string, params map[string]any
 
 	result["_gateway_status"] = resp.StatusCode
 	result["_gateway_port"] = gatewayPort
-	// 安全：本机网关令牌同样不得回传前端，只给环境变量占位符（CL-S2）。
+	// Security: the local gateway token must likewise never be returned to the frontend; only environment-variable placeholders are provided (CL-S2).
 	result["_curl_command"] = buildCurlCommand(
 		fmt.Sprintf("http://127.0.0.1:%d/v1/images/generations", gatewayPort),
 		curlLocalTokenAuthHeader,
@@ -398,7 +398,7 @@ func (a *App) ImageGenerationForChannel(channelID string, prompt string, model s
 	result["_channel_id"] = channelID
 	result["_channel_name"] = ch.DisplayName
 	result["_status_code"] = resp.StatusCode
-	// 安全：上游渠道 Key 不得回传前端（截图/日志外泄），只给环境变量占位符（CL-S2）。
+	// Security: upstream channel keys must not be returned to the frontend (leak via screenshots/logs); only environment-variable placeholders are provided (CL-S2).
 	result["_curl_command"] = buildCurlCommand(
 		baseURL+"/images/generations",
 		curlChannelKeyAuthHeader,
@@ -458,7 +458,7 @@ func (a *App) VideoGeneration(prompt string, model string, params map[string]any
 
 	result["_gateway_status"] = resp.StatusCode
 	result["_gateway_port"] = gatewayPort
-	// 安全：本机网关令牌同样不得回传前端，只给环境变量占位符（CL-S2）。
+	// Security: the local gateway token must likewise never be returned to the frontend; only environment-variable placeholders are provided (CL-S2).
 	result["_curl_command"] = buildCurlCommand(
 		fmt.Sprintf("http://127.0.0.1:%d/v1/videos/generations", gatewayPort),
 		curlLocalTokenAuthHeader,
@@ -521,7 +521,7 @@ func (a *App) VideoGenerationForChannel(channelID string, prompt string, model s
 	result["_channel_id"] = channelID
 	result["_channel_name"] = ch.DisplayName
 	result["_status_code"] = resp.StatusCode
-	// 安全：上游渠道 Key 不得回传前端（截图/日志外泄），只给环境变量占位符（CL-S2）。
+	// Security: upstream channel keys must not be returned to the frontend (leak via screenshots/logs); only environment-variable placeholders are provided (CL-S2).
 	result["_curl_command"] = buildCurlCommand(
 		baseURL+"/videos/generations",
 		curlChannelKeyAuthHeader,

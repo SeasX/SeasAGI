@@ -696,9 +696,9 @@ body.lang-ko .lang-ko-i{display:inline;}
         <h2 class="section-title"><span class="lang-zh-i">AI 模型共识指数</span><span class="lang-en-i">AI Model Consensus Index</span><span class="lang-ja-i">AI モデル コンセンサス指数</span><span class="lang-ko-i">AI 모델 컨센서스 지수</span></h2>
         <p class="section-desc"><span class="lang-zh-i">聚合多家权威评测榜单，按共识加权汇总；可切换分类查看各榜 TOP 15，「综合」为跨分类聚合榜。</span><span class="lang-en-i">Aggregated from multiple authoritative leaderboards with consensus weighting. Switch categories to view each TOP 15; “Overall” is a cross-category aggregate.</span><span class="lang-ja-i">複数の権威あるランキングをコンセンサス加重で集計。カテゴリを切り替えて各 TOP 15 を表示。「総合」は横断カテゴリの集計です。</span><span class="lang-ko-i">여러 권위 있는 리더보드를 컨센서스 가중치로 집계합니다. 카테고리를 전환해 각 TOP 15를 확인하세요. “종합”은 카테고리 통합 집계입니다.</span></p>
       </div>
-      <!-- 分类标签：由脚本按 CATEGORIES 渲染，切换后重新拉取对应分类 -->
+      <!-- Category tabs: rendered by script from CATEGORIES; switching re-fetches the matching category -->
       <div class="mi-tabs" id="miTabs" role="tablist"></div>
-      <!-- 无 JS / 无数据时的兜底态：始终可见，避免出现空表格；取到数据后由脚本切换到榜单 -->
+      <!-- Fallback state for no-JS / no-data: always visible to avoid an empty table; the script switches to the ranking once data arrives -->
       <div class="mi-empty" id="miEmpty">
         <span class="lang-zh-i">指数数据正在同步中，稍后会自动显示；你也可以在客户端查看完整榜单。</span>
         <span class="lang-en-i">Index data is being synced and will appear automatically. You can also view the full ranking in the client.</span>

@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// CertificateAuthority 管理 MITM CA 证书和按域名动态签发的叶子证书。
+// CertificateAuthority manages the MITM CA certificate and leaf certificates dynamically issued per domain.
 type CertificateAuthority struct {
 	caCert   *x509.Certificate
 	caKey    *rsa.PrivateKey
@@ -36,25 +36,25 @@ type cachedCert struct {
 }
 
 const (
-	caMaxAge     = 10 * 365 * 24 * time.Hour // CA 证书有效期 10 年
-	leafMaxAge   = 23 * time.Hour            // 叶子证书缓存 TTL 23 小时
+	caMaxAge     = 10 * 365 * 24 * time.Hour // CA certificate validity of 10 years
+	leafMaxAge   = 23 * time.Hour            // leaf certificate cache TTL of 23 hours
 	caKeyBits    = 2048
 	caCommonName = "SeasAGI MITM CA"
 	caOrgName    = "SeasAGI"
-	// maxLeafCache 限制叶子证书缓存条目数，避免被任意 SNI 撑爆内存。
+	// maxLeafCache limits the number of leaf certificate cache entries, avoiding memory blowup from arbitrary SNI values.
 	maxLeafCache = 512
 )
 
-// SetDomainPolicy 安装可签发域名判定（通常为 MITM 拦截规则 Rules.Match）。
-// 传 nil 恢复默认策略：仅允许内置厂商 API 域名与已支持目标。
+// SetDomainPolicy installs the signable-domain predicate (usually MITM interception rules Rules.Match).
+// Passing nil restores the default policy: only built-in vendor API domains and supported targets are allowed.
 func (ca *CertificateAuthority) SetDomainPolicy(fn func(string) bool) {
 	ca.policyMu.Lock()
 	ca.policy = fn
 	ca.policyMu.Unlock()
 }
 
-// isSignableDomain 仅允许为命中 MITM 规则的公网域名签发叶子证书（CL-S11）。
-// 拒绝 IP、localhost、.local/.internal，避免受信根被用于任意站点的中间人。
+// isSignableDomain only allows issuing leaf certificates for public domains matching the MITM rules (CL-S11).
+// It rejects IPs, localhost, .local/.internal, preventing the trusted root from being used to MITM arbitrary sites.
 func (ca *CertificateAuthority) isSignableDomain(domain string) bool {
 	d := strings.ToLower(strings.TrimSpace(domain))
 	if d == "" || net.ParseIP(d) != nil {
@@ -80,7 +80,7 @@ func (ca *CertificateAuthority) isSignableDomain(domain string) bool {
 	return false
 }
 
-// NewCA 创建 CertificateAuthority 实例。certDir 通常为 ~/.seasagi/mitm/。
+// NewCA creates a CertificateAuthority instance. certDir is usually ~/.seasagi/mitm/.
 func NewCA(certDir string) (*CertificateAuthority, error) {
 	if certDir == "" {
 		return nil, fmt.Errorf("certDir is empty")
@@ -88,7 +88,7 @@ func NewCA(certDir string) (*CertificateAuthority, error) {
 	if err := os.MkdirAll(certDir, 0o700); err != nil {
 		return nil, fmt.Errorf("mkdir certDir: %w", err)
 	}
-	// 既有目录可能是早期版本以更宽权限创建的，启动时统一收紧（CL-S22）。
+	// An existing directory may have been created by an earlier version with looser permissions; tighten it on startup (CL-S22).
 	_ = os.Chmod(certDir, 0o700)
 	return &CertificateAuthority{
 		certPath: filepath.Join(certDir, "ca.pem"),
@@ -97,22 +97,22 @@ func NewCA(certDir string) (*CertificateAuthority, error) {
 	}, nil
 }
 
-// EnsureCA 首次生成 CA 或从磁盘加载已有 CA。幂等操作。
+// EnsureCA generates the CA on first use or loads an existing one from disk. Idempotent.
 func (ca *CertificateAuthority) EnsureCA() error {
 	if ca.caCert != nil && ca.caKey != nil {
-		return nil // 已加载
+		return nil // already loaded
 	}
 
-	// 尝试从磁盘加载
+	// Try to load from disk
 	if _, err := os.Stat(ca.certPath); err == nil {
 		return ca.loadFromDisk()
 	}
 
-	// 生成新 CA
+	// Generate a new CA
 	return ca.generateAndSave()
 }
 
-// loadFromDisk 从磁盘加载 CA 证书和私钥。
+// loadFromDisk loads the CA certificate and private key from disk.
 func (ca *CertificateAuthority) loadFromDisk() error {
 	certPEM, err := os.ReadFile(ca.certPath)
 	if err != nil {
@@ -143,13 +143,13 @@ func (ca *CertificateAuthority) loadFromDisk() error {
 
 	ca.caCert = caCert
 	ca.caKey = caKey
-	// CA 私钥是全机 TLS 信任的根，加载后再次收紧权限（CL-S22）。
+	// The CA private key is the root of machine-wide TLS trust; tighten permissions again after loading (CL-S22).
 	_ = os.Chmod(ca.keyPath, 0o600)
 	_ = os.Chmod(ca.certPath, 0o644)
 	return nil
 }
 
-// generateAndSave 生成新的 CA 证书和私钥并保存到磁盘。
+// generateAndSave generates a new CA certificate and private key and saves them to disk.
 func (ca *CertificateAuthority) generateAndSave() error {
 	key, err := rsa.GenerateKey(rand.Reader, caKeyBits)
 	if err != nil {
@@ -185,7 +185,7 @@ func (ca *CertificateAuthority) generateAndSave() error {
 		return fmt.Errorf("parse CA cert: %w", err)
 	}
 
-	// 保存到磁盘
+	// Save to disk
 	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER})
 	if err := os.WriteFile(ca.certPath, certPEM, 0o644); err != nil {
 		return fmt.Errorf("write CA cert: %w", err)
@@ -201,7 +201,7 @@ func (ca *CertificateAuthority) generateAndSave() error {
 	return nil
 }
 
-// GetCertificate 实现 tls.Config.GetCertificate 回调，根据 SNI 动态签发叶子证书。
+// GetCertificate implements the tls.Config.GetCertificate callback, dynamically issuing a leaf certificate based on SNI.
 func (ca *CertificateAuthority) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
 	if hello == nil || hello.ServerName == "" {
 		return nil, fmt.Errorf("no SNI in ClientHello")
@@ -212,7 +212,7 @@ func (ca *CertificateAuthority) GetCertificate(hello *tls.ClientHelloInfo) (*tls
 	return ca.SignLeafCert(hello.ServerName)
 }
 
-// SignLeafCert 为指定域名签发叶子证书，带缓存。
+// SignLeafCert issues a leaf certificate for the specified domain, with caching.
 func (ca *CertificateAuthority) SignLeafCert(domain string) (*tls.Certificate, error) {
 	if ca.caCert == nil || ca.caKey == nil {
 		return nil, fmt.Errorf("CA not initialized, call EnsureCA first")
@@ -222,7 +222,7 @@ func (ca *CertificateAuthority) SignLeafCert(domain string) (*tls.Certificate, e
 		return nil, fmt.Errorf("refusing to sign certificate for unmanaged host: %s", domain)
 	}
 
-	// 检查缓存
+	// Check the cache
 	ca.cacheMu.RLock()
 	if cached, ok := ca.cache[domain]; ok && time.Now().Before(cached.exp) {
 		ca.cacheMu.RUnlock()
@@ -230,7 +230,7 @@ func (ca *CertificateAuthority) SignLeafCert(domain string) (*tls.Certificate, e
 	}
 	ca.cacheMu.RUnlock()
 
-	// 签发新证书
+	// Issue a new certificate
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		return nil, fmt.Errorf("generate leaf key: %w", err)
@@ -265,7 +265,7 @@ func (ca *CertificateAuthority) SignLeafCert(domain string) (*tls.Certificate, e
 		Leaf:        mustParseCert(certDER),
 	}
 
-	// 写入缓存（有上限：先清理过期项，仍超限则淘汰任意一项）
+	// Write to cache (bounded: first clean expired entries, then evict an arbitrary entry if still over the limit)
 	ca.cacheMu.Lock()
 	if len(ca.cache) >= maxLeafCache {
 		now := time.Now()
@@ -287,7 +287,7 @@ func (ca *CertificateAuthority) SignLeafCert(domain string) (*tls.Certificate, e
 	return leaf, nil
 }
 
-// PEMBytes 导出 CA 证书 PEM 格式（供 TrustInstaller 使用）。
+// PEMBytes exports the CA certificate in PEM format (for TrustInstaller).
 func (ca *CertificateAuthority) PEMBytes() ([]byte, error) {
 	if ca.caCert == nil {
 		return nil, fmt.Errorf("CA not initialized")
@@ -295,12 +295,12 @@ func (ca *CertificateAuthority) PEMBytes() ([]byte, error) {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.caCert.Raw}), nil
 }
 
-// CACert 返回 CA 证书对象（用于构建 TLS 信任池）。
+// CACert returns the CA certificate object (used to build a TLS trust pool).
 func (ca *CertificateAuthority) CACert() *x509.Certificate {
 	return ca.caCert
 }
 
-// CertPool 返回包含 MITM CA 的证书池，用于客户端验证 MITM 签发的叶子证书。
+// CertPool returns a certificate pool containing the MITM CA, used by clients to verify leaf certificates issued by the MITM.
 func (ca *CertificateAuthority) CertPool() *x509.CertPool {
 	if ca.caCert == nil {
 		return nil
@@ -310,7 +310,7 @@ func (ca *CertificateAuthority) CertPool() *x509.CertPool {
 	return pool
 }
 
-// Cleanup 清理证书缓存。
+// Cleanup clears the certificate cache.
 func (ca *CertificateAuthority) Cleanup() {
 	ca.cacheMu.Lock()
 	ca.cache = make(map[string]*cachedCert)

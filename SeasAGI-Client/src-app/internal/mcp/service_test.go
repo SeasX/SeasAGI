@@ -229,7 +229,7 @@ func TestConcurrentAccess(t *testing.T) {
 	// If we reach here without race condition or deadlock, the test passes
 }
 
-// TestPersistWritesPrivatePermissions 断言含 env 凭证的 MCP 配置以 0600/0700 落盘（CL-S8）。
+// TestPersistWritesPrivatePermissions asserts that MCP config containing env credentials is persisted with 0600/0700 permissions (CL-S8).
 func TestPersistWritesPrivatePermissions(t *testing.T) {
 	_, cleanup := setupTestDir(t)
 	defer cleanup()

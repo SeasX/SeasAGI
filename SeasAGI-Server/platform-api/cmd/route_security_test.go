@@ -10,9 +10,9 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 )
 
-// isPublicWriteRoute 判断写路由是否属于公开白名单：
-// 登录/注册/刷新与 OAuth 端点由 handler 自身校验参数或第三方签名，
-// 其余写路由必须先经过 JWT / ADMIN_SECRET / INTERNAL_API_TOKEN 中间件。
+// isPublicWriteRoute reports whether a write route is on the public whitelist:
+// login/register/refresh and OAuth endpoints validate parameters or third-party
+// signatures in their handlers; all other write routes must pass JWT / ADMIN_SECRET / INTERNAL_API_TOKEN middleware first.
 func isPublicWriteRoute(path string) bool {
 	switch path {
 	case "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/refresh":
@@ -20,8 +20,8 @@ func isPublicWriteRoute(path string) bool {
 	case "/healthz":
 		return true
 	case "/api/v1/admin/session":
-		// 公开 ≠ 无鉴权：登录端点由 handler 自己校验 ADMIN_SECRET 与登录限流，
-		// 无法用 JWT / Bearer 前置中间件保护，否则浏览器拿不到会话 Cookie。
+		// Public does not mean unauthenticated: the login handler validates ADMIN_SECRET
+		// and login rate limiting itself; JWT / Bearer middleware cannot guard it, or the browser would not get the session cookie.
 		return true
 	}
 	return strings.HasPrefix(path, "/api/v1/auth/oauth/") ||
@@ -48,7 +48,7 @@ func setRouteSecurityEnv(t *testing.T) {
 	t.Setenv("INTERNAL_API_TOKEN", "route-security-internal-token")
 }
 
-// concretePath 把 gin 路由模板中的参数段替换为固定值，便于真实发起 HTTP 请求。
+// concretePath replaces parameter segments in a gin route template with fixed values so a real HTTP request can be issued.
 func concretePath(routePath string) string {
 	segments := strings.Split(routePath, "/")
 	for i, seg := range segments {
@@ -59,8 +59,8 @@ func concretePath(routePath string) string {
 	return strings.Join(segments, "/")
 }
 
-// TestRouteSecurityAllWriteEndpoints 遍历全部写路由，确保未挂鉴权的接口在无凭证时
-// 返回 401/403（/internal 允许 503 表示未配置密钥即拒绝服务）。
+// TestRouteSecurityAllWriteEndpoints walks all write routes to ensure unprotected
+// endpoints return 401/403 without credentials (/internal may return 503, meaning no key configured so it refuses service).
 func TestRouteSecurityAllWriteEndpoints(t *testing.T) {
 	initRouteSecurityDB(t)
 	setRouteSecurityEnv(t)

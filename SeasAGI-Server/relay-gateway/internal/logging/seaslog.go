@@ -1,9 +1,9 @@
-// Package logging 提供社区版内置日志器。
+// Package logging provides the built-in logger for the community edition.
 //
-// 说明：原实现依赖未公开发布的私有模块 github.com/SeasX/SeasLog4Go，
-// go.mod 中以开发者本机绝对路径 replace，导致外部贡献者无法复现构建。
-// 现改为标准库实现，按天分文件写入 <baseLogDir>/<appName>/YYYY-MM-DD.log，
-// 对外 API（Init / Logger / Close / 各级别方法）保持兼容。
+// Note: the original implementation depended on the unpublished private module github.com/SeasX/SeasLog4Go,
+// replaced in go.mod with a developer's local absolute path, preventing external contributors from reproducing the build.
+// It is now implemented with the standard library, writing per-day files to <baseLogDir>/<appName>/YYYY-MM-DD.log,
+// while keeping the public API (Init / Logger / Close / level methods) compatible.
 package logging
 
 import (
@@ -33,7 +33,7 @@ var (
 	baseDir  string
 )
 
-// Init 初始化全局日志器。baseLogDir 为空时默认 /var/log/seasagi。
+// Init initializes the global logger. When baseLogDir is empty, it defaults to /var/log/seasagi.
 func Init(baseLogDir string) error {
 	globalMu.Lock()
 	defer globalMu.Unlock()
@@ -53,14 +53,14 @@ func Init(baseLogDir string) error {
 	return nil
 }
 
-// Logger 返回底层日志器（未初始化时为 nil）。
+// Logger returns the underlying logger (nil if not initialized).
 func Logger() *fileLogger {
 	globalMu.Lock()
 	defer globalMu.Unlock()
 	return logger
 }
 
-// Close 关闭当前日志文件句柄。
+// Close closes the current log file handle.
 func Close() error {
 	l := Logger()
 	if l == nil {
@@ -78,7 +78,7 @@ func Close() error {
 	return err
 }
 
-// LogPath 返回日志根目录。
+// LogPath returns the log root directory.
 func LogPath() string {
 	globalMu.Lock()
 	defer globalMu.Unlock()
@@ -93,7 +93,7 @@ func ensureInit() {
 		return
 	}
 	if err := Init(""); err != nil {
-		// 主路径不可写时退回临时目录，保证日志不丢。
+		// Fall back to the temp directory when the primary path is not writable, so logs are not lost.
 		_ = Init(filepath.Join(os.TempDir(), "seasagi-logs"))
 	}
 }
@@ -187,7 +187,7 @@ func logAt(level, msg string, context ...map[string]string) error {
 	return l.write(level, msg, context...)
 }
 
-// --- Convenience wrappers（签名与旧实现一致）---
+// --- Convenience wrappers (signatures match the old implementation) ---
 
 func Info(msg string, context ...map[string]string) error  { return logAt("INFO", msg, context...) }
 func Error(msg string, context ...map[string]string) error { return logAt("ERROR", msg, context...) }
@@ -204,14 +204,14 @@ func Emergency(msg string, context ...map[string]string) error {
 	return logAt("EMERGENCY", msg, context...)
 }
 
-// Fatal 以 EMERGENCY 级别记录后退出进程。
+// Fatal logs at EMERGENCY level and then exits the process.
 func Fatal(msg string) {
 	_ = Emergency(msg)
 	_ = Close()
 	os.Exit(1)
 }
 
-// Fatalf 格式化后以 EMERGENCY 级别记录并退出。
+// Fatalf logs at EMERGENCY level after formatting and then exits.
 func Fatalf(format string, args ...any) {
 	Fatal(fmt.Sprintf(format, args...))
 }
@@ -221,7 +221,7 @@ func Errorf(format string, args ...any) error   { return Error(fmt.Sprintf(forma
 func Warningf(format string, args ...any) error { return Warning(fmt.Sprintf(format, args...)) }
 func Debugf(format string, args ...any) error   { return Debug(fmt.Sprintf(format, args...)) }
 
-// LogFilePath 返回当前服务的日志目录。
+// LogFilePath returns the log directory of the current service.
 func LogFilePath() string {
 	ensureInit()
 	return filepath.Join(LogPath(), appName)

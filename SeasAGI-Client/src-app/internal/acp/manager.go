@@ -1,7 +1,7 @@
-// Package acp 提供 ACP（Agent Client Protocol）子进程管理与注册表。
+// Package acp provides ACP (Agent Client Protocol) subprocess management and a registry.
 //
-// 状态：experimental，未接入生产路径：main/app 未创建或调用本包，
-// 全仓仅本包测试引用。复用时需先补齐进程生命周期回收与失败重连。
+// Status: experimental, not wired into the production path: main/app neither creates nor calls this package,
+// and only this package's tests reference it across the repo. Before reuse, process lifecycle cleanup and failure reconnection must be added.
 package acp
 
 import (
@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// AcpSession 表示一个 CLI agent 会话。
+// AcpSession represents a CLI agent session.
 type AcpSession struct {
 	ID        string
 	Binary    string
@@ -28,14 +28,14 @@ type AcpSession struct {
 	startedAt time.Time
 }
 
-// AcpManager 管理 CLI agent 子进程。
+// AcpManager manages CLI agent subprocesses.
 type AcpManager struct {
 	mu       sync.Mutex
 	sessions map[string]*AcpSession
 	registry *Registry
 }
 
-// NewAcpManager 创建 ACP 管理器。
+// NewAcpManager creates an ACP manager.
 func NewAcpManager() *AcpManager {
 	return &AcpManager{
 		sessions: make(map[string]*AcpSession),
@@ -43,7 +43,7 @@ func NewAcpManager() *AcpManager {
 	}
 }
 
-// Spawn 启动一个 CLI agent 子进程。
+// Spawn starts a CLI agent subprocess.
 func (m *AcpManager) Spawn(agentID, binary string, args []string, env []string) (*AcpSession, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(ctx, binary, args...)
@@ -84,7 +84,7 @@ func (m *AcpManager) Spawn(agentID, binary string, args []string, env []string) 
 		startedAt: time.Now(),
 	}
 
-	// 写入 stdin 的 goroutine
+	// Goroutine that writes to stdin
 	go func() {
 		for line := range session.stdin {
 			_, err := stdinPipe.Write([]byte(line + "\n"))
@@ -95,7 +95,7 @@ func (m *AcpManager) Spawn(agentID, binary string, args []string, env []string) 
 		stdinPipe.Close()
 	}()
 
-	// 读取 stdout 的 goroutine
+	// Goroutine that reads stdout
 	go func() {
 		scanner := bufio.NewScanner(stdoutPipe)
 		for scanner.Scan() {
@@ -103,7 +103,7 @@ func (m *AcpManager) Spawn(agentID, binary string, args []string, env []string) 
 		}
 	}()
 
-	// 读取 stderr 的 goroutine
+	// Goroutine that reads stderr
 	go func() {
 		scanner := bufio.NewScanner(stderrPipe)
 		for scanner.Scan() {
@@ -118,8 +118,8 @@ func (m *AcpManager) Spawn(agentID, binary string, args []string, env []string) 
 	return session, nil
 }
 
-// SendPrompt 发送 prompt 并等待响应。
-// 使用 2s 空闲检测判断响应完成，120s 超时。
+// SendPrompt sends a prompt and waits for the response.
+// It uses 2s of idle detection to decide the response is complete, with a 120s timeout.
 func (m *AcpManager) SendPrompt(sessionID, prompt string, timeoutMs int) (string, error) {
 	m.mu.Lock()
 	session, ok := m.sessions[sessionID]
@@ -134,10 +134,10 @@ func (m *AcpManager) SendPrompt(sessionID, prompt string, timeoutMs int) (string
 	timeout := time.Duration(timeoutMs) * time.Millisecond
 	idleTimeout := 2 * time.Second
 
-	// 发送 prompt
+	// Send the prompt
 	session.stdin <- prompt
 
-	// 收集响应，2s 空闲检测
+	// Collect the response with 2s idle detection
 	var output strings.Builder
 	deadline := time.Now().Add(timeout)
 	idleTimer := time.NewTimer(idleTimeout)
@@ -148,14 +148,14 @@ func (m *AcpManager) SendPrompt(sessionID, prompt string, timeoutMs int) (string
 		case line := <-session.stdout:
 			output.WriteString(line)
 			output.WriteString("\n")
-			// 重置空闲计时器
+			// Reset the idle timer
 			if !idleTimer.Stop() {
 				<-idleTimer.C
 			}
 			idleTimer.Reset(idleTimeout)
 
 		case <-idleTimer.C:
-			// 2s 无新输出，认为响应完成
+			// No new output for 2s, treat the response as complete
 			return output.String(), nil
 
 		case <-time.After(time.Until(deadline)):
@@ -164,7 +164,7 @@ func (m *AcpManager) SendPrompt(sessionID, prompt string, timeoutMs int) (string
 	}
 }
 
-// Kill 终止会话进程。先 SIGTERM，5s 后 SIGKILL。
+// Kill terminates the session process. It sends SIGTERM first, then SIGKILL after 5s.
 func (m *AcpManager) Kill(sessionID string) bool {
 	m.mu.Lock()
 	session, ok := m.sessions[sessionID]
@@ -175,7 +175,7 @@ func (m *AcpManager) Kill(sessionID string) bool {
 
 	session.cancel()
 
-	// 等待进程退出
+	// Wait for the process to exit
 	done := make(chan struct{})
 	go func() {
 		session.cmd.Wait()
@@ -185,7 +185,7 @@ func (m *AcpManager) Kill(sessionID string) bool {
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		// SIGTERM 后 5s 仍未退出，强制 SIGKILL
+		// Still not exited 5s after SIGTERM, force SIGKILL
 		if session.cmd.Process != nil {
 			session.cmd.Process.Kill()
 		}
@@ -199,7 +199,7 @@ func (m *AcpManager) Kill(sessionID string) bool {
 	return true
 }
 
-// GetSession 返回指定会话。
+// GetSession returns the specified session.
 func (m *AcpManager) GetSession(sessionID string) (*AcpSession, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -207,7 +207,7 @@ func (m *AcpManager) GetSession(sessionID string) (*AcpSession, bool) {
 	return s, ok
 }
 
-// ListSessions 返回所有会话 ID。
+// ListSessions returns all session IDs.
 func (m *AcpManager) ListSessions() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -218,7 +218,7 @@ func (m *AcpManager) ListSessions() []string {
 	return ids
 }
 
-// Registry 返回注册表。
+// Registry returns the registry.
 func (m *AcpManager) Registry() *Registry {
 	return m.registry
 }

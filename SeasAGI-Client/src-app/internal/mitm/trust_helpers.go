@@ -2,8 +2,8 @@ package mitm
 
 import "os"
 
-// writeTempPEM 将 PEM 字节写入权限为 0600 的唯一临时文件，返回文件路径。
-// 使用 CreateTemp 避免固定路径被本地其它进程抢占（CL-S11）。
+// writeTempPEM writes PEM bytes to a unique temp file with 0600 permissions and returns the file path.
+// It uses CreateTemp so a fixed path cannot be preempted by other local processes (CL-S11).
 func writeTempPEM(pemData []byte) (string, error) {
 	f, err := os.CreateTemp("", "seasagi-mitm-ca-*.pem")
 	if err != nil {
@@ -26,7 +26,7 @@ func writeTempPEM(pemData []byte) (string, error) {
 	return path, nil
 }
 
-// removeTempFile 删除临时文件，忽略错误。
+// removeTempFile deletes a temp file, ignoring errors.
 func removeTempFile(path string) {
 	_ = os.Remove(path)
 }

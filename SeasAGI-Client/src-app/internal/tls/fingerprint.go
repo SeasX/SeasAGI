@@ -10,13 +10,13 @@ import (
 	"time"
 )
 
-// FingerprintProfile 表示一种 TLS 指纹伪装配置。
+// FingerprintProfile represents a TLS fingerprint spoofing configuration.
 type FingerprintProfile struct {
 	Name       string // "chrome_124" / "firefox_120"
 	ClientSpec ClientHelloSpec
 }
 
-// ClientHelloSpec 描述 ClientHello 指纹参数（简化模型，可对接 utls）。
+// ClientHelloSpec describes ClientHello fingerprint parameters (a simplified model that can be wired to utls).
 type ClientHelloSpec struct {
 	Browser      string
 	OS           string
@@ -25,7 +25,7 @@ type ClientHelloSpec struct {
 	CipherSuites []uint16
 }
 
-// 预置 profile — Chrome 124
+// Preset profile — Chrome 124
 var Chrome124 = FingerprintProfile{
 	Name: "chrome_124",
 	ClientSpec: ClientHelloSpec{
@@ -47,7 +47,7 @@ var Chrome124 = FingerprintProfile{
 	},
 }
 
-// 预置 profile — Firefox 120
+// Preset profile — Firefox 120
 var Firefox120 = FingerprintProfile{
 	Name: "firefox_120",
 	ClientSpec: ClientHelloSpec{
@@ -69,15 +69,15 @@ var Firefox120 = FingerprintProfile{
 	},
 }
 
-// FingerprintManager 管理 TLS 指纹伪装的 profile 选择和 HTTP client 创建。
+// FingerprintManager manages profile selection for TLS fingerprint spoofing and HTTP client creation.
 type FingerprintManager struct {
 	mu       sync.RWMutex
 	profile  FingerprintProfile
 	breaker  *CircuitBreaker
-	proxyURL string // 可选的代理地址
+	proxyURL string // Optional proxy address
 }
 
-// NewFingerprintManager 创建指定 profile 的管理器。
+// NewFingerprintManager creates a manager for the given profile.
 func NewFingerprintManager(profile FingerprintProfile) *FingerprintManager {
 	return &FingerprintManager{
 		profile: profile,
@@ -85,29 +85,29 @@ func NewFingerprintManager(profile FingerprintProfile) *FingerprintManager {
 	}
 }
 
-// SetProfile 切换 TLS 指纹 profile。
+// SetProfile switches the TLS fingerprint profile.
 func (m *FingerprintManager) SetProfile(profile FingerprintProfile) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.profile = profile
 }
 
-// GetProfile 返回当前 profile。
+// GetProfile returns the current profile.
 func (m *FingerprintManager) GetProfile() FingerprintProfile {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.profile
 }
 
-// SetProxy 设置可选的代理地址。
+// SetProxy sets an optional proxy address.
 func (m *FingerprintManager) SetProxy(proxyURL string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.proxyURL = proxyURL
 }
 
-// NewHTTPClient 创建一个使用当前 profile 的 *http.Client。
-// 如果熔断器开路则返回错误。
+// NewHTTPClient creates an *http.Client using the current profile.
+// It returns an error if the circuit breaker is open.
 func (m *FingerprintManager) NewHTTPClient(timeout time.Duration) (*http.Client, error) {
 	if !m.breaker.Allow() {
 		return nil, fmt.Errorf("circuit breaker open: %s", m.breaker.State())
@@ -151,17 +151,17 @@ func (m *FingerprintManager) NewHTTPClient(timeout time.Duration) (*http.Client,
 	}, nil
 }
 
-// RecordSuccess 记录一次成功请求（重置熔断器）。
+// RecordSuccess records a successful request (resets the breaker).
 func (m *FingerprintManager) RecordSuccess() {
 	m.breaker.RecordSuccess()
 }
 
-// RecordFailure 记录一次失败请求（可能触发熔断）。
+// RecordFailure records a failed request (may trip the breaker).
 func (m *FingerprintManager) RecordFailure() {
 	m.breaker.RecordFailure()
 }
 
-// BreakerState 返回熔断器状态描述。
+// BreakerState returns a description of the breaker state.
 func (m *FingerprintManager) BreakerState() string {
 	return m.breaker.State()
 }

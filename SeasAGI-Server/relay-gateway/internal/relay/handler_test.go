@@ -15,7 +15,7 @@ func init() {
 	gin.SetMode(gin.TestMode)
 }
 
-// JSON 入口超限时必须返回 413，不允许无上限读入内存。
+// The JSON entry point must return 413 when the limit is exceeded and must not read unbounded data into memory.
 func TestReadJSONBodyRejectsOversizedBody(t *testing.T) {
 	oldLimit := maxJSONBodyBytes
 	maxJSONBodyBytes = 16
@@ -33,7 +33,7 @@ func TestReadJSONBodyRejectsOversizedBody(t *testing.T) {
 	}
 }
 
-// multipart 入口同样受大小上限约束。
+// The multipart entry point is subject to the same size limit.
 func TestReadMultipartFormRejectsOversizedBody(t *testing.T) {
 	oldLimit := maxMultipartBodyBytes
 	maxMultipartBodyBytes = 64
@@ -59,7 +59,7 @@ func TestReadMultipartFormRejectsOversizedBody(t *testing.T) {
 	}
 }
 
-// 正常 multipart 请求应可解析。
+// A valid multipart request should be parseable.
 func TestReadMultipartFormAcceptsValidBody(t *testing.T) {
 	var buf bytes.Buffer
 	writer := multipart.NewWriter(&buf)
@@ -81,7 +81,7 @@ func TestReadMultipartFormAcceptsValidBody(t *testing.T) {
 	}
 }
 
-// 流式转发必须逐帧写入并 flush，避免首字延迟。
+// Streaming forwarding must write and flush frame by frame to avoid first-token latency.
 func TestCopyStreamWritesAndFlushes(t *testing.T) {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
@@ -97,7 +97,7 @@ func TestCopyStreamWritesAndFlushes(t *testing.T) {
 	}
 }
 
-// 流式响应不应设置覆盖整个响应体的总超时，只限制响应头等待时间。
+// Streaming responses should not have an overall timeout covering the whole body; only the response header wait time is limited.
 func TestUpstreamClientHasNoOverallTimeout(t *testing.T) {
 	if upstreamClient.Timeout != 0 {
 		t.Fatalf("upstreamClient.Timeout = %v, want 0 (only header timeout)", upstreamClient.Timeout)

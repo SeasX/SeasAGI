@@ -30,7 +30,7 @@ func TestRingBufferOverflow(t *testing.T) {
 	if len(recent) != 3 {
 		t.Fatalf("expected 3 entries (cap), got %d", len(recent))
 	}
-	// 应该是最后 3 条：status 102, 103, 104
+	// Should be the last 3 entries: status 102, 103, 104
 	expected := []int{102, 103, 104}
 	for i, entry := range recent {
 		if entry.Status != expected[i] {

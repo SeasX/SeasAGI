@@ -5,18 +5,20 @@ import (
 	"math"
 )
 
-// 金额与价格一律使用整数微美元（1e-6 USD），避免 float64 累加误差。
-// 价格单位是「每 100 万 token 的微美元数」，因此 1M token 单价 2.5 USD
-// 表示为 2_500_000。
+// Amounts and prices always use integer micro-USD (1e-6 USD) to avoid float64
+// accumulation errors. Prices are expressed as "micro-USD per 1M tokens", so a
+// unit price of 2.5 USD per 1M tokens is represented as 2_500_000.
 const (
-	// PerMillionTokens 是价格表引用的 token 计量单位。
+	// PerMillionTokens is the token unit referenced by the pricing table.
 	PerMillionTokens = 1_000_000
-	// MicroPerUSD 是一美元包含的微美元数量。
+	// MicroPerUSD is the number of micro-USD in one dollar.
 	MicroPerUSD = 1_000_000
 )
 
-// ModelPricing 是单个模型的多维价格条目。所有价格字段都是整数微美元/1M token；
-// cache 与 image/audio 等维度缺省时回退到 input/output 价格与内置比例。
+// ModelPricing is the multi-dimensional price entry for a single model. All
+// price fields are integer micro-USD per 1M tokens; when cache and image/audio
+// dimensions are absent they fall back to the input/output price and built-in
+// ratios.
 type ModelPricing struct {
 	Model string `json:"model"`
 
@@ -31,12 +33,15 @@ type ModelPricing struct {
 	AudioMicroPer1M     int64 `json:"audio_micro_per_1m,omitempty"`
 	ReasoningMicroPer1M int64 `json:"reasoning_micro_per_1m,omitempty"`
 
-	// RequestFixedMicro 是每请求固定费（微美元），与 token 数无关。
+	// RequestFixedMicro is the fixed per-request fee (micro-USD), independent of
+	// the token count.
 	RequestFixedMicro int64 `json:"request_fixed_micro,omitempty"`
 }
 
-// pricingWire 兼容两代持久化格式：旧格式只有 input/output 的美元单价，
-// 新格式读写微单位字段。反序列化时统一归一到微单位，避免旧文件丢失价格。
+// pricingWire is compatible with two generations of persistence format: the old
+// format only has input/output USD unit prices, while the new format reads and
+// writes micro-unit fields. On unmarshal both are normalized to micro units so
+// old files do not lose their prices.
 type pricingWire struct {
 	Model string `json:"model"`
 
@@ -57,7 +62,8 @@ type pricingWire struct {
 	RequestFixedMicro *int64 `json:"request_fixed_micro"`
 }
 
-// UnmarshalJSON 兼容旧版美元单价：当微单位字段缺失时按当前汇率换算。
+// UnmarshalJSON is compatible with legacy USD unit prices: when the micro-unit
+// fields are missing they are converted at the current rate.
 func (p *ModelPricing) UnmarshalJSON(data []byte) error {
 	var w pricingWire
 	if err := json.Unmarshal(data, &w); err != nil {
@@ -100,7 +106,7 @@ func clampMicro(v int64) int64 {
 	return v
 }
 
-// USDToMicro 把美元单价换算为整数微单位（四舍五入）。
+// USDToMicro converts a USD unit price to integer micro units (rounded).
 func USDToMicro(usd float64) int64 {
 	if usd <= 0 {
 		return 0
@@ -108,12 +114,13 @@ func USDToMicro(usd float64) int64 {
 	return int64(math.Round(usd * MicroPerUSD))
 }
 
-// MicroToUSD 把整数微单位换算为美元，仅用于展示。
+// MicroToUSD converts integer micro units to USD; used for display only.
 func MicroToUSD(micro int64) float64 {
 	return float64(micro) / MicroPerUSD
 }
 
-// USDPricing 构造一个只含输入/输出单价的条目，保留旧价格表的可读写法。
+// USDPricing builds an entry with only input/output unit prices, preserving the
+// readable style of the legacy pricing table.
 func USDPricing(model string, inputUSDPer1M, outputUSDPer1M float64) ModelPricing {
 	return ModelPricing{
 		Model:            model,
@@ -122,17 +129,20 @@ func USDPricing(model string, inputUSDPer1M, outputUSDPer1M float64) ModelPricin
 	}
 }
 
-// InputPriceUSDPer1M 返回用于展示与路由的输入单价（美元/1M token）。
+// InputPriceUSDPer1M returns the input unit price (USD per 1M tokens) used for
+// display and routing.
 func (p ModelPricing) InputPriceUSDPer1M() float64 {
 	return MicroToUSD(p.InputMicroPer1M)
 }
 
-// OutputPriceUSDPer1M 返回用于展示与路由的输出单价（美元/1M token）。
+// OutputPriceUSDPer1M returns the output unit price (USD per 1M tokens) used for
+// display and routing.
 func (p ModelPricing) OutputPriceUSDPer1M() float64 {
 	return MicroToUSD(p.OutputMicroPer1M)
 }
 
-// cacheReadRateMicro 返回 cache 读单价；缺省时按输入的固定折扣回退。
+// cacheReadRateMicro returns the cache read unit price; when absent it falls
+// back to a fixed discount on the input price.
 func (p ModelPricing) cacheReadRateMicro() int64 {
 	if p.CacheReadMicroPer1M > 0 {
 		return p.CacheReadMicroPer1M
@@ -140,7 +150,8 @@ func (p ModelPricing) cacheReadRateMicro() int64 {
 	return int64(math.Round(float64(p.InputMicroPer1M) * cacheReadPriceRatio))
 }
 
-// cacheWrite5mRateMicro 返回 5 分钟 TTL 的 cache 写单价；缺省时按输入的固定溢价回退。
+// cacheWrite5mRateMicro returns the cache write unit price for the 5-minute TTL;
+// when absent it falls back to a fixed premium on the input price.
 func (p ModelPricing) cacheWrite5mRateMicro() int64 {
 	if p.CacheWrite5mMicroPer1M > 0 {
 		return p.CacheWrite5mMicroPer1M
@@ -148,7 +159,8 @@ func (p ModelPricing) cacheWrite5mRateMicro() int64 {
 	return int64(math.Round(float64(p.InputMicroPer1M) * cacheWritePriceRatio))
 }
 
-// cacheWrite1hRateMicro 返回 1 小时 TTL 的 cache 写单价；缺省时回退到 5 分钟档。
+// cacheWrite1hRateMicro returns the cache write unit price for the 1-hour TTL;
+// when absent it falls back to the 5-minute rate.
 func (p ModelPricing) cacheWrite1hRateMicro() int64 {
 	if p.CacheWrite1hMicroPer1M > 0 {
 		return p.CacheWrite1hMicroPer1M
@@ -163,8 +175,9 @@ func (p ModelPricing) reasoningRateMicro() int64 {
 	return p.OutputMicroPer1M
 }
 
-// priceMicro 计算 tokens 个 token 在 microPer1M 单价下的微美元成本（四舍五入）。
-// tokens 上限约为 1e10、单价上限约为 1e9，乘积仍在 int64 范围内。
+// priceMicro computes the micro-USD cost of the given number of tokens at the
+// microPer1M unit price (rounded). The token count is capped around 1e10 and the
+// unit price around 1e9, so the product stays within int64 range.
 func priceMicro(tokens, microPer1M int64) int64 {
 	if tokens <= 0 || microPer1M <= 0 {
 		return 0
@@ -172,8 +185,9 @@ func priceMicro(tokens, microPer1M int64) int64 {
 	return (tokens*microPer1M + PerMillionTokens/2) / PerMillionTokens
 }
 
-// EstimateCostMicro 用当前价格表估算一次请求成本（微美元）。
-// 供响应缓存统计节省金额使用，不写用量记录。
+// EstimateCostMicro estimates the cost of a single request (micro-USD) using the
+// current pricing table. Used for response-cache savings stats; does not write a
+// usage record.
 func EstimateCostMicro(model string, inputTokens, outputTokens int64) int64 {
 	p := fallbackPricing(model)
 	if lp, ok := LookupPricing(model); ok {
@@ -182,8 +196,9 @@ func EstimateCostMicro(model string, inputTokens, outputTokens int64) int64 {
 	return estimateCostMicro(UsageDetail{InputTokens: inputTokens, OutputTokens: outputTokens}, p)
 }
 
-// estimateCostMicro 按 token 明细逐项计价，返回微美元整数成本。
-// v2 明细缺失时退化为粗粒度 input/output 全价，与旧行为保持一致。
+// estimateCostMicro prices each token breakdown item and returns the integer
+// micro-USD cost. When v2 details are missing it degrades to coarse-grained
+// input/output full prices, matching the legacy behavior.
 func estimateCostMicro(d UsageDetail, p ModelPricing) int64 {
 	var cost int64
 
@@ -197,7 +212,8 @@ func estimateCostMicro(d UsageDetail, p ModelPricing) int64 {
 		} else {
 			cost += priceMicro(d.CacheWriteTokens, p.cacheWrite5mRateMicro())
 		}
-		// 图片/音频 token 仅在其作为独立维度上报时计价，避免与 input 重复计费。
+		// Image/audio tokens are priced only when reported as a separate dimension,
+		// to avoid double-billing against input.
 		cost += priceMicro(d.ImageTokens, p.ImageMicroPer1M)
 		cost += priceMicro(d.AudioTokens, p.AudioMicroPer1M)
 	} else {
@@ -212,7 +228,8 @@ func estimateCostMicro(d UsageDetail, p ModelPricing) int64 {
 		cost += priceMicro(d.OutputTokens, p.OutputMicroPer1M)
 	}
 
-	// 未分类 token 此前完全免费，按（更低的）输入价计费，避免静默漏计。
+	// Unclassified tokens were previously free; bill them at the (lower) input
+	// price to avoid silently undercounting.
 	cost += priceMicro(d.UnclassifiedTokens, p.InputMicroPer1M)
 
 	cost += p.RequestFixedMicro

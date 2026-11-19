@@ -1,8 +1,8 @@
 package gateway
 
-// 端到端集成测试：用 httptest 假上游/假 Grant 中继驱动真实的 handleChatCompletions
-// 主链路（鉴权 → 限流 → DLP → Caveman 注入 → RTK 压缩 → 路由 → 转发 → 响应透传），
-// 验证 Caveman/RTK 的修改真实到达上游，而不只是单元测试层面生效。
+// End-to-end integration test: drive the real handleChatCompletions
+// main chain with httptest fake upstream / fake Grant relay (auth -> rate limiting -> DLP -> Caveman injection -> RTK compression -> routing -> forwarding -> response passthrough),
+// verifying that Caveman/RTK modifications truly reach the upstream, not just take effect at the unit-test level.
 
 import (
 	"encoding/json"
@@ -30,7 +30,7 @@ const (
 	rtkTruncateMarker    = "... (truncated) ..."
 )
 
-// wireMessage 用于断言到达上游的 messages 结构。
+// wireMessage is used to assert the messages structure that reaches the upstream.
 type wireMessage struct {
 	Role    string `json:"role"`
 	Content any    `json:"content"`
@@ -41,7 +41,7 @@ type wireChatBody struct {
 	Messages []wireMessage `json:"messages"`
 }
 
-// recordingUpstream 记录收到的请求体并返回固定 OpenAI 非流式补全。
+// recordingUpstream records received request bodies and returns a fixed OpenAI non-streaming completion.
 type recordingUpstream struct {
 	mu      sync.Mutex
 	bodies  []wireChatBody
@@ -82,7 +82,7 @@ func (r *recordingUpstream) last(t *testing.T) wireChatBody {
 	return r.bodies[len(r.bodies)-1]
 }
 
-// buildLongGitDiff 构造一个可被 RTK 自动检测为 git-diff 的超长工具结果（约 4KB）。
+// buildLongGitDiff builds an oversized tool result (about 4KB) that RTK auto-detects as a git-diff.
 func buildLongGitDiff() string {
 	var sb strings.Builder
 	sb.WriteString("diff --git a/internal/app/app.go b/internal/app/app.go\n")
@@ -96,8 +96,8 @@ func buildLongGitDiff() string {
 	return sb.String()
 }
 
-// writeIntegrationConfig 预写配置文件（NewServiceWithPath 会从文件加载 channels 与 config），
-// 注册一个 channel_type=byok 的通道指向假上游，绕开 macOS Keychain（custom 类型会读真实钥匙串）。
+// writeIntegrationConfig pre-writes the config file (NewServiceWithPath loads channels and config from the file),
+// registering a channel_type=byok channel pointing at the fake upstream to bypass the macOS Keychain (the custom type reads the real keychain).
 func writeIntegrationConfig(t *testing.T, upstreamURL string, extra map[string]any) string {
 	t.Helper()
 	cfg := map[string]any{
@@ -142,15 +142,15 @@ func writeIntegrationConfig(t *testing.T, upstreamURL string, extra map[string]a
 	return path
 }
 
-// newIntegrationGateway 基于预写配置构建真实网关 Service。
+// newIntegrationGateway builds a real gateway Service from the pre-written config.
 func newIntegrationGateway(t *testing.T, configPath string) *Service {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir()) // 隔离 logs / state store 的 HOME 写入
+	t.Setenv("HOME", t.TempDir()) // isolate HOME writes for logs / state store
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, configPath)
 	return NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
 }
 
-// postChat 以合法令牌直调 handleChatCompletions，返回 recorder。
+// postChat calls handleChatCompletions directly with a valid token and returns the recorder.
 func postChat(t *testing.T, svc *Service, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(body))
@@ -182,8 +182,8 @@ func contentString(t *testing.T, m wireMessage) string {
 	return s
 }
 
-// TestIntegrationBYOKComboAppliesCavemanAndRTK 验证 Combo/BYOK 路径：
-// Caveman 系统提示与 RTK 压缩真实到达上游，响应原样透传，且 SetRTKConfig 热更新立即生效。
+// TestIntegrationBYOKComboAppliesCavemanAndRTK verifies the Combo/BYOK path:
+// the Caveman system prompt and RTK compression truly reach the upstream, the response is passed through verbatim, and SetRTKConfig hot reload takes effect immediately.
 func TestIntegrationBYOKComboAppliesCavemanAndRTK(t *testing.T) {
 	upstream, rec := newRecordingUpstream(t, "/v1/chat/completions", "upstream-ok")
 	svc := newIntegrationGateway(t, writeIntegrationConfig(t, upstream.URL, nil))
@@ -194,13 +194,13 @@ func TestIntegrationBYOKComboAppliesCavemanAndRTK(t *testing.T) {
 	if resp.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", resp.Code, resp.Body.String())
 	}
-	// 响应方向原样透传：客户端拿到的就是假上游的补全
+	// Response direction passes through verbatim: what the client gets is the fake upstream completion
 	if !strings.Contains(resp.Body.String(), "upstream-ok") {
 		t.Errorf("client response should pass through upstream body, got: %s", resp.Body.String())
 	}
 
 	sent := rec.last(t)
-	// Caveman：system 提示注入真实到达上游，且只注入一次（幂等）
+	// Caveman: the system prompt injection truly reaches the upstream, and is injected only once (idempotent)
 	if len(sent.Messages) == 0 || sent.Messages[0].Role != "system" {
 		t.Fatalf("first upstream message should be system, got %+v", sent.Messages)
 	}
@@ -215,7 +215,7 @@ func TestIntegrationBYOKComboAppliesCavemanAndRTK(t *testing.T) {
 		t.Errorf("caveman prompt should appear exactly once, got %d", got)
 	}
 
-	// RTK：超长工具结果被压缩到 500 字符上限（含截断标记）
+	// RTK: the oversized tool result is compressed to the 500-char limit (including the truncation marker)
 	var toolMsg *wireMessage
 	for i := range sent.Messages {
 		if sent.Messages[i].Role == "tool" {
@@ -240,7 +240,7 @@ func TestIntegrationBYOKComboAppliesCavemanAndRTK(t *testing.T) {
 		t.Errorf("upstream model = %q, want %q", sent.Model, integrationModel)
 	}
 
-	// 热更新：关闭 RTK 后同一入口不再压缩，但 Caveman 注入保持
+	// Hot reload: after disabling RTK, the same entry no longer compresses, but Caveman injection remains
 	svc.SetRTKConfig(false, 0)
 	resp2 := postChat(t, svc, chatRequestBody(longDiff))
 	if resp2.Code != http.StatusOK {
@@ -265,8 +265,8 @@ func TestIntegrationBYOKComboAppliesCavemanAndRTK(t *testing.T) {
 	}
 }
 
-// TestIntegrationGrantRelayCarriesCavemanAndRTK 验证 Grant 中继路径：
-// 请求体（bodyBytes）同样携带 Caveman 注入与 RTK 压缩后的 messages。
+// TestIntegrationGrantRelayCarriesCavemanAndRTK verifies the Grant relay path:
+// the request body (bodyBytes) likewise carries the Caveman injection and RTK-compressed messages.
 func TestIntegrationGrantRelayCarriesCavemanAndRTK(t *testing.T) {
 	relay, rec := newRecordingUpstream(t, "/relay/chat/completions", "relay-ok")
 	upstream, _ := newRecordingUpstream(t, "/v1/chat/completions", "upstream-ok")
@@ -285,7 +285,7 @@ func TestIntegrationGrantRelayCarriesCavemanAndRTK(t *testing.T) {
 		t.Errorf("client response should pass through relay body, got: %s", resp.Body.String())
 	}
 
-	// Grant 命中后直接转发中继响应；client 已拿到 relay-ok 即代表命中 Grant 路径。
+	// After a Grant hit, forward the relay response directly; the client already receiving relay-ok means the Grant path was hit.
 
 	sent := rec.last(t)
 	if len(sent.Messages) == 0 || sent.Messages[0].Role != "system" {

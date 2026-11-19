@@ -8,11 +8,11 @@ import (
 	"time"
 )
 
-// Manager 缓存管理器。
+// Manager is the cache manager.
 //
-// experimental：未接入生产路径（gateway 不调用本包）。复用时需先确认
-// Store 实现了 EvictableStore（否则 MaxEntries 无法强制执行），并补齐持久化
-// 与多实例一致性；见包注释。
+// experimental: not wired into the production path (the gateway does not call this package). Before reuse, confirm that
+// Store implements EvictableStore (otherwise MaxEntries cannot be enforced), and add persistence
+// and multi-instance consistency; see the package comment.
 type Manager struct {
 	mu            sync.Mutex
 	store         Store
@@ -22,11 +22,11 @@ type Manager struct {
 	idempotentMap map[string]int64 // key → timestamp ms
 }
 
-// NewManager 创建缓存管理器。
-// MaxEntries 通过 Store 的 EvictableStore 实现强制执行真实容量上限（LRU）。
+// NewManager creates a cache manager.
+// MaxEntries enforces a real capacity limit (LRU) through the Store's EvictableStore implementation.
 func NewManager(store Store, cfg CacheConfig) *Manager {
 	if cfg.TTLSeconds <= 0 {
-		cfg.TTLSeconds = 300 // 默认 5 分钟
+		cfg.TTLSeconds = 300 // default 5 minutes
 	}
 	if cfg.MaxEntries <= 0 {
 		cfg.MaxEntries = 1000
@@ -41,7 +41,7 @@ func NewManager(store Store, cfg CacheConfig) *Manager {
 	}
 }
 
-// GenerateKey 根据请求参数生成缓存 key
+// GenerateKey generates a cache key from the request params
 func GenerateKey(model string, messages []map[string]any, params map[string]any) string {
 	h := sha256.New()
 	h.Write([]byte(model))
@@ -54,7 +54,7 @@ func GenerateKey(model string, messages []map[string]any, params map[string]any)
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// Get 查询缓存
+// Get queries the cache
 func (m *Manager) Get(key string) (*CacheEntry, bool) {
 	if !m.config.Enabled {
 		return nil, false
@@ -70,7 +70,7 @@ func (m *Manager) Get(key string) (*CacheEntry, bool) {
 		return nil, false
 	}
 
-	// TTL 检查
+	// TTL check
 	if time.Since(entry.CreatedAt) > time.Duration(m.config.TTLSeconds)*time.Second {
 		_ = m.store.Delete(key)
 		m.stats.MissCount++
@@ -85,7 +85,7 @@ func (m *Manager) Get(key string) (*CacheEntry, bool) {
 	return entry, true
 }
 
-// Set 写入缓存
+// Set writes to the cache
 func (m *Manager) Set(key string, response []byte) {
 	if !m.config.Enabled {
 		return
@@ -94,7 +94,7 @@ func (m *Manager) Set(key string, response []byte) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	// 超过最大条目时按 LRU 驱逐，保证容量上限真实生效。
+	// Evict by LRU when exceeding the max entries to ensure the capacity limit takes effect.
 	count, _ := m.store.Count()
 	if count >= m.config.MaxEntries {
 		m.evictOldest(count - m.config.MaxEntries + 1)
@@ -107,7 +107,7 @@ func (m *Manager) Set(key string, response []byte) {
 	})
 }
 
-// Flush 清空缓存
+// Flush clears the cache
 func (m *Manager) Flush() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -115,7 +115,7 @@ func (m *Manager) Flush() {
 	m.stats = CacheStats{}
 }
 
-// GetStats 获取统计
+// GetStats gets statistics
 func (m *Manager) GetStats() CacheStats {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -124,7 +124,7 @@ func (m *Manager) GetStats() CacheStats {
 	return m.stats
 }
 
-// Cleanup 清理过期条目（需要 Store 实现 ExpirableStore）。
+// Cleanup purges expired entries (requires Store to implement ExpirableStore).
 func (m *Manager) Cleanup() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -133,7 +133,7 @@ func (m *Manager) Cleanup() {
 	}
 }
 
-// IsIdempotentHit 检查幂等窗口内是否重复
+// IsIdempotentHit checks whether a request repeats within the idempotency window
 func (m *Manager) IsIdempotentHit(key string) bool {
 	if !m.config.Enabled || m.config.IdempotentWindowMs <= 0 {
 		return false
@@ -145,7 +145,7 @@ func (m *Manager) IsIdempotentHit(key string) bool {
 	now := time.Now().UnixMilli()
 	window := int64(m.config.IdempotentWindowMs)
 
-	// 清理过期条目
+	// Purge expired entries
 	for k, ts := range m.idempotentMap {
 		if now-ts > window {
 			delete(m.idempotentMap, k)
@@ -162,7 +162,7 @@ func (m *Manager) IsIdempotentHit(key string) bool {
 	return false
 }
 
-// updateHitRate 更新命中率
+// updateHitRate updates the hit rate
 func (m *Manager) updateHitRate() {
 	total := m.stats.HitCount + m.stats.MissCount
 	if total > 0 {
@@ -170,7 +170,7 @@ func (m *Manager) updateHitRate() {
 	}
 }
 
-// evictOldest 驱逐 n 个最久未使用的条目（由 Store 实现；不支持时无法裁剪）。
+// evictOldest evicts the n least recently used entries (implemented by Store; cannot trim if unsupported).
 func (m *Manager) evictOldest(n int) {
 	if n <= 0 {
 		return

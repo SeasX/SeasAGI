@@ -7,28 +7,28 @@ import (
 	"sync"
 )
 
-// ConfigBundle 配置同步包，包含多类配置。
+// ConfigBundle is the config sync bundle, containing multiple kinds of configuration.
 type ConfigBundle struct {
-	Settings        map[string]interface{} `json:"settings"`
-	ProviderConns   []map[string]interface{} `json:"provider_connections"`
-	ModelAliases    map[string]string `json:"model_aliases"`
-	Combos          []map[string]interface{} `json:"combos"`
-	APIKeys         []map[string]interface{} `json:"api_keys"`
-	RoutingRules    []map[string]interface{} `json:"routing_rules"`
-	Version         string `json:"version"` // SHA-256 确定性版本哈希
+	Settings      map[string]interface{}   `json:"settings"`
+	ProviderConns []map[string]interface{} `json:"provider_connections"`
+	ModelAliases  map[string]string        `json:"model_aliases"`
+	Combos        []map[string]interface{} `json:"combos"`
+	APIKeys       []map[string]interface{} `json:"api_keys"`
+	RoutingRules  []map[string]interface{} `json:"routing_rules"`
+	Version       string                   `json:"version"` // deterministic SHA-256 version hash
 }
 
-// BundleBuilder 构建配置同步包并计算版本哈希。
+// BundleBuilder builds the config sync bundle and computes the version hash.
 type BundleBuilder struct {
 	mu sync.Mutex
 }
 
-// NewBundleBuilder 创建构建器。
+// NewBundleBuilder creates a builder.
 func NewBundleBuilder() *BundleBuilder {
 	return &BundleBuilder{}
 }
 
-// Build 构建配置同步包。
+// Build builds the config sync bundle.
 func (b *BundleBuilder) Build(
 	settings map[string]interface{},
 	providerConns []map[string]interface{},
@@ -49,7 +49,7 @@ func (b *BundleBuilder) Build(
 		RoutingRules:  routingRules,
 	}
 
-	// 计算确定性版本哈希
+	// Compute the deterministic version hash
 	data, err := serializeStableJSON(bundle)
 	if err != nil {
 		return nil, err
@@ -59,14 +59,14 @@ func (b *BundleBuilder) Build(
 	return bundle, nil
 }
 
-// serializeStableJSON 序列化为确定性 JSON（键排序）。
+// serializeStableJSON serializes to deterministic JSON (sorted keys).
 func serializeStableJSON(bundle *ConfigBundle) ([]byte, error) {
-	// 使用自定义序列化确保键排序
+	// Use custom serialization to ensure key ordering
 	data, err := json.Marshal(bundle)
 	if err != nil {
 		return nil, err
 	}
-	// 重新解析并重新序列化以确保确定性
+	// Re-parse and re-serialize to ensure determinism
 	var raw interface{}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
@@ -74,7 +74,7 @@ func serializeStableJSON(bundle *ConfigBundle) ([]byte, error) {
 	return json.Marshal(stabilize(raw))
 }
 
-// stabilize 递归排序 map 键以确保确定性输出。
+// stabilize recursively sorts map keys to ensure deterministic output.
 func stabilize(data interface{}) interface{} {
 	switch v := data.(type) {
 	case map[string]interface{}:
@@ -100,17 +100,17 @@ func stabilize(data interface{}) interface{} {
 	}
 }
 
-// ConflictResult 引用完整性冲突检测结果。
+// ConflictResult is the referential-integrity conflict detection result.
 type ConflictResult struct {
-	Type       string // "combo_channel_missing" / "alias_model_missing"
-	Conflicts  []string
+	Type      string // "combo_channel_missing" / "alias_model_missing"
+	Conflicts []string
 }
 
-// DetectConflicts 检测配置包中的引用完整性冲突。
+// DetectConflicts detects referential-integrity conflicts in the config bundle.
 func DetectConflicts(bundle *ConfigBundle) []ConflictResult {
 	var results []ConflictResult
 
-	// 检测 combo 引用的 channel 是否存在
+	// Check whether the channel referenced by a combo exists
 	channelIDs := make(map[string]bool)
 	for _, conn := range bundle.ProviderConns {
 		if id, ok := conn["channel_id"].(string); ok {
@@ -139,7 +139,7 @@ func DetectConflicts(bundle *ConfigBundle) []ConflictResult {
 		})
 	}
 
-	// 检测 alias 引用的模型是否存在
+	// Check whether the model referenced by an alias exists
 	modelSet := make(map[string]bool)
 	for _, conn := range bundle.ProviderConns {
 		if models, ok := conn["models"].([]interface{}); ok {
@@ -168,7 +168,7 @@ func DetectConflicts(bundle *ConfigBundle) []ConflictResult {
 	return results
 }
 
-// SerializeBundle 序列化配置包为 JSON 字符串。
+// SerializeBundle serializes the config bundle to a JSON string.
 func SerializeBundle(bundle *ConfigBundle) (string, error) {
 	data, err := json.Marshal(bundle)
 	if err != nil {
@@ -177,7 +177,7 @@ func SerializeBundle(bundle *ConfigBundle) (string, error) {
 	return string(data), nil
 }
 
-// ParseBundle 从 JSON 字符串解析配置包。
+// ParseBundle parses the config bundle from a JSON string.
 func ParseBundle(data string) (*ConfigBundle, error) {
 	var bundle ConfigBundle
 	if err := json.Unmarshal([]byte(data), &bundle); err != nil {
@@ -186,7 +186,7 @@ func ParseBundle(data string) (*ConfigBundle, error) {
 	return &bundle, nil
 }
 
-// HasConflicts 快速检查是否有冲突。
+// HasConflicts quickly checks whether there are conflicts.
 func HasConflicts(conflicts []ConflictResult) bool {
 	for _, c := range conflicts {
 		if len(c.Conflicts) > 0 {
@@ -196,7 +196,7 @@ func HasConflicts(conflicts []ConflictResult) bool {
 	return false
 }
 
-// FormatConflicts 格式化冲突信息为字符串。
+// FormatConflicts formats the conflict information as a string.
 func FormatConflicts(conflicts []ConflictResult) string {
 	var sb strings.Builder
 	for _, c := range conflicts {

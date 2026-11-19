@@ -70,7 +70,7 @@ func (v *VertexExecutor) ChatCompletions(ctx context.Context, config *ProviderCo
 		return nil, classifyStatusError(resp.StatusCode, resp.Body)
 	}
 
-	// Vertex 的 Gemini 端点返回 Gemini 格式，需转换为网关内部统一的 OpenAI Chat 格式。
+	// The Vertex Gemini endpoint returns Gemini format, which must be converted to the gateway's unified OpenAI Chat format.
 	if req.Stream {
 		translatedBody, headers := translateGeminiStream(resp.Body, req.Model)
 		return &UpstreamResponse{

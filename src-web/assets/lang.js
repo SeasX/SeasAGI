@@ -1,5 +1,5 @@
-// SeasAGI 隐私政策 / 服务条款页脚本（两页共用，默认语言为中文）。
-// 注意：站点响应头为 script-src 'self'，因此本文件必须外链、且不得使用内联事件属性。
+// SeasAGI privacy policy / terms of service page script (shared by both pages, with Chinese as the default language).
+// Note: the site response header sets script-src 'self', so this file must be external and must not use inline event attributes.
 (function(){
 var _langCycle=["zh","en","ja","ko"];
 var _langBtn={zh:"EN",en:"日本語",ja:"한국어",ko:"中文"};

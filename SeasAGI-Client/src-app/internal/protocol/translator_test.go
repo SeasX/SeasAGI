@@ -121,8 +121,8 @@ func TestParseRequest_streamingFlagFalse(t *testing.T) {
 
 func TestParseRequest_extraFields(t *testing.T) {
 	body := map[string]any{
-		"model":      "gpt-4",
-		"messages":   []any{map[string]any{"role": "user", "content": "hello"}},
+		"model":       "gpt-4",
+		"messages":    []any{map[string]any{"role": "user", "content": "hello"}},
 		"temperature": 0.7,
 		"max_tokens":  100,
 	}

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// mockExecutor 返回预设输出的模拟执行器。
+// mockExecutor returns a mock executor that produces the preset output.
 func mockExecutor(output string) PromptExecutor {
 	return func(prompt string, timeout int) (string, error) {
 		return output, nil
@@ -35,12 +35,12 @@ func TestEvalSuiteSave(t *testing.T) {
 		t.Fatalf("保存 suite 失败: %v", err)
 	}
 
-	// 验证文件存在
+	// Verify the file exists
 	if _, err := os.Stat(filepath.Join(tmpDir, "suite-suite-1.json")); err != nil {
 		t.Fatal("suite 文件应存在")
 	}
 
-	// 加载并验证
+	// Load and verify
 	loaded, err := store.LoadSuite("suite-1")
 	if err != nil {
 		t.Fatalf("加载 suite 失败: %v", err)
@@ -77,7 +77,7 @@ func TestEvalRunSave(t *testing.T) {
 		t.Fatalf("保存 run 失败: %v", err)
 	}
 
-	// 加载并验证
+	// Load and verify
 	loaded, err := store.LoadRun(run.ID)
 	if err != nil {
 		t.Fatalf("加载 run 失败: %v", err)
@@ -141,7 +141,7 @@ func TestEvalMatchExact(t *testing.T) {
 		t.Fatalf("两个都应通过，实际 %d", run.Passed)
 	}
 
-	// 测试不匹配
+	// Test non-match
 	runner2 := NewRunner(mockExecutor("yes no"))
 	run2, _ := runner2.RunSuite(suite)
 	if run2.Failed != 2 {
@@ -168,9 +168,9 @@ func TestEvalMatchRegex(t *testing.T) {
 		t.Fatalf("运行失败: %v", err)
 	}
 
-	// c1 应通过（邮箱匹配）
-	// c2 应失败（不是纯数字）
-	// c3 应失败（非法正则）
+	// c1 should pass (email match)
+	// c2 should fail (not purely numeric)
+	// c3 should fail (invalid regex)
 	if run.Passed != 1 {
 		t.Fatalf("应有 1 个通过，实际 %d", run.Passed)
 	}
@@ -208,12 +208,12 @@ func TestEvalScorecard(t *testing.T) {
 	if scorecard.Failed != 1 {
 		t.Fatalf("失败应为 1，实际 %d", scorecard.Failed)
 	}
-	// pass rate 应约为 66.67%
+	// pass rate should be about 66.67%
 	if scorecard.PassRate < 66.0 || scorecard.PassRate > 67.0 {
 		t.Fatalf("pass rate 应约为 66.67，实际 %.2f", scorecard.PassRate)
 	}
 
-	// 测试汇总
+	// Test summary
 	summary := GenerateSummary([]*PersistedEvalRun{run})
 	if summary.TotalRuns != 1 {
 		t.Fatalf("总运行数应为 1，实际 %d", summary.TotalRuns)
@@ -227,7 +227,7 @@ func TestEvalListForRouting(t *testing.T) {
 	tmpDir := t.TempDir()
 	store := NewStore(tmpDir)
 
-	// 创建多个不同 target 的运行记录
+	// Create run records for several different targets
 	suite1 := &EvalSuite{
 		ID:         "suite-route-1",
 		Name:       "模型A测试",
@@ -251,7 +251,7 @@ func TestEvalListForRouting(t *testing.T) {
 	store.SaveRun(run1)
 	store.SaveRun(run2)
 
-	// 按 target 查询
+	// Query by target
 	runsA, err := store.ListRunsByTarget(TargetModel, "model-a")
 	if err != nil {
 		t.Fatalf("查询失败: %v", err)
@@ -260,7 +260,7 @@ func TestEvalListForRouting(t *testing.T) {
 		t.Fatalf("model-a 应有 1 条记录，实际 %d", len(runsA))
 	}
 
-	// 获取最新运行记录（供路由决策参考）
+	// Get the latest run record (for routing decisions)
 	latest, err := store.GetLatestRunForTarget(TargetModel, "model-a")
 	if err != nil {
 		t.Fatalf("获取最新记录失败: %v", err)
@@ -272,7 +272,7 @@ func TestEvalListForRouting(t *testing.T) {
 		t.Fatal("最新记录 target 不匹配")
 	}
 
-	// 按 suite 查询
+	// Query by suite
 	runsSuite1, err := store.ListRunsBySuite("suite-route-1")
 	if err != nil {
 		t.Fatalf("按 suite 查询失败: %v", err)
@@ -281,7 +281,7 @@ func TestEvalListForRouting(t *testing.T) {
 		t.Fatalf("suite-route-1 应有 1 条记录，实际 %d", len(runsSuite1))
 	}
 
-	// 列出全部
+	// List all
 	allRuns, err := store.ListRuns()
 	if err != nil {
 		t.Fatalf("列出全部失败: %v", err)
@@ -309,11 +309,11 @@ func TestEvalMatchCustom(t *testing.T) {
 				},
 			},
 			{
-				ID:       "c2",
-				Name:     "无匹配函数",
-				Prompt:   "测试",
-				Expected: "",
-				Match:    MatchCustom,
+				ID:        "c2",
+				Name:      "无匹配函数",
+				Prompt:    "测试",
+				Expected:  "",
+				Match:     MatchCustom,
 				MatchFunc: nil,
 			},
 		},
@@ -325,8 +325,8 @@ func TestEvalMatchCustom(t *testing.T) {
 		t.Fatalf("运行失败: %v", err)
 	}
 
-	// c1 应通过（输出长度 > 5）
-	// c2 应失败（无匹配函数）
+	// c1 should pass (output length > 5)
+	// c2 should fail (no match function)
 	if run.Passed != 1 {
 		t.Fatalf("应有 1 个通过，实际 %d", run.Passed)
 	}

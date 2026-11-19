@@ -15,11 +15,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// TestRelayAttackMatrix 覆盖社区版中继数据面的越权、参数篡改与重放：
-//   a) 无凭证/伪造凭证调用 /relay/chat/completions → 401；
-//   b) 伪造 X-Upstream-Model 不改变实际上游模型；
-//   c) 复用同一 X-Request-Id 连续两次请求：社区版 relay 不按客户端 request_id
-//      做计量抑制，服务端为每次请求生成独立 trace 记录，两次请求都会打到上游。
+// TestRelayAttackMatrix covers privilege escalation, parameter tampering, and replay on the community relay data plane:
+//   a) calling /relay/chat/completions without/with forged credentials → 401;
+//   b) forging X-Upstream-Model does not change the actual upstream model;
+//   c) sending two consecutive requests with the same X-Request-Id: the community relay does not
+//      suppress metering by client request_id, the server creates an independent trace record per request, and both requests hit the upstream.
 func TestRelayAttackMatrix(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("HOME", t.TempDir())
@@ -123,7 +123,7 @@ func TestRelayAttackMatrix(t *testing.T) {
 			t.Fatalf("second relay request failed: %d %s", second.Code, second.Body.String())
 		}
 
-		// 两次请求都必须打到上游，说明客户端 request_id 未用于去重/抑制。
+		// Both requests must reach the upstream, showing the client request_id is not used for dedup/suppression.
 		for i := 0; i < 2; i++ {
 			select {
 			case model := <-upstreamModels:
@@ -135,7 +135,7 @@ func TestRelayAttackMatrix(t *testing.T) {
 			}
 		}
 
-		// trace 记录由服务端异步写入；等待两条独立记录出现。
+		// Trace records are written asynchronously by the server; wait for two independent records to appear.
 		var records []trace.Record
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {

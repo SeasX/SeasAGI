@@ -82,7 +82,7 @@ func (s *Service) SetSecurityConfig(cfg SecurityConfig) error {
 	return s.saveLocked()
 }
 
-// GetResponseCacheConfig 返回响应缓存配置；默认关闭。
+// GetResponseCacheConfig returns the response cache config; disabled by default.
 func (s *Service) GetResponseCacheConfig() ResponseCacheConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -99,7 +99,7 @@ func (s *Service) GetResponseCacheConfig() ResponseCacheConfig {
 	return cfg
 }
 
-// SetResponseCacheConfig 持久化响应缓存配置。
+// SetResponseCacheConfig persists the response cache config.
 func (s *Service) SetResponseCacheConfig(cfg ResponseCacheConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -113,7 +113,7 @@ func (s *Service) SetResponseCacheConfig(cfg ResponseCacheConfig) error {
 	return s.saveLocked()
 }
 
-// GetMITMRoutingConfig 返回 MITM 路由映射配置。未配置时返回 passthrough 默认值。
+// GetMITMRoutingConfig returns the MITM routing mapping config. Returns the passthrough default when unconfigured.
 func (s *Service) GetMITMRoutingConfig() MITMRoutingConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -123,7 +123,7 @@ func (s *Service) GetMITMRoutingConfig() MITMRoutingConfig {
 	return *s.config.MITMRouting
 }
 
-// SetMITMRoutingConfig 校验并持久化 MITM 路由映射配置。
+// SetMITMRoutingConfig validates and persists the MITM routing mapping config.
 func (s *Service) SetMITMRoutingConfig(cfg MITMRoutingConfig) error {
 	normalized, err := normalizeMITMRoutingConfig(cfg)
 	if err != nil {
@@ -185,7 +185,7 @@ func normalizeMITMRoutingConfig(cfg MITMRoutingConfig) (MITMRoutingConfig, error
 		rule.ComboName = strings.TrimSpace(rule.ComboName)
 		rule.Model = strings.TrimSpace(rule.Model)
 		rule.GrantID = strings.TrimSpace(rule.GrantID)
-		// 持久化的始终为本地规则（企业规则另存于内存，不落盘）。
+		// Only local rules are persisted (enterprise rules are kept in memory and not written to disk).
 		rule.Source = MITMRuleSourceLocal
 		rule.Action = strings.ToLower(strings.TrimSpace(rule.Action))
 		if rule.Action == "" {
@@ -209,7 +209,7 @@ func normalizeMITMRoutingConfig(cfg MITMRoutingConfig) (MITMRoutingConfig, error
 	return cfg, nil
 }
 
-// SetRTKConfig 设置并持久化 RTK Token 压缩配置。
+// SetRTKConfig sets and persists the RTK Token compression config.
 func (s *Service) SetRTKConfig(enabled bool, maxOutputChars int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -220,7 +220,7 @@ func (s *Service) SetRTKConfig(enabled bool, maxOutputChars int) error {
 	return s.saveLocked()
 }
 
-// SetCavemanConfig 设置并持久化 Caveman 输出精简配置。
+// SetCavemanConfig sets and persists the Caveman output trimming config.
 func (s *Service) SetCavemanConfig(enabled bool, style string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -263,7 +263,7 @@ func (s *Service) GetPlatformAPIBaseURL() string {
 
 func (s *Service) SetPlatformAPIBaseURL(rawURL string) error {
 	rawURL = strings.TrimSpace(rawURL)
-	// 平台 API 地址会携带访问令牌，仅允许 https（本机回环可用 http）且不得指向链路本地地址。
+	// The platform API address carries the access token; only https is allowed (http is allowed for local loopback) and it must not point to a link-local address.
 	if err := urlguard.ValidateSecureURL(rawURL, true); err != nil {
 		return fmt.Errorf("invalid platform api base url: %w", err)
 	}
@@ -280,7 +280,7 @@ func (s *Service) SetPlatformAPIBaseURL(rawURL string) error {
 	return s.saveLocked()
 }
 
-// validateChannelBaseURL 校验渠道 BaseURL；空值表示沿用渠道默认端点，直接跳过。
+// validateChannelBaseURL validates a channel BaseURL; an empty value means using the channel's default endpoint and is skipped.
 func validateChannelBaseURL(rawURL string) error {
 	if strings.TrimSpace(rawURL) == "" {
 		return nil
@@ -318,7 +318,23 @@ func (s *Service) SetSelectedGrant(grantID, relayURL string) error {
 	return s.saveLocked()
 }
 
-// GetMarketNodeConfig 返回 A 端节点配置（副本）；未配置时返回零值。
+// GetGrantFallbackToBYOK returns whether falling back to the user's own Key is allowed after an explicit Grant fails.
+// Defaults to false: report the error directly when subscription routing fails, to avoid silently incurring BYOK costs.
+func (s *Service) GetGrantFallbackToBYOK() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.config.GrantFallbackToBYOK
+}
+
+// SetGrantFallbackToBYOK persists the fallback policy.
+func (s *Service) SetGrantFallbackToBYOK(enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.GrantFallbackToBYOK = enabled
+	return s.saveLocked()
+}
+
+// GetMarketNodeConfig returns the A-side node config (a copy); returns the zero value when unconfigured.
 func (s *Service) GetMarketNodeConfig() MarketNodeConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -328,7 +344,7 @@ func (s *Service) GetMarketNodeConfig() MarketNodeConfig {
 	return *s.config.MarketNode
 }
 
-// SetMarketNodeConfig 持久化 A 端节点配置。共享密钥不在此处，仅存于系统钥匙串。
+// SetMarketNodeConfig persists the A-side node config. The shared secret is not here; it is stored only in the system keychain.
 func (s *Service) SetMarketNodeConfig(cfg MarketNodeConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

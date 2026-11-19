@@ -58,7 +58,7 @@ func TestCacheKeyEligibility(t *testing.T) {
 		t.Fatal("non-chat endpoint must not be cacheable")
 	}
 
-	// 隔离维度：不同凭据 / 租户必须生成不同 key。
+	// Isolation dimensions: different credentials / tenants must produce different keys.
 	reqA := httptest.NewRequest("POST", "/v1/chat/completions", nil)
 	reqA.Header.Set("Authorization", "Bearer token-a")
 	reqA.Header.Set("X-Tenant-Id", "tenant-a")

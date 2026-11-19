@@ -35,7 +35,7 @@ func TestBatchCreate(t *testing.T) {
 		t.Fatal("input file ID 不匹配")
 	}
 
-	// 验证文件存在
+	// Verify the file exists
 	if _, err := os.Stat(filepath.Join(tmpDir, "batch-"+record.ID+".json")); err != nil {
 		t.Fatal("batch 文件应存在")
 	}
@@ -47,7 +47,7 @@ func TestBatchStateTransition(t *testing.T) {
 
 	record, _ := store.CreateBatch("/v1/chat", "24h", "f1", "k1", "gpt-4", nil)
 
-	// validating → in_progress（合法）
+	// validating → in_progress (legal)
 	updated, err := store.UpdateBatchStatus(record.ID, StatusInProgress)
 	if err != nil {
 		t.Fatalf("validating → in_progress 应成功: %v", err)
@@ -59,25 +59,25 @@ func TestBatchStateTransition(t *testing.T) {
 		t.Fatal("InProgressAt 应被设置")
 	}
 
-	// in_progress → finalizing（合法）
+	// in_progress → finalizing (legal)
 	_, err = store.UpdateBatchStatus(record.ID, StatusFinalizing)
 	if err != nil {
 		t.Fatalf("in_progress → finalizing 应成功: %v", err)
 	}
 
-	// finalizing → completed（合法）
+	// finalizing → completed (legal)
 	_, err = store.UpdateBatchStatus(record.ID, StatusCompleted)
 	if err != nil {
 		t.Fatalf("finalizing → completed 应成功: %v", err)
 	}
 
-	// completed → in_progress（非法，completed 是终态）
+	// completed → in_progress (illegal; completed is a terminal state)
 	_, err = store.UpdateBatchStatus(record.ID, StatusInProgress)
 	if err == nil {
 		t.Fatal("completed → in_progress 应失败")
 	}
 
-	// validating → completed（非法跳跃）
+	// validating → completed (illegal jump)
 	record2, _ := store.CreateBatch("/v1/chat", "24h", "f2", "k2", "gpt-4", nil)
 	_, err = store.UpdateBatchStatus(record2.ID, StatusCompleted)
 	if err == nil {
@@ -91,7 +91,7 @@ func TestBatchCheckpoint(t *testing.T) {
 
 	record, _ := store.CreateBatch("/v1/chat", "24h", "f1", "k1", "gpt-4", nil)
 
-	// 创建检查点
+	// Create checkpoints
 	items := []struct {
 		LineNumber int
 		CustomID   string
@@ -105,7 +105,7 @@ func TestBatchCheckpoint(t *testing.T) {
 		t.Fatalf("创建检查点失败: %v", err)
 	}
 
-	// 列出检查点
+	// List checkpoints
 	all, err := store.ListCheckpoints(record.ID)
 	if err != nil {
 		t.Fatalf("列出检查点失败: %v", err)
@@ -114,22 +114,22 @@ func TestBatchCheckpoint(t *testing.T) {
 		t.Fatalf("应有 3 个检查点，实际 %d", len(all))
 	}
 
-	// 标记 line 1 为处理中
+	// Mark line 1 as processing
 	if err := store.MarkCheckpointProcessing(record.ID, 1, "req-1"); err != nil {
 		t.Fatalf("标记处理中失败: %v", err)
 	}
 
-	// 标记 line 1 为已完成
+	// Mark line 1 as completed
 	if err := store.MarkCheckpointResult(record.ID, 1, map[string]string{"output": "result-1"}); err != nil {
 		t.Fatalf("标记完成失败: %v", err)
 	}
 
-	// 标记 line 2 为错误
+	// Mark line 2 as errored
 	if err := store.MarkCheckpointError(record.ID, 2, "timeout"); err != nil {
 		t.Fatalf("标记错误失败: %v", err)
 	}
 
-	// 验证检查点状态
+	// Verify the checkpoint status
 	all, _ = store.ListCheckpoints(record.ID)
 	if all[0].Status != CheckpointCompleted {
 		t.Fatalf("line 1 应为 completed，实际 %s", all[0].Status)
@@ -141,13 +141,13 @@ func TestBatchCheckpoint(t *testing.T) {
 		t.Fatalf("line 3 应为 pending，实际 %s", all[2].Status)
 	}
 
-	// 获取待处理检查点（断点续传）
+	// Get pending checkpoints (resume from breakpoint)
 	pending, err := store.GetPendingCheckpoints(record.ID)
 	if err != nil {
 		t.Fatalf("获取待处理检查点失败: %v", err)
 	}
-	// line 2 (errored) 不算 pending，line 3 (pending) 算
-	// 但 errored 不在 pending/processing 中，所以只有 line 3
+	// line 2 (errored) does not count as pending; line 3 (pending) does,
+	// but errored is not in pending/processing, so only line 3 remains
 	if len(pending) != 1 {
 		t.Fatalf("应有 1 个待处理检查点，实际 %d", len(pending))
 	}
@@ -155,7 +155,7 @@ func TestBatchCheckpoint(t *testing.T) {
 		t.Fatalf("待处理应为 line 3，实际 line %d", pending[0].LineNumber)
 	}
 
-	// EnsureCheckpoints 幂等性：重复调用不增加
+	// EnsureCheckpoints idempotency: repeated calls do not add more
 	store.EnsureCheckpoints(record.ID, items)
 	all, _ = store.ListCheckpoints(record.ID)
 	if len(all) != 3 {
@@ -167,12 +167,12 @@ func TestBatchCursorPagination(t *testing.T) {
 	tmpDir := t.TempDir()
 	store := NewStore(tmpDir)
 
-	// 创建 5 个 batch
+	// Create 5 batches
 	for i := 0; i < 5; i++ {
 		store.CreateBatch("/v1/chat", "24h", "f", "key-1", "gpt-4", nil)
 	}
 
-	// 第一页，limit=2
+	// First page, limit=2
 	page1, err := store.ListBatches("key-1", 2, "")
 	if err != nil {
 		t.Fatalf("查询第一页失败: %v", err)
@@ -184,7 +184,7 @@ func TestBatchCursorPagination(t *testing.T) {
 		t.Fatal("应有更多数据")
 	}
 
-	// 第二页，用第一页的 After 游标
+	// Second page, using the first page's After cursor
 	page2, err := store.ListBatches("key-1", 2, page1.After)
 	if err != nil {
 		t.Fatalf("查询第二页失败: %v", err)
@@ -196,7 +196,7 @@ func TestBatchCursorPagination(t *testing.T) {
 		t.Fatal("应有更多数据")
 	}
 
-	// 第三页
+	// Third page
 	page3, err := store.ListBatches("key-1", 2, page2.After)
 	if err != nil {
 		t.Fatalf("查询第三页失败: %v", err)
@@ -208,7 +208,7 @@ func TestBatchCursorPagination(t *testing.T) {
 		t.Fatal("不应有更多数据")
 	}
 
-	// 按 apiKeyID 过滤
+	// Filter by apiKeyID
 	store.CreateBatch("/v1/chat", "24h", "f", "key-2", "gpt-4", nil)
 	pageOther, _ := store.ListBatches("key-2", 10, "")
 	if len(pageOther.Items) != 1 {
@@ -216,8 +216,8 @@ func TestBatchCursorPagination(t *testing.T) {
 	}
 }
 
-// TestApplyCheckpointUpdatesWritesOnce 验证批量提交 N 条检查点只落盘一次，
-// 避免逐行 MarkCheckpointResult 造成的 O(N²) IO。
+// TestApplyCheckpointUpdatesWritesOnce verifies that bulk-committing N checkpoints writes to disk only once,
+// avoiding the O(N²) IO caused by calling MarkCheckpointResult per line.
 func TestApplyCheckpointUpdatesWritesOnce(t *testing.T) {
 	tmpDir := t.TempDir()
 	store := NewStore(tmpDir)
@@ -257,7 +257,7 @@ func TestApplyCheckpointUpdatesWritesOnce(t *testing.T) {
 		t.Fatalf("批量提交 5 条应只落盘 1 次，实际 %d 次", saves)
 	}
 
-	// 结果必须完整持久化：用新的 Store 重新读取。
+	// Results must be fully persisted: reread with a new Store.
 	reloaded := NewStore(tmpDir)
 	all, err := reloaded.ListCheckpoints(record.ID)
 	if err != nil {
@@ -273,8 +273,8 @@ func TestApplyCheckpointUpdatesWritesOnce(t *testing.T) {
 	}
 }
 
-// TestApplyCheckpointUpdatesRejectsUnknownLine 验证批量更新全成或全不成：
-// 任一行号不存在时不写入任何改动。
+// TestApplyCheckpointUpdatesRejectsUnknownLine verifies that bulk updates are all-or-nothing:
+// if any line number does not exist, no changes are written.
 func TestApplyCheckpointUpdatesRejectsUnknownLine(t *testing.T) {
 	tmpDir := t.TempDir()
 	store := NewStore(tmpDir)
@@ -312,7 +312,7 @@ func TestBatchDeleteCompleted(t *testing.T) {
 	tmpDir := t.TempDir()
 	store := NewStore(tmpDir)
 
-	// 创建 3 个 batch，2 个完成
+	// Create 3 batches, 2 completed
 	r1, _ := store.CreateBatch("/v1/chat", "24h", "f1", "k1", "gpt-4", nil)
 	r2, _ := store.CreateBatch("/v1/chat", "24h", "f2", "k1", "gpt-4", nil)
 	r3, _ := store.CreateBatch("/v1/chat", "24h", "f3", "k1", "gpt-4", nil)
@@ -327,9 +327,9 @@ func TestBatchDeleteCompleted(t *testing.T) {
 	store.UpdateBatchStatus(r2.ID, StatusFinalizing)
 	store.UpdateBatchStatus(r2.ID, StatusCompleted)
 
-	// r3 保持 validating
+	// r3 stays validating
 
-	// 删除已完成的
+	// Delete the completed ones
 	deleted, err := store.DeleteCompletedBatches()
 	if err != nil {
 		t.Fatalf("批量清理失败: %v", err)
@@ -338,13 +338,13 @@ func TestBatchDeleteCompleted(t *testing.T) {
 		t.Fatalf("应删除 2 个，实际 %d", deleted)
 	}
 
-	// r3 应仍存在
+	// r3 should still exist
 	_, err = store.GetBatch(r3.ID)
 	if err != nil {
 		t.Fatal("r3 应仍存在")
 	}
 
-	// r1 应已被删除
+	// r1 should have been deleted
 	_, err = store.GetBatch(r1.ID)
 	if err == nil {
 		t.Fatal("r1 应已被删除")

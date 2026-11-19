@@ -7,21 +7,21 @@ import (
 	"time"
 )
 
-// PromptExecutor 执行 prompt 的回调函数类型。
-// 返回模型输出和可能的错误。
+// PromptExecutor is the callback type that executes a prompt.
+// It returns the model output and a possible error.
 type PromptExecutor func(prompt string, timeout int) (string, error)
 
-// Runner Eval 执行器。
+// Runner is an Eval runner.
 type Runner struct {
 	executor PromptExecutor
 }
 
-// NewRunner 创建执行器。
+// NewRunner creates a runner.
 func NewRunner(executor PromptExecutor) *Runner {
 	return &Runner{executor: executor}
 }
 
-// RunSuite 运行整个测试套件，返回持久化运行记录。
+// RunSuite runs the whole test suite and returns a persisted run record.
 func (r *Runner) RunSuite(suite *EvalSuite) (*PersistedEvalRun, error) {
 	if suite == nil {
 		return nil, fmt.Errorf("suite 不能为 nil")
@@ -81,7 +81,7 @@ func (r *Runner) RunSuite(suite *EvalSuite) (*PersistedEvalRun, error) {
 	return run, nil
 }
 
-// runCase 运行单个用例。
+// runCase runs a single case.
 func (r *Runner) runCase(c *EvalCase) CaseResult {
 	start := time.Now()
 
@@ -129,7 +129,7 @@ func (r *Runner) runCase(c *EvalCase) CaseResult {
 	}
 }
 
-// matchOutput 根据匹配策略检查输出。
+// matchOutput checks the output according to the match strategy.
 func (r *Runner) matchOutput(c *EvalCase, output string) bool {
 	switch c.Match {
 	case MatchContains:
@@ -156,12 +156,12 @@ func (r *Runner) matchOutput(c *EvalCase, output string) bool {
 	}
 }
 
-// generateRunID 生成运行 ID。
+// generateRunID generates a run ID.
 func generateRunID(suiteID string) string {
 	return fmt.Sprintf("%s-run-%d", suiteID, time.Now().UnixNano())
 }
 
-// GenerateScorecard 从运行记录生成记分卡。
+// GenerateScorecard builds a scorecard from a run record.
 func GenerateScorecard(run *PersistedEvalRun) EvalScorecard {
 	return EvalScorecard{
 		SuiteID:      run.SuiteID,
@@ -179,7 +179,7 @@ func GenerateScorecard(run *PersistedEvalRun) EvalScorecard {
 	}
 }
 
-// GenerateSummary 从多个运行记录生成汇总记分卡。
+// GenerateSummary builds an aggregated scorecard from multiple run records.
 func GenerateSummary(runs []*PersistedEvalRun) ScorecardSummary {
 	if len(runs) == 0 {
 		return ScorecardSummary{
@@ -209,17 +209,17 @@ func GenerateSummary(runs []*PersistedEvalRun) ScorecardSummary {
 	}
 }
 
-// MatchContainsOutput 便捷函数：检查输出是否包含期望字符串。
+// MatchContainsOutput is a helper that checks whether the output contains the expected string.
 func MatchContainsOutput(output, expected string) bool {
 	return strings.Contains(output, expected)
 }
 
-// MatchExactOutput 便捷函数：检查输出是否完全匹配。
+// MatchExactOutput is a helper that checks whether the output matches exactly.
 func MatchExactOutput(output, expected string) bool {
 	return strings.TrimSpace(output) == strings.TrimSpace(expected)
 }
 
-// MatchRegexOutput 便捷函数：检查输出是否匹配正则。
+// MatchRegexOutput is a helper that checks whether the output matches the regex.
 func MatchRegexOutput(output, pattern string) bool {
 	re, err := regexp.Compile(pattern)
 	if err != nil {

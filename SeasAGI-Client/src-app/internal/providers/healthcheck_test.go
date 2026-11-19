@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// healthTestUpstream 返回一个 /v1/models 上游；healthy 控制返回 200 还是 500。
+// healthTestUpstream returns a /v1/models upstream; healthy controls whether it returns 200 or 500.
 func healthTestUpstream(t *testing.T, healthy bool) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +85,7 @@ func TestHealthCheckerUnhealthyAfterMaxFailures(t *testing.T) {
 	)
 	hc.SetMaxFailures(2)
 
-	hc.runOnce() // failures=1，未达阈值
+	hc.runOnce() // failures=1, below the threshold
 	mu.Lock()
 	if _, ok := updates["ch1"]; ok {
 		mu.Unlock()
@@ -93,7 +93,7 @@ func TestHealthCheckerUnhealthyAfterMaxFailures(t *testing.T) {
 	}
 	mu.Unlock()
 
-	hc.runOnce() // failures=2 → 标记 unhealthy
+	hc.runOnce() // failures=2 → mark unhealthy
 	mu.Lock()
 	defer mu.Unlock()
 	if updates["ch1"] != "unhealthy" {
@@ -140,8 +140,8 @@ func TestHealthCheckerStates(t *testing.T) {
 		t.Fatal("GetAllStates should be empty initially")
 	}
 
-	hc.SetCheckInterval(0) // 非法值应被忽略
-	hc.SetMaxFailures(-1)  // 非法值应被忽略
+	hc.SetCheckInterval(0) // Invalid value should be ignored
+	hc.SetMaxFailures(-1)  // Invalid value should be ignored
 	if hc.checkInterval != 5*time.Minute {
 		t.Fatalf("checkInterval = %v, want default 5m", hc.checkInterval)
 	}

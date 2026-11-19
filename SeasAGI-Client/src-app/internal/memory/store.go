@@ -7,14 +7,14 @@ import (
 	"time"
 )
 
-// MemoryStore 内存存储实现
+// MemoryStore is an in-memory storage implementation
 type InMemoryStore struct {
 	mu      sync.Mutex
 	entries map[string]*MemoryEntry
 	counter int
 }
 
-// NewInMemoryStore 创建内存存储
+// NewInMemoryStore creates an in-memory store
 func NewInMemoryStore() *InMemoryStore {
 	return &InMemoryStore{entries: make(map[string]*MemoryEntry)}
 }
@@ -41,14 +41,14 @@ func (s *InMemoryStore) Retrieve(query string, limit int) ([]MemoryEntry, error)
 	var results []MemoryEntry
 
 	for _, entry := range s.entries {
-		// 简单关键词匹配
+		// Simple keyword matching
 		contentLower := strings.ToLower(entry.Content)
 		if strings.Contains(contentLower, queryLower) || strings.Contains(queryLower, contentLower) {
 			results = append(results, *entry)
 		}
 	}
 
-	// 按 relevance 降序排序
+	// Sort by relevance in descending order
 	sort.Slice(results, func(i, j int) bool {
 		return results[i].Relevance > results[j].Relevance
 	})

@@ -113,7 +113,7 @@ func runDesktop() {
 		logging.Warningf("MITM CA init failed: %v", mitmCAErr)
 	}
 	mitmRules := mitm.NewDefaultRules()
-	// 用户对拦截域名的增删持久化到本地，重启后仍然生效。
+	// Additions and removals of intercepted domains by the user are persisted locally and stay in effect after a restart.
 	mitmRules.SetStorePath(filepath.Join(mustHomeDir(), ".seasagi", "mitm_rules.json"))
 	mitmGatewayURL := fmt.Sprintf("http://127.0.0.1:%d", cfg.ListenPort)
 	mitmMgr := mitm.NewManager(mitmCA, mitmRules, mitmGatewayURL)
@@ -121,7 +121,7 @@ func runDesktop() {
 		mitmMgr.SetTrustInstaller(mitm.NewTrustInstaller())
 		mitmMgr.SetSystemProxySetter(network.NewSystemProxySetter())
 	}
-	// 日志保留策略：SeasLog 按日滚动文件，这里负责按大小/天数/文件数清理。
+	// Log retention policy: SeasLog rolls files daily; this handles cleanup by size/days/file count.
 	logRotator := logging.NewLogRotator(logging.LogDir(), logging.DefaultRotationConfig())
 	if logRotator.LogPath() != "" {
 		logRotator.Start()
@@ -130,7 +130,7 @@ func runDesktop() {
 	promptsSvc := prompts.NewService()
 	skillsSvc := skills.NewService()
 	usageSvc := usage.NewService()
-	// 网关主链路的每次模型调用都写入用量记账（token/成本/TTFT/限流快照）。
+	// Every model call on the gateway main path writes usage accounting (token/cost/TTFT/rate-limit snapshot).
 	gatewaySvc.SetUsageService(usageSvc)
 	deeplinkMgr := deeplink.NewManager()
 	presetsSvc := presets.NewService()
@@ -139,13 +139,13 @@ func runDesktop() {
 	configioSvc := configio.NewService(configSvc)
 	optimizerSvc := optimizer.NewService(configSvc, usageSvc)
 	app := NewApp(authSvc, configSvc, gatewaySvc, logSvc, discoverySvc, mcpSvc, promptsSvc, skillsSvc, usageSvc, optimizerSvc, deeplinkMgr, presetsSvc, syncMgr, sessionsSvc, configioSvc, localTokenStore)
-	// MCP 工具读取真实的运行时/用量/路由数据，而不是占位值。
+	// MCP tools read real runtime/usage/routing data rather than placeholder values.
 	app.BindMCPDataSource()
 	app.SetMITMManager(mitmMgr)
-	// 拦截转发时注入本机访问令牌，保证被接管 SDK 的请求能通过网关鉴权。
+	// Inject the local access token when intercepting and forwarding, so intercepted SDK requests pass gateway auth.
 	mitmMgr.SetAccessToken(accessToken)
 	app.SetLogRotator(logRotator)
-	// P4-24：后台定期同步企业下发的 MITM 路由规则（未配置企业服务端时自动跳过）。
+	// P4-24: Periodically sync the MITM routing rules delivered by the enterprise in the background (skipped automatically when no enterprise server is configured).
 	mitm.StartEnterpriseRulesRefresher(lifecycleCtx, func() string {
 		if authSvc.IsLoggedIn() {
 			return authSvc.GetPlatformToken()
@@ -165,7 +165,7 @@ func runDesktop() {
 			runtime.Quit(app.ctx)
 		},
 	)
-	// P3-23：首次拦截某来源工具时弹出托盘气泡提醒。
+	// P3-23: Show a tray balloon notification the first time an interception occurs for a given source tool.
 	mitmMgr.SetInterceptNotifier(func(target, host string) {
 		name := target
 		if name == "" {
@@ -186,7 +186,7 @@ func runDesktop() {
 	}
 	defer shutdownDeps()
 
-	// 兜底处理桌面进程退出信号，确保 MITM 接管在进程结束时回滚为未接管状态。
+	// Fallback handling of desktop process exit signals, ensuring MITM interception rolls back to the non-intercepted state when the process exits.
 	desktopSigCh := make(chan os.Signal, 1)
 	signal.Notify(desktopSigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer signal.Stop(desktopSigCh)
@@ -194,13 +194,13 @@ func runDesktop() {
 		<-desktopSigCh
 		atomic.StoreInt32(&quitting, 1)
 		if app.ctx != nil {
-			// 走 Wails 正常退出路径（OnBeforeClose → OnShutdown → shutdownDeps）。
-			// 直接 shutdownDeps()+os.Exit 会在 ObjC 主循环（cgo）运行中拆掉
-			// 托盘等原生资源并硬退进程，导致退出时 SIGBUS 崩溃。
+			// Go through the normal Wails exit path (OnBeforeClose → OnShutdown → shutdownDeps).
+			// Calling shutdownDeps()+os.Exit directly would tear down native resources such as the
+			// tray while the ObjC main loop (cgo) is running and hard-exit the process, causing a SIGBUS crash on exit.
 			runtime.Quit(app.ctx)
 			return
 		}
-		// 窗口尚未启动的极早期信号：直接退出即可
+		// Very early signal before the window has started: just exit directly.
 		shutdownDeps()
 		os.Exit(0)
 	}()
@@ -250,8 +250,8 @@ func runDesktop() {
 		OnShutdown: func(_ context.Context) {
 			shutdownDeps()
 		},
-		// 关窗仅隐藏窗口：app 连同托盘驻留后台（标准 macOS 托盘应用行为）。
-		// 真正的退出统一走 quitting 标志门控（托盘退出 / 应用菜单 Cmd+Q / 信号）。
+		// Closing the window only hides it: the app stays resident in the background with the tray (standard macOS tray app behavior).
+		// Actual quitting is gated uniformly by the quitting flag (tray quit / app menu Cmd+Q / signal).
 		OnBeforeClose: func(ctx context.Context) bool {
 			if atomic.LoadInt32(&quitting) == 1 {
 				return false
@@ -259,7 +259,7 @@ func runDesktop() {
 			runtime.WindowHide(ctx)
 			return true
 		},
-		// 单实例锁：重复启动时唤出常驻实例的窗口
+		// Single-instance lock: bring up the window of the resident instance when launched again.
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: "com.seasagi.desktop",
 			OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
@@ -267,8 +267,8 @@ func runDesktop() {
 				runtime.WindowShow(app.ctx)
 			},
 		},
-		// 渲染层只允许访问 main.App 门面（CL-S5）：不再绑定 auth/config/gateway 等内部服务，
-		// 避免渲染层（含被注入的页面）直接读取平台令牌或渠道明文密钥。
+		// The rendering layer may only access the main.App facade (CL-S5): internal services such as auth/config/gateway are no longer bound,
+		// preventing the rendering layer (including injected pages) from reading platform tokens or plaintext channel keys directly.
 		Bind: []interface{}{
 			app,
 		},
@@ -306,7 +306,7 @@ func buildAppMenu(app *App, gw *gateway.Service) *menu.Menu {
 	})
 	fileMenu.AddSeparator()
 	fileMenu.AddText("复制网关地址", keys.CmdOrCtrl("c"), func(_ *menu.CallbackData) {
-		// 明文令牌留在后端拼接并直接写入剪贴板，不经过渲染层（CL-S5）。
+		// Plaintext tokens are assembled in the backend and written straight to the clipboard, bypassing the rendering layer (CL-S5).
 		_ = app.CopyGatewaySnippet()
 	})
 	fileMenu.AddSeparator()

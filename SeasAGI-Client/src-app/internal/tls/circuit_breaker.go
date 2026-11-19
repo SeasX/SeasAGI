@@ -6,17 +6,17 @@ import (
 	"time"
 )
 
-// BreakerState 熔断器状态类型。
+// BreakerState is the circuit breaker state type.
 type BreakerState int
 
 const (
-	BreakerClosed   BreakerState = iota // 正常，允许请求
-	BreakerOpen                         // 开路，拒绝请求
-	BreakerHalfOpen                     // 半开，允许探测
+	BreakerClosed   BreakerState = iota // Normal, requests allowed
+	BreakerOpen                         // Open, requests rejected
+	BreakerHalfOpen                     // Half-open, probing allowed
 )
 
-// CircuitBreaker 是一个简单的熔断器实现。
-// 连续失败 maxFailures 次后开路，冷却时间从 minCooldown 指数增长到 maxCooldown。
+// CircuitBreaker is a simple circuit breaker implementation.
+// After maxFailures consecutive failures it trips open, with the cooldown growing exponentially from minCooldown to maxCooldown.
 type CircuitBreaker struct {
 	mu              sync.Mutex
 	state           BreakerState
@@ -28,7 +28,7 @@ type CircuitBreaker struct {
 	openUntil       time.Time
 }
 
-// NewCircuitBreaker 创建熔断器。
+// NewCircuitBreaker creates a circuit breaker.
 func NewCircuitBreaker(maxFailures int, minCooldown, maxCooldown time.Duration) *CircuitBreaker {
 	return &CircuitBreaker{
 		state:           BreakerClosed,
@@ -39,7 +39,7 @@ func NewCircuitBreaker(maxFailures int, minCooldown, maxCooldown time.Duration) 
 	}
 }
 
-// Allow 检查是否允许请求通过。
+// Allow reports whether a request is allowed through.
 func (cb *CircuitBreaker) Allow() bool {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
@@ -60,7 +60,7 @@ func (cb *CircuitBreaker) Allow() bool {
 	}
 }
 
-// RecordSuccess 记录成功，重置熔断器。
+// RecordSuccess records a success and resets the breaker.
 func (cb *CircuitBreaker) RecordSuccess() {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
@@ -69,14 +69,14 @@ func (cb *CircuitBreaker) RecordSuccess() {
 	cb.currentCooldown = cb.minCooldown
 }
 
-// RecordFailure 记录失败，可能触发开路。
+// RecordFailure records a failure, possibly tripping the breaker open.
 func (cb *CircuitBreaker) RecordFailure() {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 	cb.failureCount++
 
 	if cb.state == BreakerHalfOpen {
-		// 半开状态下失败，重新开路
+		// Failure in half-open state trips the breaker open again
 		cb.trip()
 		return
 	}
@@ -86,13 +86,13 @@ func (cb *CircuitBreaker) RecordFailure() {
 	}
 }
 
-// trip 开路并计算冷却时间（指数退避）。
+// trip opens the breaker and computes the cooldown (exponential backoff).
 func (cb *CircuitBreaker) trip() {
 	cb.state = BreakerOpen
-	cb.failureCount = 0 // 重置失败计数，下次从 0 开始
-	// 用当前冷却时间设置开路时长
+	cb.failureCount = 0 // Reset the failure count so the next cycle starts from 0
+	// Set the open duration using the current cooldown
 	cb.openUntil = time.Now().Add(cb.currentCooldown)
-	// 指数退避：下次开路时翻倍，上限 maxCooldown
+	// Exponential backoff: double on the next trip, capped at maxCooldown
 	if cb.currentCooldown < cb.maxCooldown {
 		cb.currentCooldown *= 2
 		if cb.currentCooldown > cb.maxCooldown {
@@ -101,7 +101,7 @@ func (cb *CircuitBreaker) trip() {
 	}
 }
 
-// State 返回当前状态描述字符串。
+// State returns a description of the current state.
 func (cb *CircuitBreaker) State() string {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
@@ -117,14 +117,14 @@ func (cb *CircuitBreaker) State() string {
 	}
 }
 
-// FailureCount 返回当前连续失败次数。
+// FailureCount returns the current consecutive failure count.
 func (cb *CircuitBreaker) FailureCount() int {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 	return cb.failureCount
 }
 
-// CurrentCooldown 返回当前冷却时间。
+// CurrentCooldown returns the current cooldown.
 func (cb *CircuitBreaker) CurrentCooldown() time.Duration {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()

@@ -97,13 +97,14 @@ func mustScanAttack(t *testing.T, query string, args []any, dest ...any) {
 	}
 }
 
-// TestAttackMatrixCrossUserWrites 覆盖社区版开源客户端场景下的跨用户越权、
-// 伪造头、重复上报：
-//   - B 修改/删除 A 的 combo → 404/403 且 A 数据不变；
-//   - B 解绑 A 的设备 → 404 且绑定关系仍在；
-//   - 伪造 X-Tenant-Id / X-Device-Id 不改变用户接口的数据归属；
-//   - 同一 request_id 重复上报用量：现已由 usage_records 的部分唯一索引 +
-//     INSERT OR IGNORE 实现幂等，第二次上报 ingested=0、库中仍只有一行。
+// TestAttackMatrixCrossUserWrites covers cross-user privilege escalation, forged
+// headers, and duplicate reporting in the community open-source client scenario:
+//   - B modifies/deletes A's combo -> 404/403 and A's data is unchanged;
+//   - B unbinds A's device -> 404 and the binding remains;
+//   - forged X-Tenant-Id / X-Device-Id do not change data ownership in user APIs;
+//   - repeated usage reporting with the same request_id: now made idempotent via a
+//     partial unique index on usage_records plus INSERT OR IGNORE; the second
+//     report has ingested=0 and only one row remains in the database.
 func TestAttackMatrixCrossUserWrites(t *testing.T) {
 	initAttackDB(t)
 	setAttackEnv(t)
@@ -141,7 +142,7 @@ func TestAttackMatrixCrossUserWrites(t *testing.T) {
 		}
 		comboID := created.Data.ComboID
 
-		// B 修改 A 的 combo：所有权不匹配，返回 404，A 的记录保持原样。
+		// B modifies A's combo: ownership mismatch returns 404, and A's record stays unchanged.
 		rec = doJSON(t, router, http.MethodPut, "/api/v1/combos/"+comboID, tokenB, nil, map[string]any{
 			"display_name": "hijacked",
 		})
@@ -156,7 +157,7 @@ func TestAttackMatrixCrossUserWrites(t *testing.T) {
 			t.Fatalf("A combo was modified: display_name=%q status=%q version=%d", displayName, status, version)
 		}
 
-		// B 删除 A 的 combo：同样必须拒绝，不能软删除 A 的记录。
+		// B deletes A's combo: this must also be rejected; A's record must not be soft-deleted.
 		rec = doJSON(t, router, http.MethodDelete, "/api/v1/combos/"+comboID, tokenB, nil, nil)
 		if rec.Code != http.StatusNotFound && rec.Code != http.StatusForbidden {
 			t.Fatalf("foreign combo delete returned %d, want 403/404", rec.Code)
@@ -195,8 +196,8 @@ func TestAttackMatrixCrossUserWrites(t *testing.T) {
 	})
 
 	t.Run("forged_tenant_and_device_headers", func(t *testing.T) {
-		// 社区版没有租户作用域的用户接口：用户身份只取 JWT claim，
-		// 租户只从 users 表读取，X-Tenant-Id / X-Device-Id 均不参与数据归属。
+		// The community edition has no tenant-scoped user APIs: user identity comes only
+		// from JWT claims, tenant is read only from the users table, and neither X-Tenant-Id nor X-Device-Id affects data ownership.
 		mustExecAttack(t, `INSERT INTO usage_records (user_id, device_id, channel_id, model, request_count) VALUES (?, 'alice-device', 'ch-1', 'm', 7)`, userA)
 		mustExecAttack(t, `INSERT INTO usage_records (user_id, device_id, channel_id, model, request_count) VALUES (?, 'bob-device', 'ch-1', 'm', 2)`, userB)
 
@@ -257,7 +258,7 @@ func TestAttackMatrixCrossUserWrites(t *testing.T) {
 		}
 		_ = json.Unmarshal(first.Body.Bytes(), &firstResp)
 		_ = json.Unmarshal(second.Body.Bytes(), &secondResp)
-		// 重放必须被 request_id 幂等挡住，避免重复计入用量与成本。
+		// Replays must be blocked by request_id idempotency to avoid double-counting usage and cost.
 		if firstResp.Ingested != 1 || secondResp.Ingested != 0 || secondResp.Duplicates != 1 {
 			t.Fatalf("replay not deduplicated: first ingested=%d, second ingested=%d duplicates=%d (want 1/0/1)",
 				firstResp.Ingested, secondResp.Ingested, secondResp.Duplicates)

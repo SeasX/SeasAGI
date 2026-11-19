@@ -7,13 +7,13 @@ import (
 	"strings"
 )
 
-// PayloadLoggingEnabled 返回是否允许把请求体写入本地日志。
-// 默认关闭；仅当显式设置 SEASAGI_LOG_PAYLOADS=1 时开启，避免 prompt/PII 长期落盘。
+// PayloadLoggingEnabled reports whether request bodies may be written to local logs.
+// Disabled by default; enabled only when SEASAGI_LOG_PAYLOADS=1 is explicitly set, to avoid persisting prompts/PII over the long term.
 func PayloadLoggingEnabled() bool {
 	return strings.TrimSpace(os.Getenv("SEASAGI_LOG_PAYLOADS")) == "1"
 }
 
-// sensitiveKeys 需要脱敏的敏感 key（统一去掉 `_`/`-` 后小写比较）。
+// sensitiveKeys are sensitive keys requiring redaction (compared in lowercase after stripping `_`/`-`).
 var sensitiveKeys = map[string]bool{
 	"apikey":        true,
 	"apisecret":     true,
@@ -32,7 +32,7 @@ var sensitiveKeys = map[string]bool{
 	"credential":    true,
 }
 
-// tokenCounterKeys 是「计数字段」，虽以 tokens 结尾但不是凭证，避免误脱敏影响可观测性。
+// tokenCounterKeys are "counter fields" that end in tokens but are not credentials, to avoid over-redacting and hurting observability.
 var tokenCounterKeys = map[string]bool{
 	"maxtokens":           true,
 	"maxcompletiontokens": true,
@@ -49,7 +49,7 @@ var tokenCounterKeys = map[string]bool{
 	"tokensused":          true,
 }
 
-// normalizeKey 归一化字段名：小写并去掉分隔符。
+// normalizeKey normalizes a field name: lowercase and strip separators.
 func normalizeKey(key string) string {
 	k := strings.ToLower(strings.TrimSpace(key))
 	k = strings.ReplaceAll(k, "_", "")
@@ -57,10 +57,10 @@ func normalizeKey(key string) string {
 	return k
 }
 
-// maxPayloadLength payload 序列化最大字符数。
+// maxPayloadLength is the maximum number of characters when serializing a payload.
 const maxPayloadLength = 65536
 
-// IsSensitiveKey 判断 key 是否敏感（归一化后全等或按片段匹配）。
+// IsSensitiveKey reports whether a key is sensitive (exact match after normalization, or fragment match).
 func IsSensitiveKey(key string) bool {
 	k := normalizeKey(key)
 	if k == "" {
@@ -80,7 +80,7 @@ func IsSensitiveKey(key string) bool {
 	return false
 }
 
-// RedactPayload 递归脱敏 map/slice 中的敏感字段。
+// RedactPayload recursively redacts sensitive fields in maps/slices.
 func RedactPayload(data interface{}) interface{} {
 	switch v := data.(type) {
 	case map[string]interface{}:
@@ -109,7 +109,7 @@ var (
 	tokenPattern  = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z_\-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})`)
 )
 
-// RedactBearerToken 脱敏字符串中的全部 Bearer token 与常见 Key 形态（CL-S13）。
+// RedactBearerToken redacts all Bearer tokens and common key formats in a string (CL-S13).
 func RedactBearerToken(s string) string {
 	if s == "" {
 		return s
@@ -118,7 +118,7 @@ func RedactBearerToken(s string) string {
 	return tokenPattern.ReplaceAllString(s, "[REDACTED]")
 }
 
-// SerializePayloadForStorage 序列化 payload 并截断到最大长度。
+// SerializePayloadForStorage serializes a payload and truncates it to the maximum length.
 func SerializePayloadForStorage(data interface{}) string {
 	bytes, err := json.Marshal(data)
 	if err != nil {
@@ -131,7 +131,7 @@ func SerializePayloadForStorage(data interface{}) string {
 	return s
 }
 
-// IsOpaqueBinary 检测数据是否为二进制（[]byte / ArrayBuffer）。
+// IsOpaqueBinary reports whether the data is binary ([]byte / ArrayBuffer).
 func IsOpaqueBinary(data interface{}) bool {
 	switch data.(type) {
 	case []byte:
@@ -141,7 +141,7 @@ func IsOpaqueBinary(data interface{}) bool {
 	}
 }
 
-// ProtectPayloadForLog 组合脱敏：normalize → PII sanitize → redact。
+// ProtectPayloadForLog combines redaction steps: normalize → PII sanitize → redact.
 func ProtectPayloadForLog(data interface{}) string {
 	if IsOpaqueBinary(data) {
 		return "[binary data]"

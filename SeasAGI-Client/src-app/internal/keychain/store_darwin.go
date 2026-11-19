@@ -10,7 +10,7 @@ package keychain
 #include <string.h>
 #include <Security/Security.h>
 
-// kc_copy_error 把 OSStatus 转成可读的错误字符串（调用方负责 free）。
+// kc_copy_error converts an OSStatus into a readable error string (the caller is responsible for freeing it).
 static char *kc_copy_error(OSStatus status) {
 	CFStringRef msg = SecCopyErrorMessageString(status, NULL);
 	char *out = NULL;
@@ -51,7 +51,7 @@ static CFMutableDictionaryRef kc_base_query(const char *service, const char *acc
 	return q;
 }
 
-// kc_read 返回 0=成功，1=条目不存在，-1=失败。secret 由调用方 free。
+// kc_read returns 0=success, 1=item not found, -1=failure. The caller is responsible for freeing secret.
 static int kc_read(const char *service, const char *account, char **out_secret, char **out_err) {
 	*out_secret = NULL;
 	*out_err = NULL;
@@ -91,7 +91,7 @@ static int kc_read(const char *service, const char *account, char **out_secret, 
 	return 0;
 }
 
-// kc_write 先更新、不存在则新增；任何情况下都不把密钥放进命令行参数。
+// kc_write updates first, then adds if absent; the secret is never placed in command-line arguments under any circumstances.
 static int kc_write(const char *service, const char *account, const char *secret, char **out_err) {
 	*out_err = NULL;
 	CFDataRef data = CFDataCreate(NULL, (const UInt8 *)secret, (CFIndex)strlen(secret));
@@ -153,8 +153,8 @@ import (
 	"unsafe"
 )
 
-// macOS：直接调用 Security.framework（SecItem*），密钥只存在于进程内存与系统钥匙串，
-// 不再以 `security -w <secret>` 的形式出现在子进程 argv 中（CL-S4）。
+// macOS: call Security.framework (SecItem*) directly, so secrets exist only in process memory and the system keychain,
+// and never appear in subprocess argv as `security -w <secret>` (CL-S4).
 
 func cString(s string) *C.char {
 	return C.CString(s)

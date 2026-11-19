@@ -74,7 +74,7 @@ export function TokenMySubscriptionsPage() {
     }
   };
 
-  // 争议申诉（P2-5）：由买家发起，管理后台裁定退款/违约金。
+  // Dispute appeal (P2-5): initiated by the buyer; the admin backend rules on refund / penalty.
   const openDispute = async (id: string) => {
     const reason = window.prompt(t("tokenMarket.disputeReasonPrompt"));
     if (!reason || !reason.trim()) return;
@@ -120,7 +120,7 @@ export function TokenMySubscriptionsPage() {
               <tr key={s.subscription_id}>
                 <td>{s.token_label || s.listing_id}</td>
                 <td>{s.seller_user_id}</td>
-                <td>{s.period === "monthly" ? t("tokenMarket.monthly") : t("tokenMarket.weekly")}</td>
+                <td>{s.period === "monthly" ? t("tokenMarket.monthlyCycleNote") : t("tokenMarket.weeklyCycleNote")}</td>
                 <td>
                   {s.price.toFixed(2)} {s.currency}
                 </td>

@@ -204,8 +204,8 @@ func TestConcurrentAccess_WithLogout(t *testing.T) {
 	wg.Wait()
 }
 
-// TestFetchModelIndex_DecodesPublishedList 验证拉取链路对服务端
-// {object:"list", data:{category, updated_at, entries[]}} 契约的解码（前端 types.ts 同构字段）。
+// TestFetchModelIndex_DecodesPublishedList verifies that the fetch path decodes the server's
+// {object:"list", data:{category, updated_at, entries[]}} contract (fields isomorphic to frontend types.ts).
 func TestFetchModelIndex_DecodesPublishedList(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/model-index" {
@@ -246,7 +246,7 @@ func TestFetchModelIndex_DecodesPublishedList(t *testing.T) {
 	}
 }
 
-// TestFetchModelIndex_ServerError 验证 4xx/5xx 时透传服务端 error 字段（客户端页面据此显示错误态）。
+// TestFetchModelIndex_ServerError verifies that on 4xx/5xx the server's error field is passed through (the client page shows an error state based on it).
 func TestFetchModelIndex_ServerError(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -265,10 +265,10 @@ func TestFetchModelIndex_ServerError(t *testing.T) {
 	}
 }
 
-// TestFetchModelIndex_NetworkError 验证网络不可达时返回错误（页面降级为错误态而非崩溃）。
+// TestFetchModelIndex_NetworkError verifies that an error is returned when the network is unreachable (the page degrades to an error state rather than crashing).
 func TestFetchModelIndex_NetworkError(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-	ts.Close() // 立即关闭，模拟服务端停机
+	ts.Close() // Close immediately to simulate the server being down
 	t.Setenv("ENTERPRISE_API_BASE_URL", ts.URL)
 
 	svc := &Service{}
@@ -277,10 +277,10 @@ func TestFetchModelIndex_NetworkError(t *testing.T) {
 	}
 }
 
-// TestFetchModelIndex_LiveE2E 实机端到端拉取验证（Phase 5）：
-// 设置 SEASAGI_E2E_BASE_URL 指向本地企业服务端（如 http://127.0.0.1:9318/api/v1）后运行，
-// 校验客户端 5 个主分类 Tab（与前端 ModelIndexPage / 服务端 validCategories 一致）均可拉取、
-// 合法分类不被回退为 overall，且非空分类条目包含前端消费的全部字段；未设置时跳过。
+// TestFetchModelIndex_LiveE2E is a live end-to-end pull check (Phase 5):
+// Set SEASAGI_E2E_BASE_URL to a local enterprise server (e.g. http://127.0.0.1:9318/api/v1) and run it
+// to verify that all 5 main category tabs on the client (matching frontend ModelIndexPage / server validCategories) can be fetched,
+// that valid categories are not fallen back to overall, and that non-empty category entries contain all fields consumed by the frontend; skipped when unset.
 func TestFetchModelIndex_LiveE2E(t *testing.T) {
 	base := os.Getenv("SEASAGI_E2E_BASE_URL")
 	if base == "" {

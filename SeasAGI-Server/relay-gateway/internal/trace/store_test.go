@@ -297,7 +297,7 @@ func TestConcurrentInserts(t *testing.T) {
 	}
 }
 
-// 读取历史 RFC3339 记录时统一转换为 SQLite 时间格式。
+// Legacy RFC3339 records are normalized to SQLite time format on read.
 func TestQueryNormalizesLegacyTimestamp(t *testing.T) {
 	testStore.Insert(Record{
 		TraceID:   "test-legacy-ts-001",
@@ -313,7 +313,7 @@ func TestQueryNormalizesLegacyTimestamp(t *testing.T) {
 	}
 }
 
-// PurgeBefore 必须在 RFC3339 与 SQLite 格式混存时仍能正确比较，不能误删当天数据。
+// PurgeBefore must still compare correctly when RFC3339 and SQLite formats are mixed, and must not delete same-day data by mistake.
 func TestPurgeBeforeHandlesMixedTimestampFormats(t *testing.T) {
 	testStore.Insert(Record{TraceID: "test-purge-mixed-old", CreatedAt: "2020-01-01T00:00:00Z"})
 	testStore.Insert(Record{TraceID: "test-purge-mixed-recent", CreatedAt: timeutil.NowSQLite()})

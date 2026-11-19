@@ -56,7 +56,7 @@ func columnExists(t *testing.T, table, column string) bool {
 	return false
 }
 
-// ENH-1：目录价格必须完成「加列 → 回填 → 删旧列」，不再保留 float 单价列。
+// ENH-1: catalog prices must complete "add column -> backfill -> drop old column"; float price columns must no longer remain.
 func TestModelCatalogPriceMicroMigration(t *testing.T) {
 	initTempDB(t)
 
@@ -85,7 +85,7 @@ func TestModelCatalogPriceMicroMigration(t *testing.T) {
 	}
 }
 
-// 查询索引必须随初始化幂等创建。
+// Query indexes must be created idempotently during initialization.
 func TestInitCreatesQueryIndexes(t *testing.T) {
 	initTempDB(t)
 
@@ -100,8 +100,8 @@ func TestInitCreatesQueryIndexes(t *testing.T) {
 	}
 }
 
-// 社区版已移除 invoices 表：索引创建必须跳过而不是报错；
-// 表存在时（例如历史库）仍应创建议价索引。
+// The community edition has removed the invoices table: index creation must skip it
+// rather than error; when the table exists (e.g. a legacy database), the index should still be created.
 func TestEnsureQueryIndexesSkipsMissingInvoicesTable(t *testing.T) {
 	initTempDB(t)
 
@@ -120,7 +120,7 @@ func TestEnsureQueryIndexesSkipsMissingInvoicesTable(t *testing.T) {
 		t.Fatalf("create invoices table failed: %v", err)
 	}
 
-	// 重复执行验证幂等。
+	// Run repeatedly to verify idempotency.
 	for i := 0; i < 2; i++ {
 		if err := ensureQueryIndexes(DB); err != nil {
 			t.Fatalf("ensureQueryIndexes failed: %v", err)
@@ -131,7 +131,7 @@ func TestEnsureQueryIndexesSkipsMissingInvoicesTable(t *testing.T) {
 	}
 }
 
-// 写池必须保持单连接；读池设置空闲/生命周期上限。
+// The write pool must keep a single connection; the read pool sets idle/lifetime limits.
 func TestConnectionPoolSettings(t *testing.T) {
 	initTempDB(t)
 
@@ -146,7 +146,7 @@ func TestConnectionPoolSettings(t *testing.T) {
 	}
 }
 
-// trace 清理只删除过期记录，保留近期记录。
+// Trace purging deletes only expired records and keeps recent ones.
 func TestPurgeTraceRecordsBeforeDeletesOnlyOldRecords(t *testing.T) {
 	initTempDB(t)
 
@@ -182,7 +182,7 @@ func TestPurgeTraceRecordsBeforeDeletesOnlyOldRecords(t *testing.T) {
 	}
 }
 
-// 环境变量解析：默认 / 禁用 / 非法回退。
+// Environment-variable parsing: default / disabled / invalid fallback.
 func TestTraceRetentionConfigFromEnv(t *testing.T) {
 	t.Setenv("TRACE_RETENTION_DAYS", "")
 	t.Setenv("TRACE_PURGE_INTERVAL_HOURS", "")

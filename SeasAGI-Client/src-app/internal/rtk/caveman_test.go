@@ -41,7 +41,7 @@ func TestCavemanInjectExistingSystem(t *testing.T) {
 		t.Errorf("content = %q, want %q", got[0]["content"], want)
 	}
 
-	// 幂等：已含标记不重复追加
+	// Idempotent: do not append again when the marker is already present
 	got2 := CavemanInjectIntoCanonical(got, true, "brief")
 	if got2[0]["content"] != want {
 		t.Errorf("inject should be idempotent, got %q", got2[0]["content"])

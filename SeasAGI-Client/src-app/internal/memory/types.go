@@ -4,7 +4,7 @@ import (
 	"time"
 )
 
-// MemoryEntry 记忆条目
+// MemoryEntry is a memory entry
 type MemoryEntry struct {
 	ID        string    `json:"id"`
 	Content   string    `json:"content"`
@@ -13,15 +13,15 @@ type MemoryEntry struct {
 	Relevance float64   `json:"relevance"`
 }
 
-// MemoryConfig 记忆配置
+// MemoryConfig is the memory configuration
 type MemoryConfig struct {
 	Enabled        bool `json:"enabled"`
 	MaxEntries     int  `json:"max_entries"`
-	InjectionCount int  `json:"injection_count"` // 每次注入条数
+	InjectionCount int  `json:"injection_count"` // number of entries injected each time
 	TTLHours       int  `json:"ttl_hours"`
 }
 
-// MemoryStore 记忆存储接口
+// MemoryStore is the memory storage interface
 type MemoryStore interface {
 	Store(entry *MemoryEntry) error
 	Retrieve(query string, limit int) ([]MemoryEntry, error)

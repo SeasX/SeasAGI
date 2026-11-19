@@ -13,7 +13,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 )
 
-// OAuthProvider 服务端已配置的第三方登录方式。
+// OAuthProvider is a third-party login method configured on the server.
 type OAuthProvider struct {
 	Name     string `json:"name"`
 	ClientID string `json:"client_id"`
@@ -21,14 +21,14 @@ type OAuthProvider struct {
 
 const oauthHTTPTimeout = 8 * time.Second
 
-// oauthLoginTimeout / oauthPollInterval 抽为包级变量，便于单元测试替换。
+// oauthLoginTimeout / oauthPollInterval are package-level vars so unit tests can override them.
 var (
 	oauthLoginTimeout = 5 * time.Minute
 	oauthPollInterval = time.Second
 )
 
-// FetchOAuthProviders 获取企业服务端已配置的第三方登录方式（用于前端动态渲染按钮）。
-// 未配置 ENTERPRISE_API_BASE_URL 时返回空列表，注册/登录页不展示第三方登录按钮。
+// FetchOAuthProviders fetches the third-party login methods configured on the enterprise server (used by the frontend to render buttons dynamically).
+// When ENTERPRISE_API_BASE_URL is not configured, it returns an empty list and the register/login pages do not show third-party login buttons.
 func (s *Service) FetchOAuthProviders() ([]OAuthProvider, error) {
 	base := enterpriseAPIBaseURL()
 	if base == "" {
@@ -65,10 +65,10 @@ func (s *Service) FetchOAuthProviders() ([]OAuthProvider, error) {
 	return result.Providers, nil
 }
 
-// StartOAuthLogin 执行企业服务端中介的第三方 OAuth 登录流程：
-// 1. 请求企业服务端创建授权会话，得到浏览器要打开的授权跳转地址；
-// 2. 打开浏览器访问企业服务端授权跳转页（企业服务端 302 到 Google/GitHub，授权后回调换码并签发平台 JWT）；
-// 3. 轮询企业服务端取回登录态并持久化。
+// StartOAuthLogin runs the third-party OAuth login flow mediated by the enterprise server:
+// 1. Request the enterprise server to create an authorization session and get the authorize redirect URL to open in the browser;
+// 2. Open the browser at the enterprise server's authorize redirect page (the enterprise server 302s to Google/GitHub, then on callback exchanges the code and issues a platform JWT);
+// 3. Poll the enterprise server for the login state and persist it.
 func (s *Service) StartOAuthLogin(providerName string) error {
 	if providerName != "google" && providerName != "github" {
 		return fmt.Errorf("unsupported oauth provider: %s", providerName)
@@ -114,7 +114,7 @@ func (s *Service) StartOAuthLogin(providerName string) error {
 	return nil
 }
 
-// authorizeOAuth 请求企业服务端创建 OAuth 会话，返回会话 ID 与浏览器要打开的授权跳转地址。
+// authorizeOAuth requests the enterprise server to create an OAuth session and returns the session ID and the authorize redirect URL to open in the browser.
 func (s *Service) authorizeOAuth(provider string) (sessionID, authorizeURL string, err error) {
 	base := enterpriseAPIBaseURL()
 	if base == "" {
@@ -158,7 +158,7 @@ func (s *Service) authorizeOAuth(provider string) (sessionID, authorizeURL strin
 	return result.SessionID, result.AuthorizeURL, nil
 }
 
-// pollOAuthToken 轮询服务端直到授权完成、失败或超时，返回平台 JWT。
+// pollOAuthToken polls the server until authorization completes, fails, or times out, returning the platform JWT.
 func (s *Service) pollOAuthToken(sessionID string) (string, error) {
 	deadline := time.Now().Add(oauthLoginTimeout)
 	for {
@@ -176,7 +176,7 @@ func (s *Service) pollOAuthToken(sessionID string) (string, error) {
 	}
 }
 
-// pollOnce 发起一次轮询。done 为 true 时 token 携带平台 JWT（completed）或 err 说明失败原因。
+// pollOnce performs a single poll. When done is true, token carries the platform JWT (completed) or err explains the failure.
 func (s *Service) pollOnce(sessionID string) (token string, done bool, err error) {
 	base := enterpriseAPIBaseURL()
 	if base == "" {
@@ -230,7 +230,7 @@ func (s *Service) pollOnce(sessionID string) (token string, done bool, err error
 	}
 }
 
-// savePlatformToken / openBrowser 抽为包级变量，便于单元测试替换。
+// savePlatformToken / openBrowser are package-level vars so unit tests can override them.
 var savePlatformToken = keychain.SavePlatformToken
 
 var openBrowser = func(rawURL string) error {

@@ -101,7 +101,7 @@ func fetchDevicesForUser(userID string) ([]Device, error) {
 		if err := rows.Scan(&d.DeviceID, &d.UserID, &d.DeviceName, &d.Platform, &d.BoundAt); err != nil {
 			return nil, fmt.Errorf("failed to scan device: %w", err)
 		}
-		// 兼容历史 RFC3339 数据：读取时统一为 SQLite 时间格式。
+		// Compatible with legacy RFC3339 data: normalize to the SQLite time format on read.
 		d.BoundAt = timeutil.Normalize(d.BoundAt)
 		devices = append(devices, d)
 	}

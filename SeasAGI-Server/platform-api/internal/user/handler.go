@@ -3,8 +3,8 @@ package user
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
+	"github.com/gin-gonic/gin"
 )
 
 type UserProfile struct {

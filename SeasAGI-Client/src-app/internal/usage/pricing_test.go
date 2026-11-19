@@ -20,7 +20,8 @@ func TestUSDPricingConversion(t *testing.T) {
 	}
 }
 
-// 旧持久化文件只有美元单价，加载后必须换算成微单位，不能把价格读成 0。
+// Legacy persistence files only have USD unit prices; after loading they must be
+// converted to micro units, not read as 0.
 func TestModelPricingUnmarshalLegacyFormat(t *testing.T) {
 	var p ModelPricing
 	if err := json.Unmarshal([]byte(`{"model":"gpt-4o","input_price_per_1m":2.5,"output_price_per_1m":10}`), &p); err != nil {
@@ -31,7 +32,7 @@ func TestModelPricingUnmarshalLegacyFormat(t *testing.T) {
 	}
 }
 
-// 新旧字段同时存在时以微单位为准，避免二次换算。
+// When both new and old fields are present, the micro units win to avoid double conversion.
 func TestModelPricingUnmarshalPrefersMicro(t *testing.T) {
 	var p ModelPricing
 	raw := `{"model":"m","input_price_per_1m":99,"input_micro_per_1m":123456}`
@@ -43,7 +44,8 @@ func TestModelPricingUnmarshalPrefersMicro(t *testing.T) {
 	}
 }
 
-// 固定价格快照 + 固定 usage：单请求成本必须完全确定，与 float 累加无关。
+// Fixed pricing snapshot + fixed usage: the per-request cost must be fully
+// deterministic, independent of float accumulation.
 func TestEstimateCostMicro_FixedSnapshot(t *testing.T) {
 	p := ModelPricing{
 		Model:                  "snapshot-model",
@@ -70,7 +72,8 @@ func TestEstimateCostMicro_FixedSnapshot(t *testing.T) {
 	}
 }
 
-// 未提供 TTL 拆分时，cache 写入按 5 分钟档（默认溢价 1.25x）计价。
+// When no TTL split is provided, cache writes are priced at the 5-minute rate
+// (default premium 1.25x).
 func TestEstimateCostMicro_CacheWriteFallsBackTo5m(t *testing.T) {
 	p := USDPricing("m", 2.5, 10)
 	detail := UsageDetail{CacheWriteTokens: 1_000_000}

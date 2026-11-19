@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// testPersistCount 是持久化相关用例写入的日志条数（保持在 maxLogs 以内）。
+// testPersistCount is the number of log entries written by persistence-related cases (kept within maxLogs).
 const testPersistCount = 10
 
 func newTestService(t *testing.T) *Service {
@@ -72,13 +72,13 @@ func TestListLogsPagination(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		_ = s.RecordLog(RequestLog{RequestID: string(rune('a' + i))})
 	}
-	// 内存顺序（最新在前）：e,d,c,b,a；offset=1 limit=2 → d,c
+	// In-memory order (newest first): e,d,c,b,a; offset=1 limit=2 → d,c
 	got, _ := s.ListLogs(2, 1)
 	if len(got) != 2 || got[0].RequestID != "d" || got[1].RequestID != "c" {
 		t.Fatalf("pagination wrong: %+v", got)
 	}
 
-	// offset 越界返回空
+	// Out-of-range offset returns empty
 	out, _ := s.ListLogs(10, 100)
 	if len(out) != 0 {
 		t.Fatalf("out-of-range offset should return empty, got %d", len(out))
@@ -112,7 +112,7 @@ func TestClearLogs(t *testing.T) {
 	if len(got) != 0 {
 		t.Fatalf("logs should be cleared, got %d", len(got))
 	}
-	// 清空后应落盘为空（追加日志格式下为空文件），重新加载不得恢复旧条目。
+	// After clearing, the file should persist empty (an empty file in append-log format), and reloading must not restore old entries.
 	reloaded := &Service{filePath: s.filePath}
 	reloaded.loadFromDisk()
 	if len(reloaded.logs) != 0 {
@@ -121,7 +121,7 @@ func TestClearLogs(t *testing.T) {
 }
 
 func TestLoadFromDiskTrimsAndIgnoresMalformed(t *testing.T) {
-	// 超过 maxLogs 的条目应在加载时截断
+	// Entries exceeding maxLogs should be truncated on load
 	over := make([]RequestLog, maxLogs+10)
 	for i := range over {
 		over[i] = RequestLog{RequestID: "r"}
@@ -137,7 +137,7 @@ func TestLoadFromDiskTrimsAndIgnoresMalformed(t *testing.T) {
 		t.Fatalf("loaded %d logs, want trimmed to %d", len(s.logs), maxLogs)
 	}
 
-	// 损坏文件不应 panic，也不应改变已有内存数据
+	// A corrupted file should not panic and should not alter existing in-memory data
 	bad := &Service{logs: []RequestLog{{RequestID: "keep"}}, filePath: filepath.Join(t.TempDir(), "bad.json")}
 	_ = os.WriteFile(bad.filePath, []byte("{not json"), 0o600)
 	bad.loadFromDisk()
@@ -146,8 +146,8 @@ func TestLoadFromDiskTrimsAndIgnoresMalformed(t *testing.T) {
 	}
 }
 
-// TestLoadMigratesLegacyJSONArrayToAppendLog 验证旧版整文件 JSON 数组在加载后
-// 迁移为追加日志，后续追加写入不会破坏历史数据。
+// TestLoadMigratesLegacyJSONArrayToAppendLog verifies that a legacy whole-file JSON array is migrated
+// to the append log after loading, so subsequent appends do not corrupt historical data.
 func TestLoadMigratesLegacyJSONArrayToAppendLog(t *testing.T) {
 	legacy := []RequestLog{
 		{RequestID: "newest"},
@@ -169,7 +169,7 @@ func TestLoadMigratesLegacyJSONArrayToAppendLog(t *testing.T) {
 		t.Fatalf("expected 2 legacy logs, got %d", len(s.logs))
 	}
 
-	// 迁移后继续追加，重新加载时必须同时保留历史与新增记录。
+	// Append after the migration; reloading must retain both historical and new records.
 	_ = s.RecordLog(RequestLog{RequestID: "fresh"})
 
 	reloaded := &Service{filePath: path}
@@ -186,8 +186,8 @@ func TestLoadMigratesLegacyJSONArrayToAppendLog(t *testing.T) {
 	}
 }
 
-// TestConcurrentRecordLogKeepsAllEntries 验证并发写入不丢条目：
-// 全部请求 ID 都应保留，哈希链完整，且落盘后可完整回放。
+// TestConcurrentRecordLogKeepsAllEntries verifies that concurrent writes do not lose entries:
+// all request IDs should be retained, the hash chain stays intact, and the on-disk log can be fully replayed.
 func TestConcurrentRecordLogKeepsAllEntries(t *testing.T) {
 	s := newTestService(t)
 
@@ -238,8 +238,8 @@ func TestConcurrentRecordLogKeepsAllEntries(t *testing.T) {
 	}
 }
 
-// TestLogPersistenceBoundedByMaxEntries 验证文件条目数与内存条目数都有上限：
-// 追加写入后文件最多保留约 2*maxLogs 条，重新加载只恢复最新 maxLogs 条。
+// TestLogPersistenceBoundedByMaxEntries verifies that both the file entry count and the in-memory entry count are capped:
+// after appends the file keeps at most about 2*maxLogs entries, and reloading restores only the newest maxLogs entries.
 func TestLogPersistenceBoundedByMaxEntries(t *testing.T) {
 	s := newTestService(t)
 
@@ -282,7 +282,7 @@ func TestLogPersistenceBoundedByMaxEntries(t *testing.T) {
 	}
 }
 
-// TestListLogsReturnsLatestN 验证读取接口按「最新在前」返回最近 N 条。
+// TestListLogsReturnsLatestN verifies that the read API returns the latest N entries in "newest first" order.
 func TestListLogsReturnsLatestN(t *testing.T) {
 	s := newTestService(t)
 	for i := 0; i < 5; i++ {

@@ -2,7 +2,7 @@ package mcp
 
 import "fmt"
 
-// MCPTool MCP tool 定义。
+// MCPTool is an MCP tool definition.
 type MCPTool struct {
 	Name        string                 `json:"name"`
 	Description string                 `json:"description"`
@@ -10,10 +10,10 @@ type MCPTool struct {
 	Handler     func(args map[string]interface{}) (interface{}, error)
 }
 
-// DataSource 为 MCP 工具提供本机真实数据与配置写入能力。
+// DataSource provides MCP tools with real local data and config write capabilities.
 //
-// 实现由桌面端 App 注入（见 src-app/app_mcp.go）。未注入时，依赖数据的工具
-// 返回明确错误，避免外部 agent 基于硬编码的假数据做决策。
+// The implementation is injected by the desktop-side App (see src-app/app_mcp.go). When not injected, tools
+// that depend on data return an explicit error, preventing external agents from making decisions based on hardcoded fake data.
 type DataSource interface {
 	Health() (map[string]interface{}, error)
 	ListCombos() ([]map[string]interface{}, error)
@@ -34,7 +34,7 @@ type DataSource interface {
 	TestCombo(comboID string) (map[string]interface{}, error)
 }
 
-// registerBuiltinTools 注册核心 19 个 MCP tool。
+// registerBuiltinTools registers the 19 core MCP tools.
 func (s *GatewayServer) registerBuiltinTools() {
 	tools := []MCPTool{
 		{
@@ -158,7 +158,7 @@ func (s *GatewayServer) registerBuiltinTools() {
 	}
 }
 
-// --- Tool handler 实现 ---
+// --- Tool handler implementations ---
 
 func (s *GatewayServer) requireDataSource() (DataSource, error) {
 	s.mu.RLock()
@@ -251,7 +251,7 @@ func (s *GatewayServer) toolListModelsCatalog(args map[string]interface{}) (inte
 	return ds.ModelsCatalog()
 }
 
-// toolWebSearch 依赖外部搜索服务，桌面端未内置搜索凭据，因此显式拒绝。
+// toolWebSearch depends on an external search service; the desktop app has no built-in search credentials, so it is explicitly rejected.
 func (s *GatewayServer) toolWebSearch(args map[string]interface{}) (interface{}, error) {
 	if stringArg(args, "query") == "" {
 		return nil, fmt.Errorf("query is required")

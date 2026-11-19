@@ -134,7 +134,7 @@ export function TeamWorkspacePage() {
     }
   };
 
-  // 邀请链接只使用服务端返回的完整链接字段，不在本地拼接或兜底伪造。
+  // Invite links use only the full link field returned by the server; never concatenate locally or fabricate a fallback.
   const getInviteLinkURL = (link: any): string => {
     const value = link?.url ?? link?.invite_url ?? link?.invite_link;
     return typeof value === "string" ? value.trim() : "";

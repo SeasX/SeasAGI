@@ -32,7 +32,7 @@ func TestPipelineDefaultMaxChars(t *testing.T) {
 
 func TestPipelineUnknownTypePassthrough(t *testing.T) {
 	p := NewPipeline(true, 8000)
-	content := strings.Repeat("x", 300) // 单行长文本，无法归类
+	content := strings.Repeat("x", 300) // Single-line long text that cannot be classified
 	if got := DetectOutputType(content); got != TypeUnknown {
 		t.Fatalf("precondition: want %s, got %s", TypeUnknown, got)
 	}

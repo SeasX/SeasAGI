@@ -55,8 +55,9 @@ func TestValidateHTTPSURLRejectsPlainHTTP(t *testing.T) {
 	}
 }
 
-// TestValidateHTTPSURLRejectsUntrustedHost 验证发布域白名单（CL-S11）：
-// 即使协议正确，未知主机的清单/安装包也必须拒绝。
+// TestValidateHTTPSURLRejectsUntrustedHost verifies the release-domain allowlist
+// (CL-S11): even with the correct scheme, manifests/installers from unknown hosts
+// must be rejected.
 func TestValidateHTTPSURLRejectsUntrustedHost(t *testing.T) {
 	for _, raw := range []string{
 		"https://example.com/pkg.dmg",
@@ -79,7 +80,7 @@ func TestValidateHTTPSURLRejectsUntrustedHost(t *testing.T) {
 	}
 }
 
-// TestSecureHTTPClientRejectsCrossHostRedirect 验证重定向每一跳都重新校验发布域。
+// TestSecureHTTPClientRejectsCrossHostRedirect verifies that redirects re-validate the release domain on every hop.
 func TestSecureHTTPClientRejectsCrossHostRedirect(t *testing.T) {
 	client := newSecureHTTPClient(time.Second)
 	target, err := url.Parse("https://evil.example/pkg.dmg")
@@ -106,14 +107,14 @@ func TestDownloadDMGRefusesWithoutChecksum(t *testing.T) {
 }
 
 func TestResolveExpectedSHA256(t *testing.T) {
-	// 有 GitHub digest 时直接使用
+	// Use the GitHub digest directly when available
 	status := &UpdateStatus{DownloadSHA256: strings.Repeat("d", 64)}
 	got, err := resolveExpectedSHA256(status)
 	if err != nil || got != status.DownloadSHA256 {
 		t.Fatalf("resolveExpectedSHA256(digest) = (%q, %v)", got, err)
 	}
 
-	// 无 digest 且无清单地址 → 中止
+	// No digest and no manifest URL → abort
 	if _, err := resolveExpectedSHA256(&UpdateStatus{}); err == nil {
 		t.Fatal("缺少校验来源时必须中止更新")
 	}

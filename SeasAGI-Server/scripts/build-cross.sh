@@ -5,7 +5,7 @@
 # Builds platform-api + relay-gateway for macOS, Linux and Windows
 # (amd64/arm64) using CGO_ENABLED=0 (pure-Go SQLite).
 #
-# 版本号来源（优先级从高到低）：
+# Version source (highest to lowest priority):
 #   SEASAGI_VERSION > scripts/version.txt > git describe > 1.0.0
 #
 # Usage:

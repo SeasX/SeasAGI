@@ -10,10 +10,10 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 )
 
-// KeyQuota per-key USD 配额。
+// KeyQuota is a per-key USD quota.
 //
-// 配额状态落盘到 JSON 文件，进程重启后仍然有效；未指定路径时退化为纯内存模式
-// （用于测试或未启用持久化的场景）。
+// Quota state is persisted to a JSON file and survives process restarts; when no path is specified it degrades to an in-memory-only mode
+// (for tests or scenarios where persistence is not enabled).
 type KeyQuota struct {
 	mu     sync.Mutex
 	quotas map[string]*quotaEntry
@@ -26,7 +26,7 @@ type quotaEntry struct {
 	ResetAt         time.Time `json:"reset_at"`
 }
 
-// DefaultQuotaPath 返回默认配额持久化路径：~/.seasagi/key_quotas.json。
+// DefaultQuotaPath returns the default quota persistence path: ~/.seasagi/key_quotas.json.
 func DefaultQuotaPath() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -35,20 +35,20 @@ func DefaultQuotaPath() string {
 	return filepath.Join(home, ".seasagi", "key_quotas.json")
 }
 
-// NewKeyQuota 创建纯内存配额管理器（不落盘）。
+// NewKeyQuota creates an in-memory-only quota manager (no persistence).
 func NewKeyQuota() *KeyQuota {
 	return &KeyQuota{quotas: make(map[string]*quotaEntry)}
 }
 
-// NewPersistentKeyQuota 创建带持久化的配额管理器。
-// path 为空时等价于 NewKeyQuota；读取失败不会阻断启动，只会记录告警。
+// NewPersistentKeyQuota creates a quota manager with persistence.
+// An empty path is equivalent to NewKeyQuota; a load failure does not block startup and only logs a warning.
 func NewPersistentKeyQuota(path string) *KeyQuota {
 	q := &KeyQuota{quotas: make(map[string]*quotaEntry), path: path}
 	q.load()
 	return q
 }
 
-// load 从磁盘恢复配额状态。
+// load restores quota state from disk.
 func (q *KeyQuota) load() {
 	if q.path == "" {
 		return
@@ -72,7 +72,7 @@ func (q *KeyQuota) load() {
 	}
 }
 
-// persistLocked 原子写入配额状态；调用方必须已持有 q.mu。
+// persistLocked atomically writes quota state; the caller must already hold q.mu.
 func (q *KeyQuota) persistLocked() {
 	if q.path == "" {
 		return
@@ -97,7 +97,7 @@ func (q *KeyQuota) persistLocked() {
 	}
 }
 
-// SetQuota 设置 key 的月度配额。
+// SetQuota sets the monthly quota for a key.
 func (q *KeyQuota) SetQuota(keyID string, monthlyLimitUSD float64) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -109,7 +109,7 @@ func (q *KeyQuota) SetQuota(keyID string, monthlyLimitUSD float64) {
 	q.persistLocked()
 }
 
-// GetQuota 获取 key 的配额信息。
+// GetQuota gets the quota info for a key.
 func (q *KeyQuota) GetQuota(keyID string) (monthlyLimit, usedUSD float64, ok bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -123,26 +123,26 @@ func (q *KeyQuota) GetQuota(keyID string) (monthlyLimit, usedUSD float64, ok boo
 	return entry.MonthlyLimitUSD, entry.UsedUSD, true
 }
 
-// Deduct 扣减配额，返回是否成功。
+// Deduct deducts quota and returns whether it succeeded.
 func (q *KeyQuota) Deduct(keyID string, costUSD float64) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	entry, exists := q.quotas[keyID]
 	if !exists {
-		return true // 无配额限制
+		return true // no quota limit
 	}
 	if q.checkReset(keyID, entry) {
 		defer q.persistLocked()
 	}
 	if entry.MonthlyLimitUSD > 0 && entry.UsedUSD+costUSD > entry.MonthlyLimitUSD {
-		return false // 超额
+		return false // over quota
 	}
 	entry.UsedUSD += costUSD
 	q.persistLocked()
 	return true
 }
 
-// RemoveQuota 删除配额。
+// RemoveQuota deletes the quota.
 func (q *KeyQuota) RemoveQuota(keyID string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -150,7 +150,7 @@ func (q *KeyQuota) RemoveQuota(keyID string) {
 	q.persistLocked()
 }
 
-// checkReset 检查是否需要月度重置，返回是否发生了重置。
+// checkReset checks whether a monthly reset is needed and returns whether one occurred.
 func (q *KeyQuota) checkReset(keyID string, entry *quotaEntry) bool {
 	if time.Now().After(entry.ResetAt) {
 		entry.UsedUSD = 0
@@ -160,7 +160,7 @@ func (q *KeyQuota) checkReset(keyID string, entry *quotaEntry) bool {
 	return false
 }
 
-// nextMonthStart 返回下个月的第一天。
+// nextMonthStart returns the first day of the next month.
 func nextMonthStart(t time.Time) time.Time {
 	year := t.Year()
 	month := t.Month() + 1

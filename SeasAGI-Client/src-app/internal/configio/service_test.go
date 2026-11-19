@@ -34,7 +34,7 @@ func TestImportRejectsMissingVersion(t *testing.T) {
 	}
 }
 
-// TestExportChannelsRedactCredentials 断言导出通道数据中不含 API Key / OAuth 凭证（CL-S1）。
+// TestExportChannelsRedactCredentials asserts that exported channel data contains no API keys / OAuth credentials (CL-S1).
 func TestExportChannelsRedactCredentials(t *testing.T) {
 	channels := []config.Channel{{
 		ChannelID:         "ch_export",
@@ -70,8 +70,8 @@ func TestExportChannelsRedactCredentials(t *testing.T) {
 	}
 }
 
-// TestExportRedactsMCPSecretsAndMarksFlag 断言导出结果标记 secrets_redacted，
-// 且 MCP env / args 与 URL 查询参数中的敏感值被脱敏。
+// TestExportRedactsMCPSecretsAndMarksFlag asserts that the export result sets the secrets_redacted flag
+// and that sensitive values in MCP env / args and URL query params are redacted.
 func TestExportRedactsMCPSecretsAndMarksFlag(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -142,7 +142,7 @@ func TestExportRedactsMCPSecretsAndMarksFlag(t *testing.T) {
 	}
 }
 
-// TestImportWritesPrivatePermissions 断言导入落盘目录 0700、文件 0600。
+// TestImportWritesPrivatePermissions asserts that import writes directories with 0700 and files with 0600.
 func TestImportWritesPrivatePermissions(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

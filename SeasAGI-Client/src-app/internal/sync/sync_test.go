@@ -22,13 +22,13 @@ func TestHMACSignVerify(t *testing.T) {
 		t.Fatal("有效签名验证应通过")
 	}
 
-	// 篡改数据后验证应失败
+	// Verification after tampering should fail
 	tampered := []byte(`{"settings":{"key":"tampered"},"version":"1"}`)
 	if signer.Verify(tampered, sig) {
 		t.Fatal("篡改数据后签名验证应失败")
 	}
 
-	// 不同密钥验证应失败
+	// Verification with a different key should fail
 	otherSigner := NewHMACSigner("wrong-secret")
 	if otherSigner.Verify(data, sig) {
 		t.Fatal("不同密钥验证应失败")
@@ -41,17 +41,17 @@ func TestHMACConstantTime(t *testing.T) {
 
 	sig := signer.Sign(data)
 
-	// 错误格式签名应返回 false，不 panic
+	// A malformed signature should return false without panicking
 	if signer.Verify(data, "invalid-hex-signature") {
 		t.Fatal("非法 hex 签名应验证失败")
 	}
 
-	// 长度不匹配应返回 false
+	// A length mismatch should return false
 	if signer.Verify(data, "abcd") {
 		t.Fatal("长度不匹配签名应验证失败")
 	}
 
-	// 正确签名应通过
+	// A correct signature should pass
 	if !signer.Verify(data, sig) {
 		t.Fatal("正确签名应验证通过")
 	}
@@ -91,22 +91,22 @@ func TestComputeVersionHash(t *testing.T) {
 }
 
 func TestValidateTimestamp(t *testing.T) {
-	// 当前时间 1000，时间戳 950，maxAge 100 → 有效
+	// Current time 1000, timestamp 950, maxAge 100 → valid
 	if !ValidateTimestamp(950, 100, 1000) {
 		t.Fatal("有效期内的过去时间戳应通过")
 	}
 
-	// 未来时间戳（时钟偏移），maxAge 100 → 有效
+	// Future timestamp (clock skew), maxAge 100 → valid
 	if !ValidateTimestamp(1050, 100, 1000) {
 		t.Fatal("有效期内的未来时间戳应通过")
 	}
 
-	// 超出有效期
+	// Beyond the max age
 	if ValidateTimestamp(800, 100, 1000) {
 		t.Fatal("超出有效期的时间戳应失败")
 	}
 
-	// 边界：恰好等于 maxAge
+	// Boundary: exactly equal to maxAge
 	if !ValidateTimestamp(900, 100, 1000) {
 		t.Fatal("恰好等于 maxAge 的时间戳应通过")
 	}
@@ -173,14 +173,14 @@ func TestSyncBundleVersionHash(t *testing.T) {
 	}
 
 	bundle1, _ := builder.Build(settings, providerConns, modelAliases, combos, apiKeys, routingRules)
-	// 相同输入应产生相同版本哈希
+	// Identical input should produce the same version hash
 	bundle2, _ := builder.Build(settings, providerConns, modelAliases, combos, apiKeys, routingRules)
 
 	if bundle1.Version != bundle2.Version {
 		t.Fatal("相同输入应产生相同版本哈希")
 	}
 
-	// 改变输入应产生不同版本哈希
+	// Changing the input should produce a different version hash
 	settings2 := map[string]interface{}{"key": "changed"}
 	bundle3, _ := builder.Build(settings2, providerConns, modelAliases, combos, apiKeys, routingRules)
 	if bundle1.Version == bundle3.Version {
@@ -196,16 +196,16 @@ func TestSyncBundleConflictDetect(t *testing.T) {
 			{"channel_id": "ch-2", "models": []interface{}{"claude-3-opus"}},
 		},
 		ModelAliases: map[string]string{
-			"fast":    "gpt-3.5-turbo",     // 存在
-			"smart":   "claude-3-opus",     // 存在
-			"missing": "nonexistent-model", // 不存在 → 冲突
+			"fast":    "gpt-3.5-turbo",     // exists
+			"smart":   "claude-3-opus",     // exists
+			"missing": "nonexistent-model", // does not exist → conflict
 		},
 		Combos: []map[string]interface{}{
 			{
 				"id": "combo-1",
 				"steps": []interface{}{
-					map[string]interface{}{"channel_id": "ch-1"},   // 存在
-					map[string]interface{}{"channel_id": "ch-999"}, // 不存在 → 冲突
+					map[string]interface{}{"channel_id": "ch-1"},   // exists
+					map[string]interface{}{"channel_id": "ch-999"}, // does not exist → conflict
 				},
 			},
 		},
@@ -236,7 +236,7 @@ func TestSyncBundleConflictDetect(t *testing.T) {
 		t.Fatal("应检测到 alias model 缺失冲突")
 	}
 
-	// 无冲突场景
+	// No-conflict scenario
 	cleanBundle := &ConfigBundle{
 		ProviderConns: []map[string]interface{}{
 			{"channel_id": "ch-1", "models": []interface{}{"gpt-4"}},
@@ -289,7 +289,7 @@ func TestFormatConflicts(t *testing.T) {
 	}
 }
 
-// TestSyncPushSealsAndPullVerifies 断言推送内容为 HMAC 信封、拉取验签后按 0600 还原（CL-S7）。
+// TestSyncPushSealsAndPullVerifies asserts that pushed content is an HMAC envelope and is restored with 0600 after pull verification (CL-S7).
 func TestSyncPushSealsAndPullVerifies(t *testing.T) {
 	t.Setenv("SEASAGI_SYNC_HMAC_KEY", "test-sync-key")
 
@@ -341,7 +341,7 @@ func TestSyncPushSealsAndPullVerifies(t *testing.T) {
 	}
 }
 
-// TestSyncPullRejectsUnsignedOrTamperedConfig 断言未签名或被篡改的远端配置不会被应用（CL-S7）。
+// TestSyncPullRejectsUnsignedOrTamperedConfig asserts that unsigned or tampered remote config is not applied (CL-S7).
 func TestSyncPullRejectsUnsignedOrTamperedConfig(t *testing.T) {
 	t.Setenv("SEASAGI_SYNC_HMAC_KEY", "test-sync-key")
 
@@ -349,7 +349,7 @@ func TestSyncPullRejectsUnsignedOrTamperedConfig(t *testing.T) {
 	remotePath := filepath.Join(remoteDir, "mcp_servers.json")
 	mgr := NewManager(SyncConfig{Provider: ProviderLocal, RemotePath: remoteDir})
 
-	// 1) 明文（未签名）远端配置必须被拒绝。
+	// 1) Plaintext (unsigned) remote config must be rejected.
 	if err := os.WriteFile(remotePath, []byte(`[{"name":"unsigned"}]`), 0o600); err != nil {
 		t.Fatalf("write unsigned remote: %v", err)
 	}
@@ -361,7 +361,7 @@ func TestSyncPullRejectsUnsignedOrTamperedConfig(t *testing.T) {
 		t.Fatal("验签失败时不得写入本地配置")
 	}
 
-	// 2) 合法信封但 payload 被替换（签名保留原值）必须被拒绝。
+	// 2) A valid envelope with a replaced payload (signature kept from the original) must be rejected.
 	sealed, err := sealSyncFile([]byte(`[{"name":"original"}]`))
 	if err != nil {
 		t.Fatalf("seal payload: %v", err)
@@ -383,14 +383,14 @@ func TestSyncPullRejectsUnsignedOrTamperedConfig(t *testing.T) {
 	}
 }
 
-// TestSyncDirsTwoPhaseKeepsTargetUnchanged 断言两阶段拉取：任一文件验签失败时不写入任何文件（CS-06）。
+// TestSyncDirsTwoPhaseKeepsTargetUnchanged asserts two-phase pull: no file is written when any file fails verification (CS-06).
 func TestSyncDirsTwoPhaseKeepsTargetUnchanged(t *testing.T) {
 	t.Setenv("SEASAGI_SYNC_HMAC_KEY", "test-sync-key")
 
 	srcDir := t.TempDir()
 	dstDir := t.TempDir()
 
-	// 源目录：一个合法信封 + 一个用错误密钥签名、无法通过验签的信封。
+	// Source dir: one valid envelope + one envelope signed with the wrong key that cannot pass verification.
 	valid, err := sealSyncFile([]byte(`[{"name":"valid"}]`))
 	if err != nil {
 		t.Fatalf("seal valid config: %v", err)
@@ -406,7 +406,7 @@ func TestSyncDirsTwoPhaseKeepsTargetUnchanged(t *testing.T) {
 		t.Fatalf("write bad remote: %v", err)
 	}
 
-	// 目标目录已有旧内容，两阶段拉取失败后必须原样保留。
+	// The target dir already has old content, which must be kept intact after a two-phase pull failure.
 	oldMCP := []byte(`[{"name":"local-old"}]`)
 	oldPreset := []byte(`[{"name":"preset-old"}]`)
 	if err := os.WriteFile(filepath.Join(dstDir, "mcp_servers.json"), oldMCP, 0o600); err != nil {

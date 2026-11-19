@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// 注意：TrustInstaller 和 SystemProxySetter 的真实集成测试需要系统权限，
-// 此处使用 mock 接口验证幂等性和回滚逻辑。
+// Note: real integration tests for TrustInstaller and SystemProxySetter require system permissions,
+// so mocks are used here to verify idempotency and rollback logic.
 
 func TestTrustInstallUninstallMock(t *testing.T) {
 	ti := &mockTrustInstaller{}

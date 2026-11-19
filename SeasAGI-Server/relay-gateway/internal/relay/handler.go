@@ -21,16 +21,16 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 请求体上限：普通 JSON 32MB，multipart（音频/文件）64MB，内存缓存 16MB 剩余落盘。
-// 使用变量便于测试覆盖，生产环境不应修改。
+// Request body limits: regular JSON 32MB, multipart (audio/file) 64MB, in-memory buffer 16MB with the rest spilled to disk.
+// Variables are used for test overrides; they should not be modified in production.
 var (
 	maxJSONBodyBytes       int64 = 32 << 20
 	maxMultipartBodyBytes  int64 = 64 << 20
 	maxMultipartMemorySize int64 = 16 << 20
 )
 
-// upstreamClient 复用连接池；只限制响应头等待时间，不设置覆盖整个响应体的总超时，
-// 避免长回答/流式响应在 120s 处被截断。
+// upstreamClient reuses a connection pool; it only limits the response header wait time and sets no overall timeout covering the whole body,
+// preventing long answers/streaming responses from being truncated at 120s.
 var upstreamClient = func() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 120 * time.Second
@@ -68,7 +68,7 @@ func recordTrace(traceID, tenantID, userID, deviceID, channelID, model, method, 
 			CreatedAt:  timeutil.NowSQLite(),
 		})
 	}
-	// ENH-7：OTLP 旁路导出；社区版不解析上游 usage，token/成本留空。
+	// ENH-7: OTLP side-channel export; the community edition does not parse upstream usage, so token/cost are left empty.
 	end := time.Now()
 	telemetry.Export(telemetry.Span{
 		TraceID: traceID,
@@ -104,7 +104,7 @@ func newSpanID() string {
 	return hex.EncodeToString(b)
 }
 
-// readJSONBody 读取 JSON 请求体并施加大小上限；失败时已写入响应，调用方直接返回。
+// readJSONBody reads the JSON request body and enforces a size limit; on failure the response is already written, so the caller should return directly.
 func readJSONBody(c *gin.Context) ([]byte, bool) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxJSONBodyBytes)
 	body, err := io.ReadAll(c.Request.Body)
@@ -120,7 +120,7 @@ func readJSONBody(c *gin.Context) ([]byte, bool) {
 	return body, true
 }
 
-// readMultipartForm 施加 multipart 大小上限并解析表单；失败时已写入响应。
+// readMultipartForm enforces the multipart size limit and parses the form; on failure the response is already written.
 func readMultipartForm(c *gin.Context) (*multipart.Form, bool) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxMultipartBodyBytes)
 	if err := c.Request.ParseMultipartForm(maxMultipartMemorySize); err != nil {
@@ -135,7 +135,7 @@ func readMultipartForm(c *gin.Context) (*multipart.Form, bool) {
 	return c.Request.MultipartForm, true
 }
 
-// copyStream 按帧转发上游响应并逐帧 flush，避免流式响应被缓冲导致首字延迟。
+// copyStream forwards the upstream response frame by frame with per-frame flush, avoiding buffering that delays the first token in streaming responses.
 func copyStream(c *gin.Context, src io.Reader) {
 	flusher, _ := c.Writer.(http.Flusher)
 	buf := make([]byte, 4096)
@@ -314,7 +314,7 @@ func Embeddings(c *gin.Context) {
 	relayJSON(c, "/v1/embeddings", "embeddings")
 }
 
-// Rerank 转发 rerank 请求（ENH-8 T1）。
+// Rerank forwards rerank requests (ENH-8 T1).
 func Rerank(c *gin.Context) {
 	relayJSON(c, "/v1/rerank", "rerank")
 }

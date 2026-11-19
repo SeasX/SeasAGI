@@ -54,7 +54,7 @@ func TestFingerprintNewHTTPClient(t *testing.T) {
 
 func TestFingerprintHTTPClientBreakerOpen(t *testing.T) {
 	mgr := NewFingerprintManager(Chrome124)
-	// 触发熔断
+	// Trip the breaker
 	for i := 0; i < 3; i++ {
 		mgr.RecordFailure()
 	}
@@ -82,12 +82,12 @@ func TestCircuitBreakerRecovery(t *testing.T) {
 	if cb.Allow() {
 		t.Fatal("breaker should be open")
 	}
-	// 等待冷却结束
+	// Wait for cooldown to finish
 	time.Sleep(60 * time.Millisecond)
 	if !cb.Allow() {
 		t.Fatal("breaker should allow after cooldown (half-open)")
 	}
-	// 成功后恢复
+	// Recover after success
 	cb.RecordSuccess()
 	if !cb.Allow() {
 		t.Fatal("breaker should be closed after success")
@@ -97,7 +97,7 @@ func TestCircuitBreakerRecovery(t *testing.T) {
 func TestCircuitBreakerExponentialBackoff(t *testing.T) {
 	cb := NewCircuitBreaker(2, 10*time.Millisecond, 80*time.Millisecond)
 
-	// 第一次开路 → 用 10ms 开路，翻倍后 currentCooldown=20ms
+	// First trip → open for 10ms, then currentCooldown doubles to 20ms
 	for i := 0; i < 2; i++ {
 		cb.RecordFailure()
 	}
@@ -106,9 +106,9 @@ func TestCircuitBreakerExponentialBackoff(t *testing.T) {
 		t.Fatalf("expected 20ms after first trip, got %v", first)
 	}
 
-	// 冷却后半开 → 再次失败 → 用 20ms 开路，翻倍后 currentCooldown=40ms
+	// After cooldown half-open → fail again → open for 20ms, then currentCooldown doubles to 40ms
 	time.Sleep(15 * time.Millisecond)
-	cb.Allow() // 进入 half-open
+	cb.Allow() // Enter half-open
 	for i := 0; i < 2; i++ {
 		cb.RecordFailure()
 	}
@@ -117,7 +117,7 @@ func TestCircuitBreakerExponentialBackoff(t *testing.T) {
 		t.Fatalf("expected 40ms after second trip, got %v", second)
 	}
 
-	// 冷却后半开 → 再次失败 → 用 40ms 开路，翻倍后 currentCooldown=80ms
+	// After cooldown half-open → fail again → open for 40ms, then currentCooldown doubles to 80ms
 	time.Sleep(45 * time.Millisecond)
 	cb.Allow()
 	for i := 0; i < 2; i++ {
@@ -128,7 +128,7 @@ func TestCircuitBreakerExponentialBackoff(t *testing.T) {
 		t.Fatalf("expected 80ms after third trip, got %v", third)
 	}
 
-	// 第四次不应超过 maxCooldown
+	// The fourth trip must not exceed maxCooldown
 	time.Sleep(85 * time.Millisecond)
 	cb.Allow()
 	for i := 0; i < 2; i++ {

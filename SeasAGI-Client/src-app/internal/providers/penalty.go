@@ -174,7 +174,7 @@ func (cm *CooldownManager) cleanupLoop() {
 	}
 }
 
-// Stop 停止清理协程；可重复调用而不会因重复 close 触发 panic。
+// Stop stops the cleanup goroutine; it can be called repeatedly without panicking on a double close.
 func (cm *CooldownManager) Stop() {
 	cm.stopOnce.Do(func() {
 		close(cm.stopCh)
@@ -185,8 +185,9 @@ func (cm *CooldownManager) SetCooldown(key string) {
 	cm.SetCooldownWithReason(key, "rate_limited")
 }
 
-// cooldownKey 将原始状态键（可能是 API key 明文）哈希为不可逆的短标识，
-// 避免明文 key 落盘到 state.db，同时保持同一 key 的稳定性。
+// cooldownKey hashes the raw state key (possibly a plaintext API key) into a short irreversible
+// identifier, preventing the plaintext key from being persisted to state.db while keeping the same
+// key stable.
 func cooldownKey(key string) string {
 	if key == "" {
 		return ""

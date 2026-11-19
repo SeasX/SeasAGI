@@ -13,8 +13,8 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/network"
 )
 
-// TestMITMDomain 测试指定域名通过 MITM 代理后的连通性。
-// 返回状态码、延迟(ms)、是否被拦截、错误信息。
+// TestMITMDomain tests connectivity of the given domain through the MITM proxy.
+// Returns status code, latency (ms), whether it was intercepted, and error info.
 func (a *App) TestMITMDomain(domain string) map[string]any {
 	result := map[string]any{
 		"domain":      domain,
@@ -36,7 +36,7 @@ func (a *App) TestMITMDomain(domain string) map[string]any {
 		return result
 	}
 
-	// 检查域名是否在拦截规则中
+	// Check whether the domain is in the interception rules
 	intercepted := a.mitmMgr.GetRules()
 	isIntercepted := false
 	for _, d := range intercepted {
@@ -47,8 +47,8 @@ func (a *App) TestMITMDomain(domain string) map[string]any {
 	}
 	result["intercepted"] = isIntercepted
 
-	// 通过本地代理发起 HTTPS 请求测试连通性
-	// 使用 MITM CA 证书池验证 TLS，避免 "tls: failed to verify certificate" 错误
+	// Send an HTTPS request through the local proxy to test connectivity
+	// Validate TLS with the MITM CA cert pool to avoid "tls: failed to verify certificate" errors
 	proxyURL, _ := neturl.Parse(fmt.Sprintf("http://127.0.0.1:%d", status.ProxyPort))
 
 	tlsConfig := &tls.Config{}
@@ -82,7 +82,7 @@ func (a *App) TestMITMDomain(domain string) map[string]any {
 	return result
 }
 
-// GetMITMEnvHint 返回当前 Shell 环境下的代理环境变量设置/取消命令。
+// GetMITMEnvHint returns the proxy environment variable set/unset commands for the current shell.
 func (a *App) GetMITMEnvHint() map[string]string {
 	if a.mitmMgr == nil {
 		return nil
@@ -102,7 +102,7 @@ func (a *App) GetMITMEnvHint() map[string]string {
 
 // === UI-Batch 5: MITM Target + Notion/Obsidian ===
 
-// GetMITMTargets 返回所有 MITM 目标预设（含动态拉取的企业端目标）。
+// GetMITMTargets returns all MITM target presets (including dynamically fetched enterprise targets).
 func (a *App) GetMITMTargets() []map[string]any {
 	targets := mitm.MergedTargets()
 	result := make([]map[string]any, 0, len(targets))
@@ -130,8 +130,8 @@ func (a *App) GetMITMTargets() []map[string]any {
 	return result
 }
 
-// FetchMITMTargetsFromEnterprise 从企业服务端动态拉取 MITM 目标列表。
-// 拉取成功后与本地预设合并（企业端优先），后续 GetMITMTargets 调用即返回合并结果。
+// FetchMITMTargetsFromEnterprise dynamically pulls the MITM target list from the enterprise server.
+// On success it is merged with the local presets (enterprise preferred), so later GetMITMTargets calls return the merged result.
 func (a *App) FetchMITMTargetsFromEnterprise() map[string]any {
 	token := ""
 	if a.authSvc.IsLoggedIn() {
@@ -143,7 +143,7 @@ func (a *App) FetchMITMTargetsFromEnterprise() map[string]any {
 	return map[string]any{"ok": true}
 }
 
-// GetMITMRoutingConfig 返回 MITM 接管请求的路由映射配置。
+// GetMITMRoutingConfig returns the routing map configuration for MITM-intercepted requests.
 func (a *App) GetMITMRoutingConfig() map[string]any {
 	cfg := a.configSvc.GetMITMRoutingConfig()
 	rules := make([]map[string]any, 0, len(cfg.Rules))
@@ -172,7 +172,7 @@ func (a *App) GetMITMRoutingConfig() map[string]any {
 	}
 }
 
-// GetMITMEnterpriseRules 返回企业端下发的 MITM 路由规则（只读、置底）。
+// GetMITMEnterpriseRules returns the MITM routing rules delivered by the enterprise (read-only, pinned at the bottom).
 func (a *App) GetMITMEnterpriseRules() []map[string]any {
 	entRules := mitm.EnterpriseRoutingRules()
 	rules := make([]map[string]any, 0, len(entRules))
@@ -194,7 +194,7 @@ func (a *App) GetMITMEnterpriseRules() []map[string]any {
 	return rules
 }
 
-// FetchMITMRoutingFromEnterprise 从企业服务端拉取默认 MITM 路由规则（与 FetchMITMTargetsFromEnterprise 同风格）。
+// FetchMITMRoutingFromEnterprise pulls the default MITM routing rules from the enterprise server (same style as FetchMITMTargetsFromEnterprise).
 func (a *App) FetchMITMRoutingFromEnterprise() map[string]any {
 	token := ""
 	if a.authSvc.IsLoggedIn() {
@@ -206,7 +206,7 @@ func (a *App) FetchMITMRoutingFromEnterprise() map[string]any {
 	return map[string]any{"ok": true, "count": len(mitm.EnterpriseRoutingRules())}
 }
 
-// SetMITMRoutingConfig 设置 MITM 接管请求的路由映射配置（校验失败返回错误，不落盘）。
+// SetMITMRoutingConfig sets the routing map configuration for MITM-intercepted requests (returns an error on validation failure, nothing is persisted).
 func (a *App) SetMITMRoutingConfig(cfg map[string]any) error {
 	parsed := config.MITMRoutingConfig{}
 	if v, ok := cfg["enabled"]; ok {
@@ -268,12 +268,12 @@ func (a *App) SetMITMRoutingConfig(cfg map[string]any) error {
 	return a.configSvc.SetMITMRoutingConfig(parsed)
 }
 
-// SetMITMManager 注入 MITM Manager 实例。
+// SetMITMManager injects the MITM Manager instance.
 func (a *App) SetMITMManager(mgr *mitm.Manager) {
 	a.mitmMgr = mgr
 }
 
-// StartMITM 启动 MITM 透明代理。
+// StartMITM starts the MITM transparent proxy.
 func (a *App) StartMITM() error {
 	if a.mitmMgr == nil {
 		return fmt.Errorf("MITM manager not initialized")
@@ -281,7 +281,7 @@ func (a *App) StartMITM() error {
 	return a.mitmMgr.Start(a.ctx)
 }
 
-// StopMITM 停止 MITM 透明代理。
+// StopMITM stops the MITM transparent proxy.
 func (a *App) StopMITM() error {
 	if a.mitmMgr == nil {
 		return nil
@@ -289,7 +289,7 @@ func (a *App) StopMITM() error {
 	return a.mitmMgr.Stop()
 }
 
-// IsMITMRunning 检查 MITM 是否正在运行。
+// IsMITMRunning checks whether MITM is running.
 func (a *App) IsMITMRunning() bool {
 	if a.mitmMgr == nil {
 		return false
@@ -297,7 +297,7 @@ func (a *App) IsMITMRunning() bool {
 	return a.mitmMgr.GetStatus().State == mitm.StateRunning
 }
 
-// GetMITMStatus 返回 MITM 运行状态。
+// GetMITMStatus returns the MITM running status.
 func (a *App) GetMITMStatus() map[string]any {
 	if a.mitmMgr == nil {
 		return map[string]any{
@@ -329,7 +329,7 @@ func (a *App) GetMITMStatus() map[string]any {
 	}
 }
 
-// GetMITMRules 返回当前拦截域名列表。
+// GetMITMRules returns the current list of intercepted domains.
 func (a *App) GetMITMRules() []string {
 	if a.mitmMgr == nil {
 		return []string{}
@@ -337,7 +337,7 @@ func (a *App) GetMITMRules() []string {
 	return a.mitmMgr.GetRules()
 }
 
-// AddMITMRule 动态新增拦截域名。
+// AddMITMRule dynamically adds an intercepted domain.
 func (a *App) AddMITMRule(domain string) error {
 	if a.mitmMgr == nil {
 		return fmt.Errorf("MITM manager not initialized")
@@ -345,7 +345,7 @@ func (a *App) AddMITMRule(domain string) error {
 	return a.mitmMgr.AddRule(domain)
 }
 
-// RemoveMITMRule 动态移除拦截域名。
+// RemoveMITMRule dynamically removes an intercepted domain.
 func (a *App) RemoveMITMRule(domain string) error {
 	if a.mitmMgr == nil {
 		return fmt.Errorf("MITM manager not initialized")
@@ -353,7 +353,7 @@ func (a *App) RemoveMITMRule(domain string) error {
 	return a.mitmMgr.RemoveRule(domain)
 }
 
-// GetMITMRecentIntercepts 返回最近 n 条拦截日志。
+// GetMITMRecentIntercepts returns the most recent n interception log entries.
 func (a *App) GetMITMRecentIntercepts(n int) []map[string]any {
 	if a.mitmMgr == nil {
 		return nil

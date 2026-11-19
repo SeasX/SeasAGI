@@ -40,7 +40,7 @@ func (g *GeminiExecutor) ChatCompletions(ctx context.Context, config *ProviderCo
 		baseURL = "https://generativelanguage.googleapis.com"
 	}
 
-	// 密钥通过请求头传递，禁止拼进 URL（避免出现在日志/代理记录中）。
+	// The key is passed via a request header and must not be appended to the URL (to keep it out of logs/proxy records).
 	action := "generateContent"
 	query := ""
 	if req.Stream {
@@ -213,7 +213,7 @@ func translateGeminiResponse(body io.ReadCloser, model string) (io.ReadCloser, h
 	return io.NopCloser(strings.NewReader(string(data))), headers, nil
 }
 
-// geminiFinishReason 将 Gemini finishReason 映射为 OpenAI finish_reason。
+// geminiFinishReason maps Gemini finishReason to OpenAI finish_reason.
 func geminiFinishReason(reason string) string {
 	switch reason {
 	case "MAX_TOKENS":
@@ -225,8 +225,9 @@ func geminiFinishReason(reason string) string {
 	}
 }
 
-// translateGeminiStream 将 Gemini（generateContent / streamGenerateContent?alt=sse）
-// 流式响应转换为 OpenAI Chat SSE，并累计 usage；上游缺失 usage 时本地估算并标记。
+// translateGeminiStream converts Gemini streaming responses (generateContent /
+// streamGenerateContent?alt=sse) into OpenAI Chat SSE and accumulates usage; when upstream omits
+// usage it estimates locally and marks the result.
 func translateGeminiStream(body io.ReadCloser, model string) (io.ReadCloser, http.Header) {
 	reader, writer := io.Pipe()
 	headers := make(http.Header)
@@ -326,7 +327,7 @@ func translateGeminiStream(body io.ReadCloser, model string) (io.ReadCloser, htt
 			}
 		}
 
-		// 收尾：输出累计 usage（缺失时本地估算），随后结束流。
+		// Finalize: emit the accumulated usage (estimated locally if missing), then end the stream.
 		outTokens := outputTokens
 		estimated := false
 		if outTokens <= 0 && textBuf.Len() > 0 {

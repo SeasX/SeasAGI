@@ -63,6 +63,7 @@ export function HomePage() {
 
   const [loadingCloud, setLoadingCloud] = useState(false);
   const [cloudError, setCloudError] = useState("");
+  const [grantFallback, setGrantFallback] = useState(false);
   const baseUrl = `http://127.0.0.1:${runtime?.listen_port || 4318}/v1`;
 
   const isRunning = runtime?.gateway_running ?? false;
@@ -106,11 +107,24 @@ export function HomePage() {
           setSelectedGrant(sg);
         }
       }).catch(() => {});
+      cmd.getGrantFallbackToBYOK().then((enabled) => {
+        setGrantFallback(Boolean(enabled));
+      }).catch(() => {});
     } else {
       setActiveGrants([]);
       setSelectedGrant(null);
     }
   }, [auth.is_logged_in, setActiveGrants, setSelectedGrant]);
+
+  const handleToggleGrantFallback = async () => {
+    const next = !grantFallback;
+    setGrantFallback(next);
+    try {
+      await cmd.setGrantFallbackToBYOK(next);
+    } catch {
+      setGrantFallback(!next);
+    }
+  };
 
   const handleSelectGrant = async (grantID: string) => {
     const relayGW = cloudBilling?.relay_gateways?.[0];
@@ -125,7 +139,7 @@ export function HomePage() {
     setSelectedGrant(null);
   };
 
-  // P2-14：将市场资产「快捷应用」为一条含 grant:// 步骤的 Combo（弱化全局选择器的迁移路径）。
+  // P2-14: "quick-apply" a market asset into a Combo containing a grant:// step (migration path that de-emphasizes the global selector).
   const handleGrantToCombo = async (grantID: string) => {
     const model = window.prompt(t("home.marketModelPrompt"));
     if (!model || !model.trim()) return;
@@ -138,7 +152,7 @@ export function HomePage() {
         display_name: name,
         strategy: "fallback",
         sticky_uses: 1,
-        // P3-21：默认开启市场优先（先试市场资产）。
+        // P3-21: enable market priority by default (try market assets first).
         market_priority: true,
         steps: [{ channel_id: `grant://${grantID}`, model: model.trim() }],
       });
@@ -199,7 +213,7 @@ export function HomePage() {
   };
 
   const handleCopyBaseUrl = async () => {
-    // 由后端拼接并写入剪贴板，渲染层不接触明文令牌（CL-S5）。
+    // Assembled and written to the clipboard by the backend; the renderer never touches the plaintext token (CL-S5).
     await cmd.copyGatewaySnippet();
   };
 
@@ -347,7 +361,7 @@ export function HomePage() {
           <div className="section-heading">
             <h2>Token Grants</h2>
             <p className="hint">Active grants from token market purchases</p>
-            {/* P4-27：全局 Grant 选择器为兼容保留（deprecated）；推荐改用 Create Combo 内嵌市场资产。 */}
+            {/* P4-27: The global Grant selector is kept for compatibility (deprecated); prefer the embedded market assets in Create Combo. */}
             <p className="hint" style={{ color: "var(--text-muted, #999)" }}>
               Global selection is kept for compatibility; prefer
               {" "}
@@ -356,6 +370,19 @@ export function HomePage() {
               to embed a grant into a combo (supports MITM routing &amp; fallback).
             </p>
           </div>
+          <label className="snapshot-item" style={{ marginBottom: 12, cursor: "pointer" }}>
+            <span className="snapshot-label">{t("home.grantFallbackLabel")}</span>
+            <span className="snapshot-value">
+              <input
+                type="checkbox"
+                checked={grantFallback}
+                onChange={handleToggleGrantFallback}
+                style={{ marginRight: 8 }}
+              />
+              {grantFallback ? t("home.grantFallbackOn") : t("home.grantFallbackOff")}
+            </span>
+            <span className="snapshot-sub">{t("home.grantFallbackHint")}</span>
+          </label>
           {selectedGrant && (
             <div className="snapshot-item" style={{ marginBottom: 12, padding: 8, background: "var(--color-bg-secondary, #f5f5f5)", borderRadius: 8 }}>
               <span className="snapshot-label">Selected Grant</span>

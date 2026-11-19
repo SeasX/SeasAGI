@@ -49,7 +49,7 @@ func TestA2ATaskSend(t *testing.T) {
 func TestA2ATaskGet(t *testing.T) {
 	h := NewHandler()
 
-	// 先创建任务
+	// Create a task first
 	params, _ := json.Marshal(SendTaskParams{Message: map[string]any{"content": "test"}})
 	req := &JSONRPCRequest{JSONRPC: "2.0", ID: 1, Method: MethodTaskSend, Params: params}
 	resp := h.HandleJSONRPC(req)
@@ -57,7 +57,7 @@ func TestA2ATaskGet(t *testing.T) {
 	var task Task
 	json.Unmarshal(resp.Result, &task)
 
-	// 查询任务
+	// Query the task
 	getParams, _ := json.Marshal(GetTaskParams{TaskID: task.ID})
 	getReq := &JSONRPCRequest{JSONRPC: "2.0", ID: 2, Method: MethodTaskGet, Params: getParams}
 	getResp := h.HandleJSONRPC(getReq)
@@ -75,7 +75,7 @@ func TestA2ATaskGet(t *testing.T) {
 func TestA2ATaskCancel(t *testing.T) {
 	h := NewHandler()
 
-	// 创建任务
+	// Create a task
 	params, _ := json.Marshal(SendTaskParams{Message: map[string]any{"content": "test"}})
 	req := &JSONRPCRequest{JSONRPC: "2.0", ID: 1, Method: MethodTaskSend, Params: params}
 	resp := h.HandleJSONRPC(req)
@@ -83,7 +83,7 @@ func TestA2ATaskCancel(t *testing.T) {
 	var task Task
 	json.Unmarshal(resp.Result, &task)
 
-	// 取消任务
+	// Cancel the task
 	cancelParams, _ := json.Marshal(CancelTaskParams{TaskID: task.ID})
 	cancelReq := &JSONRPCRequest{JSONRPC: "2.0", ID: 2, Method: MethodTaskCancel, Params: cancelParams}
 	cancelResp := h.HandleJSONRPC(cancelReq)
@@ -200,7 +200,7 @@ func TestA2AInvalidParams(t *testing.T) {
 	}
 }
 
-// CL-S10：A2A 只服务本机，拒绝非回环 Host 与跨站 Origin。
+// CL-S10: A2A serves only the local machine, rejecting non-loopback Hosts and cross-site Origins.
 func TestA2ALocalOnlyGuard(t *testing.T) {
 	srv := NewServer("http://localhost:4318/a2a")
 

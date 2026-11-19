@@ -43,13 +43,13 @@ export function ExecAnalysisPage() {
     } catch {}
   }, [setProviderHealth]);
 
-  // M4.4 意图预测实验室：只做路由决策预演，不发真实请求
+  // M4.4 Intent Prediction Lab: only previews routing decisions, sends no real requests
   const [labPrompt, setLabPrompt] = useState("");
   const [labModel, setLabModel] = useState("");
   const [labResult, setLabResult] = useState<any>(null);
   const [labLoading, setLabLoading] = useState(false);
   const [comboNames, setComboNames] = useState<string[]>([]);
-  // M4.5 意图场景分布
+  // M4.5 Intent scenario distribution
   const [intentStats, setIntentStats] = useState<any[]>([]);
 
   const loadIntentStats = useCallback(async () => {
@@ -326,7 +326,7 @@ export function ExecAnalysisPage() {
         </div>
       )}
 
-      {/* Provider Health Summary — M4.3 热力图矩阵 */}
+      {/* Provider Health Summary — M4.3 heatmap matrix */}
       {providerHealth.length > 0 && (
         <div className="section section-card">
           <h2 className="section-title">{t("execAnalysis.providerHealthOverview")}</h2>

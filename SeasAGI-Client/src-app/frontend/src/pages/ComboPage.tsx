@@ -12,9 +12,9 @@ import { validateForm, comboFormSchema } from "../utils/validation";
 
 type ComboTab = "combos" | "templates";
 
-/* ── P1-9：Token 市场资产（Grant）引用辅助 ── */
+/* ── P1-9: Token market asset (Grant) reference helpers ── */
 
-// 与后端 config.MarketGrantChannelPrefix 一致：`grant://{grant_id}` 虚拟渠道。
+// Matches backend config.MarketGrantChannelPrefix: `grant://{grant_id}` virtual channel.
 const GRANT_CHANNEL_PREFIX = "grant://";
 
 function grantIdFromChannel(channelId?: string): string {
@@ -50,7 +50,7 @@ function formatGrantExpiry(expiresAt?: string): string {
   return Number.isNaN(d.getTime()) ? "-" : d.toLocaleDateString();
 }
 
-// 步骤展示文案：Token 市场资产步骤显示为「市场资产:{id} / 模型」
+// Step display text: Token market asset steps render as "market asset:{id} / model"
 function formatStepLabel(step: ModelComboStep, t: (key: string) => string): string {
   if (step.channel_id && step.channel_id.startsWith(GRANT_CHANNEL_PREFIX)) {
     return `${t("combo.marketAssetSelectGroup")}:${grantIdFromChannel(step.channel_id).slice(0, 8)} / ${step.model}`;
@@ -68,9 +68,9 @@ const emptyDraft = (): ModelCombo => ({
   sticky_uses: 1,
 });
 
-/* ── M4.3 策略画像辅助 ── */
+/* ── M4.3 strategy profile helpers ── */
 
-// 成本估算（启发式）：轻量模型名 → 低成本，旗舰 → 高成本，无定价 API 故按模型名分层
+// Cost estimation (heuristic): lightweight model names → low cost, flagship → high cost; no pricing API, so tier by model name
 function costScoreOf(model: string): number {
   const m = (model || "").toLowerCase();
   if (/mini|flash|haiku|nano|lite|small|deepseek|qwen/.test(m)) return 0.9;
@@ -87,7 +87,7 @@ function costTierOf(model: string): { score: number; cls: string; key: string } 
 
 const clamp01 = (v: number) => Math.max(0.05, Math.min(1, v));
 
-// 由当前步骤 + Provider 健康数据实时推导四维画像（无数据时用保守默认值）
+// Derive the four-dimension profile in real time from current steps + Provider health data (use conservative defaults when no data)
 function radarScores(steps: ModelComboStep[], health: ProviderHealthSummary[]) {
   const valid = steps.filter((s) => s.model);
   const known = valid
@@ -104,7 +104,7 @@ function radarScores(steps: ModelComboStep[], health: ProviderHealthSummary[]) {
   return { quality, cost, speed, stability };
 }
 
-// 纯 SVG 四维雷达图（零依赖），随编辑实时伸缩
+// Pure SVG four-dimension radar chart (zero dependency), rescales in real time as you edit
 function StrategyRadar({ steps, health, t }: {
   steps: ModelComboStep[];
   health: ProviderHealthSummary[];
@@ -177,11 +177,11 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
   const [cloudCombos, setCloudCombos] = useState<ModelCombo[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState("");
-  // M4.3: 编辑器打开时拉取 Provider 健康度，供雷达图与步骤健康点使用
+  // M4.3: fetch Provider health when the editor opens, used by the radar chart and step health dots
   const [providerHealth, setProviderHealth] = useState<ProviderHealthSummary[]>([]);
-  // P1-9: Token 市场已购授权（Grant），供 Combo 步骤以 grant:// 引用
+  // P1-9: Token market purchased grants (Grant), referenced by Combo steps via grant://
   const [grants, setGrants] = useState<Record<string, any>[]>([]);
-  // P3-17：反向引用——哪些 MITM 路由规则指向当前 Combo
+  // P3-17: reverse references — which MITM routing rules point to the current Combo
   const [mitmRules, setMitmRules] = useState<MITMRoutingRule[]>([]);
   const [searchParams] = useSearchParams();
   const deepLinkDone = useRef(false);
@@ -251,7 +251,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
     void cmd.getProviderHealthSummary().then((h) => setProviderHealth(h || [])).catch(() => setProviderHealth([]));
   }, [editing !== null]);
 
-  // P1-9: 登录后加载 Token 市场资产，供编辑器引用与余量/过期展示
+  // P1-9: load Token market assets after login, for editor references and remaining/expiry display
   useEffect(() => {
     if (!auth.is_logged_in) {
       setGrants([]);
@@ -260,7 +260,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
     void cmd.fetchActiveGrants().then((g) => setGrants(g || [])).catch(() => setGrants([]));
   }, [auth.is_logged_in]);
 
-  // P3-17：加载 MITM 路由规则，用于展示「哪些规则指向本 Combo」。
+  // P3-17: load MITM routing rules to show "which rules point to this Combo".
   useEffect(() => {
     void cmd.getMITMRoutingConfig().then((cfg) => setMitmRules(cfg.rules || [])).catch(() => setMitmRules([]));
   }, []);
@@ -323,7 +323,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
     setTagsInput("");
   };
 
-  // P3-17：深链 ?combo=NAME —— 从 MITM 规则卡「查看该 Combo 配置」直接打开编辑器。
+  // P3-17: deep link ?combo=NAME — open the editor directly from the MITM rule card's "view this Combo config".
   useEffect(() => {
     if (deepLinkDone.current) return;
     const cname = searchParams.get("combo");
@@ -335,7 +335,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
     openEdit(target);
   }, [searchParams, allCombos]);
 
-  // P3-17：指向当前编辑 Combo 的 MITM 规则（反向引用）。
+  // P3-17: MITM rules that point to the currently edited Combo (reverse reference).
   const referencingRules = useMemo(
     () =>
       editing
@@ -399,13 +399,13 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
     });
   };
 
-  // P1-9: 将 Token 市场资产作为一步加入组合（channel_id = grant://{id}）
+  // P1-9: add a Token market asset as one step of the combo (channel_id = grant://{id})
   const addGrantStep = (grantId: string) => {
     if (!editing) return;
     if (editing.steps.some((s) => s.channel_id === GRANT_CHANNEL_PREFIX + grantId)) return;
     setEditing({
       ...editing,
-      // 引入市场资产步骤时默认开启市场优先（P3-21）。
+      // Enable market priority by default when adding a market asset step (P3-21).
       market_priority: editing.market_priority !== false,
       steps: [...(editing.steps || []), { channel_id: GRANT_CHANNEL_PREFIX + grantId, model: "" }],
     });
@@ -995,7 +995,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
                   onChange={(e) => setEditing({ ...editing, sticky_uses: Number(e.target.value) || 1 })}
                 />
               </div>
-              {/* P3-21：市场优先策略 */}
+              {/* P3-21: market priority strategy */}
               <div className="form-group">
                 <label>{t("combo.marketPriority")}</label>
                 <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
@@ -1011,7 +1011,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
               </div>
             </div>
 
-            {/* P3-17：反向引用——指向本 Combo 的 MITM 规则 */}
+            {/* P3-17: reverse references — MITM rules pointing to this Combo */}
             {editingSource === "edit" && referencingRules.length > 0 && (
               <div className="info-msg" style={{ marginBottom: 8 }}>
                 被 {referencingRules.length} 条 MITM 路由规则引用：
@@ -1022,7 +1022,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
 
             <StrategyRadar steps={editing.steps} health={providerHealth} t={t} />
 
-            {/* P1-9: Token 市场资产分组 */}
+            {/* P1-9: Token market asset group */}
             <div className="combo-market-assets">
               <div className="section-title">{t("combo.marketAssets")}</div>
               <p className="hint">{t("combo.marketAssetsHint")}</p>
@@ -1056,7 +1056,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
                         >
                           {already ? "✓" : t("combo.marketAssetAdd")}
                         </button>
-                        {/* P3-22：快捷续费——跳转 Token 市场扩容 / 续期 */}
+                        {/* P3-22: quick renewal — jump to Token market to expand / renew */}
                         <Link to="/token-market" className="btn-outline btn-xs" title="前往 Token 市场续费 / 扩容">
                           {t("combo.marketAssetRecharge")}
                         </Link>
@@ -1162,7 +1162,7 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
   const providers = step.providers || [];
   const stepChannels = step.channels || [];
 
-  // M4.3：实时成本估算徽章 + 渠道健康度点
+  // M4.3: real-time cost estimate badge + channel health dot
   const costTier = costTierOf(step.model);
   const stepHealth = step.channel_id ? health.find((h) => h.provider_id === step.channel_id) : undefined;
   const healthDotCls = !stepHealth
@@ -1173,7 +1173,7 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
         ? "step-health-dot warn"
         : "step-health-dot bad";
 
-  // P1-9：识别 grant:// 市场资产步骤并做状态预警（过期/耗尽/缺失）
+  // P1-9: detect grant:// market asset steps and warn about status (expired/depleted/missing)
   const grantId = grantIdFromChannel(step.channel_id);
   const stepGrant = grantId ? grants.find((g) => String(g.grant_id) === grantId) : undefined;
   const grantMissing = !!grantId && !stepGrant;

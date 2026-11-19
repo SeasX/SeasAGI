@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// recordedBody 记录客户端发给服务端的 JSON 请求体。
+// recordedBody records the JSON request body the client sends to the server.
 type recordedBody struct {
 	mu      sync.Mutex
 	payload map[string]any
@@ -41,9 +41,9 @@ func (r *recordedBody) get() map[string]any {
 	return r.payload
 }
 
-// startOAuthEnterpriseStub 启动一个模拟企业服务端的 httptest server，
-// 覆盖 /auth/oauth/providers、/auth/oauth/authorize 与 /auth/oauth/poll 三个端点，
-// 并返回 authorize / poll 请求体记录器。authorize_url 默认指向本服务的授权跳转页。
+// startOAuthEnterpriseStub starts an httptest server simulating the enterprise server,
+// covering the /auth/oauth/providers, /auth/oauth/authorize, and /auth/oauth/poll endpoints,
+// and returns recorders for the authorize / poll request bodies. authorize_url defaults to this server's authorize redirect page.
 func startOAuthEnterpriseStub(t *testing.T, authorizeHandler, pollHandler http.HandlerFunc) (*httptest.Server, *recordedBody, *recordedBody) {
 	t.Helper()
 	authorizeBody, pollBody := &recordedBody{}, &recordedBody{}
@@ -78,15 +78,15 @@ func startOAuthEnterpriseStub(t *testing.T, authorizeHandler, pollHandler http.H
 	return ts, authorizeBody, pollBody
 }
 
-// oauthBrowserSpy 记录 openBrowser 与 keychain 持久化的行为。
+// oauthBrowserSpy records the behavior of openBrowser and keychain persistence.
 type oauthBrowserSpy struct {
 	Opened bool
 	URL    string
 	Saved  string
 }
 
-// stubOAuthBrowser 拦截 openBrowser 与 savePlatformToken，返回行为探针。
-// check 在浏览器"打开"时校验授权跳转地址（应为企业服务端授权跳转页）。
+// stubOAuthBrowser intercepts openBrowser and savePlatformToken and returns a behavior spy.
+// check validates the authorize redirect URL when the browser is "opened" (it should be the enterprise server's authorize redirect page).
 func stubOAuthBrowser(t *testing.T, check func(authURL *url.URL)) *oauthBrowserSpy {
 	t.Helper()
 	origOpen, origSave := openBrowser, savePlatformToken
@@ -109,7 +109,7 @@ func stubOAuthBrowser(t *testing.T, check func(authURL *url.URL)) *oauthBrowserS
 	return spy
 }
 
-// acceleratePolling 缩短轮询间隔与登录超时，避免测试等待真实的秒级睡眠。
+// acceleratePolling shortens the poll interval and login timeout to avoid tests waiting for real second-level sleeps.
 func acceleratePolling(t *testing.T, interval, timeout time.Duration) {
 	t.Helper()
 	origInterval, origTimeout := oauthPollInterval, oauthLoginTimeout
@@ -151,7 +151,7 @@ func TestFetchOAuthProviders_ServerError(t *testing.T) {
 	}
 }
 
-// TestFetchOAuthProviders_EnterpriseNotConfigured 未配置企业服务端时应返回空列表（前端据此隐藏按钮）。
+// TestFetchOAuthProviders_EnterpriseNotConfigured expects an empty list when the enterprise server is not configured (the frontend hides buttons based on it).
 func TestFetchOAuthProviders_EnterpriseNotConfigured(t *testing.T) {
 	t.Setenv("ENTERPRISE_API_BASE_URL", "")
 
@@ -165,7 +165,7 @@ func TestFetchOAuthProviders_EnterpriseNotConfigured(t *testing.T) {
 	}
 }
 
-// TestFetchOAuthProviders_UsesEnterpriseNotPlatform 第三方登录必须走企业服务端，不得回落到平台 API。
+// TestFetchOAuthProviders_UsesEnterpriseNotPlatform: third-party login must go through the enterprise server and must not fall back to the platform API.
 func TestFetchOAuthProviders_UsesEnterpriseNotPlatform(t *testing.T) {
 	var platformHit int32
 	platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -322,7 +322,7 @@ func TestStartOAuthLogin_AlreadyRunning(t *testing.T) {
 	}
 }
 
-// TestStartOAuthLogin_EnterpriseNotConfigured 未配置企业服务端时应报错，且不打开浏览器。
+// TestStartOAuthLogin_EnterpriseNotConfigured expects an error and no browser open when the enterprise server is not configured.
 func TestStartOAuthLogin_EnterpriseNotConfigured(t *testing.T) {
 	t.Setenv("ENTERPRISE_API_BASE_URL", "")
 	spy := stubOAuthBrowser(t, nil)

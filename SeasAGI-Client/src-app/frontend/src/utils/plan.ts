@@ -1,8 +1,8 @@
 import type { CloudBilling, PlanTier } from "./types";
 
-// 套餐档位只接受精确匹配。旧实现用 includes 做子串匹配，
-// 任意包含 "enterprise"/"pro" 的 plan_id 都会被误判为付费档（P2-4）。
-// 注意：前端判断只用于展示，真正的鉴权与额度裁决在服务端。
+// Plan tiers only accept exact matches. The old implementation used includes for substring matching,
+// so any plan_id containing "enterprise"/"pro" was misclassified as a paid tier (P2-4).
+// Note: the frontend check is display-only; actual authorization and quota decisions live on the server.
 const KNOWN_TIERS: PlanTier[] = ["free", "pro", "teams", "enterprise"];
 
 function exactTier(value: string | undefined | null): PlanTier | null {
@@ -12,7 +12,7 @@ function exactTier(value: string | undefined | null): PlanTier | null {
 
 export function normalizePlanTier(billing: CloudBilling | null | undefined): PlanTier | null {
   if (!billing) return null;
-  // plan_id 是权威字段；plan_name 仅在旧数据缺 plan_id 时兜底，且同样精确匹配。
+  // plan_id is the authoritative field; plan_name is only a fallback for legacy data missing plan_id, and is matched exactly too.
   return exactTier(billing.plan_id) ?? exactTier(billing.plan_name);
 }
 

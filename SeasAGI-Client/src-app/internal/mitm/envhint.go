@@ -6,14 +6,14 @@ import (
 	"strings"
 )
 
-// EnvHint 返回当前 Shell 环境下的代理环境变量设置/取消命令。
+// EnvHint returns the proxy environment variable set/unset commands for the current shell environment.
 type EnvHint struct {
 	Shell      string `json:"shell"`
 	ExportCmds string `json:"export_cmds"`
 	UnsetCmds  string `json:"unset_cmds"`
 }
 
-// DetectShellEnv 根据 SHELL 环境变量检测当前 shell 类型，返回对应的 export/unset 命令。
+// DetectShellEnv detects the current shell type from the SHELL environment variable and returns the corresponding export/unset commands.
 func DetectShellEnv(proxyAddr string) EnvHint {
 	shell := detectShellType()
 
@@ -36,7 +36,7 @@ func DetectShellEnv(proxyAddr string) EnvHint {
 			ExportCmds: "set HTTP_PROXY=" + proxyAddr + " && set HTTPS_PROXY=" + proxyAddr,
 			UnsetCmds:  "set HTTP_PROXY= && set HTTPS_PROXY=",
 		}
-	default: // bash, zsh, sh 等 POSIX shell
+	default: // bash, zsh, sh and other POSIX shells
 		return EnvHint{
 			Shell:      shell,
 			ExportCmds: "export HTTP_PROXY=" + proxyAddr + " HTTPS_PROXY=" + proxyAddr,
@@ -45,10 +45,10 @@ func DetectShellEnv(proxyAddr string) EnvHint {
 	}
 }
 
-// detectShellType 返回 shell 类型字符串。
+// detectShellType returns the shell type string.
 func detectShellType() string {
 	if runtime.GOOS == "windows" {
-		// Windows 下检查是否是 PowerShell 或 cmd
+		// On Windows, check whether this is PowerShell or cmd
 		if _, ok := os.LookupEnv("PSModulePath"); ok {
 			return "powershell"
 		}
@@ -57,10 +57,10 @@ func detectShellType() string {
 
 	shellPath := os.Getenv("SHELL")
 	if shellPath == "" {
-		return "bash" // 回退到 bash 语法
+		return "bash" // fall back to bash syntax
 	}
 
-	// 取 shell 基名
+	// Take the shell basename
 	parts := strings.Split(shellPath, "/")
 	shellName := parts[len(parts)-1]
 
@@ -74,6 +74,6 @@ func detectShellType() string {
 	case "sh":
 		return "sh"
 	default:
-		return "bash" // 未知 shell 回退到 bash 语法
+		return "bash" // unknown shell falls back to bash syntax
 	}
 }

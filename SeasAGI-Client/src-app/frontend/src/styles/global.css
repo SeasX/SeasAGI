@@ -2732,9 +2732,9 @@ body[data-theme="light"] .token-market-stat-card {
   }
 }
 
-/* ── M4.3 组合优化界面重构：毛玻璃 / 微动效 / 雷达 / 热力图 ── */
+/* ── M4.3 Combo optimization UI overhaul: glassmorphism / micro-interactions / radar / heatmap ── */
 
-/* 补齐页面内联样式引用但未定义的变量别名（修复静默失效的内联配色） */
+/* Restore variable aliases referenced by inline page styles but never defined (fixes silently broken inline colors) */
 :root {
   --bg-primary: var(--bg-deep);
   --bg-secondary: var(--bg-elevated);
@@ -2750,7 +2750,7 @@ body[data-theme="light"] .token-market-stat-card {
   --heat-bad: rgba(242, 63, 67, 0.18);
 }
 
-/* Tab 栏：玻璃胶囊 */
+/* Tab bar: glass pill */
 .tab-bar {
   display: flex;
   gap: 6px;
@@ -2791,7 +2791,7 @@ body[data-theme="light"] .tab-bar {
   box-shadow: 0 2px 8px rgba(88, 101, 242, 0.35);
 }
 
-/* 模态框：毛玻璃遮罩 + 玻璃卡片 */
+/* Modal: glass overlay + glass card */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -2830,7 +2830,7 @@ body[data-theme="light"] .modal {
   width: min(760px, 100%);
 }
 
-/* Combo 卡片：现代卡片 + 悬浮微动效 */
+/* Combo card: modern card + hover micro-interaction */
 .combo-list {
   display: flex;
   flex-direction: column;
@@ -2941,7 +2941,7 @@ body[data-theme="light"] .modal {
   margin: 12px 0 8px;
 }
 
-/* P1-9：Combo 编辑器中的 Token 市场资产分组 */
+/* P1-9: Token market asset group in the Combo editor */
 .combo-market-assets {
   margin: 12px 0;
   padding: 12px;
@@ -2977,7 +2977,7 @@ body[data-theme="light"] .modal {
   color: var(--text, inherit);
 }
 
-/* 步骤卡：拖拽微动效（浮起 + 投影） */
+/* Step card: drag micro-interaction (lift + shadow) */
 .combo-step-card {
   display: flex;
   gap: 10px;
@@ -3067,7 +3067,7 @@ body[data-theme="light"] .modal {
   flex-basis: 100%;
 }
 
-/* 步骤连线：主 -> 备 -> 兜底 请求流向 */
+/* Step connector: primary -> backup -> last-resort request flow */
 .combo-step-flow {
   display: flex;
   align-items: center;
@@ -3095,7 +3095,7 @@ body[data-theme="light"] .modal {
   color: var(--text-muted);
 }
 
-/* 策略雷达图 */
+/* Strategy radar chart */
 .radar-box {
   display: flex;
   gap: 16px;
@@ -3130,7 +3130,7 @@ body[data-theme="light"] .modal {
   font-variant-numeric: tabular-nums;
 }
 
-/* 模型卡片：健康度点 + 成本估算徽章 */
+/* Model card: health dot + cost tier badge */
 .step-health-dot {
   display: inline-block;
   width: 8px;
@@ -3161,7 +3161,7 @@ body[data-theme="light"] .modal {
   color: var(--danger);
 }
 
-/* 健康度热力图 */
+/* Health heatmap */
 .heat-grid {
   display: grid;
   gap: 4px;
@@ -3191,9 +3191,9 @@ body[data-theme="light"] .modal {
   align-items: center;
 }
 
-/* ── 优化工作台：模式选择 / 场景横幅 / 任务类型胶囊 ── */
+/* ── Optimization workbench: mode picker / context banner / task type pills ── */
 
-/* 优化模式三选一卡片 */
+/* Optimization mode picker (three choices) */
 .mode-picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -3265,7 +3265,7 @@ body[data-theme="light"] .modal {
   color: var(--text-muted);
 }
 
-/* 场景提示横幅（灯泡图标 + 主色浅底） */
+/* Context hint banner (lightbulb icon + primary tinted background) */
 .plan-context-banner {
   display: flex;
   align-items: flex-start;
@@ -3300,7 +3300,7 @@ body[data-theme="light"] .modal {
   min-width: 0;
 }
 
-/* 任务类型切换胶囊（优化建议 tab 顶部） */
+/* Task type toggle pills (top of the optimization suggestions tab) */
 .task-type-toolbar {
   display: flex;
   align-items: center;
@@ -3348,7 +3348,7 @@ body[data-theme="light"] .modal {
   color: #fff;
 }
 
-/* 空态对勾图标（替代裸文本 "OK"） */
+/* Empty state check icon (replaces raw "OK" text) */
 .empty-icon-check {
   display: inline-flex;
   align-items: center;
@@ -3360,7 +3360,7 @@ body[data-theme="light"] .modal {
   display: block;
 }
 
-/* ── 优化建议：推荐列表 / 标签 / 预览弹窗 / 配置面板 ── */
+/* ── Suggestions: recommendation list / tags / preview modal / config panel ── */
 
 .strategy-badge {
   padding: 3px 10px;
@@ -3539,7 +3539,7 @@ body[data-theme="light"] .modal {
   border-color: var(--success);
 }
 
-/* 组合建议卡（主→备→兜底） */
+/* Combo suggestion card (primary -> backup -> last resort) */
 .combo-suggestion-card {
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-md);
@@ -3611,7 +3611,7 @@ body[data-theme="light"] .modal {
   gap: 8px;
 }
 
-/* 差异预览弹窗 */
+/* Diff preview modal */
 .preview-modal-overlay {
   position: fixed;
   inset: 0;
@@ -3764,7 +3764,7 @@ body[data-theme="light"] .modal {
   font-style: italic;
 }
 
-/* 配置面板 */
+/* Config panel */
 .config-toolbar {
   display: flex;
   align-items: center;
@@ -3818,7 +3818,7 @@ body[data-theme="light"] .modal {
   text-align: center;
 }
 
-/* ===== AI 模型指数（AI Index） ===== */
+/* ===== AI Model Index ===== */
 .model-index-page .token-market-hero {
   margin-bottom: 16px;
 }
@@ -3827,7 +3827,7 @@ body[data-theme="light"] .modal {
   flex-wrap: wrap;
 }
 
-/* 前三名奖牌徽标（背景色由名次动态设置，布局与字号收敛到此处） */
+/* Top-three medal badge (background color is set dynamically by rank; layout and font size are centralized here) */
 .mi-rank-badge {
   display: inline-flex;
   align-items: center;

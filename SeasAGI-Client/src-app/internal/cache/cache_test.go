@@ -12,16 +12,16 @@ func TestCacheHitSamePrompt(t *testing.T) {
 		{"role": "user", "content": "hello"},
 	}, nil)
 
-	// 第一次 miss
+	// First get is a miss
 	_, hit := mgr.Get(key)
 	if hit {
 		t.Error("expected miss on first get")
 	}
 
-	// 写入
+	// Write
 	mgr.Set(key, []byte(`{"response":"hi"}`))
 
-	// 第二次 hit
+	// Second get is a hit
 	entry, hit := mgr.Get(key)
 	if !hit {
 		t.Fatal("expected hit on second get")
@@ -56,13 +56,13 @@ func TestCacheTTLExpiry(t *testing.T) {
 	key := "test-key"
 	mgr.Set(key, []byte("response"))
 
-	// 立即读取应命中
+	// An immediate read should hit
 	_, hit := mgr.Get(key)
 	if !hit {
 		t.Error("expected hit before TTL expiry")
 	}
 
-	// 等待 TTL 过期
+	// Wait for TTL expiry
 	time.Sleep(1100 * time.Millisecond)
 
 	_, hit = mgr.Get(key)
@@ -90,12 +90,12 @@ func TestIdempotentDedup(t *testing.T) {
 
 	key := "idem-key"
 
-	// 第一次不是重复
+	// First call is not a duplicate
 	if mgr.IsIdempotentHit(key) {
 		t.Error("expected false on first idempotent check")
 	}
 
-	// 第二次在窗口内是重复
+	// Second call within the window is a duplicate
 	if !mgr.IsIdempotentHit(key) {
 		t.Error("expected true on second idempotent check")
 	}
@@ -109,7 +109,7 @@ func TestIdempotentWindowExpiry(t *testing.T) {
 
 	time.Sleep(150 * time.Millisecond)
 
-	// 窗口过期后不是重复
+	// Not a duplicate after the window expires
 	if mgr.IsIdempotentHit(key) {
 		t.Error("expected false after idempotent window expiry")
 	}
@@ -165,7 +165,7 @@ func TestCacheMaxEntries(t *testing.T) {
 		MaxEntries: 3,
 	})
 
-	// 写入超过最大条目
+	// Write more than the max entries
 	for i := 0; i < 5; i++ {
 		mgr.Set(GenerateKey("model", []map[string]any{
 			{"role": "user", "content": string(rune('a' + i))},
@@ -178,8 +178,8 @@ func TestCacheMaxEntries(t *testing.T) {
 	}
 }
 
-// TestCacheMaxEntriesEvictsLeastRecentlyUsed 验证容量上限触发的是真实 LRU 淘汰：
-// 被访问过的条目应保留，最久未使用且未被访问的条目应被驱逐。
+// TestCacheMaxEntriesEvictsLeastRecentlyUsed verifies that hitting the capacity limit triggers real LRU eviction:
+// accessed entries should be kept, while the least recently used and unaccessed entry should be evicted.
 func TestCacheMaxEntriesEvictsLeastRecentlyUsed(t *testing.T) {
 	mgr := NewManager(NewMemoryStore(), CacheConfig{
 		Enabled:    true,
@@ -190,7 +190,7 @@ func TestCacheMaxEntriesEvictsLeastRecentlyUsed(t *testing.T) {
 	mgr.Set("a", []byte("a"))
 	mgr.Set("b", []byte("b"))
 	mgr.Set("c", []byte("c"))
-	// 访问 a，使其成为最近使用；此时 b 是最久未使用。
+	// Access a to make it most recently used; b is now the least recently used.
 	if _, hit := mgr.Get("a"); !hit {
 		t.Fatal("expected hit for a before eviction")
 	}
@@ -210,13 +210,13 @@ func TestCacheMaxEntriesEvictsLeastRecentlyUsed(t *testing.T) {
 	}
 }
 
-// TestCacheCleanupRemovesExpiredEntries 验证 Cleanup 按 TTL 清理过期条目。
+// TestCacheCleanupRemovesExpiredEntries verifies that Cleanup purges expired entries by TTL.
 func TestCacheCleanupRemovesExpiredEntries(t *testing.T) {
 	store := NewMemoryStore()
 	mgr := NewManager(store, CacheConfig{Enabled: true, TTLSeconds: 1, MaxEntries: 10})
 
 	mgr.Set("fresh", []byte("fresh"))
-	// 直接写入一条 2 秒前的旧条目（超过 1 秒 TTL）。
+	// Directly write a stale entry from 2 seconds ago (exceeding the 1-second TTL).
 	if err := store.Set("stale", &CacheEntry{
 		Key:       "stale",
 		Response:  []byte("stale"),

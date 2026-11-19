@@ -78,7 +78,7 @@ func (a *App) Login(email, password string) error {
 	return a.afterPlatformLogin()
 }
 
-// afterPlatformLogin 登录成功后的公共处理：拉平台通道、云同步、启动网关。
+// afterPlatformLogin common handling after a successful login: pull platform channels, cloud sync, start the gateway.
 func (a *App) afterPlatformLogin() error {
 	platformChannels, err := a.authSvc.FetchPlatformChannels(a.ctx)
 	if err != nil {
@@ -92,7 +92,7 @@ func (a *App) afterPlatformLogin() error {
 	// Sync local data to cloud (best-effort)
 	_ = a.syncLocalDataToCloud()
 
-	// P4-24：登录成功后立即同步企业下发的 MITM 路由规则（best-effort）。
+	// P4-24: Sync the enterprise-delivered MITM routing rules immediately after login (best-effort).
 	go func() {
 		token := ""
 		if a.authSvc.IsLoggedIn() {
@@ -109,14 +109,14 @@ func (a *App) afterPlatformLogin() error {
 	return nil
 }
 
-// GetOAuthProviders 获取服务端已配置的第三方登录方式。
+// GetOAuthProviders gets the third-party login methods configured on the server.
 func (a *App) GetOAuthProviders() ([]auth.OAuthProvider, error) {
 	return a.authSvc.FetchOAuthProviders()
 }
 
-// StartOAuthLogin 发起第三方 OAuth 登录：
-// 请求服务端创建授权会话 -> 打开浏览器访问服务端授权跳转页（服务端 302 到 Google/GitHub）
-// -> 轮询服务端取回登录态。
+// StartOAuthLogin initiates third-party OAuth login:
+// request the server to create an authorization session -> open the browser on the server's authorization redirect page (the server 302s to Google/GitHub)
+// -> poll the server for the login state.
 func (a *App) StartOAuthLogin(provider string) error {
 	if err := a.authSvc.StartOAuthLogin(provider); err != nil {
 		return err
@@ -137,6 +137,8 @@ func (a *App) Logout() error {
 	if err := a.authSvc.Logout(); err != nil {
 		return err
 	}
+	// F-2-5: Clear the selected Grant on logout, so the previous account's market credentials are not reused after switching accounts.
+	_ = a.configSvc.SetSelectedGrant("", "")
 	return a.configSvc.ClearPlatformChannels()
 }
 
@@ -188,8 +190,8 @@ func (a *App) GetAuthState() auth.AuthInfo {
 	return a.authSvc.GetAuthState()
 }
 
-// SyncAssetsToCloud 把本地可上架资产（含凭证）同步到企业端资产注册表。
-// 企业端立即用 KMS 信封加密落库，客户端不保留额外副本。
+// SyncAssetsToCloud syncs locally listable assets (including credentials) to the enterprise asset registry.
+// The enterprise encrypts them with KMS envelope encryption and stores them immediately; the client keeps no extra copy.
 func (a *App) SyncAssetsToCloud(assets []map[string]any) (map[string]any, error) {
 	if !a.authSvc.IsLoggedIn() {
 		return nil, fmt.Errorf("not logged in")
@@ -228,7 +230,7 @@ func (a *App) SyncAssetsToCloud(assets []map[string]any) (map[string]any, error)
 	return result, nil
 }
 
-// ListMyAssets 拉取企业端资产注册表（不返回凭证）。
+// ListMyAssets pulls the enterprise asset registry (credentials are not returned).
 func (a *App) ListMyAssets() ([]map[string]any, error) {
 	if !a.authSvc.IsLoggedIn() {
 		return nil, fmt.Errorf("not logged in")
@@ -261,21 +263,21 @@ func (a *App) ListMyAssets() ([]map[string]any, error) {
 	return payload.Data, nil
 }
 
-// ExportLocalAssets 从本地通道生成可上架资产清单（含加密凭证与指纹）。
+// ExportLocalAssets generates a listable asset manifest from local channels (including encrypted credentials and fingerprints).
 //
-// 指纹 = SHA-256(api_key) 前 16 字节十六进制，不可逆，仅用于企业端识别同一凭证；
-// 这样企业端无需知道明文即可完成「同一资产的唯一注册与所有权校验」。
-// 凭证只走平台 RSA-OAEP 公钥信封（api_key_enc）：拿不到公钥或加密失败时整体失败，
-// 绝不回退明文（CL-S15）；OAuth 会话类通道不含凭证，仅登记资产元数据。
+// Fingerprint = first 16 bytes of SHA-256(api_key) in hex, irreversible, used only by the enterprise to identify the same credential;
+// this lets the enterprise complete "unique registration and ownership verification of the same asset" without knowing the plaintext.
+// Credentials only travel through the platform RSA-OAEP public key envelope (api_key_enc): if the public key is unavailable or encryption fails, the whole operation fails,
+// never falling back to plaintext (CL-S15); OAuth session-type channels carry no credentials and only register asset metadata.
 func (a *App) ExportLocalAssets() ([]map[string]any, error) {
-	// 走受控凭证读取（keychain），脱敏渠道列表不含密钥、会导出空清单。
+	// Use controlled credential reads (keychain); the masked channel list contains no keys and will export an empty manifest.
 	channels, err := a.configSvc.ListChannelsWithCredentials()
 	if err != nil {
 		return nil, err
 	}
 
 	assets := make([]map[string]any, 0, len(channels))
-	// 平台公钥按需获取：只有需要上送 API Key 时才要求登录态/公钥可用。
+	// Fetch the platform public key on demand: login state / an available public key is required only when an API key must be uploaded.
 	var pubKey *rsa.PublicKey
 	for _, ch := range channels {
 		key := strings.TrimSpace(ch.APIKey)
@@ -285,7 +287,7 @@ func (a *App) ExportLocalAssets() ([]map[string]any, error) {
 		if strings.TrimSpace(ch.BaseURL) == "" || !ch.Enabled {
 			continue
 		}
-		// OAuth 会话类通道没有 API Key：仅能通过 A 端节点模式交付，凭证不出本机。
+		// OAuth session-type channels have no API key: they can only be delivered via A-side node mode, keeping credentials off this machine.
 		if key == "" {
 			if strings.TrimSpace(ch.OAuthRefreshToken) == "" {
 				continue
@@ -330,7 +332,7 @@ func (a *App) ExportLocalAssets() ([]map[string]any, error) {
 	return assets, nil
 }
 
-// fetchAssetPublicKey 获取企业端资产公钥（RSA-OAEP-SHA256）。
+// fetchAssetPublicKey gets the enterprise asset public key (RSA-OAEP-SHA256).
 func (a *App) fetchAssetPublicKey() (*rsa.PublicKey, error) {
 	status, body, err := a.authSvc.DoPlatformRequest(http.MethodGet, "/user-assets/pubkey", nil)
 	if err != nil || status >= 400 {
@@ -370,16 +372,16 @@ func encryptWithPublicKey(pub *rsa.PublicKey, plain string) (string, error) {
 	return base64.StdEncoding.EncodeToString(ciphertext), nil
 }
 
-// marketNodeSecretName 是 A 端节点共享密钥在系统钥匙串中的键名（不落配置文件）。
+// marketNodeSecretName is the key name of the A-side node shared secret in the system keychain (never written to a config file).
 const marketNodeSecretName = "market_node_secret"
 
-// nodeHeartbeatRunning 保证同一进程只有一个节点心跳协程。
+// nodeHeartbeatRunning ensures only one node heartbeat goroutine runs per process.
 var nodeHeartbeatRunning int32
 
-// RegisterMarketNode 注册（或更新）A 端节点并开启心跳。
+// RegisterMarketNode registers (or updates) the A-side node and starts the heartbeat.
 //
-// 节点地址需由用户填写可被企业 relay 访问的地址（Tunnel 公网地址或内网反代）；
-// 共享密钥仅写入系统钥匙串，企业端只保存 node_id 与哈希后的转发密钥。
+// The node address must be one the user fills in that the enterprise relay can reach (public Tunnel address or intranet reverse proxy);
+// the shared secret is written only to the system keychain; the enterprise stores only the node_id and the hashed forwarding key.
 func (a *App) RegisterMarketNode(nodeURL string, models, protocols []string) (map[string]any, error) {
 	nodeURL = strings.TrimRight(strings.TrimSpace(nodeURL), "/")
 	if nodeURL == "" {
@@ -410,7 +412,7 @@ func (a *App) RegisterMarketNode(nodeURL string, models, protocols []string) (ma
 	return a.GetMarketNodeStatus(), nil
 }
 
-// GetMarketNodeStatus 返回本地节点配置与平台侧注册状态。
+// GetMarketNodeStatus returns the local node configuration and platform-side registration status.
 func (a *App) GetMarketNodeStatus() map[string]any {
 	cfg := a.configSvc.GetMarketNodeConfig()
 	out := map[string]any{
@@ -436,10 +438,10 @@ func (a *App) GetMarketNodeStatus() map[string]any {
 	return out
 }
 
-// DisableMarketNode 注销节点：停止心跳、清空本地密钥与配置。
+// DisableMarketNode deregisters the node: stops the heartbeat and clears the local key and configuration.
 func (a *App) DisableMarketNode() error {
 	if a.authSvc.IsLoggedIn() {
-		// 平台侧注销失败不阻断本地关闭，避免残留密钥继续可用。
+		// A platform-side deregistration failure does not block the local shutdown, avoiding a residual key staying usable.
 		_, _, _ = a.authSvc.DoPlatformRequest(http.MethodDelete, "/nodes/me", nil)
 	}
 	_ = keychain.DeleteSecret(marketNodeSecretName)
@@ -450,7 +452,7 @@ func (a *App) DisableMarketNode() error {
 	return a.configSvc.SetMarketNodeConfig(cfg)
 }
 
-// restoreMarketNode 在启动时恢复节点密钥并继续心跳；密钥缺失时尝试重新注册。
+// restoreMarketNode restores the node key at startup and resumes the heartbeat; if the key is missing it attempts to register again.
 func (a *App) restoreMarketNode() {
 	cfg := a.configSvc.GetMarketNodeConfig()
 	if !cfg.Enabled || strings.TrimSpace(cfg.NodeURL) == "" {
@@ -494,7 +496,7 @@ func (a *App) startNodeHeartbeat() {
 	}()
 }
 
-// registerNodeOnPlatform 调用平台注册接口，并把返回的共享密钥写入钥匙串与网关。
+// registerNodeOnPlatform calls the platform registration API and writes the returned shared secret to the keychain and gateway.
 func (a *App) registerNodeOnPlatform(nodeURL string, models, protocols []string) (map[string]any, error) {
 	if !a.authSvc.IsLoggedIn() {
 		return nil, fmt.Errorf("not logged in")
@@ -574,7 +576,7 @@ func (a *App) GetCloudBilling() (map[string]any, error) {
 	}, nil
 }
 
-// GetOverageUsage 获取当前用户超额用量（由 Go 后端代理平台请求，避免前端直接持有并外发平台 Token）。
+// GetOverageUsage gets the current user's overage usage (the Go backend proxies the platform request, so the frontend never holds and sends out the platform token).
 func (a *App) GetOverageUsage() (map[string]any, error) {
 	rec, err := a.authSvc.FetchOverageUsage()
 	if err != nil {
@@ -597,9 +599,9 @@ func (a *App) GetOverageUsage() (map[string]any, error) {
 	}, nil
 }
 
-// PlatformRequest 是平台 API 的统一代理入口：由 Go 后端附加访问令牌后转发，
-// 前端无需持有平台 Token，也不再直连平台地址（避免绕过 Wails 层）。
-// 返回 { status, body }，status 为平台 HTTP 状态码，body 为解析后的响应体（非 JSON 时退回字符串）。
+// PlatformRequest is the unified proxy entry for the platform API: the Go backend attaches the access token and forwards,
+// so the frontend does not need to hold the platform token, nor connect to the platform address directly (avoiding bypassing the Wails layer).
+// Returns { status, body }, where status is the platform HTTP status code and body is the parsed response body (falls back to a string when not JSON).
 func (a *App) PlatformRequest(method, path, body string) (map[string]any, error) {
 	var payload []byte
 	if strings.TrimSpace(body) != "" {
@@ -646,8 +648,49 @@ func (a *App) FetchActiveGrants() ([]map[string]any, error) {
 	return result, nil
 }
 
+// SetSelectedGrant selects the global subscription Grant.
+//
+// P1: only accept a Grant returned by the platform /token-market/grants/active that is active and still has remaining quota,
+// avoiding the client saving an expired/someone else's/exhausted ID that only fails at runtime.
 func (a *App) SetSelectedGrant(grantID, relayURL string) error {
-	return a.configSvc.SetSelectedGrant(grantID, relayURL)
+	grantID = strings.TrimSpace(grantID)
+	relayURL = strings.TrimSpace(relayURL)
+	if grantID == "" {
+		return a.configSvc.SetSelectedGrant("", "")
+	}
+	if relayURL == "" {
+		return fmt.Errorf("token market relay url is required")
+	}
+	if !a.authSvc.IsLoggedIn() {
+		return fmt.Errorf("login required to select a token market grant")
+	}
+	grants, err := a.authSvc.FetchActiveGrants()
+	if err != nil {
+		return fmt.Errorf("failed to verify grant: %w", err)
+	}
+	for _, g := range grants {
+		if g.GrantID != grantID {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(g.Status), "active") {
+			return fmt.Errorf("grant %s is not active", grantID)
+		}
+		if g.RemainingQuota <= 0 {
+			return fmt.Errorf("grant %s has no remaining quota", grantID)
+		}
+		return a.configSvc.SetSelectedGrant(grantID, relayURL)
+	}
+	return fmt.Errorf("grant %s is not in the current user's active grants", grantID)
+}
+
+// GetGrantFallbackToBYOK returns whether falling back to the user's own key is allowed after an explicit Grant fails (default false).
+func (a *App) GetGrantFallbackToBYOK() bool {
+	return a.configSvc.GetGrantFallbackToBYOK()
+}
+
+// SetGrantFallbackToBYOK sets whether falling back to the user's own key is allowed after an explicit Grant fails.
+func (a *App) SetGrantFallbackToBYOK(enabled bool) error {
+	return a.configSvc.SetGrantFallbackToBYOK(enabled)
 }
 
 func (a *App) GetSelectedGrant() map[string]any {

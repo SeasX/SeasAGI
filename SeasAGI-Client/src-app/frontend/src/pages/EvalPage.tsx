@@ -38,7 +38,7 @@ export function EvalPage() {
   const [scorecard, setScorecard] = useState<Record<string, any> | null>(null);
   const [showCreate, setShowCreate] = useState(false);
 
-  // 创建表单
+  // Create form
   const [newSuite, setNewSuite] = useState({
     name: '',
     description: '',
@@ -119,7 +119,7 @@ export function EvalPage() {
         </button>
       </div>
 
-      {/* 创建 Suite 表单 */}
+      {/* Create Suite form */}
       {showCreate && (
         <div className="eval-create-form">
           <h3>{t('eval.newSuite')}</h3>
@@ -169,7 +169,7 @@ export function EvalPage() {
         </div>
       )}
 
-      {/* Suite 列表 */}
+      {/* Suite list */}
       <div className="eval-suites-list">
         {loading && <p>{t('eval.loading')}</p>}
         {!loading && suites.length === 0 && <p className="diag-empty">{t('eval.noSuites')}</p>}
@@ -192,7 +192,7 @@ export function EvalPage() {
         ))}
       </div>
 
-      {/* 运行结果 */}
+      {/* Run results */}
       {runResult && (
         <div className="eval-run-result">
           <h3>{t('eval.runResult')}</h3>
@@ -225,7 +225,7 @@ export function EvalPage() {
         </div>
       )}
 
-      {/* 记分卡 */}
+      {/* Scorecard */}
       {scorecard && !scorecard.error && (
         <div className="eval-scorecard">
           <h3>{t('eval.scorecard')}</h3>

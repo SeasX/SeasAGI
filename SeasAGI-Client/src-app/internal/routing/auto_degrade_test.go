@@ -10,7 +10,7 @@ func TestDegradeSlowChannelsReorders(t *testing.T) {
 	fast := PlanStep{Channel: config.Channel{ChannelID: "t-fast"}, UpstreamModel: "fast"}
 	slow := PlanStep{Channel: config.Channel{ChannelID: "t-slow"}, UpstreamModel: "slow"}
 
-	// 给 slow 渠道记录一条超过阈值的延迟样本
+	// Record a latency sample above the threshold for the slow channel
 	RecordLatency("t-slow", AutoDegradeThreshold+500)
 
 	ordered := degradeSlowChannels([]PlanStep{slow, fast})

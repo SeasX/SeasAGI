@@ -9,8 +9,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 租户身份只能来自服务端签名令牌。历史上 X-Tenant-Id 被当作回退值，
-// 任意客户端可借此伪装成其他租户写 trace、影响路由（P1-4）。
+// Tenant identity can only come from the server-signed token. Historically X-Tenant-Id was used as a fallback,
+// allowing any client to impersonate another tenant, write traces, and affect routing (P1-4).
 func TestAuthRequiredTenantComesFromSignedTokenOnly(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("JWT_SECRET", "tenant-boundary-secret")
@@ -40,7 +40,7 @@ func TestAuthRequiredTenantComesFromSignedTokenOnly(t *testing.T) {
 		t.Fatalf("signed tenant overridden by header: code=%d tenant=%q, want 200/tenant-a", code, got)
 	}
 
-	// 令牌未携带 tenant_id 时统一落到 default，绝不采信请求头。
+	// When the token has no tenant_id, fall back to default and never trust the request header.
 	legacyToken, err := auth.GenerateToken("user-1", "channel-1")
 	if err != nil {
 		t.Fatalf("GenerateToken: %v", err)

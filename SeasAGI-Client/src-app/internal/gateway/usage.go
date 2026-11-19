@@ -11,18 +11,18 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
 
-// maxCapturedBody 限制旁路采集的响应体字节数，避免大响应（图片/音频）占用过多内存。
+// maxCapturedBody limits the number of response body bytes captured in the bypass path to avoid large responses (images/audio) using too much memory.
 const maxCapturedBody = 4 << 20
 
-// usageCapture 在响应回写路径旁路采集用量信息：HTTP 状态码、TTFT、token 用量与限流快照。
-// 它实现 http.ResponseWriter（并透传 Flush），不改变原有响应语义。
+// usageCapture captures usage info in a bypass path of the response write path: HTTP status code, TTFT, token usage, and rate limit snapshot.
+// It implements http.ResponseWriter (and passes through Flush) without changing the original response semantics.
 type usageCapture struct {
 	http.ResponseWriter
 
 	mu       sync.Mutex
 	start    time.Time
 	status   int
-	ttftMs   int64 // -1 表示尚未收到首字节
+	ttftMs   int64 // -1 means the first byte has not been received yet
 	stream   bool
 	raw      bytes.Buffer
 	lineBuf  []byte
@@ -58,15 +58,15 @@ func (c *usageCapture) Write(p []byte) (int, error) {
 	return c.ResponseWriter.Write(p)
 }
 
-// Flush 透传底层 http.Flusher，保持流式响应实时输出。
+// Flush passes through the underlying http.Flusher to keep streaming responses outputting in real time.
 func (c *usageCapture) Flush() {
 	if f, ok := c.ResponseWriter.(http.Flusher); ok {
 		f.Flush()
 	}
 }
 
-// scanSSELocked 逐行扫描 SSE 输出，提取携带 usage 的数据块（OpenAI 末尾块 / Anthropic message_start）。
-// 调用方需持有 c.mu。
+// scanSSELocked scans the SSE output line by line and extracts data chunks carrying usage (OpenAI final chunk / Anthropic message_start).
+// The caller must hold c.mu.
 func (c *usageCapture) scanSSELocked(p []byte) {
 	c.lineBuf = append(c.lineBuf, p...)
 	for {
@@ -90,7 +90,7 @@ func (c *usageCapture) scanSSELocked(p []byte) {
 		if u, ok := chunk["usage"].(map[string]any); ok && len(u) > 0 {
 			c.sseUsage = u
 		}
-		// Anthropic 流式：usage 嵌套在 message 内
+		// Anthropic streaming: usage is nested inside message
 		if msg, ok := chunk["message"].(map[string]any); ok {
 			if u, ok := msg["usage"].(map[string]any); ok && len(u) > 0 {
 				c.sseUsage = u
@@ -99,7 +99,7 @@ func (c *usageCapture) scanSSELocked(p []byte) {
 	}
 }
 
-// usageSnapshot 返回采集到的状态码、TTFT、用量对象。非流式响应额外返回响应体。
+// usageSnapshot returns the captured status code, TTFT, and usage object. For non-streaming responses it additionally returns the body.
 func (c *usageCapture) usageSnapshot() (status int, ttftMs int64, usageObj map[string]any, body []byte) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -121,23 +121,23 @@ func (c *usageCapture) usageSnapshot() (status int, ttftMs int64, usageObj map[s
 	return status, ttftMs, usageObj, body
 }
 
-// usageMeta 描述一次请求的记账上下文。
+// usageMeta describes the accounting context of a single request.
 type usageMeta struct {
 	ChannelID   string
 	ChannelName string
 	Model       string
-	// Provider 是实际命中渠道的厂商类型，用于选择缓存 token 语义。
+	// Provider is the provider type of the actually hit channel, used to select cache token semantics.
 	Provider string
 	Headers  http.Header
-	// Always 为 true 时，即使响应中没有 usage 字段也记录一次请求计数。
+	// When Always is true, record a request count even if the response has no usage field.
 	Always bool
-	// FallbackInputTokens 在响应无 usage 时作为输入 token 的兜底估算（如 rerank 的文档 token）。
+	// FallbackInputTokens is the fallback estimate of input tokens when the response has no usage (e.g. rerank document tokens).
 	FallbackInputTokens int64
 }
 
-// recordUsage 将采集到的用量写入记账服务；仅在成功响应（状态码 < 400）时记录。
-// 返回本次记录的输入+输出 token 数与美元成本（未记录时为 0），
-// 分别供限流器 TPM 计量和按 key 配额扣减使用。
+// recordUsage writes the captured usage to the accounting service; it records only on successful responses (status < 400).
+// It returns the recorded input+output token count and the USD cost (0 when not recorded),
+// used by the limiter for TPM accounting and by the per-key quota deduction respectively.
 func (c *usageCapture) recordUsage(svc *usage.Service, meta usageMeta) (int64, float64) {
 	if svc == nil {
 		return 0, 0
@@ -174,8 +174,8 @@ func (c *usageCapture) recordUsage(svc *usage.Service, meta usageMeta) (int64, f
 		if st, ok := usageObj["service_tier"].(string); ok {
 			raw.ServiceTier = st
 		}
-		// 以实际使用的渠道厂商判定缓存语义：OpenAI 的 prompt_tokens 含缓存命中，
-		// Anthropic 的 input_tokens 不含缓存；归一化逻辑集中在一个函数里。
+		// Determine cache semantics from the actually used channel provider: OpenAI's prompt_tokens includes cache hits,
+		// while Anthropic's input_tokens excludes cache; the normalization logic is centralized in one function.
 		provider := meta.Provider
 		if provider == "" && isAnthropicUsage(usageObj) {
 			provider = "anthropic"
@@ -191,7 +191,7 @@ func (c *usageCapture) recordUsage(svc *usage.Service, meta usageMeta) (int64, f
 	}
 
 	detail.RateLimitRemaining, detail.RateLimitLimit, detail.RateLimitReset = usage.ExtractRateLimitHeaders(meta.Headers)
-	// ENH-9 T4：Agent / 会话归因，供按 Agent 聚合用量与成本。
+	// ENH-9 T4: Agent / session attribution, for aggregating usage and cost by Agent.
 	if meta.Headers != nil {
 		detail.AgentID = strings.TrimSpace(meta.Headers.Get("X-Agent-Id"))
 		detail.SessionID = strings.TrimSpace(meta.Headers.Get("X-Session-Id"))
@@ -200,7 +200,7 @@ func (c *usageCapture) recordUsage(svc *usage.Service, meta usageMeta) (int64, f
 	return detail.InputTokens + detail.OutputTokens, costUSD
 }
 
-// isAnthropicUsage 判断 usage 是否为 Anthropic 语义（input_tokens 不含缓存 token）。
+// isAnthropicUsage reports whether usage uses Anthropic semantics (input_tokens excludes cache tokens).
 func isAnthropicUsage(usageObj map[string]any) bool {
 	if _, ok := usageObj["prompt_tokens"]; ok {
 		return false

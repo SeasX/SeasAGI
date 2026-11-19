@@ -2,7 +2,7 @@
 
 package mitm
 
-// NewTrustInstaller 在不支持的平台返回 noop 实现。
+// NewTrustInstaller returns a noop implementation on unsupported platforms.
 func NewTrustInstaller() TrustInstaller {
 	return &noopTrustInstaller{}
 }

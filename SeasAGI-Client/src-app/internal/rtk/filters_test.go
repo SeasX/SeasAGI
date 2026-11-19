@@ -172,7 +172,7 @@ func TestTruncateToMax(t *testing.T) {
 	}
 }
 
-// 多字节字符必须按 rune 截断，不得产生非法 UTF-8。
+// Multi-byte characters must be truncated by rune, without producing invalid UTF-8.
 func TestTruncateToMaxRuneSafe(t *testing.T) {
 	content := strings.Repeat("汉", 10) // 10 runes, 30 bytes
 	got := truncateToMax(content, 5)

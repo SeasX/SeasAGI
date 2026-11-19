@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// cgo 构建注册 "sqlite3"，nocgo 构建注册 "sqlite"，与 oauth_test.go 保持一致的回退。
+// cgo builds register "sqlite3", nocgo builds register "sqlite", matching the fallback in oauth_test.go.
 func newTenantBoundaryDB(t *testing.T) *sql.DB {
 	t.Helper()
 	for _, driver := range []string{"sqlite3", "sqlite"} {
@@ -36,8 +36,8 @@ func newTenantBoundaryDB(t *testing.T) *sql.DB {
 	return nil
 }
 
-// 服务端签发的 access token 必须携带数据库中的 tenant_id，
-// 否则 relay-gateway 不共享数据库时无法验证租户身份。
+// A server-issued access token must carry the tenant_id from the database,
+// otherwise relay-gateway cannot verify tenant identity when it does not share the database.
 func TestAccessTokenCarriesSignedTenantID(t *testing.T) {
 	t.Setenv("JWT_SECRET", "tenant-boundary-secret")
 	db := newTenantBoundaryDB(t)
@@ -59,8 +59,8 @@ func TestAccessTokenCarriesSignedTenantID(t *testing.T) {
 	}
 }
 
-// 伪造的 X-Tenant-Id 不能改变中间件解析出的租户身份。
-// 两条路径分别覆盖：数据库可用（数据库为权威）与数据库不可用（签名声明兜底）。
+// A forged X-Tenant-Id must not change the tenant identity resolved by the middleware.
+// The two paths cover respectively: database available (database is authoritative) and database unavailable (signed claim fallback).
 func TestMiddlewareIgnoresSpoofedTenantHeader(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("JWT_SECRET", "tenant-boundary-secret")
@@ -80,7 +80,7 @@ func TestMiddlewareIgnoresSpoofedTenantHeader(t *testing.T) {
 			defer db.Close()
 			prev := database.DB
 
-			// 无论后续数据库是否可用，令牌都由服务端在持有数据库时签发。
+			// Regardless of whether the database is subsequently available, the token is issued by the server while it holds the database.
 			database.DB = db
 			tokenStr, err := generateAccessToken("u-tenant", "tenant@example.com")
 			if err != nil {

@@ -2,16 +2,16 @@ package mitm
 
 import "sync"
 
-// ringBufferLogger 环形缓冲拦截日志，线程安全，固定容量。
+// ringBufferLogger is a ring-buffer intercept log that is thread-safe with a fixed capacity.
 type ringBufferLogger struct {
 	buf   []InterceptEntry
-	head  int // 下一个写入位置
-	count int // 已写入条数（未超过 cap 时等于实际长度）
+	head  int // next write position
+	count int // number of written entries (equals the actual length before exceeding cap)
 	mu    sync.Mutex
 	cap   int
 }
 
-// NewInterceptLogger 创建环形缓冲日志实例。capacity 为最大保留条数。
+// NewInterceptLogger creates a ring-buffer logger instance. capacity is the maximum number of entries retained.
 func NewInterceptLogger(capacity int) InterceptLogger {
 	if capacity < 1 {
 		capacity = 200
@@ -22,7 +22,7 @@ func NewInterceptLogger(capacity int) InterceptLogger {
 	}
 }
 
-// Log 追加一条拦截记录。
+// Log appends an intercept record.
 func (r *ringBufferLogger) Log(entry InterceptEntry) {
 	r.mu.Lock()
 	r.buf[r.head] = entry
@@ -33,7 +33,7 @@ func (r *ringBufferLogger) Log(entry InterceptEntry) {
 	r.mu.Unlock()
 }
 
-// Recent 返回最近 n 条记录（按时间正序）。
+// Recent returns the most recent n records (in chronological order).
 func (r *ringBufferLogger) Recent(n int) []InterceptEntry {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -46,7 +46,7 @@ func (r *ringBufferLogger) Recent(n int) []InterceptEntry {
 	}
 
 	result := make([]InterceptEntry, 0, n)
-	// 计算起始位置：最旧记录的位置
+	// Compute the start position: the position of the oldest record
 	start := (r.head - r.count + r.cap) % r.cap
 	for i := r.count - n; i < r.count; i++ {
 		idx := (start + i) % r.cap

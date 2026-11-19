@@ -11,12 +11,12 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 )
 
-// 策略同步客户端必须带超时，避免控制面不可达时刷新协程永久挂住。
+// The policy sync client must have a timeout so the refresh goroutine does not hang forever when the control plane is unreachable.
 var channelSyncClient = &http.Client{Timeout: 10 * time.Second}
 
-// internalToken 与 platform-api 的 usage.InternalAuth 采用同一取值顺序：
-// 优先 INTERNAL_API_TOKEN，未配置时回退 ADMIN_SECRET。两者皆空则拒绝发送
-// 匿名请求（fail-closed），不再让网关拿着用户态 URL 去撞 401。
+// internalToken uses the same resolution order as platform-api's usage.InternalAuth:
+// prefer INTERNAL_API_TOKEN, falling back to ADMIN_SECRET when unset. If both are empty, it refuses to send
+// anonymous requests (fail-closed), so the gateway no longer runs into 401 with a user-facing URL.
 func internalToken() string {
 	if token := strings.TrimSpace(os.Getenv("INTERNAL_API_TOKEN")); token != "" {
 		return token

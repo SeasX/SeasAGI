@@ -111,7 +111,7 @@ func NewApp(
 		mcpUpstream:     mcp.NewManager(),
 		perfAuditor:     perf.NewAuditor(),
 	}
-	// ENH-9 T1：把上游 MCP 工具注入能力接入网关。
+	// ENH-9 T1: wire upstream MCP tool injection into the gateway.
 	if gatewaySvc != nil {
 		gatewaySvc.SetMCPToolProvider(func() []map[string]any {
 			app.mcpUpstream.SetServers(app.mcpSvc.ListServers())
@@ -174,8 +174,9 @@ func (a *App) OpenInBrowser(url string) {
 	runtime.BrowserOpenURL(a.ctx, url)
 }
 
-// SimulateIntentRouting 意图预测实验室（M4.4）：对给定 Prompt 跑意图检测 + 路由解析，
-// 只返回决策结果，不发起任何上游请求。model 为空时与网关同语义（默认 Combo）。
+// SimulateIntentRouting is the intent prediction lab (M4.4): runs intent detection + routing
+// resolution on the given prompt and only returns the decision result without issuing any
+// upstream request. An empty model has the same semantics as the gateway (default Combo).
 func (a *App) SimulateIntentRouting(prompt string, model string) map[string]any {
 	intent := routing.DetectIntent([]map[string]interface{}{{"role": "user", "content": prompt}})
 	result := map[string]any{
@@ -213,12 +214,12 @@ func (a *App) SimulateIntentRouting(prompt string, model string) map[string]any 
 	return result
 }
 
-// GetIntentScenarioStats 意图场景分布统计（M4.5）。
+// GetIntentScenarioStats returns the intent scenario distribution statistics (M4.5).
 func (a *App) GetIntentScenarioStats() []map[string]any {
 	return a.logSvc.GetIntentScenarioStats()
 }
 
-// GetCloudSyncStatus 获取云同步状态（版本哈希与冲突均基于真实本地配置计算）。
+// GetCloudSyncStatus returns the cloud sync status (version hash and conflicts are computed from the real local config).
 func (a *App) GetCloudSyncStatus() map[string]any {
 	homeDir, _ := os.UserHomeDir()
 	localDir := filepath.Join(homeDir, ".seasagi")
@@ -234,7 +235,7 @@ func (a *App) GetCloudSyncStatus() map[string]any {
 
 	st := a.syncMgr.GetStatus()
 	return map[string]any{
-		// sync.Manager 的 Push/Pull 目前未对同步负载做 HMAC 签名，如实上报 false。
+		// sync.Manager's Push/Pull does not currently sign the sync payload with HMAC, so report false honestly.
 		"hmac_enabled":   false,
 		"version_hash":   syncPayloadVersionHash(localDir),
 		"last_sync":      st.LastSyncTime,
@@ -245,7 +246,7 @@ func (a *App) GetCloudSyncStatus() map[string]any {
 	}
 }
 
-// syncPayloadVersionHash 对同步负载（sync.Manager 管理的本地配置文件）计算确定性版本哈希；无文件时返回空串。
+// syncPayloadVersionHash computes a deterministic version hash over the sync payload (local config files managed by sync.Manager); returns an empty string when there are no files.
 func syncPayloadVersionHash(localDir string) string {
 	files := []string{"mcp_servers.json", "prompt_presets.json", "skills.json", "usage_records.json"}
 	var buf []byte
@@ -263,7 +264,7 @@ func syncPayloadVersionHash(localDir string) string {
 	return sync.ComputeVersionHash(buf)
 }
 
-// detectSyncConflicts 基于当前 channel / combo 配置做引用完整性冲突检测。
+// detectSyncConflicts performs referential integrity conflict detection against the current channel / combo config.
 func (a *App) detectSyncConflicts() []sync.ConflictResult {
 	channels, _ := a.configSvc.ListChannels()
 	providerConns := make([]map[string]interface{}, 0, len(channels))
@@ -315,9 +316,9 @@ func (a *App) GetAppConfig() config.AppConfig {
 	return a.configSvc.GetConfig()
 }
 
-// SetRTKSettings 保存 RTK Token 压缩与 Caveman 输出精简设置，并热更新网关管线。
+// SetRTKSettings saves the RTK token compression and Caveman output trimming settings, and hot-updates the gateway pipeline.
 func (a *App) SetRTKSettings(rtkEnabled bool, rtkMaxOutputChars int, cavemanEnabled bool, cavemanStyle string) error {
-	// 空串允许（保持既有值/默认）；非空必须是四风格之一，避免注入时静默降级
+	// An empty string is allowed (keep the existing value/default); a non-empty value must be one of the four styles to avoid silent degradation during injection
 	if cavemanStyle != "" && !rtk.IsValidCavemanStyle(cavemanStyle) {
 		return fmt.Errorf("invalid caveman style: %q (supported: concise, brief, minimal, terse)", cavemanStyle)
 	}
@@ -333,7 +334,7 @@ func (a *App) SetRTKSettings(rtkEnabled bool, rtkMaxOutputChars int, cavemanEnab
 	return nil
 }
 
-// QuitApp 设置页"退出"按钮：置退出标志并真正退出应用（停止网关与驻留）。
+// QuitApp is the settings page "Quit" button: sets the quit flag and actually exits the app (stops the gateway and background residency).
 func (a *App) QuitApp() {
 	atomic.StoreInt32(&quitting, 1)
 	runtime.Quit(a.ctx)
@@ -347,7 +348,7 @@ func (a *App) SetPlatformAPIBaseURL(url string) error {
 	if url == "" {
 		return fmt.Errorf("platform API base URL cannot be empty")
 	}
-	// 平台令牌会随每个请求发出，必须限制为 HTTPS（仅回环允许 http）且不得指向链路本地（CL-S19）。
+	// The platform token is sent with every request, so the URL must be HTTPS (http allowed only for loopback) and must not point to a link-local address (CL-S19).
 	if err := urlguard.ValidateSecureURL(url, true); err != nil {
 		return err
 	}

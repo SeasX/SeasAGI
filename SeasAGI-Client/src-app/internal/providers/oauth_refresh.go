@@ -36,22 +36,23 @@ type OAuthTokenRefresher struct {
 	margin     time.Duration              // refresh safety margin
 	httpClient *http.Client
 
-	// 同一渠道的并发刷新合并为一次，避免提供方因重复使用 refresh token 而吊销令牌（CL-11）。
+	// Concurrent refreshes for the same channel are merged into one, preventing the provider from
+	// revoking the token because the refresh token is reused (CL-11).
 	refreshMu  sync.Mutex
 	refreshing map[string]*refreshCall
 
-	// persistFn 在提供方轮换 refresh token 时回写持久化存储（keychain）。
+	// persistFn writes a rotated refresh token back to persistent storage (keychain).
 	persistFn func(channelID, refreshToken string) error
 }
 
-// refreshCall 表示一次进行中的刷新，等待方共享其结果。
+// refreshCall represents an in-progress refresh whose result is shared by waiting callers.
 type refreshCall struct {
 	done  chan struct{}
 	token *OAuthTokenInfo
 	err   error
 }
 
-// SetRefreshTokenPersist 安装 refresh token 轮换后的回写钩子。
+// SetRefreshTokenPersist installs the write-back hook used after a refresh token rotation.
 func (r *OAuthTokenRefresher) SetRefreshTokenPersist(fn func(channelID, refreshToken string) error) {
 	r.mu.Lock()
 	r.persistFn = fn
@@ -68,7 +69,8 @@ func NewOAuthTokenRefresher(margin time.Duration) *OAuthTokenRefresher {
 		margin: margin,
 		httpClient: &http.Client{
 			Timeout: 15 * time.Second,
-			// 刷新请求体含 refresh_token/client_secret，307/308 会被重放，因此不跟随任何重定向（CL-S10）。
+			// The refresh request body contains refresh_token/client_secret and 307/308 responses would replay it,
+			// so do not follow any redirects (CL-S10).
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		refreshing: make(map[string]*refreshCall),
@@ -114,7 +116,7 @@ func (r *OAuthTokenRefresher) EnsureValidToken(channelID, refreshToken, clientID
 		return "", fmt.Errorf("no cached token and no refresh token for channel %s", channelID)
 	}
 
-	// 单飞：同一渠道同一时刻只允许一个刷新请求，其余等待并共享结果。
+	// Single-flight: only one refresh request is allowed per channel at a time; the rest wait and share the result.
 	r.refreshMu.Lock()
 	if call, ok := r.refreshing[channelID]; ok {
 		r.refreshMu.Unlock()
@@ -202,7 +204,7 @@ func (r *OAuthTokenRefresher) refreshToken(channelID, refreshToken, clientID, cl
 	}
 
 	r.SetToken(channelID, info)
-	// 提供方轮换了 refresh token：回写 keychain，避免重启后继续使用旧令牌（CL-11）。
+	// The provider rotated the refresh token: write it back to the keychain so the old token is not used after a restart (CL-11).
 	if rt != refreshToken {
 		r.mu.RLock()
 		fn := r.persistFn

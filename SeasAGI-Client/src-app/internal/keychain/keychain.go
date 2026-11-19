@@ -27,7 +27,7 @@ func GetOrCreateAccessToken() (string, error) {
 	return token, nil
 }
 
-// GetAccessToken 读取本地网关令牌；不存在时返回空字符串（不自动生成）。
+// GetAccessToken reads the local gateway token; returns an empty string if absent (no auto-generation).
 func GetAccessToken() (string, error) {
 	return getKey(accessTokenKey)
 }
@@ -76,7 +76,7 @@ func DeleteChannelKey(channelID string) error {
 	return deleteKey("channel_" + channelID)
 }
 
-// SaveChannelKeys 将多 key 以 JSON 数组形式存入 keychain，避免明文落盘到 config.json。
+// SaveChannelKeys stores multiple keys in the keychain as a JSON array, avoiding plaintext in config.json.
 func SaveChannelKeys(channelID string, apiKeys []string) error {
 	if len(apiKeys) == 0 {
 		return nil
@@ -88,7 +88,7 @@ func SaveChannelKeys(channelID string, apiKeys []string) error {
 	return saveKey("channel_keys_"+channelID, string(data))
 }
 
-// GetChannelKeys 从 keychain 读取多 key。未配置时返回空切片。
+// GetChannelKeys reads multiple keys from the keychain. Returns an empty slice when not configured.
 func GetChannelKeys(channelID string) ([]string, error) {
 	raw, err := getKey("channel_keys_" + channelID)
 	if err != nil {
@@ -104,12 +104,12 @@ func GetChannelKeys(channelID string) ([]string, error) {
 	return keys, nil
 }
 
-// DeleteChannelKeys 删除多 key 的 keychain 条目。
+// DeleteChannelKeys deletes the keychain entry for multiple keys.
 func DeleteChannelKeys(channelID string) error {
 	return deleteKey("channel_keys_" + channelID)
 }
 
-// SaveSecret 保存任意命名密钥（如 A 端节点共享密钥、OAuth 刷新令牌）。
+// SaveSecret saves an arbitrarily named secret (e.g. a node shared secret for the A-side, an OAuth refresh token).
 func SaveSecret(name, value string) error {
 	if name == "" {
 		return fmt.Errorf("secret name is required")
@@ -117,8 +117,8 @@ func SaveSecret(name, value string) error {
 	return saveKey("secret_"+name, value)
 }
 
-// GetSecret 读取任意命名密钥；不存在时返回空字符串。
-// 读取失败（如存储损坏、权限不足、解密失败）会返回错误，不再静默吞掉。
+// GetSecret reads an arbitrarily named secret; returns an empty string if absent.
+// Read failures (e.g. corrupted storage, insufficient permissions, decryption failure) return an error instead of being silently swallowed.
 func GetSecret(name string) (string, error) {
 	if name == "" {
 		return "", fmt.Errorf("secret name is required")
@@ -126,7 +126,7 @@ func GetSecret(name string) (string, error) {
 	return getKey("secret_" + name)
 }
 
-// DeleteSecret 删除命名密钥。
+// DeleteSecret deletes a named secret.
 func DeleteSecret(name string) error {
 	return deleteKey("secret_" + name)
 }
@@ -141,18 +141,18 @@ func generateToken() string {
 	return string(result)
 }
 
-// envKeyName 仅用于兼容旧环境变量命名（诊断/迁移提示），不再作为凭证存储。
+// envKeyName is only used for compatibility with legacy environment variable naming (diagnostics/migration hints) and is no longer used for credential storage.
 func envKeyName(keyID string) string {
 	replacer := strings.NewReplacer(".", "_", "-", "_")
 	return "SEASAGI_" + strings.ToUpper(replacer.Replace(keyID))
 }
 
-// 平台实现（见 store_darwin.go / store_windows.go / store_file.go）：
-//   - macOS：系统 Keychain（Security.framework，密钥不经过子进程 argv）
-//   - Windows：DPAPI 加密后落盘到 0600 文件
-//   - 其它（Linux 等）：AES-256-GCM 加密后落盘到 0600 文件，主密钥同样 0600
+// Platform implementations (see store_darwin.go / store_windows.go / store_file.go):
+//   - macOS: system Keychain (Security.framework; secrets never pass through subprocess argv)
+//   - Windows: encrypted with DPAPI, then persisted to a 0600 file
+//   - Others (Linux, etc.): encrypted with AES-256-GCM, then persisted to a 0600 file; the master key is also 0600
 //
-// 任何平台都不得把凭证写入进程环境变量：环境变量对子进程可见且不持久化。
+// No platform may write credentials to process environment variables: environment variables are visible to child processes and are not persisted.
 func getKey(keyID string) (string, error) { return platformGet(keyID) }
 func saveKey(keyID, secret string) error  { return platformSave(keyID, secret) }
 func deleteKey(keyID string) error        { return platformDelete(keyID) }

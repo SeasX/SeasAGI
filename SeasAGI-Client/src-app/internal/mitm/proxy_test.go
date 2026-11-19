@@ -13,11 +13,11 @@ import (
 	"time"
 )
 
-// setupTestProxy 创建一个测试用 Proxy + 测试用 gateway 服务器。
+// setupTestProxy creates a test Proxy + a test gateway server.
 func setupTestProxy(t *testing.T, rules *Rules) (*Proxy, *httptest.Server, func()) {
 	t.Helper()
 
-	// 创建 CA
+	// Create CA
 	dir := t.TempDir()
 	ca, err := NewCA(dir)
 	if err != nil {
@@ -27,13 +27,13 @@ func setupTestProxy(t *testing.T, rules *Rules) (*Proxy, *httptest.Server, func(
 		t.Fatalf("EnsureCA: %v", err)
 	}
 
-	// 创建测试 gateway（返回固定响应）
+	// Create a test gateway (returns a fixed response)
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("gateway-response"))
 	}))
 
-	// 创建 Proxy，使用随机端口
+	// Create the Proxy on a random port
 	proxy := NewProxy("127.0.0.1:0", ca, rules, gateway.URL, nil)
 
 	cleanup := func() {
@@ -57,7 +57,7 @@ func TestProxyStartStopHealth(t *testing.T) {
 		t.Fatalf("Start: %v", err)
 	}
 
-	// 等待一小段时间让服务器完全就绪
+	// Wait a short while for the server to become fully ready
 	time.Sleep(50 * time.Millisecond)
 
 	if !proxy.IsHealthy() {
@@ -82,7 +82,7 @@ func TestProxyStopIdempotent(t *testing.T) {
 	_ = proxy.Start(ctx)
 	time.Sleep(50 * time.Millisecond)
 
-	// 连续 Stop 两次不应 panic
+	// Calling Stop twice in a row should not panic
 	if err := proxy.Stop(); err != nil {
 		t.Fatalf("first Stop: %v", err)
 	}
@@ -102,14 +102,14 @@ func TestProxyStartDoubleError(t *testing.T) {
 	}
 	time.Sleep(50 * time.Millisecond)
 
-	// 第二次 Start 应报错
+	// The second Start should return an error
 	if err := proxy.Start(ctx); err == nil {
 		t.Error("second Start should return error")
 	}
 }
 
 func TestHTTPPassthrough(t *testing.T) {
-	// 创建一个目标服务器
+	// Create a target server
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("target-ok"))
@@ -119,7 +119,7 @@ func TestHTTPPassthrough(t *testing.T) {
 	targetURL, _ := url.Parse(target.URL)
 	targetHost := targetURL.Host
 
-	rules := NewRules() // 空规则，不拦截任何域名
+	rules := NewRules() // empty rules; intercept nothing
 	proxy, _, cleanup := setupTestProxy(t, rules)
 	defer cleanup()
 
@@ -129,7 +129,7 @@ func TestHTTPPassthrough(t *testing.T) {
 	}
 	time.Sleep(50 * time.Millisecond)
 
-	// 通过 proxy 发送 HTTP 请求到目标
+	// Send an HTTP request to the target through the proxy
 	client := &http.Client{
 		Transport: &http.Transport{
 			Proxy: func(req *http.Request) (*url.URL, error) {
@@ -169,7 +169,7 @@ func TestHTTPSIntercept(t *testing.T) {
 
 	proxyAddr := proxy.listener.Addr().String()
 
-	// 创建 TLS 客户端，信任我们的 CA
+	// Create a TLS client that trusts our CA
 	caPEM, _ := proxy.ca.PEMBytes()
 	pool := x509.NewCertPool()
 	pool.AppendCertsFromPEM(caPEM)
@@ -198,7 +198,7 @@ func TestHTTPSIntercept(t *testing.T) {
 }
 
 func TestHTTPSPassthrough(t *testing.T) {
-	// 创建一个真实的 HTTPS 目标服务器
+	// Create a real HTTPS target server
 	target := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("https-passthrough-ok"))
@@ -208,11 +208,11 @@ func TestHTTPSPassthrough(t *testing.T) {
 	targetURL, _ := url.Parse(target.URL)
 	targetHost := targetURL.Host
 
-	rules := NewRules() // 空规则，不拦截
+	rules := NewRules() // empty rules; intercept nothing
 	proxy, _, cleanup := setupTestProxy(t, rules)
 	defer cleanup()
 
-	// 回环目标会在 handleConnect 被策略拒绝（CL-S18），这里直接验证隧道转发本身。
+	// Loopback targets are rejected by policy in handleConnect (CL-S18); here we directly verify tunnel forwarding itself.
 	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.URL.Host
 		if host == "" {
@@ -225,7 +225,7 @@ func TestHTTPSPassthrough(t *testing.T) {
 	}))
 	defer front.Close()
 
-	// 客户端信任目标服务器的自签证书
+	// The client trusts the target server's self-signed certificate
 	client := &http.Client{
 		Transport: &http.Transport{
 			Proxy: func(req *http.Request) (*url.URL, error) {
@@ -248,7 +248,7 @@ func TestHTTPSPassthrough(t *testing.T) {
 }
 
 func TestNonAIDomainPassthrough(t *testing.T) {
-	// 创建一个目标 HTTP 服务器
+	// Create a target HTTP server
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("non-ai-ok"))
@@ -258,7 +258,7 @@ func TestNonAIDomainPassthrough(t *testing.T) {
 	targetURL, _ := url.Parse(target.URL)
 	targetHost := targetURL.Host
 
-	// 规则只包含 AI 域名，不包含目标域名
+	// The rules contain only AI domains, not the target domain
 	rules := NewDefaultRules()
 	proxy, _, cleanup := setupTestProxy(t, rules)
 	defer cleanup()

@@ -37,7 +37,7 @@ func (s *Service) load() {
 	if err != nil {
 		return
 	}
-	// 预设文件视为私密数据，启动时收紧既有文件权限。
+	// Preset files are treated as private data; tighten existing file permissions on startup.
 	_ = os.Chmod(s.path, 0o600)
 	var loaded []PromptPreset
 	if err := json.Unmarshal(data, &loaded); err != nil {

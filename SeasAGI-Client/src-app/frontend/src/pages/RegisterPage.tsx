@@ -8,7 +8,7 @@ import type { OAuthProvider } from "../utils/types";
 
 type AuthMode = "login" | "register";
 
-// GoogleIcon 渲染 Google 品牌图标。
+// GoogleIcon renders the Google brand icon.
 function GoogleIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
@@ -20,7 +20,7 @@ function GoogleIcon() {
   );
 }
 
-// GitHubIcon 渲染 GitHub 品牌图标。
+// GitHubIcon renders the GitHub brand icon.
 function GitHubIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -29,7 +29,7 @@ function GitHubIcon() {
   );
 }
 
-// oauthProviderIcon 按 provider 名称返回对应品牌图标；未知 provider 返回 null。
+// oauthProviderIcon returns the matching brand icon by provider name; returns null for unknown providers.
 function oauthProviderIcon(name: string) {
   if (name === "google") return <GoogleIcon />;
   if (name === "github") return <GitHubIcon />;
@@ -61,11 +61,11 @@ export function RegisterPage() {
     let cancelled = false;
     cmd.getOAuthProviders()
       .then((providers) => {
-        // Go 端 nil slice 经 Wails 序列化为 null（服务端未配置 OAuth 时），需归一化
+        // Go nil slices serialize to null via Wails (when the server has no OAuth configured); normalize it
         if (!cancelled) setOauthProviders(Array.isArray(providers) ? providers : []);
       })
       .catch(() => {
-        // 服务端未配置 OAuth 时静默隐藏第三方登录入口
+        // Silently hide third-party login entries when the server has no OAuth configured
       });
     return () => {
       cancelled = true;

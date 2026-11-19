@@ -13,7 +13,7 @@ const CATEGORIES = [
 
 type SortMode = "score" | "input_price" | "output_price";
 
-// 排名徽标配色：金 / 银 / 铜（TOP 3）
+// Rank badge colors: gold / silver / bronze (TOP 3)
 const RANK_COLORS: Record<number, string> = {
   1: "#f5c542",
   2: "#c0c8d4",
@@ -23,7 +23,7 @@ const RANK_COLORS: Record<number, string> = {
 const fmtPrice = (v: number) => (v > 0 ? `¥${v}` : "-");
 const fmtDate = (v: string) => (v ? v.slice(0, 10) : "-");
 
-// 防脏数据：entries 非数组时返回空数组，避免渲染崩溃白屏。
+// Guard against dirty data: return an empty array when entries is not an array, to avoid a render crash and blank screen.
 const normalizeEntries = (data: unknown): ModelIndexEntry[] => {
   if (!data || typeof data !== "object") return [];
   const entries = (data as { entries?: unknown }).entries;

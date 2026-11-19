@@ -18,7 +18,8 @@ import (
 // dropped once the cap is exceeded (and the file is compacted periodically).
 const maxRecords = 10000
 
-// usageCompactBytes 是追加日志的磁盘体积上限，超过后立即压缩。
+// usageCompactBytes is the on-disk size limit for the append-only log; once
+// exceeded it is compacted immediately.
 const usageCompactBytes = 8 << 20
 
 // Fallback pricing (USD per 1M tokens) used when a model is not present in the
@@ -43,13 +44,15 @@ type UsageRecord struct {
 	RequestCount int    `json:"request_count"`
 	InputTokens  int64  `json:"input_tokens"`
 	OutputTokens int64  `json:"output_tokens"`
-	// CostMicro 是权威成本（整数微美元）；CostUSD 仅为展示与旧调用方保留。
+	// CostMicro is the authoritative cost (integer micro-USD); CostUSD is kept
+	// only for display and legacy callers.
 	CostMicro int64   `json:"cost_micro"`
 	CostUSD   float64 `json:"cost_usd"`
 	// CostEstimated is true when the model was not found in the pricing table and
 	// a fallback price was applied.
 	CostEstimated bool `json:"cost_estimated,omitempty"`
-	// BillingSkipped 表示未知模型在 reject 策略下拒绝计费，成本记为 0。
+	// BillingSkipped means an unknown model was skipped for billing under the
+	// reject policy, with cost recorded as 0.
 	BillingSkipped bool `json:"billing_skipped,omitempty"`
 
 	// Token v2 breakdown (P0-6)
@@ -77,7 +80,7 @@ type UsageRecord struct {
 	RateLimitLimit     int   `json:"rate_limit_limit,omitempty"`
 	RateLimitReset     int64 `json:"rate_limit_reset,omitempty"`
 
-	// ENH-9 T4：Agent 归因（X-Agent-Id / X-Session-Id）。
+	// ENH-9 T4: agent attribution (X-Agent-Id / X-Session-Id).
 	AgentID   string `json:"agent_id,omitempty"`
 	SessionID string `json:"session_id,omitempty"`
 }
@@ -103,9 +106,11 @@ type ChannelUsage struct {
 type UnknownModelPolicy string
 
 const (
-	// UnknownModelFallback 用兜底价计费并标记 CostEstimated，默认策略。
+	// UnknownModelFallback bills with the fallback price and flags CostEstimated;
+	// this is the default policy.
 	UnknownModelFallback UnknownModelPolicy = "fallback"
-	// UnknownModelReject 拒绝计费：记录仍然生成，但成本为 0 并标记 BillingSkipped。
+	// UnknownModelReject rejects billing: the record is still created, but cost is
+	// 0 and BillingSkipped is set.
 	UnknownModelReject UnknownModelPolicy = "reject"
 )
 
@@ -115,10 +120,12 @@ type Service struct {
 	pricing []ModelPricing
 	policy  UnknownModelPolicy
 	path    string
-	// warnedUnknown 记录已经告警过的未知模型，避免每个请求重复刷日志。
+	// warnedUnknown records unknown models already warned about, to avoid
+	// repeating the log line on every request.
 	warnedUnknown map[string]struct{}
-	// appended / appendedBytes 记录自上次全量压缩以来追加的条数与字节数，
-	// 用于把「追加日志 + 定期压缩」的磁盘占用限制在有界范围内。
+	// appended / appendedBytes track the number of entries and bytes appended
+	// since the last full compaction, keeping the disk footprint of the
+	// "append log + periodic compaction" scheme bounded.
 	appended      int
 	appendedBytes int64
 }
@@ -153,7 +160,8 @@ func (s *Service) load() {
 	if err != nil {
 		return
 	}
-	// 使用记录视为私密数据，启动时收紧既有文件权限。
+	// Usage records are treated as private data; tighten permissions on the
+	// existing file at startup.
 	_ = os.Chmod(s.path, 0o600)
 	if len(data) == 0 {
 		return
@@ -214,8 +222,9 @@ func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, string, bool) {
 	return records, pricing, policy, sawLine
 }
 
-// normalizeRecordCost 为旧记录补齐 CostMicro：历史文件只写 CostUSD，
-// 加载时按展示值反推微单位，保证后续汇总不再依赖 float64。
+// normalizeRecordCost backfills CostMicro for legacy records: old files only
+// stored CostUSD, so it is reverse-derived into micro units at load time,
+// ensuring later aggregation no longer depends on float64.
 func normalizeRecordCost(r UsageRecord) UsageRecord {
 	if r.CostMicro == 0 && r.CostUSD != 0 {
 		r.CostMicro = USDToMicro(r.CostUSD)
@@ -244,7 +253,8 @@ func (s *Service) appendRecordLocked(record UsageRecord) {
 		return
 	}
 	defer f.Close()
-	// 既有日志可能是旧版本以 0644 写入的，显式收紧权限。
+	// The existing log may have been written with 0644 by an older version;
+	// explicitly tighten permissions.
 	_ = os.Chmod(s.path, 0o600)
 	if _, err := f.Write(append(line, '\n')); err != nil {
 		logging.Warningf("usage: append record to %s failed: %v", s.path, err)
@@ -330,7 +340,7 @@ type UsageSummary struct {
 	MonthCostUSD      float64 `json:"month_cost_usd"`
 }
 
-// AgentUsage 是按 Agent 维度聚合的用量（ENH-9 T4）。
+// AgentUsage is usage aggregated per agent (ENH-9 T4).
 type AgentUsage struct {
 	AgentID      string  `json:"agent_id"`
 	SessionID    string  `json:"session_id"`
@@ -341,7 +351,8 @@ type AgentUsage struct {
 	CostUSD      float64 `json:"cost_usd"`
 }
 
-// GetAgentUsage 按 agent_id（可再按 session_id）聚合用量，用于「按 Agent 计费」。
+// GetAgentUsage aggregates usage by agent_id (optionally further by session_id),
+// for "billing by agent".
 func (s *Service) GetAgentUsage() []AgentUsage {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -476,13 +487,14 @@ type UsageDetail struct {
 	RateLimitLimit     int
 	RateLimitReset     int64
 
-	// ENH-9 T4：Agent 归因
+	// ENH-9 T4: agent attribution
 	AgentID   string
 	SessionID string
 }
 
 // RecordUsageV2 records a request with full token v2 breakdown, TTFT, service tier,
-// and response header snapshot. 返回本次记录的美元成本，供按 key 配额扣减使用。
+// and response header snapshot. It returns the USD cost of this record, used for
+// deducting per-key quotas.
 func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -492,7 +504,8 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 	billingSkipped := false
 	if !found {
 		if s.effectivePolicy() == UnknownModelReject {
-			// reject 策略：不为未知模型编造价格，成本记 0 并在记录上标记。
+			// Reject policy: do not fabricate a price for an unknown model; record
+			// zero cost and flag it on the record.
 			billingSkipped = true
 			s.warnUnknownOnce(detail.Model, "rejected for billing")
 		} else {
@@ -553,19 +566,22 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 
 	s.records = append(s.records, record)
 	if len(s.records) > maxRecords {
-		// 内存只保留最近 maxRecords 条；文件在下一次压缩时一并收敛。
+		// Keep only the most recent maxRecords in memory; the file is trimmed
+		// together on the next compaction.
 		s.records = s.records[len(s.records)-maxRecords:]
 	}
-	// 增量追加：单条请求只写一行，避免每请求 O(n) 全量重写。
+	// Incremental append: write a single line per request, avoiding an O(n) full
+	// rewrite on every request.
 	s.appendRecordLocked(record)
-	// 到达阈值后再做一次原子压缩，把磁盘条目数收敛回 maxRecords。
+	// Once the threshold is reached, run an atomic compaction to trim the number
+	// of on-disk entries back to maxRecords.
 	if s.appended >= maxRecords || s.appendedBytes >= usageCompactBytes {
 		s.persist()
 	}
 	return record.CostUSD
 }
 
-// effectivePolicy 把零值归一到默认的 fallback 策略。
+// effectivePolicy normalizes the zero value to the default fallback policy.
 func (s *Service) effectivePolicy() UnknownModelPolicy {
 	if s.policy == UnknownModelReject {
 		return UnknownModelReject
@@ -573,7 +589,8 @@ func (s *Service) effectivePolicy() UnknownModelPolicy {
 	return UnknownModelFallback
 }
 
-// fallbackPricing 为未知模型构造兜底价格条目，保留记录可审计。
+// fallbackPricing builds a fallback price entry for an unknown model, keeping
+// the record auditable.
 func fallbackPricing(model string) ModelPricing {
 	return ModelPricing{
 		Model:            model,
@@ -582,7 +599,7 @@ func fallbackPricing(model string) ModelPricing {
 	}
 }
 
-// warnUnknownOnce 对每个未知模型只告警一次，调用方需持有 s.mu。
+// warnUnknownOnce warns only once per unknown model; the caller must hold s.mu.
 func (s *Service) warnUnknownOnce(model, reason string) {
 	if s.warnedUnknown == nil {
 		s.warnedUnknown = make(map[string]struct{})
@@ -594,14 +611,15 @@ func (s *Service) warnUnknownOnce(model, reason string) {
 	logging.Warningf("usage: unknown model %q %s", model, reason)
 }
 
-// UnknownModelPolicy 返回当前未知模型计费策略。
+// UnknownModelPolicy returns the current unknown-model billing policy.
 func (s *Service) UnknownModelPolicy() UnknownModelPolicy {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.effectivePolicy()
 }
 
-// SetUnknownModelPolicy 设置未知模型计费策略并落盘；非法值返回错误且不修改。
+// SetUnknownModelPolicy sets and persists the unknown-model billing policy; an
+// invalid value returns an error and makes no change.
 func (s *Service) SetUnknownModelPolicy(policy UnknownModelPolicy) error {
 	if policy != UnknownModelFallback && policy != UnknownModelReject {
 		return fmt.Errorf("invalid unknown model policy %q", policy)

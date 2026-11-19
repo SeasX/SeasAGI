@@ -8,13 +8,13 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/security"
 )
 
-// securityGuard 在网关主链路上执行内容治理：
-//   - pre_call：提示注入检测、PII/DLP 脱敏
-//   - post_call：响应侧 PII 检测（只记录，不改写响应）
-//   - 对外错误脱敏：剥离文件路径、堆栈、内网主机等内部信息
+// securityGuard performs content governance on the gateway main chain:
+//   - pre_call: prompt injection detection, PII/DLP masking
+//   - post_call: response-side PII detection (log only, do not rewrite the response)
+//   - Outbound error sanitization: strip internal info such as file paths, stack traces, and intranet hosts
 //
-// 规则通过 security.Engine 注册表执行，支持 off/warn/mask/block 四种模式，
-// 命中结果进入内存环形缓冲，供设置页查看最近命中。
+// Rules run via the security.Engine registry and support four modes: off/warn/mask/block.
+// Hits go into an in-memory ring buffer so the settings page can view recent hits.
 type securityGuard struct {
 	engine    *security.Engine
 	sanitizer *security.ErrorSanitizer
@@ -29,16 +29,16 @@ func newSecurityGuard() *securityGuard {
 	}
 }
 
-// injectionFinding 是提示注入检测结果的精简视图。
+// injectionFinding is a concise view of the prompt injection detection result.
 type injectionFinding struct {
 	Detected bool
 	Severity string
 	Pattern  string
-	// Block 为 true 表示该请求应按策略阻断（override 优先于旧配置）。
+	// Block being true means the request should be blocked per policy (override takes precedence over legacy config).
 	Block bool
 }
 
-// policyMap 把 SecurityConfig 映射为 规则 → 模式。
+// policyMap maps SecurityConfig to rule -> mode.
 func policyMap(cfg config.SecurityConfig) map[string]security.Mode {
 	injDefault := security.ModeOff
 	switch cfg.PromptInjectionAction {
@@ -71,8 +71,8 @@ func (g *securityGuard) configure(cfg config.SecurityConfig) {
 	}
 }
 
-// governRequestBody 对原始请求体执行 pre_call 治理：先做注入检测，
-// 再按策略对 messages 做 PII/DLP 脱敏（原地改写）。返回注入检测结果与脱敏命中数。
+// governRequestBody performs pre_call governance on the raw request body: first run injection detection,
+// then mask PII/DLP in messages per policy (in-place rewrite). Returns the injection finding and masking hit count.
 func (g *securityGuard) governRequestBody(cfg config.SecurityConfig, rawBody map[string]any) (injectionFinding, int) {
 	if g == nil || rawBody == nil {
 		return injectionFinding{}, 0
@@ -108,7 +108,7 @@ func (g *securityGuard) governRequestBody(cfg config.SecurityConfig, rawBody map
 	return finding, maskedHits
 }
 
-// governResponse 对已回写的响应体执行 post_call 检测。只记录命中，不改变响应。
+// governResponse performs post_call detection on the already-written response body. It only logs hits and does not change the response.
 func (g *securityGuard) governResponse(cfg config.SecurityConfig, body string) {
 	if g == nil || body == "" {
 		return
@@ -121,7 +121,7 @@ func (g *securityGuard) governResponse(cfg config.SecurityConfig, body string) {
 	}
 }
 
-// RecentHits 返回最近命中记录。
+// RecentHits returns recent hit records.
 func (g *securityGuard) RecentHits(limit int) []security.Finding {
 	if g == nil {
 		return nil
@@ -129,7 +129,7 @@ func (g *securityGuard) RecentHits(limit int) []security.Finding {
 	return g.engine.RecentHits(limit)
 }
 
-// GuardrailHits 返回最近的内容治理命中记录（供热加载的 UI 展示）。
+// GuardrailHits returns recent content governance hit records (for hot-loaded UI display).
 func (s *Service) GuardrailHits(limit int) []security.Finding {
 	if s == nil || s.security == nil {
 		return nil
@@ -137,7 +137,7 @@ func (s *Service) GuardrailHits(limit int) []security.Finding {
 	return s.security.RecentHits(limit)
 }
 
-// sanitizeError 按配置对外部错误信息脱敏；未开启时原样返回。
+// sanitizeError sanitizes external error messages per config; returns the message as-is when disabled.
 func (g *securityGuard) sanitizeError(cfg config.SecurityConfig, msg string) string {
 	if g == nil || !cfg.ErrorSanitizeEnabled || msg == "" {
 		return msg
@@ -145,7 +145,7 @@ func (g *securityGuard) sanitizeError(cfg config.SecurityConfig, msg string) str
 	return g.sanitizer.Sanitize(msg)
 }
 
-// sanitizeClientError 使用当前安全配置对将要返回给客户端的错误信息脱敏。
+// sanitizeClientError sanitizes the error message to be returned to the client using the current security config.
 func (s *Service) sanitizeClientError(msg string) string {
 	if s == nil || s.security == nil {
 		return msg

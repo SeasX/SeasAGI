@@ -1,6 +1,7 @@
 package buildinfo
 
-// Version 是客户端版本号，默认值与 scripts/version.txt 保持一致。
-// 构建脚本通过 -ldflags "-X github.com/SeasAGI/SeasAGI-Client/internal/buildinfo.Version=$VERSION"
-// 在编译期覆盖，运行时无需读取文件。
+// Version is the client version number; the default value stays in sync with scripts/version.txt.
+// The build script overrides it at compile time via
+// -ldflags "-X github.com/SeasAGI/SeasAGI-Client/internal/buildinfo.Version=$VERSION",
+// so no file needs to be read at runtime.
 var Version = "0.2.5"

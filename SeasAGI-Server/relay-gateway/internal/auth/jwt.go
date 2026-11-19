@@ -40,8 +40,8 @@ func ValidateToken(tokenString string) (*Claims, error) {
 	return nil, fmt.Errorf("invalid token")
 }
 
-// GenerateToken 签发网关侧令牌。tenantID 为可选参数（变长以兼容既有两参调用），
-// 生产环境的租户身份应由 platform-api 签发并写入签名声明，不由客户端提供。
+// GenerateToken issues a gateway-side token. tenantID is optional (variadic for compatibility with existing two-argument calls),
+// and in production the tenant identity should be issued by platform-api and written into the signed claims, not provided by the client.
 func GenerateToken(userID, channelID string, tenantID ...string) (string, error) {
 	secret := os.Getenv("JWT_SECRET")
 	var tenant string

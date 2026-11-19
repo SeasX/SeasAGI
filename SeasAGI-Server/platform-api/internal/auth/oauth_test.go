@@ -16,8 +16,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// TestMain 将 locales 目录固定到一个空目录：测试环境下 i18n.T 确定性地回退到键名，
-// 断言不依赖开发者机器上的 SEASAGI_LOCALES_DIR 或工作目录。
+// TestMain pins the locales directory to an empty directory: in the test environment i18n.T deterministically falls back to the key name,
+// so assertions do not depend on SEASAGI_LOCALES_DIR or the working directory of the developer's machine.
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "seasagi-locales-empty")
 	if err == nil {
@@ -29,7 +29,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// performOAuthRequest 构造 gin 测试请求并调用 handler，返回响应记录器。
+// performOAuthRequest builds a gin test request, calls the handler, and returns the response recorder.
 func performOAuthRequest(handler gin.HandlerFunc, method, target string, body io.Reader) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()
@@ -42,7 +42,7 @@ func performOAuthRequest(handler gin.HandlerFunc, method, target string, body io
 	return w
 }
 
-// authorizeViaHandler 走 AuthorizeOAuth 创建一个会话并返回 session_id。
+// authorizeViaHandler creates a session through AuthorizeOAuth and returns the session_id.
 func authorizeViaHandler(t *testing.T, provider string) (sessionID, authorizeURL string) {
 	t.Helper()
 	w := performOAuthRequest(AuthorizeOAuth, http.MethodPost, "/api/v1/auth/oauth/authorize",
@@ -98,7 +98,7 @@ func TestListConfiguredProviders(t *testing.T) {
 		t.Fatalf("unexpected github provider: %+v", providers[1])
 	}
 
-	// 缺少 secret 的 provider 不应下发。
+	// A provider missing a secret should not be offered.
 	t.Setenv("GITHUB_CLIENT_SECRET", "")
 	providers = listConfiguredProviders()
 	if len(providers) != 1 || providers[0].Name != "google" {
@@ -148,7 +148,7 @@ func TestAuthorizeOAuthUnsupportedProvider(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
 	}
-	// 测试环境 locales 为空，i18n 回退返回键名。
+	// The test environment has empty locales, so i18n falls back to returning the key name.
 	if !strings.Contains(w.Body.String(), "auth.oauthUnsupportedProvider") {
 		t.Fatalf("unexpected body: %s", w.Body.String())
 	}
@@ -235,7 +235,7 @@ func TestOAuthCallbackUserDenied(t *testing.T) {
 		t.Fatalf("expected failure page, got: %s", w.Body.String())
 	}
 
-	// 会话标记失败，客户端轮询应得到 failed 与原因。
+	// The session is marked failed, so client polling should get failed with a reason.
 	w = performOAuthRequest(PollOAuth, http.MethodPost, "/api/v1/auth/oauth/poll",
 		strings.NewReader(`{"session_id":"`+sessionID+`"}`))
 	if w.Code != http.StatusOK {
@@ -305,8 +305,8 @@ func TestPollOAuthUnknownSession(t *testing.T) {
 	}
 }
 
-// TestPublicBaseURLFallback 验证社区版 publicBaseURL 的三级回退：
-// PUBLIC_BASE_URL -> API_BASE_URL -> 默认本地地址。
+// TestPublicBaseURLFallback verifies the community edition publicBaseURL's three-level fallback:
+// PUBLIC_BASE_URL -> API_BASE_URL -> default local address.
 func TestPublicBaseURLFallback(t *testing.T) {
 	t.Setenv("PUBLIC_BASE_URL", "http://public.example.com")
 	t.Setenv("API_BASE_URL", "http://api.example.com")
@@ -330,7 +330,7 @@ func TestPublicBaseURLFallback(t *testing.T) {
 	}
 }
 
-// RFC 7636 Appendix B 的官方 PKCE S256 测试向量。
+// The official PKCE S256 test vector from RFC 7636 Appendix B.
 func TestOAuthS256CodeChallenge(t *testing.T) {
 	verifier := "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 	want := "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
@@ -448,7 +448,7 @@ func TestFetchUserInfoMissingEmail(t *testing.T) {
 	}
 }
 
-// openTestDB 打开内存 SQLite 并建立 OAuth 相关最小表结构（与社区版 users 表对齐，无 tenant_id）。
+// openTestDB opens an in-memory SQLite and creates the minimal OAuth-related table structures (aligned with the community edition users table, without tenant_id).
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 	for _, driverName := range []string{"sqlite", "sqlite3"} {
@@ -486,7 +486,7 @@ func TestFindOrCreateUserByIdentity(t *testing.T) {
 	database.DB = db
 	defer func() { database.DB = prev }()
 
-	// 1. 新建用户。
+	// 1. Create a new user.
 	userID1, err := findOrCreateUserByIdentity("google", "sub-1", "Alice@Example.com")
 	if err != nil {
 		t.Fatalf("create failed: %v", err)
@@ -505,7 +505,7 @@ func TestFindOrCreateUserByIdentity(t *testing.T) {
 		t.Fatal("expected non-empty placeholder hashed_password")
 	}
 
-	// 2. 同 identity 再次登录复用账号。
+	// 2. Log in again with the same identity reuses the account.
 	userID2, err := findOrCreateUserByIdentity("google", "sub-1", "alice@example.com")
 	if err != nil {
 		t.Fatalf("reuse failed: %v", err)
@@ -514,7 +514,7 @@ func TestFindOrCreateUserByIdentity(t *testing.T) {
 		t.Fatalf("expected identity reuse, got %s vs %s", userID1, userID2)
 	}
 
-	// 3. 同邮箱不同 identity -> 绑定已有账号。
+	// 3. Same email, different identity -> bind to the existing account.
 	userID3, err := findOrCreateUserByIdentity("github", "9001", "alice@example.com")
 	if err != nil {
 		t.Fatalf("bind failed: %v", err)
@@ -530,7 +530,7 @@ func TestFindOrCreateUserByIdentity(t *testing.T) {
 		t.Fatalf("expected 1 user after binding, got %d", count)
 	}
 
-	// 4. 新邮箱新 identity -> 再建一个用户。
+	// 4. New email, new identity -> create another user.
 	if _, err := findOrCreateUserByIdentity("github", "9002", "bob@example.com"); err != nil {
 		t.Fatalf("second create failed: %v", err)
 	}

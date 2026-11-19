@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// --- Notion 测试 ---
+// --- Notion tests ---
 
 func TestNotionSearchPagesAndDatabases(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -167,7 +167,7 @@ func TestNotionRetryOnServerError(t *testing.T) {
 	}
 }
 
-// --- Obsidian 测试 ---
+// --- Obsidian tests ---
 
 func TestObsidianGetFile(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -290,17 +290,17 @@ func TestObsidianErrorClassification(t *testing.T) {
 }
 
 func TestIsVaultPath(t *testing.T) {
-	// 合法路径
+	// Valid path
 	if !IsVaultPath("notes/test.md") {
 		t.Fatal("notes/test.md 应为合法路径")
 	}
 
-	// 路径遍历
+	// Path traversal
 	if IsVaultPath("../etc/passwd") {
 		t.Fatal("../etc/passwd 应为非法路径")
 	}
 
-	// 空路径
+	// Empty path
 	if IsVaultPath("") {
 		t.Fatal("空路径应为非法")
 	}
@@ -404,7 +404,7 @@ func TestNotionQueryDatabase(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNotionClient("key", )
+	client := NewNotionClient("key")
 	client.apiBase = server.URL
 
 	result, err := client.QueryDatabase("db-1", map[string]interface{}{})
@@ -417,7 +417,7 @@ func TestNotionQueryDatabase(t *testing.T) {
 	}
 }
 
-// 确保不会编译报错的占位测试
+// Placeholder test to make sure compilation succeeds
 func TestIntegrationCompileCheck(t *testing.T) {
 	_ = fmt.Sprintf("compile check")
 }

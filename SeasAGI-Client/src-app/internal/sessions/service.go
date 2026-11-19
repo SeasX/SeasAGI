@@ -11,14 +11,14 @@ import (
 )
 
 type Session struct {
-	ID        string    `json:"id"`
-	App       string    `json:"app"`
-	Title     string    `json:"title"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Model     string    `json:"model,omitempty"`
-	MessageCount int   `json:"message_count"`
-	Path      string    `json:"path"`
+	ID           string    `json:"id"`
+	App          string    `json:"app"`
+	Title        string    `json:"title"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	Model        string    `json:"model,omitempty"`
+	MessageCount int       `json:"message_count"`
+	Path         string    `json:"path"`
 }
 
 type Message struct {

@@ -159,8 +159,9 @@ func (m *Manager) pullICloud(localDir string) error {
 	return syncDirs(icloudDir, localDir, openSyncFile)
 }
 
-// validateWebDAVURL 强制 WebDAV 端点使用 HTTPS（仅允许本机回环使用明文 HTTP），
-// 并拒绝链路本地/未指定等不可路由目标，避免 Basic 凭证明文外泄或被当作 SSRF 跳板（CS-12）。
+// validateWebDAVURL enforces HTTPS for WebDAV endpoints (plain HTTP is allowed only for local loopback),
+// and rejects unroutable targets such as link-local/unspecified addresses, preventing Basic
+// credentials from leaking in plaintext or being used as an SSRF pivot (CS-12).
 func (m *Manager) validateWebDAVURL() error {
 	raw := strings.TrimSpace(m.config.WebDAVURL)
 	if err := urlguard.ValidateSecureURL(raw, true); err != nil {
@@ -215,8 +216,9 @@ func (m *Manager) pullWebDAV(localDir string) error {
 	if err := m.validateWebDAVURL(); err != nil {
 		return err
 	}
-	// 两阶段拉取：先把全部远端文件下载并验签/解密到内存，全部通过后再统一落盘，
-	// 任一文件失败都不会留下半套本地配置（CS-06）。
+	// Two-phase pull: first download all remote files and verify/decrypt them in memory, then write
+	// everything to disk only after all succeed; a failure on any single file never leaves a partial
+	// local configuration behind (CS-06).
 	staged := make([]stagedSyncFile, 0, len(syncFileNames))
 	for _, file := range syncFileNames {
 		remoteURL := strings.TrimRight(m.config.WebDAVURL, "/") + "/" + file
@@ -279,18 +281,20 @@ func (m *Manager) pullLocal(localDir string) error {
 	return syncDirs(m.config.RemotePath, localDir, openSyncFile)
 }
 
-// syncFileNames 是可同步的配置文件清单。
+// syncFileNames is the list of synchronizable config files.
 var syncFileNames = []string{"mcp_servers.json", "prompt_presets.json", "skills.json", "usage_records.json"}
 
-// stagedSyncFile 表示已完成加签/验签、等待统一落盘的文件内容。
+// stagedSyncFile represents file content that has been sealed/verified and is awaiting a unified write.
 type stagedSyncFile struct {
 	name string
 	data []byte
 }
 
-// syncDirs 读取 srcDir 中的同步文件，经 transform（推送加签 / 拉取验签）处理后写入 dstDir。
-// 采用两阶段处理：先对全部文件完成 transform 并暂存内存，全部成功后再统一写盘；
-// 任一文件验签或加签失败都立即返回且不写入任何文件，避免留下半套本地配置（CL-S7/CS-06）。
+// syncDirs reads the sync files in srcDir, processes them via transform (seal on push / verify on pull),
+// and writes them to dstDir. It uses two-phase processing: first complete the transform for all files
+// and stage them in memory, then write them to disk only after all succeed; if any file fails sealing
+// or verification, it returns immediately without writing any file, avoiding a half-written local
+// configuration (CL-S7/CS-06).
 func syncDirs(srcDir, dstDir string, transform func([]byte) ([]byte, error)) error {
 	staged := make([]stagedSyncFile, 0, len(syncFileNames))
 	for _, file := range syncFileNames {
@@ -312,7 +316,7 @@ func syncDirs(srcDir, dstDir string, transform func([]byte) ([]byte, error)) err
 	return nil
 }
 
-// sealSyncFile 用本机同步密钥对文件内容加签，返回 HMAC 信封。
+// sealSyncFile seals the file content with the local sync key and returns an HMAC envelope.
 func sealSyncFile(data []byte) ([]byte, error) {
 	key, err := syncSigningKey()
 	if err != nil {
@@ -321,7 +325,7 @@ func sealSyncFile(data []byte) ([]byte, error) {
 	return sealSyncPayload(data, key)
 }
 
-// openSyncFile 校验信封签名并返回原始文件内容；密钥缺失或签名不符均返回错误。
+// openSyncFile verifies the envelope signature and returns the original file content; a missing key or a signature mismatch returns an error.
 func openSyncFile(data []byte) ([]byte, error) {
 	key, err := syncVerificationKey()
 	if err != nil {
@@ -330,7 +334,7 @@ func openSyncFile(data []byte) ([]byte, error) {
 	return openSyncPayload(data, key)
 }
 
-// writeSyncFile 以 0600 原子写入同步文件，避免半截文件与全局可读（CL-S7/CL-S8）。
+// writeSyncFile atomically writes a sync file with mode 0600, avoiding truncated files and world readability (CL-S7/CL-S8).
 func writeSyncFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err

@@ -10,8 +10,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Windows：使用 DPAPI（CryptProtectData / CryptUnprotectData）按当前用户加密，
-// 密文以 0600 语义落盘。DPAPI 的密钥由操作系统按用户派生，进程无法直接读取。
+// Windows: encrypt per current user with DPAPI (CryptProtectData / CryptUnprotectData),
+// and persist the ciphertext with 0600 semantics. DPAPI keys are derived by the OS per user and cannot be read directly by the process.
 
 var (
 	crypt32DLL             = windows.NewLazySystemDLL("crypt32.dll")
@@ -29,7 +29,7 @@ func dpapiProtect(plaintext []byte) ([]byte, error) {
 	ret, _, err := procCryptProtectData.Call(
 		uintptr(unsafe.Pointer(&in)),
 		0, 0, 0, 0,
-		0, // CRYPTPROTECT_UI_FORBIDDEN 在部分环境下仍可弹出，这里保持默认无 UI 流程
+		0, // CRYPTPROTECT_UI_FORBIDDEN may still pop up in some environments; keep the default no-UI flow here
 		uintptr(unsafe.Pointer(&out)),
 	)
 	if ret == 0 {

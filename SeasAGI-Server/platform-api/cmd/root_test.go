@@ -12,7 +12,7 @@ func init() {
 	gin.SetMode(gin.TestMode)
 }
 
-// 生产模式下 "*" 必须被拒绝，避免退化为反射任意 Origin。
+// In production mode, "*" must be rejected to avoid reflecting arbitrary origins.
 func TestBuildCORSPolicyRejectsWildcardInProduction(t *testing.T) {
 	if _, err := buildCORSPolicy("*", true); err == nil {
 		t.Fatal("expected wildcard to be rejected in production mode")
@@ -22,7 +22,7 @@ func TestBuildCORSPolicyRejectsWildcardInProduction(t *testing.T) {
 	}
 }
 
-// 开发模式下 "*" 不构成白名单，最终只保留本机来源。
+// Outside production, "*" does not become a whitelist entry; only loopback origins remain.
 func TestBuildCORSPolicyIgnoresWildcardOutsideProduction(t *testing.T) {
 	policy, err := buildCORSPolicy("*", false)
 	if err != nil {
@@ -39,7 +39,7 @@ func TestBuildCORSPolicyIgnoresWildcardOutsideProduction(t *testing.T) {
 	}
 }
 
-// 未配置时默认只允许本机来源（任意端口）。
+// When unset, only loopback origins (any port) are allowed by default.
 func TestBuildCORSPolicyDefaultsToLoopback(t *testing.T) {
 	policy, err := buildCORSPolicy("", true)
 	if err != nil {
@@ -64,7 +64,7 @@ func TestBuildCORSPolicyDefaultsToLoopback(t *testing.T) {
 	}
 }
 
-// 显式白名单必须精确匹配，且不再回退到本机来源。
+// An explicit whitelist must match exactly and no longer fall back to loopback origins.
 func TestBuildCORSPolicyUsesExplicitWhitelist(t *testing.T) {
 	policy, err := buildCORSPolicy("https://app.example.com, https://admin.example.com/", true)
 	if err != nil {
@@ -81,7 +81,7 @@ func TestBuildCORSPolicyUsesExplicitWhitelist(t *testing.T) {
 	}
 }
 
-// CORS 中间件只对命中白名单的 Origin 回显并允许凭证。
+// The CORS middleware echoes and allows credentials only for whitelisted origins.
 func TestCORSMiddlewareAllowsOnlyWhitelistedOrigin(t *testing.T) {
 	t.Setenv("SEASAGI_ALLOW_DEV_SECRETS", "1")
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.example.com")
@@ -110,7 +110,7 @@ func TestCORSMiddlewareAllowsOnlyWhitelistedOrigin(t *testing.T) {
 	}
 }
 
-// 请求体超过上限时入口直接返回 413。
+// Requests whose body exceeds the limit are rejected with 413 at the entry point.
 func TestBodyLimitMiddlewareRejectsOversizedBody(t *testing.T) {
 	router := gin.New()
 	router.Use(bodyLimitMiddleware(8))
@@ -125,7 +125,7 @@ func TestBodyLimitMiddlewareRejectsOversizedBody(t *testing.T) {
 	}
 }
 
-// debug 日志只允许在显式开关下输出，且敏感字段必须打码。
+// Debug logging is only emitted under an explicit switch, and sensitive fields must be masked.
 func TestMaskSensitiveBodyRedactsSecrets(t *testing.T) {
 	body := []byte(`{"email":"a@b.com","password":"p@ss","api_key":"sk-secret","nested":{"refresh_token":"rt"},"models":["m1"]}`)
 	masked := maskSensitiveBody(body)
@@ -140,7 +140,7 @@ func TestMaskSensitiveBodyRedactsSecrets(t *testing.T) {
 	}
 }
 
-// 非 JSON 正文不得落盘原文。
+// Non-JSON bodies must not be logged verbatim.
 func TestMaskSensitiveBodyOmitsNonJSON(t *testing.T) {
 	if got := maskSensitiveBody([]byte("password=plain-text")); strings.Contains(got, "plain-text") {
 		t.Fatalf("non-JSON body should be omitted, got %q", got)

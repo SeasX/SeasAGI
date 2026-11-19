@@ -13,22 +13,22 @@ import (
 )
 
 const (
-	// defaultProxyHost 代理监听地址（仅本机回环）。被接管的 SDK 与网关都运行在同一台机器上，
-	// 绑定回环可避免把"无访问控制的转发代理"暴露到局域网（安全修复）。
+	// defaultProxyHost is the proxy listen address (loopback only). The intercepted SDKs and the gateway
+	// all run on the same machine; binding to loopback avoids exposing an "uncontrolled forwarding proxy" to the LAN (security fix).
 	defaultProxyHost = "127.0.0.1"
-	// defaultProxyPort MITM 代理监听端口，同时也是写入系统代理的端口。
+	// defaultProxyPort is the MITM proxy listen port, which is also the port written to the system proxy.
 	defaultProxyPort = 8080
 )
 
-// Manager 编排 MITM 生命周期的启动和停止，确保失败时按逆序回滚。
+// Manager orchestrates starting and stopping the MITM lifecycle, ensuring rollback in reverse order on failure.
 type Manager struct {
 	mu           sync.Mutex
 	state        State
 	ca           *CertificateAuthority
 	proxy        *Proxy
 	rules        *Rules
-	trust        TrustInstaller    // Phase A2 注入，A1 为 nil
-	sysProxy     SystemProxySetter // Phase A2 注入，A1 为 nil
+	trust        TrustInstaller    // injected in Phase A2, nil in A1
+	sysProxy     SystemProxySetter // injected in Phase A2, nil in A1
 	status       Status
 	proxyAddr    string
 	interceptLog InterceptLogger
@@ -36,8 +36,8 @@ type Manager struct {
 	healthCancel context.CancelFunc
 }
 
-// isOwnProxyAddr 判断 current 是否指向本客户端 MITM 代理实际监听的地址。
-// 用于区分「SeasAGI 自身写入的系统代理」与「用户自有的代理配置」，避免误清后者。
+// isOwnProxyAddr determines whether current points to the address actually listened on by this client's MITM proxy.
+// Used to distinguish "the system proxy written by SeasAGI itself" from "the user's own proxy configuration", avoiding clearing the latter by mistake.
 func (m *Manager) isOwnProxyAddr(current string) bool {
 	current = strings.TrimSpace(current)
 	if current == "" {
@@ -61,13 +61,13 @@ func (m *Manager) isOwnProxyAddr(current string) bool {
 	return false
 }
 
-// NewManager 创建 Manager 实例。gatewayURL 为本地网关地址（如 http://127.0.0.1:4318）。
+// NewManager creates a Manager instance. gatewayURL is the local gateway address (e.g. http://127.0.0.1:4318).
 func NewManager(ca *CertificateAuthority, rules *Rules, gatewayURL string) *Manager {
 	return NewManagerWithPort(ca, rules, gatewayURL, defaultProxyPort)
 }
 
-// NewManagerWithPort 使用指定端口创建 Manager；生产路径固定 defaultProxyPort，
-// 显式端口便于并发测试使用独立监听地址。
+// NewManagerWithPort creates a Manager with the specified port; the production path fixes defaultProxyPort,
+// while the explicit port makes it easy for concurrent tests to use distinct listen addresses.
 func NewManagerWithPort(ca *CertificateAuthority, rules *Rules, gatewayURL string, port int) *Manager {
 	interceptLog := NewInterceptLogger(200)
 	addr := fmt.Sprintf("%s:%d", defaultProxyHost, port)
@@ -86,33 +86,33 @@ func NewManagerWithPort(ca *CertificateAuthority, rules *Rules, gatewayURL strin
 	}
 }
 
-// SetInterceptNotifier 设置首次拦截来源工具时的回调（P3-23 托盘提醒）。
+// SetInterceptNotifier sets the callback triggered on the first interception of a source tool (P3-23 tray notification).
 func (m *Manager) SetInterceptNotifier(fn func(target, host string)) {
 	if m.proxy != nil {
 		m.proxy.SetInterceptNotifier(fn)
 	}
 }
 
-// Start 按 StartupStep 顺序逐步启动。任一步失败时逆序回滚已完成步骤，
-// 并返回具体错误，供上层（前端）感知真实失败原因。
+// Start starts step by step in StartupStep order. If any step fails, it rolls back the completed
+// steps in reverse order and returns the concrete error so the caller (frontend) can see the real failure cause.
 func (m *Manager) Start(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	// 幂等：已 running 直接返回
+	// Idempotent: already running, return directly
 	if m.state == StateRunning {
 		return nil
 	}
 
-	// 刷新基线域名（厂商 API + 受支持目标，含企业动态下发），
-	// 再载入用户自定义增删。两者合并后即为本次运行的拦截清单。
+	// Refresh the baseline domains (vendor APIs + supported targets, including enterprise dynamic ones),
+	// then load user-added/removed entries. The merge of the two is the interception list for this run.
 	m.rules.SetBase(DefaultBaseDomains())
 	if err := m.rules.Load(); err != nil {
 		logging.Warningf("mitm: load persisted rules failed: %v", err)
 	}
 
-	// 残留系统代理清理（崩溃恢复场景）：
-	// 仅当当前系统代理确实指向本客户端时才清除，避免误清用户自有的代理配置。
+	// Residual system proxy cleanup (crash recovery scenario):
+	// Only clear it when the current system proxy actually points to this client, to avoid clearing the user's own proxy config by mistake.
 	if m.sysProxy != nil {
 		if active, _ := m.sysProxy.IsActive(); active {
 			cur, cerr := m.sysProxy.CurrentAddr()
@@ -141,11 +141,11 @@ func (m *Manager) Start(ctx context.Context) error {
 		m.failWith(werr)
 		return werr
 	}
-	// CA 已在本地生成（不代表已被系统信任）。
+	// The CA has been generated locally (this does not mean it is trusted by the system).
 	m.status.CAInstalled = true
 	m.status.CATrusted = false
 
-	// Step 2: Trust（如果有注入）
+	// Step 2: Trust (if injected)
 	if m.trust != nil {
 		caPEM, err := m.ca.PEMBytes()
 		if err != nil {
@@ -177,7 +177,7 @@ func (m *Manager) Start(ctx context.Context) error {
 		return werr
 	}
 
-	// Step 4: SystemProxy（如果有注入）
+	// Step 4: SystemProxy (if injected)
 	if m.sysProxy != nil {
 		if !m.proxy.IsHealthy() {
 			m.rollback([]string{"proxy", "trust", "ca"})
@@ -199,7 +199,7 @@ func (m *Manager) Start(ctx context.Context) error {
 	m.status.State = StateRunning
 	m.status.RulesCount = m.rules.Count()
 
-	// 启动健康探针 goroutine
+	// Start the health probe goroutine
 	healthCtx, healthCancel := context.WithCancel(context.Background())
 	m.healthCancel = healthCancel
 	m.healthProbe = NewHealthProbe(m.proxy, 10*time.Second, func() {
@@ -211,7 +211,7 @@ func (m *Manager) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop 逆序停止所有组件。幂等。
+// Stop stops all components in reverse order. Idempotent.
 func (m *Manager) Stop() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -223,15 +223,15 @@ func (m *Manager) Stop() error {
 	m.state = StateStopping
 	m.status.State = StateStopping
 
-	// 停止健康探针
+	// Stop the health probe
 	if m.healthCancel != nil {
 		m.healthCancel()
 		m.healthCancel = nil
 	}
 	m.healthProbe = nil
 
-	// 逆序停止
-	// 仅清除指向本客户端的系统代理，避免把用户后来手动配置的代理一并清掉。
+	// Stop in reverse order
+	// Only clear the system proxy pointing to this client, to avoid clearing a proxy the user configured manually later.
 	if m.sysProxy != nil {
 		cur, cerr := m.sysProxy.CurrentAddr()
 		if cerr == nil && m.isOwnProxyAddr(cur) {
@@ -247,7 +247,7 @@ func (m *Manager) Stop() error {
 		_ = m.proxy.Stop()
 	}
 
-	// CA trust 保留（不卸载，避免反复安装/卸载）
+	// Keep CA trust (do not uninstall, to avoid repeated install/uninstall)
 	m.ca.Cleanup()
 
 	m.state = StateStopped
@@ -255,19 +255,19 @@ func (m *Manager) Stop() error {
 	return nil
 }
 
-// GetStatus 返回当前运行时状态快照。
+// GetStatus returns a snapshot of the current runtime status.
 func (m *Manager) GetStatus() Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.status
 }
 
-// GetRules 返回当前拦截域名列表。
+// GetRules returns the current list of intercepted domains.
 func (m *Manager) GetRules() []string {
 	return m.rules.List()
 }
 
-// AddRule 动态新增拦截域名，并持久化用户改动。
+// AddRule dynamically adds an intercepted domain and persists the user's change.
 func (m *Manager) AddRule(domain string) error {
 	m.mu.Lock()
 	m.rules.Add(domain)
@@ -280,7 +280,7 @@ func (m *Manager) AddRule(domain string) error {
 	return nil
 }
 
-// RemoveRule 动态移除拦截域名，并持久化用户改动。
+// RemoveRule dynamically removes an intercepted domain and persists the user's change.
 func (m *Manager) RemoveRule(domain string) error {
 	m.mu.Lock()
 	m.rules.Remove(domain)
@@ -293,14 +293,14 @@ func (m *Manager) RemoveRule(domain string) error {
 	return nil
 }
 
-// SetTrustInstaller 注入 CA 信任安装器。
+// SetTrustInstaller injects the CA trust installer.
 func (m *Manager) SetTrustInstaller(ti TrustInstaller) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.trust = ti
 }
 
-// SetAccessToken 设置拦截转发时注入的本地网关访问令牌。
+// SetAccessToken sets the local gateway access token injected when forwarding intercepted requests.
 func (m *Manager) SetAccessToken(token string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -309,14 +309,14 @@ func (m *Manager) SetAccessToken(token string) {
 	}
 }
 
-// SetSystemProxySetter 注入系统代理设置器。
+// SetSystemProxySetter injects the system proxy setter.
 func (m *Manager) SetSystemProxySetter(sps SystemProxySetter) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sysProxy = sps
 }
 
-// GetRecentIntercepts 返回最近 n 条拦截日志。
+// GetRecentIntercepts returns the most recent n interception log entries.
 func (m *Manager) GetRecentIntercepts(n int) []InterceptEntry {
 	if m.interceptLog == nil {
 		return nil
@@ -324,7 +324,7 @@ func (m *Manager) GetRecentIntercepts(n int) []InterceptEntry {
 	return m.interceptLog.Recent(n)
 }
 
-// CertPool 返回 MITM CA 的证书池，用于客户端验证 MITM 签发的叶子证书。
+// CertPool returns the MITM CA certificate pool, used by clients to verify leaf certificates issued by the MITM.
 func (m *Manager) CertPool() *x509.CertPool {
 	if m.ca == nil {
 		return nil
@@ -332,14 +332,14 @@ func (m *Manager) CertPool() *x509.CertPool {
 	return m.ca.CertPool()
 }
 
-// failWith 记录错误并设置状态为 error。
+// failWith records the error and sets the state to error.
 func (m *Manager) failWith(err error) {
 	m.state = StateError
 	m.status.State = StateError
 	m.status.LastError = err.Error()
 }
 
-// rollback 逆序回滚指定步骤（从后往前）。
+// rollback rolls back the specified steps in reverse order (from last to first).
 func (m *Manager) rollback(steps []string) {
 	for i := len(steps) - 1; i >= 0; i-- {
 		switch steps[i] {

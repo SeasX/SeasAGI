@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// 目录模式：SeasLog 按日滚动的 YYYYMMDD.log 文件应按保留天数清理。
+// Directory mode: the daily YYYYMMDD.log files rolled by SeasLog should be cleaned up according to retention days.
 func TestLogRotatorDirModeRetention(t *testing.T) {
 	dir := t.TempDir()
 
@@ -43,7 +43,7 @@ func TestLogRotatorDirModeRetention(t *testing.T) {
 	}
 }
 
-// 目录模式下 CheckAndRotate 不应重命名文件（写入方自行按日滚动）。
+// In directory mode, CheckAndRotate must not rename files (the writer rolls them daily itself).
 func TestLogRotatorDirModeCheckAndRotateKeepsFiles(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "20260929.log")
@@ -52,7 +52,7 @@ func TestLogRotatorDirModeCheckAndRotateKeepsFiles(t *testing.T) {
 	}
 
 	r := NewLogRotator(dir, RotationConfig{
-		MaxFileSize:   1, // 故意设得极小，单文件模式会触发轮转
+		MaxFileSize:   1, // intentionally tiny; single-file mode would trigger rotation
 		RetentionDays: 7,
 		MaxFiles:      20,
 		CheckInterval: time.Hour,
@@ -92,12 +92,12 @@ func TestLogRotatorUpdateConfig(t *testing.T) {
 	if cfg.MaxFiles != 3 {
 		t.Errorf("MaxFiles: got %d, want 3", cfg.MaxFiles)
 	}
-	// 未提供的字段应保持原值
+	// Fields not provided should keep their original values
 	if cfg.RetentionDays != DefaultRotationConfig().RetentionDays {
 		t.Errorf("RetentionDays should be preserved, got %d", cfg.RetentionDays)
 	}
 
-	// 非法值（0/负数）不应覆盖
+	// Invalid values (0/negative) should not overwrite
 	r.UpdateConfig(RotationConfig{MaxFiles: -1, RetentionDays: 0})
 	cfg = r.Config()
 	if cfg.MaxFiles != 3 {
@@ -112,21 +112,21 @@ func TestLogRotatorStopIdempotent(t *testing.T) {
 	r := NewLogRotator("/tmp/x.log", RotationConfig{CheckInterval: time.Hour})
 	r.Start()
 	r.Stop()
-	r.Stop() // 重复 Stop 不应 panic
+	r.Stop() // repeated Stop should not panic
 }
 
-// Stop 之后再次 Start 必须能正常启停（历史上会因 stopCh=nil 导致 goroutine 泄漏）。
+// Starting again after Stop must work normally (historically stopCh=nil caused goroutine leaks).
 func TestLogRotatorStartStopRestart(t *testing.T) {
 	r := NewLogRotator("/tmp/restart.log", RotationConfig{CheckInterval: time.Hour})
 	before := runtime.NumGoroutine()
 
 	r.Start()
-	r.Start() // 重复 Start 不应再起一个 goroutine
+	r.Start() // repeated Start should not spawn another goroutine
 	r.Stop()
-	r.Start() // 重启
+	r.Start() // restart
 	r.Stop()
 
-	// 给调度器一点时间回收 goroutine
+	// Give the scheduler a moment to reclaim goroutines
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		if runtime.NumGoroutine() <= before+1 {

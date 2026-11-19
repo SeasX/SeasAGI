@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-// Token 市场上架信息
+// Token Market listing info
 export interface MarketListing {
   listing_id: string;
   seller_user_id: string;
@@ -20,7 +20,7 @@ export interface MarketListing {
   updated_at: string;
 }
 
-// Token 市场订单
+// Token Market order
 export interface MarketOrder {
   order_id: string;
   listing_id: string;
@@ -39,7 +39,7 @@ export interface MarketOrder {
   role: "buyer" | "seller";
 }
 
-// 结算记录
+// Settlement record
 export interface MarketSettlement {
   settlement_id: string;
   order_id: string;
