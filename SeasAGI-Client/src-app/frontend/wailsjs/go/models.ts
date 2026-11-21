@@ -409,6 +409,7 @@ export namespace config {
 	    mitm_routing?: MITMRoutingConfig;
 	    selected_grant_id?: string;
 	    selected_grant_relay_url?: string;
+	    grant_fallback_to_byok?: boolean;
 	    market_node?: MarketNodeConfig;
 	
 	    static createFrom(source: any = {}) {
@@ -442,6 +443,7 @@ export namespace config {
 	        this.mitm_routing = this.convertValues(source["mitm_routing"], MITMRoutingConfig);
 	        this.selected_grant_id = source["selected_grant_id"];
 	        this.selected_grant_relay_url = source["selected_grant_relay_url"];
+	        this.grant_fallback_to_byok = source["grant_fallback_to_byok"];
 	        this.market_node = this.convertValues(source["market_node"], MarketNodeConfig);
 	    }
 	

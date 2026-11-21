@@ -338,6 +338,8 @@ export function SetByokPolicy(arg1:Record<string, any>):Promise<Record<string, a
 
 export function SetDefaultComboName(arg1:string):Promise<void>;
 
+export function SetGrantFallbackToBYOK(arg1:boolean):Promise<void>;
+
 export function SetKeyQuota(arg1:number):Promise<void>;
 
 export function SetLocale(arg1:string):Promise<void>;
@@ -361,8 +363,6 @@ export function SetRateLimitConfig(arg1:Record<string, any>):Promise<void>;
 export function SetResponseCacheConfig(arg1:config.ResponseCacheConfig):Promise<void>;
 
 export function SetSecurityConfig(arg1:config.SecurityConfig):Promise<void>;
-
-export function SetGrantFallbackToBYOK(arg1:boolean):Promise<void>;
 
 export function SetSelectedGrant(arg1:string,arg2:string):Promise<void>;
 

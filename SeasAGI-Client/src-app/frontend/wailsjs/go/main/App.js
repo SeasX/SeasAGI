@@ -646,6 +646,10 @@ export function SetDefaultComboName(arg1) {
   return window['go']['main']['App']['SetDefaultComboName'](arg1);
 }
 
+export function SetGrantFallbackToBYOK(arg1) {
+  return window['go']['main']['App']['SetGrantFallbackToBYOK'](arg1);
+}
+
 export function SetKeyQuota(arg1) {
   return window['go']['main']['App']['SetKeyQuota'](arg1);
 }
@@ -692,10 +696,6 @@ export function SetResponseCacheConfig(arg1) {
 
 export function SetSecurityConfig(arg1) {
   return window['go']['main']['App']['SetSecurityConfig'](arg1);
-}
-
-export function SetGrantFallbackToBYOK(arg1) {
-  return window['go']['main']['App']['SetGrantFallbackToBYOK'](arg1);
 }
 
 export function SetSelectedGrant(arg1, arg2) {
