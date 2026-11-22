@@ -249,6 +249,31 @@ func ChatCompletions(c *gin.Context) {
 		})
 	}
 
+	// ENH-10: do not commit an empty stream. If the upstream returned 200 and closed before
+	// writing any event, surface a retryable 502 so the caller can fall back.
+	bodyReader := io.Reader(resp.Body)
+	var streamPrefix []byte
+	if req.Stream && resp.StatusCode == http.StatusOK {
+		prefix, reader, probeErr := peekStreamFirstChunk(resp.Body)
+		if probeErr != nil {
+			if channelStore != nil {
+				consecFail := 1
+				if ch, _ := channelStore.GetChannel(channelID); ch != nil {
+					consecFail = ch.Health.ConsecFail + 1
+				}
+				channelStore.UpdateHealth(channelID, channel.HealthStatus{
+					Healthy:    false,
+					StatusCode: http.StatusBadGateway,
+					ConsecFail: consecFail,
+				})
+			}
+			recordTrace(traceID, tenantID, userID, deviceID, channelID, req.Model, "POST", "/v1/chat/completions", http.StatusBadGateway, int(duration.Milliseconds()), c.ClientIP())
+			c.JSON(http.StatusBadGateway, gin.H{"error": "upstream stream ended before first content", "trace_id": traceID})
+			return
+		}
+		streamPrefix, bodyReader = prefix, reader
+	}
+
 	recordTrace(traceID, tenantID, userID, deviceID, channelID, req.Model, "POST", "/v1/chat/completions", resp.StatusCode, int(duration.Milliseconds()), c.ClientIP())
 
 	copyUpstreamHeaders(c.Writer.Header(), resp.Header)
@@ -256,7 +281,15 @@ func ChatCompletions(c *gin.Context) {
 	if flusher, ok := c.Writer.(http.Flusher); ok {
 		flusher.Flush()
 	}
-	copyStream(c, resp.Body)
+	if len(streamPrefix) > 0 {
+		if _, err := c.Writer.Write(streamPrefix); err != nil {
+			return
+		}
+		if flusher, ok := c.Writer.(http.Flusher); ok {
+			flusher.Flush()
+		}
+	}
+	copyStream(c, bodyReader)
 }
 
 func ListModels(c *gin.Context) {

@@ -183,6 +183,18 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 			}
 		}
 		if execErr == nil {
+			// ENH-10: a streaming upstream that returns 200 and then closes or errors before any
+			// content is treated as a retryable failure, so the next candidate can serve the request.
+			if req.Stream && upstreamResp != nil && upstreamResp.Body != nil {
+				probed, probeErr := peekStreamStart(upstreamResp.Body)
+				if probeErr != nil {
+					execErr = preContentStreamError()
+				} else {
+					upstreamResp.Body = probed
+				}
+			}
+		}
+		if execErr == nil {
 			cb.RecordSuccess()
 			s.recordPenaltySuccess(step)
 			s.resolver.RecordSessionStep(sessionKey, step)

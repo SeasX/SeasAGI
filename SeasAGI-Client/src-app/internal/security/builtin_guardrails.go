@@ -47,7 +47,7 @@ func (g *dlpGuardrail) Name() string { return "pii_dlp" }
 func (g *dlpGuardrail) Hook() string { return "pii_regex" }
 
 func (g *dlpGuardrail) Run(in *Input, mode Mode) Result {
-	if in == nil || len(in.Messages) == 0 {
+	if in == nil || (len(in.Messages) == 0 && len(in.ToolCalls) == 0) {
 		return Result{Action: ModeOff}
 	}
 	findings := make([]Finding, 0)
@@ -59,6 +59,21 @@ func (g *dlpGuardrail) Run(in *Input, mode Mode) Result {
 		for _, hit := range g.matcher.DetectAdvanced(content) {
 			findings = append(findings, Finding{
 				Rule:     g.Name() + ":" + hit.Type,
+				Severity: "high",
+				Count:    1,
+				Sample:   maskSample(hit.Type),
+			})
+		}
+	}
+	// Tool descriptions/arguments are model-authored payloads too: scan them so PII
+	// cannot bypass governance by hiding inside a tool call.
+	for _, call := range in.ToolCalls {
+		if call == "" {
+			continue
+		}
+		for _, hit := range g.matcher.DetectAdvanced(call) {
+			findings = append(findings, Finding{
+				Rule:     g.Name() + ":tool_call:" + hit.Type,
 				Severity: "high",
 				Count:    1,
 				Sample:   maskSample(hit.Type),

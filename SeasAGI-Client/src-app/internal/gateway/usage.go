@@ -27,10 +27,28 @@ type usageCapture struct {
 	raw      bytes.Buffer
 	lineBuf  []byte
 	sseUsage map[string]any
+
+	// Stream tool-call hold: tool-call deltas are buffered until the guardrail verdict
+	// returns, so a violating tool call is never delivered to the caller.
+	streamGuard   func(args string) bool
+	streamBlocked bool
+	held          []byte
+	heldArgs      strings.Builder
+	heldActive    bool
 }
 
 func newUsageCapture(w http.ResponseWriter, stream bool) *usageCapture {
 	return &usageCapture{ResponseWriter: w, start: time.Now(), ttftMs: -1, stream: stream}
+}
+
+// setStreamGuard installs the tool-call guardrail used to hold streamed tool calls.
+func (c *usageCapture) setStreamGuard(fn func(args string) bool) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	c.streamGuard = fn
+	c.mu.Unlock()
 }
 
 func (c *usageCapture) WriteHeader(status int) {
@@ -45,17 +63,26 @@ func (c *usageCapture) Write(p []byte) (int, error) {
 	if c.ttftMs < 0 {
 		c.ttftMs = time.Since(c.start).Milliseconds()
 	}
-	if c.stream {
-		c.scanSSELocked(p)
-	} else if c.raw.Len() < maxCapturedBody {
-		remaining := maxCapturedBody - c.raw.Len()
-		if remaining > len(p) {
-			remaining = len(p)
+	if !c.stream {
+		if c.raw.Len() < maxCapturedBody {
+			remaining := maxCapturedBody - c.raw.Len()
+			if remaining > len(p) {
+				remaining = len(p)
+			}
+			c.raw.Write(p[:remaining])
 		}
-		c.raw.Write(p[:remaining])
+		c.mu.Unlock()
+		return c.ResponseWriter.Write(p)
 	}
+	out := c.processStreamLocked(p)
 	c.mu.Unlock()
-	return c.ResponseWriter.Write(p)
+	if len(out) == 0 {
+		return len(p), nil
+	}
+	if _, err := c.ResponseWriter.Write(out); err != nil {
+		return 0, err
+	}
+	return len(p), nil
 }
 
 // Flush passes through the underlying http.Flusher to keep streaming responses outputting in real time.
@@ -65,38 +92,177 @@ func (c *usageCapture) Flush() {
 	}
 }
 
-// scanSSELocked scans the SSE output line by line and extracts data chunks carrying usage (OpenAI final chunk / Anthropic message_start).
-// The caller must hold c.mu.
-func (c *usageCapture) scanSSELocked(p []byte) {
+// processStreamLocked parses SSE lines, extracts usage, and holds tool-call deltas until the verdict.
+// It returns the bytes that may be forwarded; the caller must hold c.mu.
+func (c *usageCapture) processStreamLocked(p []byte) []byte {
 	c.lineBuf = append(c.lineBuf, p...)
+	out := make([]byte, 0, len(p))
 	for {
 		idx := bytes.IndexByte(c.lineBuf, '\n')
 		if idx < 0 {
-			return
+			return out
 		}
 		line := strings.TrimRight(string(c.lineBuf[:idx]), "\r")
 		c.lineBuf = c.lineBuf[idx+1:]
+		if c.streamBlocked {
+			continue
+		}
 		if !strings.HasPrefix(line, "data:") {
+			// Keep SSE event boundaries in order while tool-call deltas are held.
+			if c.heldActive {
+				c.held = append(c.held, line...)
+				c.held = append(c.held, '\n')
+			} else {
+				out = append(out, line...)
+				out = append(out, '\n')
+			}
 			continue
 		}
 		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-		if data == "" || data == "[DONE]" {
+		if data == "" {
+			if c.heldActive {
+				c.held = append(c.held, line...)
+				c.held = append(c.held, '\n')
+			} else {
+				out = append(out, '\n')
+			}
 			continue
 		}
-		var chunk map[string]any
-		if json.Unmarshal([]byte(data), &chunk) != nil {
+		if data == "[DONE]" {
+			out = c.releaseHeldLocked(out)
+			out = append(out, line...)
+			out = append(out, '\n')
 			continue
 		}
-		if u, ok := chunk["usage"].(map[string]any); ok && len(u) > 0 {
+		c.scanSSEDataLocked(data)
+		if args, ok := toolCallArguments(data); ok {
+			c.held = append(c.held, line...)
+			c.held = append(c.held, '\n')
+			c.heldArgs.WriteString(args)
+			c.heldActive = true
+			continue
+		}
+		if c.heldActive && isStreamFinish(data) {
+			out = c.releaseHeldLocked(out)
+		}
+		out = append(out, line...)
+		out = append(out, '\n')
+	}
+}
+
+// releaseHeldLocked applies the guardrail verdict to buffered tool-call deltas.
+func (c *usageCapture) releaseHeldLocked(out []byte) []byte {
+	if !c.heldActive {
+		return out
+	}
+	blocked := c.streamGuard != nil && c.streamGuard(c.heldArgs.String())
+	c.heldActive = false
+	c.heldArgs.Reset()
+	held := c.held
+	c.held = nil
+	if !blocked {
+		return append(out, held...)
+	}
+	c.streamBlocked = true
+	out = append(out, "data: {\"error\":{\"code\":\"guardrail_blocked\",\"message\":\"tool call blocked by content policy\"}}\n\n"...)
+	out = append(out, "data: [DONE]\n\n"...)
+	return out
+}
+
+// scanSSEDataLocked extracts usage from a parsed SSE data payload.
+func (c *usageCapture) scanSSEDataLocked(data string) {
+	var chunk map[string]any
+	if json.Unmarshal([]byte(data), &chunk) != nil {
+		return
+	}
+	if u, ok := chunk["usage"].(map[string]any); ok && len(u) > 0 {
+		c.sseUsage = u
+	}
+	// Anthropic streaming: usage is nested inside message
+	if msg, ok := chunk["message"].(map[string]any); ok {
+		if u, ok := msg["usage"].(map[string]any); ok && len(u) > 0 {
 			c.sseUsage = u
 		}
-		// Anthropic streaming: usage is nested inside message
-		if msg, ok := chunk["message"].(map[string]any); ok {
-			if u, ok := msg["usage"].(map[string]any); ok && len(u) > 0 {
-				c.sseUsage = u
+	}
+}
+
+// toolCallArguments collects tool-call arguments from an SSE data payload
+// (OpenAI tool_calls / function_call, Anthropic partial_json).
+func toolCallArguments(data string) (string, bool) {
+	var chunk map[string]any
+	if json.Unmarshal([]byte(data), &chunk) != nil {
+		return "", false
+	}
+	var args strings.Builder
+	if !collectArgumentStrings(chunk, &args) {
+		return "", false
+	}
+	return args.String(), true
+}
+
+func collectArgumentStrings(v any, out *strings.Builder) bool {
+	found := false
+	switch t := v.(type) {
+	case map[string]any:
+		for k, val := range t {
+			if s, ok := val.(string); ok {
+				if k == "arguments" || k == "partial_json" {
+					out.WriteString(s)
+					found = true
+				}
+				continue
+			}
+			if collectArgumentStrings(val, out) {
+				found = true
+			}
+		}
+	case []any:
+		for _, item := range t {
+			if collectArgumentStrings(item, out) {
+				found = true
 			}
 		}
 	}
+	return found
+}
+
+// isStreamFinish reports whether an SSE data payload terminates the generation.
+func isStreamFinish(data string) bool {
+	var chunk map[string]any
+	if json.Unmarshal([]byte(data), &chunk) != nil {
+		return false
+	}
+	if hasFinishReason(chunk) {
+		return true
+	}
+	if t, ok := chunk["type"].(string); ok {
+		switch t {
+		case "message_stop", "response.completed", "response.output_item.done":
+			return true
+		}
+	}
+	return false
+}
+
+func hasFinishReason(v any) bool {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, val := range t {
+			if k == "finish_reason" && val != nil {
+				return true
+			}
+			if hasFinishReason(val) {
+				return true
+			}
+		}
+	case []any:
+		for _, item := range t {
+			if hasFinishReason(item) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // usageSnapshot returns the captured status code, TTFT, and usage object. For non-streaming responses it additionally returns the body.

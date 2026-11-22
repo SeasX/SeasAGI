@@ -1,6 +1,7 @@
 package security
 
 import (
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -47,9 +48,10 @@ type Result struct {
 
 // Input is the guardrail input. Messages may be modified in place in mask mode.
 type Input struct {
-	Stage    Stage
-	Messages []map[string]any
-	Response string
+	Stage     Stage
+	Messages  []map[string]any
+	Response  string
+	ToolCalls []string
 }
 
 // Guardrail is a registerable content-governance unit. mode is passed in by the
@@ -125,9 +127,30 @@ func (e *Engine) Run(stage Stage, in *Input) Result {
 	e.mu.Lock()
 	rules := make([]Guardrail, len(e.rules))
 	copy(rules, e.rules)
+	missing := e.unregisteredPoliciesLocked(rules)
 	e.mu.Unlock()
 
 	start := e.now()
+
+	// Fail closed: a policy that references an unregistered guardrail must not be silently ignored.
+	if len(missing) > 0 {
+		findings := make([]Finding, 0, len(missing))
+		for _, name := range missing {
+			findings = append(findings, Finding{
+				Rule:     "guardrail_unregistered:" + name,
+				Hook:     "guardrail_registry",
+				Stage:    stage,
+				Severity: "high",
+				Mode:     ModeBlock,
+				Count:    1,
+				Sample:   maskSample(name),
+				At:       e.now().Unix(),
+			})
+		}
+		e.record(findings)
+		return Result{Action: ModeBlock, Findings: findings, Hook: "guardrail_registry", LatencyMS: e.now().Sub(start).Milliseconds()}
+	}
+
 	out := Result{Action: ModeOff}
 	for _, rule := range rules {
 		mode := e.Policy(rule.Name(), ModeWarn)
@@ -157,6 +180,26 @@ func (e *Engine) Run(stage Stage, in *Input) Result {
 		e.record(out.Findings)
 	}
 	return out
+}
+
+// unregisteredPoliciesLocked returns enabled policy names without a registered guardrail.
+// The caller must hold e.mu.
+func (e *Engine) unregisteredPoliciesLocked(rules []Guardrail) []string {
+	known := make(map[string]struct{}, len(rules))
+	for _, rule := range rules {
+		known[rule.Name()] = struct{}{}
+	}
+	missing := make([]string, 0)
+	for name, mode := range e.policies {
+		if mode == ModeOff {
+			continue
+		}
+		if _, ok := known[name]; !ok {
+			missing = append(missing, name)
+		}
+	}
+	sort.Strings(missing)
+	return missing
 }
 
 // RecentHits returns the most recent hit records (at most limit entries, newest first).

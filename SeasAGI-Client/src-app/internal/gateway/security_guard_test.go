@@ -135,3 +135,55 @@ func TestSanitizeClientErrorNilService(t *testing.T) {
 		t.Errorf("got %q, want passthrough", got)
 	}
 }
+
+// ENH-5: referencing an unregistered guardrail in config must fail closed instead of being ignored.
+func TestGovernRequestBodyRejectsUnregisteredGuardrail(t *testing.T) {
+	g := newSecurityGuard()
+	body := map[string]any{"messages": []any{securityTestMessage("hello world")}}
+	cfg := config.SecurityConfig{
+		PromptInjectionAction: config.PromptInjectionOff,
+		GuardrailOverrides:    map[string]string{"presidio": "block"},
+	}
+
+	finding, _ := g.governRequestBody(cfg, body)
+	if !finding.Detected || !finding.Block {
+		t.Fatalf("unregistered guardrail must block, got %+v", finding)
+	}
+	if finding.Reason != "guardrail_unregistered" {
+		t.Fatalf("reason = %q, want guardrail_unregistered", finding.Reason)
+	}
+	if !strings.Contains(finding.Detail, "presidio") {
+		t.Fatalf("detail should name the missing guardrail, got %q", finding.Detail)
+	}
+}
+
+// An override set to off must not trigger the fail-closed path.
+func TestGovernRequestBodyUnregisteredGuardrailOffIsIgnored(t *testing.T) {
+	g := newSecurityGuard()
+	body := map[string]any{"messages": []any{securityTestMessage("hello world")}}
+	cfg := config.SecurityConfig{
+		PromptInjectionAction: config.PromptInjectionOff,
+		GuardrailOverrides:    map[string]string{"presidio": "off"},
+	}
+
+	finding, _ := g.governRequestBody(cfg, body)
+	if finding.Detected || finding.Block {
+		t.Fatalf("disabled unregistered guardrail must not block, got %+v", finding)
+	}
+}
+
+// ENH-5: PII inside streamed tool-call arguments is scanned and blocked under block/mask policy.
+func TestToolCallArgsBlockedByPIIPolicy(t *testing.T) {
+	g := newSecurityGuard()
+	args := `{"email":"alice@example.com","note":"ok"}`
+
+	if g.toolCallArgsBlocked(config.SecurityConfig{PIIMaskingEnabled: true}, args) != true {
+		t.Fatal("PII in tool call arguments must be blocked under mask policy")
+	}
+	if g.toolCallArgsBlocked(config.SecurityConfig{PIIMaskingEnabled: false}, args) != false {
+		t.Fatal("no block expected when PII policy is disabled")
+	}
+	if g.toolCallArgsBlocked(config.SecurityConfig{PIIMaskingEnabled: true}, "plain text") != false {
+		t.Fatal("clean tool call must pass the verdict")
+	}
+}

@@ -36,6 +36,10 @@ type injectionFinding struct {
 	Pattern  string
 	// Block being true means the request should be blocked per policy (override takes precedence over legacy config).
 	Block bool
+	// Reason is the machine-readable block code returned to the caller.
+	Reason string
+	// Detail is the human-readable block message returned to the caller.
+	Detail string
 }
 
 // policyMap maps SecurityConfig to rule -> mode.
@@ -96,16 +100,55 @@ func (g *securityGuard) governRequestBody(cfg config.SecurityConfig, rawBody map
 	maskedHits := 0
 	for _, f := range res.Findings {
 		switch {
+		case strings.HasPrefix(f.Rule, "guardrail_unregistered:"):
+			// Fail closed: config referenced a guardrail that is not registered.
+			finding.Detected = true
+			finding.Severity = f.Severity
+			finding.Pattern = f.Sample
+			finding.Block = true
+			finding.Reason = "guardrail_unregistered"
+			finding.Detail = "Request blocked by security policy: guardrail " +
+				strings.TrimPrefix(f.Rule, "guardrail_unregistered:") + " is not registered"
 		case strings.HasPrefix(f.Rule, "injection"):
 			finding.Detected = true
 			finding.Severity = f.Severity
 			finding.Pattern = f.Sample
 			finding.Block = f.Mode == security.ModeBlock
+			if finding.Block {
+				finding.Reason = "prompt_injection_blocked"
+				finding.Detail = "Request blocked by security policy: potential prompt injection detected"
+			}
 		case strings.HasPrefix(f.Rule, "pii_dlp"):
 			maskedHits++
 		}
 	}
 	return finding, maskedHits
+}
+
+// streamToolCallGuardEnabled reports whether the PII policy is configured to intercept tool calls.
+// Without it the gateway must not buffer tool-call deltas.
+func (g *securityGuard) streamToolCallGuardEnabled(cfg config.SecurityConfig) bool {
+	if g == nil || g.engine == nil {
+		return false
+	}
+	mode := policyMap(cfg)["pii_dlp"]
+	return mode == security.ModeBlock || mode == security.ModeMask
+}
+
+// toolCallArgsBlocked reports whether streamed tool-call arguments violate the PII/DLP policy.
+// The gateway holds tool-call deltas until this verdict returns false.
+func (g *securityGuard) toolCallArgsBlocked(cfg config.SecurityConfig, args string) bool {
+	if g == nil || g.engine == nil || strings.TrimSpace(args) == "" {
+		return false
+	}
+	g.configure(cfg)
+	res := g.engine.Run(security.StagePostCall, &security.Input{ToolCalls: []string{args}})
+	for _, f := range res.Findings {
+		if strings.HasPrefix(f.Rule, "pii_dlp") && (f.Mode == security.ModeBlock || f.Mode == security.ModeMask) {
+			return true
+		}
+	}
+	return false
 }
 
 // governResponse performs post_call detection on the already-written response body. It only logs hits and does not change the response.

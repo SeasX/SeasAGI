@@ -246,6 +246,12 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 
 	// Capture response usage in a bypass path (status code/TTFT/token/rate limit) without affecting the original response semantics.
 	capture := newUsageCapture(w, req.Stream)
+	if req.Stream && s.security != nil && s.security.streamToolCallGuardEnabled(secCfg) {
+		// ENH-5: hold streamed tool-call deltas until the PII/DLP verdict is known.
+		capture.setStreamGuard(func(args string) bool {
+			return s.security.toolCallArgsBlocked(secCfg, args)
+		})
+	}
 	w = capture
 
 	req.Messages = flattenMessagesContent(req.Messages)
@@ -492,8 +498,14 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	if injection.Detected {
 		if injection.Block {
 			status = "failure"
-			code := "prompt_injection_blocked"
-			message := "Request blocked by security policy: potential prompt injection detected"
+			code := injection.Reason
+			if code == "" {
+				code = "prompt_injection_blocked"
+			}
+			message := injection.Detail
+			if message == "" {
+				message = "Request blocked by security policy: potential prompt injection detected"
+			}
 			errCode = &code
 			errMessage = &message
 			writeJSONError(w, http.StatusBadRequest, message)
