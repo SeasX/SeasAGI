@@ -6,6 +6,38 @@
 
 **Local LLM API Intelligent Gateway** — Open-source client + Server Open Core model, unified management of multiple LLM Provider channels, providing intelligent routing, session stickiness, cost optimization, full-chain observability, and team collaborative governance.
 
+> **Install SeasAGI, point Cursor / Claude Code at `http://127.0.0.1:4318/v1`, and your keys never leave your machine.**
+> One local gateway for all your providers — with automatic fallback when a provider hits a 429, and no server to set up.
+> One-click takeover of the LLM API behind any agent — no manual configuration.
+> Share idle subscription quota via the Token Market, and put multiple free channels to work together.
+
+<!-- TODO: add a 30-second demo GIF here showing install → add a key → Base URL change → first request in Cursor / Claude Code. No demo image exists in the repo yet, so don't link one until it's recorded. -->
+
+## Download — v0.2.6
+
+**[Download SeasAGI v0.2.6 for macOS, Linux, and Windows](https://github.com/SeasX/SeasAGI/releases)**
+
+Latest release: v0.2.6 (2026-11-23) — LiteLLM v1.112 Parity & Guardrail / Budget Hardening.
+
+The desktop client **runs on its own** — all local gateway features work without a server. The server is optional, for remote channels, usage sync, and team governance.
+
+## Quick Start — 2 minutes
+
+1. Download and launch the SeasAGI Client.
+2. Add your provider API key in **Channel Management**.
+3. Change any API client's Base URL to `http://127.0.0.1:4318/v1`
+4. Use your gateway's local key in the client, not a provider key — and you're done. Try it in the built-in **Playground** first.
+
+That's it. No environment variables, no secrets to generate, no server to deploy for the client.
+
+## What you get in 30 seconds
+
+- **One-click takeover of Cursor / Claude Code** — MITM proxy in Settings → MITM, no manual certificate setup.
+- **Keys stay local** — API keys stored only in the OS Keychain, requests go direct to the provider.
+- **429 auto-downgrade** — a rate-limited key is penalised and traffic falls back automatically, instead of failing your request.
+- **18 providers, 6 protocol translators** — OpenAI, Azure, Anthropic, Gemini, DeepSeek, Grok, Mistral, OpenRouter, Vertex, Ollama, GLM, Kimi, MiniMax, MiMo, Doubao, Hunyuan, Tongyi, and Relay, with OpenAI Chat / Responses, Anthropic, Gemini and Vertex protocol adaptation built in.
+- **Token Market** — weekly subscription sharing for unused quota, inside the client (My Subscriptions / Provider Earnings).
+
 ---
 
 ## Overview
@@ -138,18 +170,9 @@ SeasAGI/
 
 ---
 
-## Quick Start
+## Self-host the Server (optional, advanced)
 
-### Download Client
-
-Download the latest release for your platform from [GitHub Releases](https://github.com/SeasX/SeasAGI/releases).
-
-### Configure Channels
-
-1. Install and launch SeasAGI Client
-2. Add your Provider API Key in "Channel Management"
-3. Change any API Client's Base URL to `http://127.0.0.1:4318/v1`
-4. Enjoy intelligent routing!
+Skip this section if you only want the desktop client. You only need it if you want remote channels, usage sync, or team governance.
 
 ### Self-host Server Community Edition
 

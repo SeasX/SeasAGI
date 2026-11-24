@@ -162,7 +162,7 @@ SeasAGI-Client/
 [`scripts/version.txt`](scripts/version.txt) 是唯一的版本号定义文件：
 
 ```
-0.2.5
+0.2.6
 ```
 
 - 更新版本号只需修改此文件
@@ -181,7 +181,7 @@ SeasAGI-Client/
 客户端界面左上角 Logo 右侧显示版本号徽标：
 
 ```
-[icon] SeasAGI  v0.2.5
+[icon] SeasAGI  v0.2.6
 ```
 
 实现位置：[`Layout.tsx`](src-app/frontend/src/components/Layout.tsx) 中使用 `import.meta.env.VITE_APP_VERSION` 渲染。

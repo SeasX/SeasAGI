@@ -8,7 +8,7 @@ import { useMarketStore } from "../stores/marketStore";
 import seasagiIcon from "../assets/seasagi-icon.png";
 
 // Injected at build time from scripts/version.txt via VITE_APP_VERSION; falls back to the source default when not injected.
-const appVersion = import.meta.env.VITE_APP_VERSION || "0.2.5";
+const appVersion = import.meta.env.VITE_APP_VERSION || "0.2.6";
 
 type AppIconName =
   | "home"

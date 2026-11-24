@@ -6,6 +6,36 @@
 
 **本地 LLM API 智能网关** — 开源客户端 + 服务端开源核心模式，统一管理多个 LLM Provider 渠道，提供智能路由、会话粘性、成本优化、全链路可观测性及团队协作治理。
 
+> **安装 SeasAGI，把 Cursor / Claude Code 指向 `http://127.0.0.1:4318/v1`，你的 Key 永远不会离开本机。**
+> 一个本地网关管理所有 Provider —— 遇到 429 自动回退，无需部署任何服务端。
+> 一键接管多种Agent背后的LLM API，无需手动配置。
+> 使用 Token 市场共享闲置订阅额度；多个免费通道集成利用。
+
+## 下载 — v0.2.6
+
+**[下载 SeasAGI v0.2.6（macOS / Linux / Windows）](https://github.com/SeasX/SeasAGI/releases)**
+
+最新版本：v0.2.6（2026-11-23）— 对齐 LiteLLM v1.112，强化守卫与预算治理。
+
+桌面客户端**可以独立运行** —— 所有本地网关功能无需服务端即可使用。服务端是可选的，用于远程渠道、用量同步与团队治理。
+
+## 快速开始 — 2 分钟
+
+1. 下载并启动 SeasAGI 客户端。
+2. 在**渠道管理**中添加你的 Provider API Key。
+3. 把任意 API 客户端的 Base URL 改为 `http://127.0.0.1:4318/v1`
+4. 在客户端使用网关的本地 Key（而不是 Provider Key）—— 完成。可以先用内置 **Playground** 试一下。
+
+就这样。没有环境变量、不用生成密钥、客户端也无需部署服务端。
+
+## 30 秒内你能获得什么
+
+- **一键接管 Cursor / Claude Code** —— 设置 → MITM 内置代理，无需手动安装证书。
+- **Key 只留在本机** —— API Key 仅存储于系统 Keychain，请求直连 Provider。
+- **429 自动降级** —— 被限流的 Key 会被降权，流量自动回退，而不是让你的请求失败。
+- **18 个 Provider、6 个协议转换器** —— OpenAI、Azure、Anthropic、Gemini、DeepSeek、Grok、Mistral、OpenRouter、Vertex、Ollama、智谱 GLM、Kimi、MiniMax、MiMo、豆包、混元、通义与 Relay，内置 OpenAI Chat / Responses、Anthropic、Gemini、Vertex 协议适配。
+- **Token 市场** —— 在客户端内按周共享闲置订阅额度（我的订阅 / Provider 收益）。
+
 ---
 
 ## 概览
@@ -14,7 +44,7 @@ SeasAGI 是一个分层的 AI 网关平台，由三个子项目组成：
 
 | 子项目 | 许可证 | 构建 | 说明 |
 |--------|--------|------|------|
-| `SeasAGI-Client/` | **GPL 3.0** 完全开源 | [![Build status](https://ci.appveyor.com/api/projects/status/github/Neeke/SeasAGI?svg=true)](https://ci.appveyor.com/project/Neeke/SeasAGI) | 原生桌面客户端（Wails + Go + React），本地统一网关，API Keys 永不上传 |
+| `SeasAGI-Client/` | **GPL 3.0** 完全开源 | [![Build status](https://ci.appveyor.com/api/projects/status/github/SeasX/SeasAGI?svg=true)](https://ci.appveyor.com/project/SeasX/SeasAGI) | 原生桌面客户端（Wails + Go + React），本地统一网关，API Keys 永不上传 |
 | `SeasAGI-Server/` | **AGPL 3.0** 开源自部署 | [![Build status](https://ci.appveyor.com/api/projects/status/github/SeasX/SeasAGI?svg=true)](https://ci.appveyor.com/project/SeasX/SeasAGI) | 社区版云端控制面：认证 / 渠道 / Provider 资源池 / 模型目录 / Combo CRUD / 用量 / 内嵌管理后台 / 基础中继转发 |
 | `SeasAGI-Server-Enterprise/` | 闭源 | — | 企业版云端，包含多租户治理 / Combo 治理审批 / 管理后台。详见 [企业版 README](SeasAGI-Server-Enterprise/README.md) |
 
@@ -88,7 +118,8 @@ SeasAGI 是一个分层的 AI 网关平台，由三个子项目组成：
 │  │                       │  │                             │ │
 │  │  Basic Auth · Channel │  │  Billing · Plan Gatekeeping │ │
 │  │  Combo CRUD · Usage   │  │  Multi-tenant · Combo Gov.  │ │
-│  │  Relay Fwd · Deploy   │  │  Advanced Metrics · BYOK    │ │
+│  │  Relay Fwd · Deploy   │  │  Token Market · BYOK        │ │
+│  │                       │  │  Advanced Metrics · BYOK    │ │
 │  │                       │  │  Admin Dashboard · SSO/SCIM │ │
 │  └───────────────────────┘  └─────────────────────────────┘ │
 │  ┌─────────────────────────────────────────────────────────┐ │
@@ -137,18 +168,9 @@ SeasAGI/
 
 ---
 
-## 快速开始
+## 自部署服务端（可选，进阶）
 
-### 下载客户端
-
-从 [GitHub Releases](https://github.com/SeasX/SeasAGI/releases) 下载适用于您平台的最新版本。
-
-### 配置渠道
-
-1. 安装并启动 SeasAGI 客户端
-2. 在"渠道管理"中添加您的 Provider API Key
-3. 将任意 API 客户端的 Base URL 改为 `http://127.0.0.1:4318/v1`
-4. 享受智能路由！
+如果你只需要桌面客户端，可跳过本节。只有需要远程渠道、用量同步或团队治理时才需要。
 
 ### 自部署服务端社区版
 

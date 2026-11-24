@@ -6,6 +6,36 @@
 
 **로컬 LLM API 지능형 게이트웨이** — 오픈소스 클라이언트 + 서버 오픈코어 모델, 다중 LLM Provider 채널 통합 관리, 지능형 라우팅, 세션 고착성, 비용 최적화, 전체 체인 관측 가능성 및 팀 협업 거버넌스 제공.
 
+> **SeasAGI를 설치하고 Cursor / Claude Code를 `http://127.0.0.1:4318/v1`로 지정하면 키는 절대 로컬을 떠나지 않습니다.**
+> 모든 Provider를 하나의 로컬 게이트웨이로 — 429를 만나면 자동으로 폴백되며, 서버 구축은 필요 없습니다.
+> 다양한 Agent 뒤에 있는 LLM API를 원클릭으로 전환하고, 수동 설정은 필요 없습니다.
+> 토큰 마켓으로 미사용 구독 할당량을 공유하고, 여러 무료 채널을 함께 활용하세요.
+
+## 다운로드 — v0.2.6
+
+**[SeasAGI v0.2.6 다운로드 (macOS / Linux / Windows)](https://github.com/SeasX/SeasAGI/releases)**
+
+최신 릴리스: v0.2.6 (2026-11-23) — LiteLLM v1.112 정렬, 가드레일·예산 거버넌스 강화.
+
+데스크톱 클라이언트는 **독립적으로 실행**됩니다 — 모든 로컬 게이트웨이 기능은 서버 없이 작동합니다. 서버는 선택 사항이며 원격 채널, 사용량 동기화, 팀 거버넌스에 사용합니다.
+
+## 빠른 시작 — 2분
+
+1. SeasAGI 클라이언트를 다운로드하고 실행합니다.
+2. **채널 관리**에서 Provider API Key를 추가합니다.
+3. 임의의 API 클라이언트 Base URL을 `http://127.0.0.1:4318/v1`로 변경합니다.
+4. 클라이언트에서는 Provider 키가 아닌 게이트웨이의 로컬 키를 사용합니다 — 끝입니다. 먼저 내장 **Playground**에서 시험해 보세요.
+
+이게 전부입니다. 환경 변수도, 시크릿 생성도, 클라이언트용 서버 배포도 필요 없습니다.
+
+## 30초 만에 얻는 것
+
+- **Cursor / Claude Code 원클릭 전환** — 설정 → MITM 내장 프록시, 수동 인증서 설치 불필요.
+- **키는 로컬에 유지** — API 키는 OS Keychain에만 저장되고 요청은 Provider로 직접 전송됩니다.
+- **429 자동 다운그레이드** — 속도 제한된 키는 페널티를 받고 요청 실패 대신 트래픽이 자동으로 폴백됩니다.
+- **18개 Provider · 6개 프로토콜 변환기** — OpenAI, Azure, Anthropic, Gemini, DeepSeek, Grok, Mistral, OpenRouter, Vertex, Ollama, 智谱 GLM, Kimi, MiniMax, MiMo, 豆包, 混元, 通义, Relay. OpenAI Chat / Responses, Anthropic, Gemini, Vertex 프로토콜 적응 내장.
+- **토큰 마켓** — 미사용 구독 할당량을 클라이언트 내에서 주 단위로 공유(내 구독 / Provider 수익).
+
 ---
 
 ## 개요
@@ -88,7 +118,8 @@ SeasAGI는 세 개의 하위 프로젝트로 구성된 계층형 AI 게이트웨
 │  │                       │  │                             │ │
 │  │  Basic Auth · Channel │  │  Billing · Plan Gatekeeping │ │
 │  │  Combo CRUD · Usage   │  │  Multi-tenant · Combo Gov.  │ │
-│  │  Relay Fwd · Deploy   │  │  Advanced Metrics · BYOK    │ │
+│  │  Relay Fwd · Deploy   │  │  Token Market · BYOK        │ │
+│  │                       │  │  Advanced Metrics · BYOK    │ │
 │  │                       │  │  Admin Dashboard · SSO/SCIM │ │
 │  └───────────────────────┘  └─────────────────────────────┘ │
 │  ┌─────────────────────────────────────────────────────────┐ │
@@ -137,18 +168,9 @@ SeasAGI/
 
 ---
 
-## 빠른 시작
+## 서버 자체 호스팅 (선택, 고급)
 
-### 클라이언트 다운로드
-
-[GitHub Releases](https://github.com/SeasX/SeasAGI/releases)에서 플랫폼에 맞는 최신 릴리스를 다운로드하세요.
-
-### 채널 구성
-
-1. SeasAGI 클라이언트를 설치하고 실행합니다
-2. "채널 관리"에서 Provider API Key를 추가합니다
-3. 임의의 API 클라이언트의 Base URL을 `http://127.0.0.1:4318/v1`로 변경합니다
-4. 지능형 라우팅을 즐기세요!
+데스크톱 클라이언트만 사용한다면 이 섹션은 건너뛰어도 됩니다. 원격 채널, 사용량 동기화, 팀 거버넌스가 필요할 때만 사용하세요.
 
 ### 서버 커뮤니티 에디션 자체 호스팅
 
