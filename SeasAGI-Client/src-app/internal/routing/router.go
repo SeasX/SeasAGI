@@ -409,11 +409,13 @@ func (r *Resolver) tryCrossProviderFallback(model string) []expandedCandidate {
 	return candidates
 }
 
-// sortCandidatesByPolicy reorders candidates based on the selection policy
-// stability: prefer channels with "healthy" status first
-// cost: prefer channels with lower cost (via provider_type heuristics)
-// latency: prefer channels with faster response (by type - platform vs custom)
-// throughput: prefer channels with higher model availability
+// sortCandidatesByPolicy reorders candidates within a combo step by the step's selection policy.
+//   - stability:  healthy channels first, then unknown, unhealthy last
+//   - cost:       cheapest model first, by real $/1M output price (config.ModelCost)
+//   - latency:    fastest first, by measured P95 latency (fallback to model/channel heuristic)
+//   - throughput: platform channels first
+//
+// 排序必须确定：同分时按 ChannelID 兜底，避免每次请求顺序漂移。
 func (r *Resolver) sortCandidatesByPolicy(candidates []expandedCandidate, policy string) []expandedCandidate {
 	if len(candidates) <= 1 || policy == "" {
 		return candidates
@@ -424,52 +426,52 @@ func (r *Resolver) sortCandidatesByPolicy(candidates []expandedCandidate, policy
 
 	switch policy {
 	case "stability":
-		// Healthy channels first, then unknown, then unhealthy last
-		for i := 0; i < len(sorted); i++ {
-			for j := i + 1; j < len(sorted); j++ {
-				hi := healthScore(sorted[i].channel.HealthStatus)
-				hj := healthScore(sorted[j].channel.HealthStatus)
-				if hi < hj {
-					sorted[i], sorted[j] = sorted[j], sorted[i]
-				}
+		sort.SliceStable(sorted, func(i, j int) bool {
+			hi, hj := healthScore(sorted[i].channel.HealthStatus), healthScore(sorted[j].channel.HealthStatus)
+			if hi != hj {
+				return hi > hj
 			}
-		}
+			return sorted[i].channel.ChannelID < sorted[j].channel.ChannelID
+		})
 	case "cost":
-		// Custom channels typically cheaper than platform
-		for i := 0; i < len(sorted); i++ {
-			for j := i + 1; j < len(sorted); j++ {
-				ci := costScore(sorted[i].channel.ChannelType)
-				cj := costScore(sorted[j].channel.ChannelType)
-				if ci > cj {
-					sorted[i], sorted[j] = sorted[j], sorted[i]
-				}
+		// 按真实单价升序（最便宜优先）。原实现只看渠道类型，且比较方向反了，
+		// 「成本优先」反而把通常更贵的平台渠道排在前面。
+		sort.SliceStable(sorted, func(i, j int) bool {
+			ci, cj := config.ModelCost(sorted[i].model), config.ModelCost(sorted[j].model)
+			if ci != cj {
+				return ci < cj
 			}
-		}
+			return sorted[i].channel.ChannelID < sorted[j].channel.ChannelID
+		})
 	case "latency":
-		// Custom channels first (typically lower latency)
-		for i := 0; i < len(sorted); i++ {
-			for j := i + 1; j < len(sorted); j++ {
-				li := latencyScore(sorted[i].channel.ChannelType)
-				lj := latencyScore(sorted[j].channel.ChannelType)
-				if li > lj {
-					sorted[i], sorted[j] = sorted[j], sorted[i]
-				}
+		// 按延迟升序（更快优先）。原实现比较方向反了，会把低延迟渠道排到后面。
+		sort.SliceStable(sorted, func(i, j int) bool {
+			li, lj := candidateLatencyMs(sorted[i]), candidateLatencyMs(sorted[j])
+			if li != lj {
+				return li < lj
 			}
-		}
+			return sorted[i].channel.ChannelID < sorted[j].channel.ChannelID
+		})
 	case "throughput":
-		// Platform channels often have higher throughput
-		for i := 0; i < len(sorted); i++ {
-			for j := i + 1; j < len(sorted); j++ {
-				ti := throughputScore(sorted[i].channel.ChannelType)
-				tj := throughputScore(sorted[j].channel.ChannelType)
-				if ti < tj {
-					sorted[i], sorted[j] = sorted[j], sorted[i]
-				}
+		sort.SliceStable(sorted, func(i, j int) bool {
+			ti, tj := throughputScore(sorted[i].channel.ChannelType), throughputScore(sorted[j].channel.ChannelType)
+			if ti != tj {
+				return ti > tj
 			}
-		}
+			return sorted[i].channel.ChannelID < sorted[j].channel.ChannelID
+		})
 	}
 
 	return sorted
+}
+
+// candidateLatencyMs prefers the measured P95 for the channel; with no samples it
+// falls back to the model/channel heuristic so that a cold start still sorts sensibly.
+func candidateLatencyMs(c expandedCandidate) float64 {
+	if p95 := GetP95Latency(c.channel.ChannelID); p95 > 0 {
+		return p95
+	}
+	return estimatePlanStepLatencyMs(PlanStep{Channel: c.channel, UpstreamModel: c.model})
 }
 
 func healthScore(status string) int {
@@ -481,22 +483,6 @@ func healthScore(status string) int {
 	default:
 		return 0
 	}
-}
-
-func costScore(channelType string) int {
-	// custom channels are typically cheaper than platform channels
-	if channelType == "custom" {
-		return 2
-	}
-	return 1
-}
-
-func latencyScore(channelType string) int {
-	// custom channels are typically lower latency
-	if channelType == "custom" {
-		return 2
-	}
-	return 1
 }
 
 func throughputScore(channelType string) int {

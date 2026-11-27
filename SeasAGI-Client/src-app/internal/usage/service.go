@@ -54,6 +54,17 @@ type UsageRecord struct {
 	// BillingSkipped means an unknown model was skipped for billing under the
 	// reject policy, with cost recorded as 0.
 	BillingSkipped bool `json:"billing_skipped,omitempty"`
+	// PricingStatus is the unified pricing verdict for this record: priced,
+	// fallback, skipped or unpriced. It is the cross-tier contract shared with the
+	// community and enterprise servers (MAG-1).
+	PricingStatus string `json:"pricing_status,omitempty"`
+	// UnpricedTokens counts tokens whose price could not be resolved; they are
+	// billed with a fallback price (or zero under the reject policy) but must
+	// never be silently dropped from reconciliation.
+	UnpricedTokens int64 `json:"unpriced_tokens,omitempty"`
+	// CacheUnknownTokens counts cache read/write tokens billed at a ratio-derived
+	// price because the model had no explicit cache price entry.
+	CacheUnknownTokens int64 `json:"cache_unknown_tokens,omitempty"`
 
 	// Token v2 breakdown (P0-6)
 	CacheReadTokens     int64  `json:"cache_read_tokens,omitempty"`
@@ -102,6 +113,16 @@ type ChannelUsage struct {
 	CostMicro    int64   `json:"cost_micro"`
 	CostUSD      float64 `json:"cost_usd"`
 }
+
+// Pricing status values used by UsageRecord.PricingStatus. These are the
+// cross-tier contract names; servers MUST map unknown inputs to Unpriced rather
+// than treating them as priced.
+const (
+	PricingStatusPriced   = "priced"   // matched a real price entry
+	PricingStatusFallback = "fallback" // unknown model billed with a fallback price
+	PricingStatusSkipped  = "skipped"  // unknown model rejected; cost recorded as 0
+	PricingStatusUnpriced = "unpriced" // price unresolved and no fallback applied
+)
 
 type UnknownModelPolicy string
 
@@ -502,14 +523,17 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 	pricing, found := lookupIn(s.pricing, detail.Model)
 	estimated := !found
 	billingSkipped := false
+	pricingStatus := PricingStatusPriced
 	if !found {
 		if s.effectivePolicy() == UnknownModelReject {
 			// Reject policy: do not fabricate a price for an unknown model; record
 			// zero cost and flag it on the record.
 			billingSkipped = true
+			pricingStatus = PricingStatusSkipped
 			s.warnUnknownOnce(detail.Model, "rejected for billing")
 		} else {
 			pricing = fallbackPricing(detail.Model)
+			pricingStatus = PricingStatusFallback
 			s.warnUnknownOnce(detail.Model, "billed with fallback price")
 		}
 	}
@@ -531,6 +555,14 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 		outputTokens = outputTotal
 	}
 
+	// Unpriced tokens are those billed without a resolved price. They remain in
+	// the record so reconciliation can re-price them later (MAG-1).
+	unpricedTokens := int64(0)
+	if pricingStatus != PricingStatusPriced {
+		unpricedTokens = inputTokens + outputTokens + detail.UnclassifiedTokens
+	}
+	cacheUnknown := countCacheUnknownTokens(detail, pricing)
+
 	record := UsageRecord{
 		Timestamp:           time.Now().Format(time.RFC3339),
 		ChannelID:           detail.ChannelID,
@@ -543,6 +575,9 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 		CostUSD:             MicroToUSD(costMicro),
 		CostEstimated:       estimated,
 		BillingSkipped:      billingSkipped,
+		PricingStatus:       pricingStatus,
+		UnpricedTokens:      unpricedTokens,
+		CacheUnknownTokens:  cacheUnknown,
 		CacheReadTokens:     detail.CacheReadTokens,
 		CacheWriteTokens:    detail.CacheWriteTokens,
 		CacheWrite5mTokens:  detail.CacheWrite5mTokens,
@@ -669,6 +704,70 @@ func (s *Service) GetDailyUsage(days int) []DailyUsage {
 	}
 
 	return result
+}
+
+// HourlyUsage is a single hourly bucket (UTC) of aggregated usage, used by the
+// adaptive timeline. Storage is always UTC; callers may format for the tenant's
+// local timezone.
+type HourlyUsage struct {
+	Hour              string  `json:"hour"`
+	TotalRequests     int     `json:"total_requests"`
+	TotalInputTokens  int64   `json:"total_input_tokens"`
+	TotalOutputTokens int64   `json:"total_output_tokens"`
+	TotalCostMicro    int64   `json:"total_cost_micro"`
+	TotalCostUSD      float64 `json:"total_cost_usd"`
+}
+
+// GetHourlyUsage returns the last `hours` hourly buckets (UTC), oldest first,
+// including empty buckets so timelines stay continuous.
+func (s *Service) GetHourlyUsage(hours int) []HourlyUsage {
+	if hours <= 0 {
+		hours = 24
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	now := time.Now().UTC()
+	end := now.Truncate(time.Hour)
+	result := make([]HourlyUsage, hours)
+	index := make(map[string]int, hours)
+	for i := 0; i < hours; i++ {
+		hour := end.Add(time.Duration(i-hours+1) * time.Hour)
+		key := hour.Format(time.RFC3339)
+		result[i] = HourlyUsage{Hour: key}
+		index[key] = i
+	}
+
+	for _, r := range s.records {
+		ts, err := time.Parse(time.RFC3339, r.Timestamp)
+		if err != nil {
+			continue
+		}
+		key := ts.UTC().Truncate(time.Hour).Format(time.RFC3339)
+		i, ok := index[key]
+		if !ok {
+			continue
+		}
+		result[i].TotalRequests += r.RequestCount
+		result[i].TotalInputTokens += r.InputTokens
+		result[i].TotalOutputTokens += r.OutputTokens
+		result[i].TotalCostMicro += r.CostMicro
+		result[i].TotalCostUSD += r.CostUSD
+	}
+	return result
+}
+
+// countCacheUnknownTokens returns the cache tokens that will be priced with a
+// ratio-derived fallback because the model has no explicit cache price entry.
+func countCacheUnknownTokens(d UsageDetail, p ModelPricing) int64 {
+	var n int64
+	if d.CacheReadTokens > 0 && p.CacheReadMicroPer1M == 0 {
+		n += d.CacheReadTokens
+	}
+	if d.CacheWriteTokens > 0 && p.CacheWrite5mMicroPer1M == 0 && p.CacheWrite1hMicroPer1M == 0 {
+		n += d.CacheWriteTokens
+	}
+	return n
 }
 
 func (s *Service) GetTotalUsage() map[string]interface{} {

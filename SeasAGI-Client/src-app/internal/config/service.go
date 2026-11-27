@@ -120,6 +120,7 @@ func (s *Service) load() error {
 	defer s.mu.Unlock()
 	s.config = state.Config
 	s.channels = state.Channels
+	s.moduleConfig = nil
 	s.restoreChannelSecretsLocked()
 	return nil
 }

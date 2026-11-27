@@ -1,7 +1,9 @@
 package updater
 
 import (
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -25,6 +27,17 @@ const (
 	maxChecksumManifestSize = 1 << 20    // checksum manifest max 1MB
 	maxDownloadSize         = 1 << 30    // installer max 1GB, to prevent filling the disk
 	checksumAssetHint       = "checksum" // an asset name containing this keyword is treated as a SHA-256 manifest
+	maxSignatureSize        = 1 << 10    // detached ed25519 signature file max 1KB
+)
+
+// Release-signing configuration (MAG-14). Signature verification is opt-in:
+// when SEASAGI_UPDATE_PUBKEY is unset the updater keeps its legacy digest-only
+// behavior unchanged.
+const (
+	updatePubKeyEnv         = "SEASAGI_UPDATE_PUBKEY"
+	updateManifestURLEnv    = "SEASAGI_UPDATE_MANIFEST_URL"
+	updateManifestSigURLEnv = "SEASAGI_UPDATE_MANIFEST_SIG_URL"
+	updateAllowDowngradeEnv = "SEASAGI_UPDATE_ALLOW_DOWNGRADE"
 )
 
 type ReleaseInfo struct {
@@ -87,6 +100,13 @@ func PerformUpdate() error {
 		return err
 	}
 
+	// MAG-14: when a release-signing key is configured, the expected SHA-256
+	// must come from a signed manifest and the version must not downgrade.
+	expectedSHA, err = verifySignedRelease(status, expectedSHA)
+	if err != nil {
+		return err
+	}
+
 	dmgPath, err := downloadDMG(status.DownloadURL, expectedSHA)
 	if err != nil {
 		return fmt.Errorf("download failed: %w", err)
@@ -121,6 +141,127 @@ func resolveExpectedSHA256(status *UpdateStatus) (string, error) {
 		return "", fmt.Errorf("update aborted: no SHA-256 entry for %s in checksum manifest", name)
 	}
 	return sum, nil
+}
+
+// fetchSignedRelease fetches the detached signed manifest payload and signature.
+// It is a package variable so tests can inject in-memory payloads without
+// network access or release-domain allowlisting.
+var fetchSignedRelease = func(manifestURL, sigURL string) (payload, sig []byte, err error) {
+	payload, err = fetchAllowedBytes(manifestURL, maxSignedManifestSize)
+	if err != nil {
+		return nil, nil, err
+	}
+	sig, err = fetchAllowedBytes(sigURL, maxSignatureSize)
+	if err != nil {
+		return nil, nil, err
+	}
+	return payload, sig, nil
+}
+
+func fetchAllowedBytes(rawURL string, limit int64) ([]byte, error) {
+	if err := validateHTTPSURL(rawURL); err != nil {
+		return nil, err
+	}
+	client := newSecureHTTPClient(30 * time.Second)
+	resp, err := client.Get(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("signed manifest returned status %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, limit))
+}
+
+// verifySignedRelease enforces the signed release manifest when a public key is
+// configured (MAG-14). Without SEASAGI_UPDATE_PUBKEY it is a no-op and the
+// legacy digest-only flow is preserved. With a key configured it fails closed:
+// the manifest signature, artifact SHA-256 and non-downgrade rule are all
+// enforced before any download happens.
+func verifySignedRelease(status *UpdateStatus, expectedSHA string) (string, error) {
+	rawKey := strings.TrimSpace(os.Getenv(updatePubKeyEnv))
+	if rawKey == "" {
+		return expectedSHA, nil
+	}
+	pubKey, err := parseEd25519PublicKey(rawKey)
+	if err != nil {
+		return "", err
+	}
+	manifestURL := strings.TrimSpace(os.Getenv(updateManifestURLEnv))
+	sigURL := strings.TrimSpace(os.Getenv(updateManifestSigURLEnv))
+	if manifestURL == "" || sigURL == "" {
+		return "", fmt.Errorf("updater: %s is set but %s/%s is missing", updatePubKeyEnv, updateManifestURLEnv, updateManifestSigURLEnv)
+	}
+
+	payload, sigData, err := fetchSignedRelease(manifestURL, sigURL)
+	if err != nil {
+		return "", fmt.Errorf("update aborted: fetch signed manifest: %w", err)
+	}
+	sig, err := decodeSignature(sigData)
+	if err != nil {
+		return "", err
+	}
+	manifest, err := VerifyManifest(payload, sig, pubKey)
+	if err != nil {
+		return "", fmt.Errorf("update aborted: signed manifest verification failed: %w", err)
+	}
+	if err := EnsureNotDowngradeWithOverride(buildinfo.Version, manifest.Version, envBool(updateAllowDowngradeEnv)); err != nil {
+		return "", fmt.Errorf("update aborted: %w", err)
+	}
+
+	name := status.AssetName
+	if name == "" && status.DownloadURL != "" {
+		name = pathBase(status.DownloadURL)
+	}
+	var artifact *Artifact
+	for i := range manifest.Artifacts {
+		if manifest.Artifacts[i].Name == name {
+			artifact = &manifest.Artifacts[i]
+			break
+		}
+	}
+	if artifact == nil {
+		return "", fmt.Errorf("update aborted: signed manifest %s has no artifact %q", manifest.Version, name)
+	}
+	if expectedSHA != "" && !strings.EqualFold(expectedSHA, artifact.SHA256) {
+		return "", fmt.Errorf("update aborted: signed manifest SHA-256 %s disagrees with release digest %s", artifact.SHA256, expectedSHA)
+	}
+	return artifact.SHA256, nil
+}
+
+func parseEd25519PublicKey(raw string) (ed25519.PublicKey, error) {
+	raw = strings.TrimSpace(raw)
+	if decoded, err := hex.DecodeString(raw); err == nil && len(decoded) == ed25519.PublicKeySize {
+		return ed25519.PublicKey(decoded), nil
+	}
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if decoded, err := enc.DecodeString(raw); err == nil && len(decoded) == ed25519.PublicKeySize {
+			return ed25519.PublicKey(decoded), nil
+		}
+	}
+	return nil, fmt.Errorf("updater: %s must be a %d-byte ed25519 key (hex or base64)", updatePubKeyEnv, ed25519.PublicKeySize)
+}
+
+func decodeSignature(data []byte) ([]byte, error) {
+	raw := strings.TrimSpace(string(data))
+	if decoded, err := hex.DecodeString(raw); err == nil && len(decoded) == ed25519.SignatureSize {
+		return decoded, nil
+	}
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if decoded, err := enc.DecodeString(raw); err == nil && len(decoded) == ed25519.SignatureSize {
+			return decoded, nil
+		}
+	}
+	return nil, fmt.Errorf("updater: signed manifest signature must be %d bytes (hex or base64)", ed25519.SignatureSize)
+}
+
+func envBool(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
 }
 
 func checkForUpdate() (*UpdateStatus, error) {

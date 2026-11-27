@@ -225,7 +225,8 @@ export function TokenListingDetailPage() {
             </div>
           </>
         )}
-        {listing.available_quota > 0 && (
+        {/* 订阅只按「每份额度」授予，可用额度池是卖家的总池，不能展示成买家可得额度。 */}
+        {!isSubscription && listing.available_quota > 0 && (
           <div className="detail-row">
             <span className="detail-key">{t("tokenMarket.quotaYouReceive")}</span>
             <span className="detail-value">${listing.available_quota.toFixed(2)}</span>

@@ -1005,7 +1005,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
                     onChange={(e) => setEditing({ ...editing, market_priority: e.target.checked })}
                   />
                   <span className="hint" style={{ marginBottom: 0, fontSize: 12 }}>
-                    {editing.market_priority !== false ? "先试市场资产，枯竭回退自有 Key" : "忽略市场资产，仅用自有 Key"}
+                    {editing.market_priority !== false ? t("combo.marketPriorityOn") : t("combo.marketPriorityOff")}
                   </span>
                 </label>
               </div>
@@ -1014,9 +1014,9 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
             {/* P3-17: reverse references — MITM rules pointing to this Combo */}
             {editingSource === "edit" && referencingRules.length > 0 && (
               <div className="info-msg" style={{ marginBottom: 8 }}>
-                被 {referencingRules.length} 条 MITM 路由规则引用：
+                {t("combo.mitmRuleRefs", { count: referencingRules.length })}
                 {referencingRules.map((_, i) => ` #${i + 1}`).join("、")}
-                <Link to="/settings?tab=mitm" style={{ marginLeft: 8 }}>查看 →</Link>
+                <Link to="/settings?tab=mitm" style={{ marginLeft: 8 }}>{t("combo.mitmRuleRefsView")}</Link>
               </div>
             )}
 
@@ -1057,7 +1057,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
                           {already ? "✓" : t("combo.marketAssetAdd")}
                         </button>
                         {/* P3-22: quick renewal — jump to Token market to expand / renew */}
-                        <Link to="/token-market" className="btn-outline btn-xs" title="前往 Token 市场续费 / 扩容">
+                        <Link to="/token-market" className="btn-outline btn-xs" title={t("combo.marketAssetRechargeTitle")}>
                           {t("combo.marketAssetRecharge")}
                         </Link>
                       </div>

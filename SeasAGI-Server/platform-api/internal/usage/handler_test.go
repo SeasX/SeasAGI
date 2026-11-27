@@ -212,3 +212,57 @@ func TestPeriodStartUTC(t *testing.T) {
 		t.Fatalf("local day start = %v, want 2026-10-25 UTC", got)
 	}
 }
+
+// MAG-1: the pricing contract values are persisted, and an unrecognized status is
+// never recorded as "priced".
+func TestIngestUsagePersistsPricingContract(t *testing.T) {
+	initTestDB(t)
+
+	router := gin.New()
+	router.POST("/internal/usage", IngestUsage)
+	body := `[{"request_id":"req-p1","user_id":"user-p","channel_id":"ch-p","model":"mystery","input_tokens":10,"output_tokens":5,"pricing_status":"fallback","unpriced_tokens":15,"cache_unknown_tokens":3},
+	          {"request_id":"req-p2","user_id":"user-p","channel_id":"ch-p","model":"mystery2","pricing_status":"bogus"}]`
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/internal/usage", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("ingest status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var status string
+	var unpriced, cacheUnknown int
+	if err := database.DB.QueryRow(
+		`SELECT pricing_status, unpriced_tokens, cache_unknown_tokens FROM usage_records WHERE request_id = 'req-p1'`,
+	).Scan(&status, &unpriced, &cacheUnknown); err != nil {
+		t.Fatalf("query pricing row: %v", err)
+	}
+	if status != "fallback" || unpriced != 15 || cacheUnknown != 3 {
+		t.Fatalf("pricing row = %q/%d/%d, want fallback/15/3", status, unpriced, cacheUnknown)
+	}
+
+	var bogusStatus string
+	if err := database.DB.QueryRow(
+		`SELECT pricing_status FROM usage_records WHERE request_id = 'req-p2'`,
+	).Scan(&bogusStatus); err != nil {
+		t.Fatalf("query bogus row: %v", err)
+	}
+	if bogusStatus != "unpriced" {
+		t.Fatalf("unknown status recorded as %q, want unpriced", bogusStatus)
+	}
+}
+
+func TestNormalizePricingStatus(t *testing.T) {
+	cases := map[string]string{
+		"":         "priced",
+		"PRICED":   "priced",
+		"Fallback": "fallback",
+		"skipped":  "skipped",
+		"weird":    "unpriced",
+	}
+	for in, want := range cases {
+		if got := normalizePricingStatus(in); got != want {
+			t.Errorf("normalizePricingStatus(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

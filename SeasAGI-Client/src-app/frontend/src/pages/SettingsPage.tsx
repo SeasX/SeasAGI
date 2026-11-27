@@ -199,6 +199,14 @@ export function SettingsPage() {
                 onClick={async () => {
                   try {
                     setPlatformApiError("");
+                    const current = appConfig?.platform_api_base_url || "";
+                    if (platformApiURL !== current) {
+                      // 平台令牌会随请求发往该地址；自定义地址需二次确认，避免被诱导泄露凭据（A-P1-4）。
+                      const ok = window.confirm(
+                        "Your platform login token will be sent to this address. Only use a server you trust. Continue?"
+                      );
+                      if (!ok) return;
+                    }
                     await cmd.setPlatformAPIBaseURL(platformApiURL);
                     if (appConfig) {
                       setAppConfig({ ...appConfig, platform_api_base_url: platformApiURL });

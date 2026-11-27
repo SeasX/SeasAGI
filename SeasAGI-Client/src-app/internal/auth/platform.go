@@ -112,7 +112,14 @@ func (s *Service) FetchCloudUsage() (*CloudUsage, error) {
 	defer resp.Body.Close()
 
 	var result struct {
-		Data *CloudUsage `json:"data"`
+		Data             *CloudUsage `json:"data"`
+		MonthRequests    int         `json:"month_requests"`
+		TotalRequests    int         `json:"total_requests"`
+		MonthInputTokens int64       `json:"month_input_tokens"`
+		TotalInputTokens int64       `json:"total_input_tokens"`
+		MonthOutputTok   int64       `json:"month_output_tokens"`
+		TotalOutputTok   int64       `json:"total_output_tokens"`
+		TotalCostUSD     float64     `json:"total_cost_usd"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, err
@@ -120,7 +127,28 @@ func (s *Service) FetchCloudUsage() (*CloudUsage, error) {
 	if resp.StatusCode >= 400 {
 		return nil, fmt.Errorf("fetch cloud usage failed")
 	}
-	return result.Data, nil
+	if result.Data != nil {
+		return result.Data, nil
+	}
+	// 兼容服务端直接返回顶层 total_* / month_* 的两种契约（社区版与企业版）。
+	requests := result.MonthRequests
+	if requests == 0 {
+		requests = result.TotalRequests
+	}
+	inputTokens := result.MonthInputTokens
+	if inputTokens == 0 {
+		inputTokens = result.TotalInputTokens
+	}
+	outputTokens := result.MonthOutputTok
+	if outputTokens == 0 {
+		outputTokens = result.TotalOutputTok
+	}
+	return &CloudUsage{
+		MonthRequests:     requests,
+		MonthInputTokens:  inputTokens,
+		MonthOutputTokens: outputTokens,
+		TotalCostUSD:      result.TotalCostUSD,
+	}, nil
 }
 
 func (s *Service) FetchCloudBilling() (*CloudBilling, error) {
@@ -577,15 +605,18 @@ type RelayGateway struct {
 }
 
 type CloudPlan struct {
-	PlanID       string  `json:"plan_id"`
-	Name         string  `json:"name"`
-	Description  string  `json:"description"`
-	Price        float64 `json:"price"`
-	MonthlyQuota int     `json:"monthly_quota"`
-	MaxRPM       int     `json:"max_rpm"`
-	MaxTPM       int     `json:"max_tpm"`
-	SortOrder    int     `json:"sort_order"`
-	RelayEnabled bool    `json:"relay_enabled"`
+	PlanID           string  `json:"plan_id"`
+	Name             string  `json:"name"`
+	Description      string  `json:"description"`
+	Price            float64 `json:"price"`
+	MonthlyQuota     int     `json:"monthly_quota"`
+	MaxRPM           int     `json:"max_rpm"`
+	MaxTPM           int     `json:"max_tpm"`
+	SortOrder        int     `json:"sort_order"`
+	RelayEnabled     bool    `json:"relay_enabled"`
+	OverageUnitPrice float64 `json:"overage_unit_price"`
+	HardLimitQuota   int     `json:"hard_limit_quota"`
+	WaffoProductID   string  `json:"waffo_product_id"`
 }
 
 type CloudCombo struct {

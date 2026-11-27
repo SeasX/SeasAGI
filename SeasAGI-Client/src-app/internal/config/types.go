@@ -300,6 +300,10 @@ type Service struct {
 	pendingSecrets map[string]pendingChannelSecrets
 	// savedSecretSig records the credential signature last successfully written to the keychain per channel, to avoid rewriting the keychain on every save.
 	savedSecretSig map[string]string
+	// moduleConfig is the requested module switch payload, applied on top of the
+	// settings-derived defaults. It is resolved state held in memory; AppConfig
+	// keeps its existing shape.
+	moduleConfig *ModuleConfig
 }
 
 type persistedState struct {

@@ -54,6 +54,8 @@ type Service struct {
 	metricsMu    sync.RWMutex
 	// WebSocket bridge
 	wsBridge *WSBridge
+	// Native passthrough is disabled by default (MAG-7); clients must opt in.
+	nativePassthrough bool
 	// State persistence
 	stateStore   *providers.StateStore
 	stopAutoSave func()
@@ -76,6 +78,9 @@ type Service struct {
 	cacheMisses      int64
 	cacheSavedMicro  int64
 	cacheSavedTokens int64
+	// Three-dimension cache-hit accounting (MAG-8): request +1, quota/cost 0,
+	// tokens retained for audit only.
+	cacheHitAccount CacheHitAccount
 	// ENH-8 local batch jobs (concurrency wrapper + in-memory job state + result download)
 	batchMgr *batchManager
 	// ENH-9 T1: upstream MCP tool injection (returns OpenAI tool definitions).
@@ -281,7 +286,7 @@ func (s *Service) Start(ctx context.Context) error {
 
 	server := &http.Server{
 		Addr:              fmt.Sprintf("127.0.0.1:%d", s.listenPort),
-		Handler:           mux,
+		Handler:           s.nativePassthroughGate(endpointCapabilityGate(mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 20,

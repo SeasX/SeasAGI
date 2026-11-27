@@ -215,6 +215,9 @@ export function EnterprisePortalPage() {
   const [newDeploymentType, setNewDeploymentType] = useState("cloud");
 
   const isEnterprise = cloudBilling?.plan_id === "enterprise";
+  // 企业门户的写操作只对租户管理员开放；先用管理员专属接口探测权限，
+  // 普通成员不再看到可点击但必然 403 的配置项（A-P0-2）。
+  const [canManage, setCanManage] = useState<boolean | null>(null);
 
   // Returns a normalized object: string/HTML error bodies never flow into page state.
   const getJSON = async (path: string): Promise<any> => {
@@ -236,6 +239,12 @@ export function EnterprisePortalPage() {
 
   const loadAll = useCallback(async () => {
     if (!auth.is_logged_in || !isEnterprise) { setLoading(false); return; }
+    try {
+      const probe = await platformRequest("GET", "/tenant-admin/config/sync");
+      setCanManage(probe.status < 400);
+    } catch {
+      setCanManage(false);
+    }
     try {
       const [ssoData, scimData, rolesData, slaSt, slaEv, rulesData, evtsData, auditData, modelData, ipData, reportsData, schedData, retentionData] = await Promise.all([
         getJSON("/enterprise/sso/config"),
@@ -324,6 +333,23 @@ export function EnterprisePortalPage() {
           <h2>{t("enterprise.notInPlan")}</h2>
           <p>{t("enterprise.enterpriseDesc")}</p>
           <button className="btn-primary" onClick={() => navigate("/subscription")}>{t("enterprise.contactSales")}</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (canManage === false) {
+    return (
+      <div className="page enterprise-page">
+        <div className="page-header">
+          <h1>{t("enterprise.portal")}</h1>
+          <p className="page-subtitle">{t("enterprise.subtitle")}</p>
+        </div>
+        <div className="empty-state">
+          <div className="empty-icon">🔒</div>
+          <h2>Admin access required</h2>
+          <p>Only tenant owners/admins can manage enterprise security settings. Ask your workspace admin for access.</p>
+          <button className="btn-primary" onClick={() => navigate("/team")}>{t("team.title")}</button>
         </div>
       </div>
     );

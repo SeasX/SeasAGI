@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useAppStore } from "../stores/appStore";
 import { useTranslation } from "../i18n";
-import { getAppConfig, getCloudBilling, getRuntimeStatus, fetchFreeChannels } from "../utils/commands";
+import { getAppConfig, getCloudBilling, getRuntimeStatus, fetchFreeChannels, platformRequest } from "../utils/commands";
 import { useConfigSync } from "../hooks/useConfigSync";
 import { useMarketStore } from "../stores/marketStore";
 import seasagiIcon from "../assets/seasagi-icon.png";
@@ -31,8 +31,8 @@ type AppIconName =
   | "chevron";
 
 type NavEntry =
-  | { kind: "item"; to: string; label: string; icon: AppIconName; cloudOnly?: boolean }
-  | { kind: "group"; id: string; label: string; icon: AppIconName; children: Array<{ to: string; label: string; icon: AppIconName; cloudOnly?: boolean }> };
+  | { kind: "item"; to: string; label: string; icon: AppIconName; cloudOnly?: boolean; paidOnly?: boolean }
+  | { kind: "group"; id: string; label: string; icon: AppIconName; children: Array<{ to: string; label: string; icon: AppIconName; cloudOnly?: boolean; paidOnly?: boolean }> };
 
 const navEntries: NavEntry[] = [
   { kind: "item", to: "/", label: "nav.home", icon: "home" },
@@ -45,12 +45,12 @@ const navEntries: NavEntry[] = [
     { to: "/diagnostics", label: "nav.diagnostics", icon: "diagnostics" },
   ]},
   { kind: "group", id: "data-compliance", label: "nav.dataCompliance", icon: "combo", children: [
-    { to: "/enterprise", label: "nav.enterprise", icon: "combo" },
+    { to: "/enterprise", label: "nav.enterprise", icon: "combo", paidOnly: true },
   ]},
   { kind: "group", id: "budget-control", label: "nav.budgetControl", icon: "subscription", children: [
-    { to: "/subscription", label: "nav.subscription", icon: "subscription" },
+    { to: "/subscription", label: "nav.subscription", icon: "subscription", paidOnly: true },
     { to: "/usage", label: "nav.usage", icon: "usage" },
-    { to: "/token-market", label: "nav.tokenMarket", icon: "store", cloudOnly: true },
+    { to: "/token-market", label: "nav.tokenMarket", icon: "store", cloudOnly: true, paidOnly: true },
   ]},
   { kind: "group", id: "audit-governance", label: "nav.auditGovernance", icon: "logs", children: [
     { to: "/logs", label: "nav.logs", icon: "logs" },
@@ -130,9 +130,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const auth = useAppStore((s) => s.auth);
   const cloudBilling = useAppStore((s) => s.cloudBilling);
+  const paidCapabilities = useAppStore((s) => s.paidCapabilities);
   const setRuntime = useAppStore((s) => s.setRuntime);
   const setAppConfig = useAppStore((s) => s.setAppConfig);
   const setCloudBilling = useAppStore((s) => s.setCloudBilling);
+  const setPaidCapabilities = useAppStore((s) => s.setPaidCapabilities);
   const location = useLocation();
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -209,6 +211,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
     })();
   }, [auth.is_logged_in, setCloudBilling]);
 
+  // 登录后探测服务端是否具备付费能力：社区版没有 /plans，返回 404。
+  // 探测失败（网络异常等）保持 null，不隐藏入口，避免误伤企业版。
+  useEffect(() => {
+    if (!auth.is_logged_in) {
+      setPaidCapabilities(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await platformRequest("GET", "/plans");
+        if (cancelled) return;
+        if (res.status === 404) {
+          setPaidCapabilities(false);
+        } else if (res.status < 400) {
+          setPaidCapabilities(true);
+        } else {
+          setPaidCapabilities(null);
+        }
+      } catch {
+        if (!cancelled) setPaidCapabilities(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [auth.is_logged_in, setPaidCapabilities]);
+
   // After login (including session restore), preload Token Market free channels so the market page can render immediately
   useEffect(() => {
     if (!auth.is_logged_in) return;
@@ -265,6 +293,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <nav className="sidebar-nav">
             {navEntries.map((entry) => {
               if (entry.kind === "item") {
+                if (entry.paidOnly && paidCapabilities === false) return null;
                 const disabled = !!entry.cloudOnly && !auth.is_logged_in;
                 if (disabled) {
                   return (
@@ -291,6 +320,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               if (entry.id === "data-compliance" && !(auth.is_logged_in && cloudBilling?.plan_id === "enterprise")) {
                 return null;
               }
+              // Community server has no paid modules: hide paid-only children (and the group if empty).
+              const visibleChildren = entry.children.filter((child) => !(child.paidOnly && paidCapabilities === false));
+              if (visibleChildren.length === 0) return null;
               const isExpanded = expandedGroups.has(entry.id);
               return (
                 <div key={entry.id} className="nav-group">
@@ -301,7 +333,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   </button>
                   {isExpanded && (
                     <div className="nav-group-children">
-                      {entry.children.map((child) => {
+                      {visibleChildren.map((child) => {
                         const childDisabled = !!child.cloudOnly && !auth.is_logged_in;
                         if (childDisabled) {
                           return (

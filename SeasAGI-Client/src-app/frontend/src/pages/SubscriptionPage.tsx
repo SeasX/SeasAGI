@@ -13,6 +13,9 @@ interface PlanInfo {
   max_tpm: number;
   sort_order: number;
   relay_enabled?: boolean;
+  overage_unit_price?: number;
+  hard_limit_quota?: number;
+  waffo_product_id?: string;
 }
 
 const PLAN_AUDIENCES: Record<string, string> = {
@@ -58,6 +61,9 @@ export function SubscriptionPage() {
           max_tpm: p.max_tpm,
           sort_order: p.sort_order || 0,
           relay_enabled: p.relay_enabled,
+          overage_unit_price: p.overage_unit_price,
+          hard_limit_quota: p.hard_limit_quota,
+          waffo_product_id: p.waffo_product_id,
         })));
       } catch {
         setPlans([]);
@@ -92,6 +98,19 @@ export function SubscriptionPage() {
         setMessageType("success");
         setMessage(t("subscription.openingPayment"));
         await openInBrowser(url);
+        // visibilitychange 之外再加有限轮询兜底：webhook 可能延迟，
+        // 或支付在同窗口完成导致窗口从未失焦（A-P2-1）。
+        let attempts = 0;
+        const timer = window.setInterval(async () => {
+          attempts += 1;
+          try {
+            const billing = await getCloudBilling();
+            if (billing) setCloudBilling(billing);
+          } catch {
+            /* ignore transient errors */
+          }
+          if (attempts >= 10) window.clearInterval(timer);
+        }, 3000);
       } else {
         setMessageType("success");
         setMessage(t("subscription.switchedTo", { plan: planId }));
@@ -164,6 +183,9 @@ export function SubscriptionPage() {
           const isEnterprise = plan.plan_id === "enterprise";
           const isFree = plan.plan_id === "free";
           const isTeams = plan.plan_id === "teams";
+          // 只有服务端配置了 Waffo 产品 ID 的付费套餐才能自助下单；
+          // 未配置的套餐（如 Teams 尚未开通支付通道）应引导联系销售，避免点击必然报错。
+          const purchasable = !isFree && !isEnterprise && !!plan.waffo_product_id;
 
           return (
             <div key={plan.plan_id} className={`plan-card ${isCurrent ? "plan-current" : ""} ${isEnterprise ? "plan-enterprise" : ""}`}>
@@ -195,6 +217,12 @@ export function SubscriptionPage() {
                 <li>{t("subscription.maxTPM")}: <strong>{plan?.max_tpm?.toLocaleString() || 0}</strong></li>
                 {plan.relay_enabled && <li className="feature-yes">{t("subscription.cloudRelay")}</li>}
                 {!plan.relay_enabled && !isFree && <li className="feature-no">{t("subscription.noCloudRelay")}</li>}
+                {!!plan.overage_unit_price && plan.overage_unit_price > 0 && (
+                  <li>{t("subscription.overageHint", { price: plan.overage_unit_price })}</li>
+                )}
+                {!!plan.hard_limit_quota && plan.hard_limit_quota > 0 && (
+                  <li>{t("subscription.hardCap", { quota: plan.hard_limit_quota.toLocaleString() })}</li>
+                )}
               </ul>
               {isEnterprise ? (
                 <button
@@ -212,31 +240,28 @@ export function SubscriptionPage() {
                 >
                   {t("subscription.freeUsage")}
                 </a>
-              ) : isTeams ? (
+              ) : !purchasable ? (
+                <button
+                  className="btn-outline"
+                  onClick={() => openInBrowser("https://github.com/neeke/seasagi/issues")}
+                  style={{ width: "100%" }}
+                >
+                  {t("subscription.contactSalesBtn")}
+                </button>
+              ) : (
                 <div style={{ width: "100%" }}>
-                  <div className="seat-total">${plan.price}/seat·mo</div>
+                  {isTeams && <div className="seat-total">{t("subscription.seatTotal", { price: plan.price, seats: 1 })}</div>}
                   <button
                     className={isCurrent ? "btn-secondary" : "btn-primary"}
                     onClick={() => handleSubscribe(plan.plan_id)}
                     disabled={subscribing === plan.plan_id || isCurrent}
-                    style={{ width: "100%", marginTop: 8 }}
+                    style={{ width: "100%", marginTop: isTeams ? 8 : 0 }}
                   >
                     {subscribing === plan.plan_id ? t("subscription.processing") :
                      isCurrent ? t("subscription.currentBadge") :
-                     `${t("subscription.subscribe")} $${plan.price}/mo`}
+                     t("subscription.subscribeWithPrice", { price: plan.price })}
                   </button>
                 </div>
-              ) : (
-                <button
-                  className={isCurrent ? "btn-secondary" : "btn-primary"}
-                  onClick={() => handleSubscribe(plan.plan_id)}
-                  disabled={subscribing === plan.plan_id || isCurrent}
-                  style={{ width: "100%" }}
-                >
-                  {subscribing === plan.plan_id ? t("subscription.processing") :
-                   isCurrent ? t("subscription.currentBadge") :
-                   `${t("subscription.subscribe")} $${plan.price}/mo`}
-                </button>
               )}
             </div>
           );

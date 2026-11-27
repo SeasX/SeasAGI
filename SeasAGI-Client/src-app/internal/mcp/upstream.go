@@ -44,15 +44,46 @@ type Manager struct {
 	records   []ToolCallRecord
 	maxLog    int
 	client    *http.Client
+
+	// catalog holds deduplicated discovered tools; router adds the optional
+	// whitelist, capability negotiation and per-tool statistics on top.
+	catalog *ToolCatalog
+	router  *Router
+	// dynamicDiscovery mirrors the client capability. Only when the client
+	// declares dynamic discovery do calls go through the router; otherwise the
+	// legacy direct path is used.
+	dynamicDiscovery bool
 }
 
 // NewManager creates an upstream MCP manager.
 func NewManager() *Manager {
+	catalog := NewToolCatalog()
 	return &Manager{
 		toolCache: make(map[string][]UpstreamTool),
 		maxLog:    200,
 		client:    &http.Client{Timeout: 20 * time.Second},
+		catalog:   catalog,
+		router:    NewRouter(catalog, NewCapabilityNegotiator(ClientCapabilities{})),
 	}
+}
+
+// ToolCatalog exposes the deduplicated catalog of discovered upstream tools.
+func (m *Manager) ToolCatalog() *ToolCatalog {
+	return m.catalog
+}
+
+// Router exposes the tool governance router (whitelist and statistics).
+func (m *Manager) Router() *Router {
+	return m.router
+}
+
+// SetClientCapabilities toggles the optional router path. With dynamic
+// discovery disabled, tool calls keep using the legacy direct path.
+func (m *Manager) SetClientCapabilities(caps ClientCapabilities) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.dynamicDiscovery = caps.DynamicDiscovery
+	m.router.SetCapabilities(caps)
 }
 
 // SetServers replaces the upstream MCP Server list and clears the tool cache.
@@ -114,9 +145,27 @@ func (m *Manager) CallTool(ctx context.Context, qualified string, args json.RawM
 		return nil, fmt.Errorf("mcp server %q not found or disabled", serverName)
 	}
 
+	m.mu.Lock()
+	dynamicDiscovery := m.dynamicDiscovery
+	m.mu.Unlock()
+
 	start := time.Now()
-	params, _ := json.Marshal(map[string]any{"name": toolName, "arguments": rawOrEmpty(args)})
-	result, err := m.callRemote(ctx, *target, "tools/call", params)
+	var result json.RawMessage
+	invoke := func() error {
+		params, _ := json.Marshal(map[string]any{"name": toolName, "arguments": rawOrEmpty(args)})
+		var callErr error
+		result, callErr = m.callRemote(ctx, *target, "tools/call", params)
+		return callErr
+	}
+
+	var err error
+	if dynamicDiscovery {
+		// Whitelist authorization and execution stats come from the router.
+		err = m.router.CallTool(serverName, toolName, invoke)
+	} else {
+		err = invoke()
+	}
+
 	m.record(ToolCallRecord{
 		Server:    serverName,
 		Tool:      toolName,
@@ -168,6 +217,10 @@ func (m *Manager) listTools(ctx context.Context, srv MCPServer) []UpstreamTool {
 	}
 	if err := json.Unmarshal(result, &payload); err != nil {
 		return nil
+	}
+	// Register discovered tools into the catalog; duplicates are ignored.
+	for _, tool := range payload.Tools {
+		m.catalog.Register(srv.Name, tool)
 	}
 	m.mu.Lock()
 	m.toolCache[srv.Name] = payload.Tools

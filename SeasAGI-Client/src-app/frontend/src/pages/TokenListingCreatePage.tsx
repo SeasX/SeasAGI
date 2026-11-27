@@ -55,6 +55,9 @@ export function TokenListingCreatePage() {
   const [discountRate, setDiscountRate] = useState("");
   const [capacity, setCapacity] = useState("1");
   const [quotaPerSlot, setQuotaPerSlot] = useState("");
+  // 订阅可售额度池（总）：每期续费都会从该池按「份数 × 每份额度」扣减，
+  // 因此必须覆盖期望的续费周期数，否则池耗尽后买家会被转为欠费停服。
+  const [totalQuota, setTotalQuota] = useState("");
   const [autoApprove, setAutoApprove] = useState(true);
   const [models, setModels] = useState<ModelRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -164,7 +167,15 @@ export function TokenListingCreatePage() {
         body.price = priceNum;
         body.capacity = slots;
         body.quota_per_slot_usd = quota;
-        body.available_quota = slots * quota;
+        // 总可售额度池：留空时默认按 4 个周期（约一个月）估算，保证自动续费不会在首期后就耗尽。
+        const minPool = slots * quota;
+        const poolNum = totalQuota.trim()
+          ? parseMoneyInput(totalQuota, { min: 0.01, precision: 2 })
+          : minPool * 4;
+        if (poolNum === null || poolNum + 1e-9 < minPool) {
+          throw new Error(t("tokenMarket.totalQuotaPoolHint"));
+        }
+        body.available_quota = poolNum;
         body.auto_approve = autoApprove;
         body.models = models.map((m) => ({
           model_id: m.model_id.trim(),
@@ -321,6 +332,17 @@ export function TokenListingCreatePage() {
                   required
                 />
               </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">{t("tokenMarket.totalQuotaPool")} ({currency})</label>
+              <MoneyInput
+                value={totalQuota}
+                onChange={setTotalQuota}
+                min={0.01}
+                max={10000000}
+                precision={2}
+              />
+              <p className="form-hint">{t("tokenMarket.totalQuotaPoolHint")}</p>
             </div>
             <div className="form-group">
               <label style={{ display: "flex", alignItems: "center", gap: 8 }}>

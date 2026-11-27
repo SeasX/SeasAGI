@@ -1194,6 +1194,21 @@ func migrate() error {
 				`ALTER TABLE model_catalog DROP COLUMN output_price_usd_per_1m`,
 			},
 		},
+		{
+			version: "2026-11-25-035-usage-pricing-contract",
+			// MAG-1: cross-tier usage/price contract. Track pricing verdict and the
+			// token dimensions that must survive reconciliation even when a price is
+			// unresolved, plus cache/reasoning breakdown for hourly aggregation.
+			sqls: []string{
+				`ALTER TABLE usage_records ADD COLUMN pricing_status TEXT NOT NULL DEFAULT 'priced'`,
+				`ALTER TABLE usage_records ADD COLUMN unpriced_tokens INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE usage_records ADD COLUMN cache_unknown_tokens INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE usage_records ADD COLUMN cache_read_tokens INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE usage_records ADD COLUMN cache_write_tokens INTEGER NOT NULL DEFAULT 0`,
+				`ALTER TABLE usage_records ADD COLUMN reasoning_tokens INTEGER NOT NULL DEFAULT 0`,
+				`CREATE INDEX IF NOT EXISTS idx_usage_records_pricing_status ON usage_records(pricing_status)`,
+			},
+		},
 	}
 
 	if _, err := DB.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)`); err != nil {

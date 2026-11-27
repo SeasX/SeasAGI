@@ -263,3 +263,35 @@ func TestMCPToolListContains19(t *testing.T) {
 		}
 	}
 }
+
+// Registering tools must populate the tool catalog without duplicates (MAG-11).
+func TestGatewayServerCatalogDeduplicates(t *testing.T) {
+	server := NewGatewayServer()
+	before := len(server.ToolCatalog().List())
+	if before != 19 {
+		t.Fatalf("expected 19 catalog entries, got %d", before)
+	}
+
+	server.RegisterTool(MCPTool{Name: "get_health", Description: "overwrite"})
+
+	after := len(server.ToolCatalog().List())
+	if after != before {
+		t.Fatalf("duplicate registration changed catalog size: before=%d after=%d", before, after)
+	}
+}
+
+// Tool calls flow through the router (statistics) while keeping legacy behavior
+// (all tools allowed until a whitelist is configured).
+func TestGatewayServerCallToolStats(t *testing.T) {
+	server := NewGatewayServer()
+	if _, err := server.CallTool("get_health", map[string]interface{}{}); err == nil {
+		t.Fatal("expected error without data source")
+	}
+	stats := server.Router().Stats("builtin", "get_health")
+	if stats.Calls != 1 {
+		t.Fatalf("expected 1 call recorded, got %d", stats.Calls)
+	}
+	if stats.Errors != 1 {
+		t.Fatalf("expected 1 error recorded, got %d", stats.Errors)
+	}
+}

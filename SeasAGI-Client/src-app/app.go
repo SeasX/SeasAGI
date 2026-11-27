@@ -118,6 +118,14 @@ func NewApp(
 			return app.mcpUpstream.AggregatedTools(context.Background())
 		})
 	}
+	// MAG-11: MCP tool calls are recorded in the unified usage stream so tool
+	// usage is observable next to model usage. Both the built-in server and the
+	// upstream manager own a router; install the bridge on each.
+	if app.usageSvc != nil {
+		recorder := mcp.UsageServiceRecorder(app.usageSvc)
+		app.mcpServer.Router().SetUsageRecorder(recorder)
+		app.mcpUpstream.Router().SetUsageRecorder(recorder)
+	}
 	return app
 }
 

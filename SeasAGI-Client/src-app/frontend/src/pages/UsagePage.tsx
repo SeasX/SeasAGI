@@ -49,6 +49,17 @@ export function UsagePage() {
     })();
   }, []);
 
+  // 页面常驻时也能看到最新用量：窗口重新可见时刷新云端用量与账单。
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      getCloudUsage().then((cu) => { setCloudUsage(cu); setCloudUsageStore(cu); }).catch(() => {});
+      getCloudBilling().then((cb) => { if (cb) { setBilling(cb); setCloudBilling(cb); } }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [setCloudBilling, setCloudUsageStore]);
+
   const quotaUsed = billing ? billing.used_quota : 0;
   const quotaTotal = billing ? billing.quota : 0;
   const quotaPercent = quotaTotal > 0 ? Math.min(100, (quotaUsed / quotaTotal) * 100) : 0;

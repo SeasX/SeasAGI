@@ -33,6 +33,27 @@ type UsageEvent struct {
 	CostUSD         float64 `json:"cost_usd"`
 	TotalCostUSD    float64 `json:"total_cost_usd"`
 	ErrorCategory   string  `json:"error_category"`
+	// MAG-1 cross-tier pricing contract. PricingStatus is one of
+	// priced/fallback/skipped/unpriced; empty defaults to priced.
+	PricingStatus     string `json:"pricing_status"`
+	UnpricedTokens    int    `json:"unpriced_tokens"`
+	CacheUnknownToken int    `json:"cache_unknown_tokens"`
+	CacheReadTokens   int    `json:"cache_read_tokens"`
+	CacheWriteTokens  int    `json:"cache_write_tokens"`
+	ReasoningTokens   int    `json:"reasoning_tokens"`
+}
+
+// normalizePricingStatus maps unknown or empty statuses to "unpriced" so an
+// unresolved price is never silently treated as priced.
+func normalizePricingStatus(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "priced", "fallback", "skipped", "unpriced":
+		return strings.ToLower(strings.TrimSpace(s))
+	case "":
+		return "priced"
+	default:
+		return "unpriced"
+	}
 }
 
 type UsageSummary struct {
@@ -42,6 +63,10 @@ type UsageSummary struct {
 	TotalOutputTok int    `json:"total_output_tokens"`
 	TotalTokens    int    `json:"total_tokens"`
 	TotalErrors    int    `json:"total_errors"`
+	// UnpricedRequests/UnpricedTokens surface requests whose price could not be
+	// resolved, so cost reports are explainable rather than silently zero.
+	UnpricedRequests int `json:"unpriced_requests"`
+	UnpricedTokens   int `json:"unpriced_tokens"`
 }
 
 type ModelUsage struct {
@@ -132,11 +157,15 @@ func IngestUsage(c *gin.Context) {
 		res, err := database.DB.Exec(
 			`INSERT OR IGNORE INTO usage_records
 			 (request_id, user_id, device_id, channel_id, model, capability, input_tokens, output_tokens,
-			  request_count, latency_ms, status_code, is_error, error_category, cost_usd, total_cost_usd, recorded_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+			  request_count, latency_ms, status_code, is_error, error_category, cost_usd, total_cost_usd,
+			  pricing_status, unpriced_tokens, cache_unknown_tokens, cache_read_tokens, cache_write_tokens,
+			  reasoning_tokens, recorded_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
 			e.RequestID, e.UserID, e.DeviceID, e.ChannelID, e.Model, capability,
 			e.InputTokens, e.OutputTokens, e.LatencyMs, e.StatusCode, isError, errCategory,
 			e.CostUSD, e.TotalCostUSD,
+			normalizePricingStatus(e.PricingStatus), e.UnpricedTokens, e.CacheUnknownToken,
+			e.CacheReadTokens, e.CacheWriteTokens, e.ReasoningTokens,
 		)
 		if err != nil {
 			logging.Errorf("usage ingest failed for request %s: %v", e.RequestID, err)
@@ -186,10 +215,14 @@ func GetUserUsage(c *gin.Context) {
 	var summary UsageSummary
 	summary.Period = period
 	err := database.Reader().QueryRow(
-		`SELECT COALESCE(SUM(request_count),0), COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0), COALESCE(SUM(is_error),0)
+		`SELECT COALESCE(SUM(request_count),0), COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0),
+		        COALESCE(SUM(is_error),0),
+		        COALESCE(SUM(CASE WHEN pricing_status IN ('fallback','skipped','unpriced') THEN request_count ELSE 0 END),0),
+		        COALESCE(SUM(unpriced_tokens),0)
 		 FROM usage_records WHERE user_id = ? AND datetime(recorded_at) >= datetime(?)`,
 		userID, sqliteTimestamp(periodStart),
-	).Scan(&summary.TotalRequests, &summary.TotalInputTok, &summary.TotalOutputTok, &summary.TotalErrors)
+	).Scan(&summary.TotalRequests, &summary.TotalInputTok, &summary.TotalOutputTok, &summary.TotalErrors,
+		&summary.UnpricedRequests, &summary.UnpricedTokens)
 	if err != nil {
 		summary = UsageSummary{Period: period}
 	}

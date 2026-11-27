@@ -70,21 +70,31 @@ func recordTrace(traceID, tenantID, userID, deviceID, channelID, model, method, 
 	}
 	// ENH-7: OTLP side-channel export; the community edition does not parse upstream usage, so token/cost are left empty.
 	end := time.Now()
+	attrs := map[string]any{
+		"gen_ai.system":        "seasagi",
+		"gen_ai.request.model": model,
+		"seasagi.channel_id":   channelID,
+		"seasagi.tenant_hash":  shortHash(tenantID),
+		"seasagi.user_hash":    shortHash(userID),
+		"http.status_code":     statusCode,
+	}
+	// MAG-6: merge gen_ai semantic attributes derived from the request outcome.
+	for k, v := range telemetry.BuildGenAIAttributes(telemetry.GenAIEventFromUsage(telemetry.GenAIRequestResult{
+		Provider:     "seasagi",
+		RequestModel: model,
+		LatencyMs:    int64(latencyMs),
+		StatusCode:   statusCode,
+	})) {
+		attrs[k] = v
+	}
 	telemetry.Export(telemetry.Span{
-		TraceID: traceID,
-		SpanID:  newSpanID(),
-		Name:    "gateway.request",
-		Start:   end.Add(-time.Duration(latencyMs) * time.Millisecond),
-		End:     end,
-		Error:   statusCode >= 400,
-		Attributes: map[string]any{
-			"gen_ai.system":        "seasagi",
-			"gen_ai.request.model": model,
-			"seasagi.channel_id":   channelID,
-			"seasagi.tenant_hash":  shortHash(tenantID),
-			"seasagi.user_hash":    shortHash(userID),
-			"http.status_code":     statusCode,
-		},
+		TraceID:    traceID,
+		SpanID:     newSpanID(),
+		Name:       "gateway.request",
+		Start:      end.Add(-time.Duration(latencyMs) * time.Millisecond),
+		End:        end,
+		Error:      statusCode >= 400,
+		Attributes: attrs,
 	})
 }
 

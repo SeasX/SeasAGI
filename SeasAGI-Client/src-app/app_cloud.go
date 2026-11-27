@@ -715,15 +715,18 @@ func (a *App) GetPlans() ([]map[string]any, error) {
 	result := make([]map[string]any, 0, len(plans))
 	for _, p := range plans {
 		entry := map[string]any{
-			"plan_id":       p.PlanID,
-			"name":          p.Name,
-			"description":   p.Description,
-			"price":         p.Price,
-			"monthly_quota": p.MonthlyQuota,
-			"max_rpm":       p.MaxRPM,
-			"max_tpm":       p.MaxTPM,
-			"sort_order":    p.SortOrder,
-			"relay_enabled": p.RelayEnabled,
+			"plan_id":            p.PlanID,
+			"name":               p.Name,
+			"description":        p.Description,
+			"price":              p.Price,
+			"monthly_quota":      p.MonthlyQuota,
+			"max_rpm":            p.MaxRPM,
+			"max_tpm":            p.MaxTPM,
+			"sort_order":         p.SortOrder,
+			"relay_enabled":      p.RelayEnabled,
+			"overage_unit_price": p.OverageUnitPrice,
+			"hard_limit_quota":   p.HardLimitQuota,
+			"waffo_product_id":   p.WaffoProductID,
 		}
 		result = append(result, entry)
 	}

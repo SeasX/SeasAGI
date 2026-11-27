@@ -295,12 +295,18 @@ func modelTier(model string) int {
 	if tier, ok := modelTierMap[model]; ok {
 		return tier
 	}
+	// 前缀匹配必须选「最长前缀」：map 遍历顺序随机，若直接返回首个命中，
+	// 同一模型（如 gpt-4o-mini-2024-xx）会在 gpt-4o(10) 与 gpt-4o-mini(5) 之间随机取值，
+	// 导致按智能度排序的结果不稳定。
+	best := 5
+	bestLen := -1
 	for k, v := range modelTierMap {
-		if strings.HasPrefix(model, k) {
-			return v
+		if strings.HasPrefix(model, k) && len(k) > bestLen {
+			best = v
+			bestLen = len(k)
 		}
 	}
-	return 5
+	return best
 }
 
 // modelCost returns a single cost signal (USD per 1M output tokens) for the

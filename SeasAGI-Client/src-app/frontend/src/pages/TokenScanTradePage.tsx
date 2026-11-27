@@ -101,7 +101,7 @@ export function TokenScanTradePage() {
   if (!order) return <div className="page-container"><div className="empty-state"><p>{t("tokenMarket.orderNotFound")}</p></div></div>;
 
   // P5: parse the QR code expiry time
-  const expMatch = order.scan_code.match(/exp=(\d+)/);
+  const expMatch = (order.scan_code || "").match(/exp=(\d+)/);
   const isExpired = expMatch ? Date.now() / 1000 > parseInt(expMatch[1]) : false;
 
   return (

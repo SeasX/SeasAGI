@@ -8,12 +8,30 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"os"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/buildinfo"
 	"github.com/SeasAGI/SeasAGI-Client/internal/httpguard"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
+	"github.com/SeasAGI/SeasAGI-Client/internal/updater"
 )
+
+const (
+	// defaultWebHost keeps the web UI on loopback unless explicitly overridden.
+	defaultWebHost = "127.0.0.1"
+	webBindHostEnv = "SEASAGI_WEB_BIND_HOST"
+)
+
+// bindHost resolves the listen host, defaulting to loopback.
+func (s *Server) bindHost() string {
+	if h := strings.TrimSpace(os.Getenv(webBindHostEnv)); h != "" {
+		return h
+	}
+	return defaultWebHost
+}
 
 type Server struct {
 	mu     sync.Mutex
@@ -32,6 +50,13 @@ func NewServer(assets embed.FS, port int) *Server {
 func (s *Server) Start(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	// MAG-14: the embedded web form is loopback-only. Refuse to start when a
+	// non-loopback bind host is configured instead of exposing it to the LAN.
+	host := s.bindHost()
+	if !updater.WebBindAllowed(host) {
+		return fmt.Errorf("refusing to bind Web UI to non-loopback address %q (set %s to a loopback address)", host, webBindHostEnv)
+	}
 
 	sub, err := fs.Sub(s.assets, "frontend/dist")
 	if err != nil {
@@ -60,7 +85,7 @@ func (s *Server) Start(ctx context.Context) error {
 		fileServer.ServeHTTP(w, r)
 	})
 
-	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", s.port))
+	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(s.port)))
 	if err != nil {
 		return fmt.Errorf("failed to listen on port %d: %w", s.port, err)
 	}
@@ -79,7 +104,7 @@ func (s *Server) Start(ctx context.Context) error {
 	}()
 
 	go func() {
-		logging.Infof("SeasAGI Web UI listening on http://127.0.0.1:%d", s.port)
+		logging.Infof("SeasAGI Web UI listening on http://%s", net.JoinHostPort(host, strconv.Itoa(s.port)))
 		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
 			logging.Errorf("Web UI server error: %v", err)
 		}
@@ -104,5 +129,5 @@ func (s *Server) IsRunning() bool {
 }
 
 func (s *Server) URL() string {
-	return fmt.Sprintf("http://127.0.0.1:%d", s.port)
+	return "http://" + net.JoinHostPort(s.bindHost(), strconv.Itoa(s.port))
 }

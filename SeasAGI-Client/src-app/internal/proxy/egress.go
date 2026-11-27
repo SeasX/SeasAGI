@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -9,6 +10,47 @@ import (
 	"sync"
 	"time"
 )
+
+// outboundTLSConfig returns the TLS config used for every outbound egress
+// request. It enforces VerifyUpstreamTLS on each connection (MAG-12) instead of
+// ever setting InsecureSkipVerify. An existing config is cloned and merged: any
+// VerifyConnection hook already present is preserved and run before the
+// upstream hostname/chain check, so this augments rather than overrides it.
+func outboundTLSConfig(base *tls.Config) *tls.Config {
+	var cfg *tls.Config
+	if base != nil {
+		cfg = base.Clone()
+	} else {
+		cfg = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
+	prevVerify := cfg.VerifyConnection
+	cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+		if prevVerify != nil {
+			if err := prevVerify(cs); err != nil {
+				return err
+			}
+		}
+		return VerifyUpstreamTLS(cs.ServerName, cs, cs.ServerName)
+	}
+	return cfg
+}
+
+// newOutboundTransport builds an outbound HTTP transport with upstream TLS
+// verification wired in. A nil proxy means a direct connection.
+func newOutboundTransport(proxy *url.URL) *http.Transport {
+	base, ok := http.DefaultTransport.(*http.Transport)
+	var transport *http.Transport
+	if ok {
+		transport = base.Clone()
+	} else {
+		transport = &http.Transport{Proxy: http.ProxyFromEnvironment}
+	}
+	if proxy != nil {
+		transport.Proxy = http.ProxyURL(proxy)
+	}
+	transport.TLSClientConfig = outboundTLSConfig(transport.TLSClientConfig)
+	return transport
+}
 
 // EgressManager manages egress IP detection and same-group sharing detection.
 type EgressManager struct {
@@ -35,7 +77,7 @@ func NewEgressManager(echoURL string, cacheTTL time.Duration) *EgressManager {
 		cache:       make(map[string]*egressEntry),
 		cacheTTL:    cacheTTL,
 		echoURL:     echoURL,
-		httpClient:  &http.Client{Timeout: 10 * time.Second},
+		httpClient:  &http.Client{Timeout: 10 * time.Second, Transport: newOutboundTransport(nil)},
 		rotationMap: make(map[string]string),
 	}
 }
@@ -66,10 +108,7 @@ func (m *EgressManager) DetectEgressIP(proxyAddr string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("parse proxy addr: %w", err)
 		}
-		transport := &http.Transport{
-			Proxy: http.ProxyURL(u),
-		}
-		client = &http.Client{Timeout: 10 * time.Second, Transport: transport}
+		client = &http.Client{Timeout: 10 * time.Second, Transport: newOutboundTransport(u)}
 	}
 
 	resp, err := client.Get(m.echoURL)

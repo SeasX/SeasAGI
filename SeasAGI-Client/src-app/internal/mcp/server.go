@@ -16,12 +16,19 @@ const (
 	TransportSSE   TransportType = "sse"
 )
 
+// builtinServer is the catalog server name for built-in tools.
+const builtinServer = "builtin"
+
 // GatewayServer is the SeasAGI MCP Server — provides the MCP protocol interface.
 type GatewayServer struct {
 	mu         sync.RWMutex
 	tools      map[string]MCPTool
 	auditLog   []AuditEntry
 	dataSource DataSource
+	// catalog deduplicates built-in tools; router adds whitelist enforcement and
+	// per-tool statistics at the call entry point.
+	catalog *ToolCatalog
+	router  *Router
 }
 
 // AuditEntry is an audit log entry.
@@ -35,12 +42,27 @@ type AuditEntry struct {
 
 // NewGatewayServer creates an MCP Server.
 func NewGatewayServer() *GatewayServer {
+	catalog := NewToolCatalog()
 	server := &GatewayServer{
 		tools:    make(map[string]MCPTool),
 		auditLog: make([]AuditEntry, 0),
+		catalog:  catalog,
+		// Built-in tools are exposed through MCP itself, so dynamic discovery is
+		// always available; whitelist enforcement stays opt-in via SetWhitelist.
+		router: NewRouter(catalog, NewCapabilityNegotiator(ClientCapabilities{DynamicDiscovery: true})),
 	}
 	server.registerBuiltinTools()
 	return server
+}
+
+// ToolCatalog exposes the deduplicated catalog of built-in tools.
+func (s *GatewayServer) ToolCatalog() *ToolCatalog {
+	return s.catalog
+}
+
+// Router exposes the tool governance router (whitelist and statistics).
+func (s *GatewayServer) Router() *Router {
+	return s.router
 }
 
 // SetDataSource injects the desktop-side real data source; without it, tools that depend on data return an explicit error.
@@ -50,11 +72,26 @@ func (s *GatewayServer) SetDataSource(ds DataSource) {
 	s.dataSource = ds
 }
 
-// RegisterTool registers a tool.
+// RegisterTool registers a tool and records it in the tool catalog (deduplicated).
 func (s *GatewayServer) RegisterTool(tool MCPTool) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.tools[tool.Name] = tool
+	s.mu.Unlock()
+
+	if s.catalog == nil {
+		return
+	}
+	var schema json.RawMessage
+	if tool.InputSchema != nil {
+		if raw, err := json.Marshal(tool.InputSchema); err == nil {
+			schema = raw
+		}
+	}
+	s.catalog.Register(builtinServer, UpstreamTool{
+		Name:        tool.Name,
+		Description: tool.Description,
+		InputSchema: schema,
+	})
 }
 
 // GetTool retrieves a tool.
@@ -89,7 +126,20 @@ func (s *GatewayServer) CallTool(name string, args map[string]interface{}) (inte
 	}
 	s.mu.Unlock()
 
-	result, err := tool.Handler(args)
+	var result interface{}
+	invoke := func() error {
+		var callErr error
+		result, callErr = tool.Handler(args)
+		return callErr
+	}
+
+	var err error
+	if s.router != nil {
+		// Whitelist enforcement (opt-in) and per-tool stats at the call entry.
+		err = s.router.CallTool(builtinServer, name, invoke)
+	} else {
+		err = invoke()
+	}
 
 	s.mu.Lock()
 	if err != nil {

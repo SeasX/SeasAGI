@@ -12,6 +12,32 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 )
 
+// governExplicitTextFields applies the same entity/injection governance used by
+// the chat main chain to the explicit textual fields of a non-chat request
+// (MAG-5). It returns the (possibly rewritten) body and ok=false — after
+// writing the JSON error — when the request must be rejected.
+func (s *Service) governExplicitTextFields(w http.ResponseWriter, bodyBytes []byte, raw map[string]any, fields ...string) ([]byte, bool) {
+	if s == nil || s.security == nil || raw == nil {
+		return bodyBytes, true
+	}
+	secCfg := s.configSvc.GetSecurityConfig()
+	finding, masked := s.security.governTextFields(secCfg, raw, fields...)
+	if finding.Block {
+		detail := finding.Detail
+		if detail == "" {
+			detail = "Request blocked by security policy"
+		}
+		writeJSONError(w, http.StatusBadRequest, detail)
+		return bodyBytes, false
+	}
+	if masked > 0 {
+		if out, err := json.Marshal(raw); err == nil {
+			bodyBytes = out
+		}
+	}
+	return bodyBytes, true
+}
+
 func (s *Service) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 	if !s.validateToken(r) {
 		writeJSONError(w, http.StatusUnauthorized, "Invalid access token")
@@ -38,6 +64,12 @@ func (s *Service) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 	if model == "" {
 		writeJSONError(w, http.StatusBadRequest, "model is required")
 		return
+	}
+
+	if b, ok := s.governExplicitTextFields(w, bodyBytes, req, "input"); !ok {
+		return
+	} else {
+		bodyBytes = b
 	}
 
 	channel, err := s.findChannelForModality(model, "embeddings")
@@ -105,6 +137,12 @@ func (s *Service) handleImageGenerations(w http.ResponseWriter, r *http.Request)
 		model = "dall-e-3"
 	}
 
+	if b, ok := s.governExplicitTextFields(w, bodyBytes, req, "prompt"); !ok {
+		return
+	} else {
+		bodyBytes = b
+	}
+
 	channel, err := s.findChannelForModality(model, "image")
 	if err != nil {
 		s.writeUnsupportedEndpoint(w, model, "/v1/images/generations")
@@ -168,6 +206,12 @@ func (s *Service) handleTTS(w http.ResponseWriter, r *http.Request) {
 	model, _ := req["model"].(string)
 	if model == "" {
 		model = "tts-1"
+	}
+
+	if b, ok := s.governExplicitTextFields(w, bodyBytes, req, "input"); !ok {
+		return
+	} else {
+		bodyBytes = b
 	}
 
 	channel, err := s.findChannelForModality(model, "tts")
@@ -252,6 +296,11 @@ func (s *Service) handleSTT(w http.ResponseWriter, r *http.Request) {
 		if err := json.Unmarshal(bodyBytes, &req); err == nil {
 			if m, ok := req["model"].(string); ok {
 				model = m
+			}
+			if b, ok := s.governExplicitTextFields(w, bodyBytes, req, "prompt"); !ok {
+				return
+			} else {
+				bodyBytes = b
 			}
 		}
 	}
@@ -426,6 +475,12 @@ func (s *Service) handleRerank(w http.ResponseWriter, r *http.Request) {
 	if model == "" {
 		writeJSONError(w, http.StatusBadRequest, "model is required")
 		return
+	}
+
+	if b, ok := s.governExplicitTextFields(w, bodyBytes, req, "query"); !ok {
+		return
+	} else {
+		bodyBytes = b
 	}
 
 	channel, err := s.findChannelForModality(model, "rerank")

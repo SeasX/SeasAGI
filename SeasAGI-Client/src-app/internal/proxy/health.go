@@ -10,7 +10,10 @@ import (
 type HealthStatus struct {
 	Addr      string
 	Reachable bool
-	CheckedAt time.Time
+	// ErrorClass buckets the failure reason for canary metrics (MAG-12). Empty
+	// when the proxy is reachable.
+	ErrorClass NetworkErrorClass
+	CheckedAt  time.Time
 }
 
 // HealthChecker probes proxy reachability with fast-failing TCP checks.
@@ -63,10 +66,15 @@ func (h *HealthChecker) IsReachable(addr string) bool {
 	h.mu.Unlock()
 
 	// TCP probe
-	reachable := h.tcpProbe(addr)
+	reachable := true
+	var class NetworkErrorClass
+	if err := h.tcpProbe(addr); err != nil {
+		reachable = false
+		class = ClassifyNetworkError(err)
+	}
 
 	h.mu.Lock()
-	h.cache[addr] = &HealthStatus{Addr: addr, Reachable: reachable, CheckedAt: time.Now()}
+	h.cache[addr] = &HealthStatus{Addr: addr, Reachable: reachable, ErrorClass: class, CheckedAt: time.Now()}
 	delete(h.inflight, addr)
 	h.mu.Unlock()
 
@@ -74,13 +82,13 @@ func (h *HealthChecker) IsReachable(addr string) bool {
 }
 
 // tcpProbe performs a TCP connection probe.
-func (h *HealthChecker) tcpProbe(addr string) bool {
+func (h *HealthChecker) tcpProbe(addr string) error {
 	conn, err := net.DialTimeout("tcp", addr, h.timeout)
 	if err != nil {
-		return false
+		return err
 	}
 	conn.Close()
-	return true
+	return nil
 }
 
 // GetAllStatuses returns all cached health statuses.

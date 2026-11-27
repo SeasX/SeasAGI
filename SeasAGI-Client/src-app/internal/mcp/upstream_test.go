@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -99,6 +100,66 @@ func TestParseSSEResponse(t *testing.T) {
 	}
 	if string(result) != `{"ok":true}` {
 		t.Fatalf("unexpected result: %s", result)
+	}
+}
+
+func TestAggregatedToolsCatalogDeduplicates(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"jsonrpc": "2.0", "id": 1,
+			"result": map[string]any{"tools": []map[string]any{
+				{"name": "search", "description": "first"},
+				{"name": "search", "description": "duplicate"},
+			}},
+		})
+	}))
+	defer srv.Close()
+
+	m := NewManager()
+	m.SetServers([]MCPServer{{Name: "web", Transport: "http", URL: srv.URL, Enabled: true}})
+	m.AggregatedTools(context.Background())
+
+	entries := m.ToolCatalog().List()
+	if len(entries) != 1 {
+		t.Fatalf("expected deduplicated catalog with 1 entry, got %d", len(entries))
+	}
+	if entries[0].Server != "web" || entries[0].Tool.Name != "search" {
+		t.Fatalf("unexpected catalog entry: %+v", entries[0])
+	}
+}
+
+func TestCallToolRouterWhitelistAndStats(t *testing.T) {
+	remoteCalls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		remoteCalls++
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"jsonrpc": "2.0", "id": 1,
+			"result": map[string]any{"content": []map[string]any{{"type": "text", "text": "ok"}}},
+		})
+	}))
+	defer srv.Close()
+
+	m := NewManager()
+	m.SetServers([]MCPServer{{Name: "web", Transport: "http", URL: srv.URL, Enabled: true}})
+	m.SetClientCapabilities(ClientCapabilities{DynamicDiscovery: true})
+	m.Router().SetWhitelist("web", []string{"search"})
+
+	if _, err := m.CallTool(context.Background(), "web__blocked", nil); !errors.Is(err, ErrToolNotAllowed) {
+		t.Fatalf("expected ErrToolNotAllowed, got %v", err)
+	}
+	if remoteCalls != 0 {
+		t.Fatalf("blocked tool must not reach the upstream server, calls=%d", remoteCalls)
+	}
+
+	if _, err := m.CallTool(context.Background(), "web__search", json.RawMessage(`{}`)); err != nil {
+		t.Fatalf("expected whitelisted call to succeed, got %v", err)
+	}
+	stats := m.Router().Stats("web", "search")
+	if stats.Calls != 1 {
+		t.Fatalf("expected 1 call in stats, got %d", stats.Calls)
+	}
+	if stats.Errors != 0 {
+		t.Fatalf("expected 0 errors in stats, got %d", stats.Errors)
 	}
 }
 

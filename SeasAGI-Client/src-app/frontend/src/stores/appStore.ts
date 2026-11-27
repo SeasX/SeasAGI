@@ -20,6 +20,9 @@ interface AppStore {
   taskProfiles: TaskProfile[];
   activeGrants: Record<string, any>[];
   selectedGrant: Record<string, any> | null;
+  // 服务端是否具备付费能力（plans/subscriptions/checkout/token-market/enterprise）。
+  // null = 尚未探测或探测失败；false 时隐藏付费入口，避免社区版 404。
+  paidCapabilities: boolean | null;
   setAuth: (auth: AuthState) => void;
   setRuntime: (runtime: RuntimeStatus) => void;
   setChannels: (channels: Channel[]) => void;
@@ -38,6 +41,7 @@ interface AppStore {
   setTaskProfiles: (taskProfiles: TaskProfile[]) => void;
   setActiveGrants: (grants: Record<string, any>[]) => void;
   setSelectedGrant: (grant: Record<string, any> | null) => void;
+  setPaidCapabilities: (paid: boolean | null) => void;
 }
 
 export const useAppStore = create<AppStore>((set) => ({
@@ -58,6 +62,7 @@ export const useAppStore = create<AppStore>((set) => ({
   taskProfiles: [],
   activeGrants: [],
   selectedGrant: null,
+  paidCapabilities: null,
   syncState: {
     status: "idle",
     config_version: 0,
@@ -97,4 +102,5 @@ export const useAppStore = create<AppStore>((set) => ({
   setTaskProfiles: (taskProfiles) => set({ taskProfiles }),
   setActiveGrants: (activeGrants) => set({ activeGrants }),
   setSelectedGrant: (selectedGrant) => set({ selectedGrant }),
+  setPaidCapabilities: (paidCapabilities) => set({ paidCapabilities }),
 }));

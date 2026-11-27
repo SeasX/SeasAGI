@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/cache"
+	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
@@ -49,7 +50,8 @@ func (s *Service) responseCacheManager() *cache.Manager {
 }
 
 // cacheKeyFor decides whether a request is cacheable and generates an isolation key.
-// Only non-streaming text chat is cached; sensitive requests, tools, multimodal, and streaming are never cached.
+// Only non-streaming text chat is cached; sensitive, multimodal, and streaming requests are never cached.
+// Tool-bearing requests are cached under a tools-schema fingerprint (MAG-8), so a schema change alters the key.
 func (s *Service) cacheKeyFor(r *http.Request, req *protocol.CanonicalRequest, rawBody map[string]any, requestedModel string, sensitive bool) (string, bool) {
 	if s == nil || req == nil || req.Stream || sensitive {
 		return "", false
@@ -79,9 +81,6 @@ func (s *Service) cacheKeyFor(r *http.Request, req *protocol.CanonicalRequest, r
 				return "", false
 			}
 		}
-		if tools, ok := rawBody["tools"].([]any); ok && len(tools) > 0 {
-			return "", false
-		}
 	}
 
 	params := map[string]any{"stream": false}
@@ -97,7 +96,40 @@ func (s *Service) cacheKeyFor(r *http.Request, req *protocol.CanonicalRequest, r
 	params["tenant"] = r.Header.Get("X-Tenant-Id")
 	params["user"] = firstNonEmptyHeader(r, "X-User-Id", "X-Device-Id")
 
-	return cache.GenerateKey(strings.TrimSpace(requestedModel), req.Messages, params), true
+	baseKey := cache.GenerateKey(strings.TrimSpace(requestedModel), req.Messages, params)
+	return s.cacheKeyV2(baseKey, req, rawBody), true
+}
+
+// cacheKeyV2 composes the final cache key (MAG-8). The base key keeps the
+// existing message/param normalization; the tools schema is fingerprinted
+// canonically so a tool definition change invalidates cached responses.
+func (s *Service) cacheKeyV2(baseKey string, req *protocol.CanonicalRequest, rawBody map[string]any) string {
+	policyVersion := DefaultCachePolicyVersion
+	if s != nil && s.configSvc != nil {
+		// A security policy change (e.g. enabling masking) is not cache-safe; fold
+		// the current policy into the version so old entries are not reused.
+		sec := s.configSvc.GetSecurityConfig()
+		if sec.PIIMaskingEnabled || sec.PromptInjectionAction == config.PromptInjectionBlock {
+			policyVersion += ":strict"
+		}
+	}
+	return BuildCacheKeyV2(baseKey, toolsForCacheKey(req, rawBody), "", policyVersion).Key()
+}
+
+// toolsForCacheKey extracts the tools definition from the canonical request or
+// the raw body, preferring the canonical copy.
+func toolsForCacheKey(req *protocol.CanonicalRequest, rawBody map[string]any) any {
+	if req != nil && req.Extra != nil {
+		if v, ok := req.Extra["tools"]; ok && v != nil {
+			return v
+		}
+	}
+	if rawBody != nil {
+		if v, ok := rawBody["tools"]; ok {
+			return v
+		}
+	}
+	return nil
 }
 
 // cacheLookup reads the cache; on a hit, increments the hit statistics.
@@ -147,6 +179,7 @@ func (s *Service) recordCacheHit(model string, body []byte) {
 	cost := usage.EstimateCostMicro(model, input, output)
 
 	s.cacheMu.Lock()
+	s.cacheHitAccount.RecordHit(input, output)
 	s.cacheHits++
 	s.cacheSavedTokens += input + output
 	s.cacheSavedMicro += cost
@@ -180,6 +213,7 @@ func (s *Service) ResetResponseCache() {
 	}
 	s.cacheMu.Lock()
 	s.cacheHits, s.cacheMisses, s.cacheSavedMicro, s.cacheSavedTokens = 0, 0, 0, 0
+	s.cacheHitAccount = CacheHitAccount{}
 	s.cacheMu.Unlock()
 }
 

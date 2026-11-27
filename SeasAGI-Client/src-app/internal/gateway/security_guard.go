@@ -2,10 +2,19 @@ package gateway
 
 import (
 	"strings"
+	"time"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/security"
+)
+
+// Shared entity-detection state (MAG-5). The cache is keyed by
+// SHA-256(EntityRulesVersion + text) so a rule bump invalidates old results; it
+// stores only spans/labels, never the raw request text.
+var (
+	entityDetectionCache = security.NewDetectionCache(security.EntityRulesVersion, 10*time.Minute, 2048)
+	sharedEntityDetector = security.NewGuardedDetector(entityDetectionCache, 2*time.Second, security.FailClosed)
 )
 
 // securityGuard performs content governance on the gateway main chain:
@@ -16,16 +25,18 @@ import (
 // Rules run via the security.Engine registry and support four modes: off/warn/mask/block.
 // Hits go into an in-memory ring buffer so the settings page can view recent hits.
 type securityGuard struct {
-	engine    *security.Engine
-	sanitizer *security.ErrorSanitizer
+	engine         *security.Engine
+	sanitizer      *security.ErrorSanitizer
+	entityDetector *security.GuardedDetector
 }
 
 func newSecurityGuard() *securityGuard {
 	engine := security.NewEngine()
 	security.RegisterBuiltinGuardrails(engine)
 	return &securityGuard{
-		engine:    engine,
-		sanitizer: security.NewErrorSanitizer(true),
+		engine:         engine,
+		sanitizer:      security.NewErrorSanitizer(true),
+		entityDetector: sharedEntityDetector,
 	}
 }
 
@@ -40,6 +51,11 @@ type injectionFinding struct {
 	Reason string
 	// Detail is the human-readable block message returned to the caller.
 	Detail string
+	// EntityHits counts explainable entity detections (card/phone/ID) that were
+	// not already masked by the pii_dlp guardrail (MAG-5).
+	EntityHits int
+	// EntityLabels lists the distinct entity labels that were detected.
+	EntityLabels []string
 }
 
 // policyMap maps SecurityConfig to rule -> mode.
@@ -93,6 +109,43 @@ func (g *securityGuard) governRequestBody(cfg config.SecurityConfig, rawBody map
 		}
 	}
 
+	return g.runPreCall(cfg, msgs)
+}
+
+// governTextFields applies the same pre-call governance to explicit textual
+// fields of non-chat requests (e.g. images prompt, audio input, embeddings
+// input). Each field is scanned as a single user message; masked content is
+// written back in place and callers re-serialize the body when maskedHits > 0.
+func (g *securityGuard) governTextFields(cfg config.SecurityConfig, rawBody map[string]any, fields ...string) (injectionFinding, int) {
+	if g == nil || rawBody == nil {
+		return injectionFinding{}, 0
+	}
+	finding := injectionFinding{}
+	maskedHits := 0
+	for _, field := range fields {
+		text, ok := rawBody[field].(string)
+		if !ok || text == "" {
+			continue
+		}
+		msgs := []map[string]any{{"role": "user", "content": text}}
+		fieldFinding, fieldHits := g.runPreCall(cfg, msgs)
+		mergeFinding(&finding, fieldFinding)
+		maskedHits += fieldHits
+		if fieldHits > 0 {
+			if masked, ok := msgs[0]["content"].(string); ok {
+				rawBody[field] = masked
+			}
+		}
+		if finding.Block {
+			return finding, maskedHits
+		}
+	}
+	return finding, maskedHits
+}
+
+// runPreCall executes the pre_call guardrails and entity detection on a set of
+// messages, returning the aggregated finding and the number of masked hits.
+func (g *securityGuard) runPreCall(cfg config.SecurityConfig, msgs []map[string]any) (injectionFinding, int) {
 	g.configure(cfg)
 	res := g.engine.Run(security.StagePreCall, &security.Input{Messages: msgs})
 
@@ -113,8 +166,8 @@ func (g *securityGuard) governRequestBody(cfg config.SecurityConfig, rawBody map
 			finding.Detected = true
 			finding.Severity = f.Severity
 			finding.Pattern = f.Sample
-			finding.Block = f.Mode == security.ModeBlock
-			if finding.Block {
+			if f.Mode == security.ModeBlock {
+				finding.Block = true
 				finding.Reason = "prompt_injection_blocked"
 				finding.Detail = "Request blocked by security policy: potential prompt injection detected"
 			}
@@ -122,7 +175,129 @@ func (g *securityGuard) governRequestBody(cfg config.SecurityConfig, rawBody map
 			maskedHits++
 		}
 	}
+
+	// MAG-5: explainable entity detection (card / CN phone / CN ID) runs after the
+	// existing guardrails. It runs on the post-mask content, so entities already
+	// covered by pii_dlp masking are not masked twice.
+	g.applyEntityGovernance(cfg, msgs, &finding, &maskedHits)
 	return finding, maskedHits
+}
+
+// mergeFinding folds a per-field finding into the aggregate; a blocking finding
+// always wins so callers can reject as early as possible.
+func mergeFinding(dst *injectionFinding, src injectionFinding) {
+	if dst == nil {
+		return
+	}
+	if src.Detected && !dst.Detected {
+		dst.Detected = true
+		dst.Severity = src.Severity
+		dst.Pattern = src.Pattern
+	}
+	if src.Block {
+		dst.Block = true
+	}
+	if src.Reason != "" && dst.Reason == "" {
+		dst.Reason = src.Reason
+	}
+	if src.Detail != "" && dst.Detail == "" {
+		dst.Detail = src.Detail
+	}
+	dst.EntityHits += src.EntityHits
+	dst.EntityLabels = appendEntityLabels(dst.EntityLabels, entityLabelsToEntities(src.EntityLabels))
+}
+
+// entityLabelsToEntities adapts label strings back to the entity list expected
+// by appendEntityLabels so label de-duplication is shared.
+func entityLabelsToEntities(labels []string) []security.Entity {
+	out := make([]security.Entity, 0, len(labels))
+	for _, label := range labels {
+		out = append(out, security.Entity{Label: label})
+	}
+	return out
+}
+
+// applyEntityGovernance scans message text with the guarded entity detector and
+// applies the pii_dlp policy mode:
+//   - block: detection failure/timeout is fail-closed (request blocked); on hits a finding is recorded.
+//   - mask:  uncovered entities are masked in place and counted.
+//   - warn:  hits are only recorded.
+//   - off:   no entity scan (default configuration, preserving existing behavior).
+func (g *securityGuard) applyEntityGovernance(cfg config.SecurityConfig, msgs []map[string]any, finding *injectionFinding, maskedHits *int) {
+	mode := policyMap(cfg)["pii_dlp"]
+	if mode == security.ModeOff || finding == nil || maskedHits == nil {
+		return
+	}
+	for _, msg := range msgs {
+		content, ok := msg["content"].(string)
+		if !ok || content == "" {
+			continue
+		}
+		decision := g.scanEntities(content)
+		if !decision.Allowed {
+			// Fail closed only under block policy; warn/mask keep the legacy allow-through behavior.
+			if mode == security.ModeBlock {
+				finding.Detected = true
+				finding.Severity = "high"
+				finding.Block = true
+				finding.Reason = "entity_detection_failed"
+				finding.Detail = "Request blocked by security policy: entity detection " + string(decision.Status)
+				return
+			}
+			logging.Warningf("entity detection degraded status=%s error=%s", decision.Status, decision.Error)
+			continue
+		}
+		if len(decision.Entities) == 0 {
+			continue
+		}
+		finding.EntityHits += len(decision.Entities)
+		finding.EntityLabels = appendEntityLabels(finding.EntityLabels, decision.Entities)
+		if mode == security.ModeMask {
+			msg["content"] = maskEntities(content, decision.Entities)
+			*maskedHits += len(decision.Entities)
+		}
+	}
+}
+
+// scanEntities runs the guarded detector, falling back to the shared instance.
+func (g *securityGuard) scanEntities(input string) security.ScanDecision {
+	detector := g.entityDetector
+	if detector == nil {
+		detector = sharedEntityDetector
+	}
+	return detector.Scan(input)
+}
+
+// maskEntities substitutes each detected span with its explainable replacement.
+// Entities are non-overlapping and sorted by position, so masking right-to-left
+// keeps earlier byte offsets valid.
+func maskEntities(content string, entities []security.Entity) string {
+	masked := content
+	for i := len(entities) - 1; i >= 0; i-- {
+		e := entities[i]
+		if e.Start < 0 || e.End > len(masked) || e.Start >= e.End {
+			continue
+		}
+		masked = masked[:e.Start] + e.Replacement + masked[e.End:]
+	}
+	return masked
+}
+
+// appendEntityLabels appends distinct entity labels in detection order.
+func appendEntityLabels(labels []string, entities []security.Entity) []string {
+	for _, e := range entities {
+		seen := false
+		for _, existing := range labels {
+			if existing == e.Label {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			labels = append(labels, e.Label)
+		}
+	}
+	return labels
 }
 
 // streamToolCallGuardEnabled reports whether the PII policy is configured to intercept tool calls.

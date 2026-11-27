@@ -138,7 +138,7 @@ func (wb *WSBridge) HandleWS(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	for {
-		_, msgBytes, err := conn.ReadMessage()
+		messageType, msgBytes, err := conn.ReadMessage()
 		if err != nil {
 			break
 		}
@@ -158,6 +158,14 @@ func (wb *WSBridge) HandleWS(w http.ResponseWriter, r *http.Request) {
 				Status:    200,
 			})
 		case "chat":
+			// MAG-5: text-frame chat frames get the same pre-call entity/injection governance as HTTP.
+			// Binary frames and non-JSON payloads are left untouched so the WS protocol is never broken.
+			if messageType == websocket.TextMessage {
+				if allowed, detail := wb.governTextFrame(&msg); !allowed {
+					wb.sendError(conn, msg.RequestID, detail)
+					continue
+				}
+			}
 			wb.handleChatRequest(conn, msg)
 		case "models":
 			wb.handleModelsRequest(conn, msg)
@@ -194,6 +202,40 @@ func (wb *WSBridge) handleChatRequest(conn *websocket.Conn, msg WSMessage) {
 		Status:    status,
 		Data:      body,
 	})
+}
+
+// governTextFrame runs the shared pre-call entity/injection governance on a
+// text-frame chat message (MAG-5). It returns allowed=false with the block
+// detail when policy forbids the request; masked content is written back into
+// the frame's request so the forwarded body carries the masked text. Binary
+// frames and non-chat / non-JSON frames are always allowed so the protocol is
+// not disturbed.
+func (wb *WSBridge) governTextFrame(msg *WSMessage) (bool, string) {
+	if wb == nil || wb.svc == nil || wb.svc.security == nil || wb.svc.configSvc == nil {
+		return true, ""
+	}
+	if msg == nil || msg.Type != "chat" || len(msg.Request) == 0 {
+		return true, ""
+	}
+	var body map[string]any
+	if err := json.Unmarshal(msg.Request, &body); err != nil || body == nil {
+		return true, ""
+	}
+	secCfg := wb.svc.configSvc.GetSecurityConfig()
+	finding, maskedHits := wb.svc.security.governRequestBody(secCfg, body)
+	if finding.Block {
+		detail := finding.Detail
+		if detail == "" {
+			detail = "Request blocked by security policy"
+		}
+		return false, detail
+	}
+	if maskedHits > 0 {
+		if out, err := json.Marshal(body); err == nil {
+			msg.Request = out
+		}
+	}
+	return true, ""
 }
 
 // handleModelsRequest processes a list models request over WebSocket.

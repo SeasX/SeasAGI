@@ -256,9 +256,10 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 
 	req.Messages = flattenMessagesContent(req.Messages)
 
-	// ENH-6: response cache. Only non-streaming text chat is cached; sensitive requests (PII/injection hit),
-	// tools, multimodal, and streaming requests never read or write the cache. On a hit, write back directly and mark the response header.
-	cacheKey, cacheable := s.cacheKeyFor(r, req, rawBody, req.Model, maskedHits > 0 || injection.Detected)
+	// ENH-6: response cache. Only non-streaming text chat is cached; sensitive requests (PII/injection/entity hit),
+	// multimodal, and streaming requests never read or write the cache. Tool schemas are fingerprint-keyed (MAG-8).
+	// On a hit, write back directly and mark the response header.
+	cacheKey, cacheable := s.cacheKeyFor(r, req, rawBody, req.Model, maskedHits > 0 || injection.Detected || injection.EntityHits > 0)
 	if cacheable {
 		w.Header().Set("X-SeasAGI-Cache", "miss")
 		if cached, hit := s.cacheLookup(cacheKey, req.Model); hit {
@@ -406,6 +407,21 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	// Apply request-level constraints to filter candidates
 	if len(appliedConstraints) > 0 {
 		plan = s.resolver.FilterCandidatesByConstraints(plan, appliedConstraints)
+	}
+
+	// MAG-8: only pass prompt-cache TTL hints to providers known to support them.
+	// Unknown providers get the upstream default (the ttl hint is removed) so we
+	// never send an option an upstream cannot understand.
+	if rawBody != nil {
+		provider := ""
+		if len(plan) > 0 {
+			provider = plan[0].Channel.ProviderType
+		}
+		if sanitizePromptCacheTTL(rawBody, provider) {
+			if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
+				bodyBytes = remarshaled
+			}
+		}
 	}
 
 	// Note: needsReasoning cannot be predicted with the "preferred channel" (CL-14) -- when falling back to other providers
