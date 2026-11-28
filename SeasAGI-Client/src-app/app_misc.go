@@ -672,6 +672,20 @@ func (a *App) RunDiagnostics() map[string]any {
 	}
 	result["circuit_breakers"] = breakers
 
+	// 7. 自动健康检查：返回健康检查器持有的通道探测状态（连续失败次数 / 最近结果 / 最近检查时间）。
+	healthChecks := []map[string]any{}
+	if a.gatewaySvc != nil {
+		for _, h := range a.gatewaySvc.GetHealthSnapshot() {
+			healthChecks = append(healthChecks, map[string]any{
+				"channel_id":           h.ChannelID,
+				"consecutive_failures": h.ConsecutiveFailures,
+				"last_result":          h.LastResult,
+				"last_check":           h.LastCheck.Format(time.RFC3339),
+			})
+		}
+	}
+	result["health_checks"] = healthChecks
+
 	return result
 }
 

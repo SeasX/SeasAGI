@@ -243,9 +243,9 @@ export function Layout({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const data = await fetchFreeChannels();
-        if (!cancelled && Array.isArray(data) && data.length > 0) {
-          useMarketStore.getState().setFreeChannelsCache(data);
+        const result = await fetchFreeChannels();
+        if (!cancelled && result.logged_in && !result.error && Array.isArray(result.channels) && result.channels.length > 0) {
+          useMarketStore.getState().setFreeChannelsCache(result.channels);
         }
       } catch (err) {
         // It will retry when the Token Market page is opened; log here to avoid complete silence.

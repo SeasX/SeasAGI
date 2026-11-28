@@ -35,7 +35,7 @@ func (g *GrokExecutor) ChatCompletions(ctx context.Context, config *ProviderConf
 		baseURL = "https://api.x.ai"
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, joinURL(baseURL, "/v1/chat/completions"), bodyReader)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, apiPath(baseURL, "/chat/completions"), bodyReader)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (g *GrokExecutor) ListModels(ctx context.Context, config *ProviderConfig) (
 		baseURL = "https://api.x.ai"
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, joinURL(baseURL, "/v1/models"), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiPath(baseURL, "/models"), nil)
 	if err != nil {
 		return nil, err
 	}

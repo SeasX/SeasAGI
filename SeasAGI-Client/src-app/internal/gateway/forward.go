@@ -14,6 +14,7 @@ import (
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
+	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
@@ -309,12 +310,19 @@ func (s *Service) getKeyRotator(channelID string, keys []string) *providers.KeyR
 }
 
 func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.ProviderConfig, error) {
-	apiKey := ""
-	if channel.ChannelType == "custom" {
-		var err error
-		apiKey, err = keychain.GetChannelKey(channel.ChannelID)
-		if err != nil {
+	apiKey := channel.APIKey
+	if channel.ChannelType == "custom" && apiKey == "" {
+		key, err := keychain.GetChannelKey(channel.ChannelID)
+		switch {
+		case err == nil:
+			apiKey = key
+		case channelNeedsCredential(channel):
+			// 声明需要凭证（apikey/oauth/web-cookie）的通道，读取失败应明确报配置错误。
 			return nil, err
+		default:
+			// 免费 noauth 通道本来就没有密钥：Windows/Linux 的 keychain 在条目缺失时返回错误，
+			// 这里必须容忍，否则"无需认证"的免费通道会在网关内直接失败。
+			logging.Warningf("gateway: no stored key for noauth channel %s: %v", channel.ChannelID, err)
 		}
 	}
 
@@ -345,6 +353,23 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 		PlatformToken:          s.authSvc.GetPlatformToken(),
 		ProviderSpecificConfig: channel.ProviderSpecificConfig,
 	}, nil
+}
+
+// channelNeedsCredential 判断通道是否声明了必须的凭证类型（apikey/oauth/web-cookie）。
+// 未声明或 noauth 的通道允许在没有密钥的情况下出站（免费通道场景）。
+func channelNeedsCredential(channel config.Channel) bool {
+	if channel.OAuthRefreshToken != "" && channel.OAuthTokenURL != "" {
+		return true
+	}
+	authType := ""
+	if channel.ProviderSpecificConfig != nil {
+		authType = strings.ToLower(strings.TrimSpace(channel.ProviderSpecificConfig["auth_type"]))
+	}
+	switch authType {
+	case "apikey", "api_key", "oauth", "web-cookie", "session":
+		return true
+	}
+	return false
 }
 
 func statusFromProviderError(err *providers.ProviderError) int {

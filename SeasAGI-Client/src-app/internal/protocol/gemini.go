@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -47,6 +48,7 @@ func (GeminiTranslator) ToCanonical(body map[string]any) (*CanonicalRequest, err
 	}
 
 	messages := make([]map[string]any, 0, len(contents))
+	callIDByName := make(map[string]string)
 	for _, item := range contents {
 		part, ok := item.(map[string]any)
 		if !ok {
@@ -60,42 +62,90 @@ func (GeminiTranslator) ToCanonical(body map[string]any) (*CanonicalRequest, err
 			continue
 		}
 
-		if len(parts) == 1 {
-			if textPart, ok := parts[0].(map[string]any); ok {
-				if text, ok := textPart["text"].(string); ok {
-					messages = append(messages, map[string]any{
-						"role":    openAIRole,
-						"content": text,
-					})
-					continue
-				}
-			}
-		}
-
 		contentParts := make([]map[string]any, 0, len(parts))
+		toolCalls := make([]map[string]any, 0)
+		toolResults := make([]map[string]any, 0)
+
 		for _, p := range parts {
 			partMap, ok := p.(map[string]any)
 			if !ok {
 				continue
 			}
-			if text, ok := partMap["text"].(string); ok {
-				contentParts = append(contentParts, map[string]any{
-					"type": "text",
-					"text": text,
-				})
-			} else if inlineData, ok := partMap["inlineData"].(map[string]any); ok {
-				mimeType, _ := inlineData["mimeType"].(string)
-				data, _ := inlineData["data"].(string)
-				contentParts = append(contentParts, map[string]any{
-					"type": "image_url",
-					"image_url": map[string]any{
-						"url": fmt.Sprintf("data:%s;base64,%s", mimeType, data),
+			switch {
+			case partMap["text"] != nil:
+				if text, ok := partMap["text"].(string); ok && text != "" {
+					contentParts = append(contentParts, map[string]any{
+						"type": "text",
+						"text": text,
+					})
+				}
+			case partMap["inlineData"] != nil:
+				if inlineData, ok := partMap["inlineData"].(map[string]any); ok {
+					mimeType, _ := inlineData["mimeType"].(string)
+					data, _ := inlineData["data"].(string)
+					contentParts = append(contentParts, map[string]any{
+						"type": "image_url",
+						"image_url": map[string]any{
+							"url": fmt.Sprintf("data:%s;base64,%s", mimeType, data),
+						},
+					})
+				}
+			case partMap["functionCall"] != nil:
+				// Gemini functionCall → OpenAI assistant.tool_calls，否则工具调用请求在网关内会被丢弃。
+				fc, ok := partMap["functionCall"].(map[string]any)
+				if !ok {
+					continue
+				}
+				name, _ := fc["name"].(string)
+				if name == "" {
+					continue
+				}
+				id := fmt.Sprintf("call_%s_%d", name, len(toolCalls))
+				callIDByName[name] = id
+				argsJSON := "{}"
+				if args, err := json.Marshal(fc["args"]); err == nil && string(args) != "null" && len(args) > 0 {
+					argsJSON = string(args)
+				}
+				toolCalls = append(toolCalls, map[string]any{
+					"id":   id,
+					"type": "function",
+					"function": map[string]any{
+						"name":      name,
+						"arguments": argsJSON,
 					},
+				})
+			case partMap["functionResponse"] != nil:
+				// Gemini functionResponse → OpenAI role=tool 消息。
+				fr, ok := partMap["functionResponse"].(map[string]any)
+				if !ok {
+					continue
+				}
+				name, _ := fr["name"].(string)
+				id := callIDByName[name]
+				if id == "" {
+					id = fmt.Sprintf("call_%s", name)
+				}
+				payload := "{}"
+				if b, err := json.Marshal(fr["response"]); err == nil {
+					payload = string(b)
+				}
+				toolResults = append(toolResults, map[string]any{
+					"role":         "tool",
+					"tool_call_id": id,
+					"name":         name,
+					"content":      payload,
 				})
 			}
 		}
 
-		if len(contentParts) == 1 {
+		messages = append(messages, toolResults...)
+
+		if len(contentParts) == 0 && len(toolCalls) == 0 {
+			continue
+		}
+
+		// 纯文本保持字符串形态，避免无谓改变上游契约。
+		if len(toolCalls) == 0 && len(contentParts) == 1 {
 			if t, _ := contentParts[0]["type"].(string); t == "text" {
 				messages = append(messages, map[string]any{
 					"role":    openAIRole,
@@ -105,10 +155,14 @@ func (GeminiTranslator) ToCanonical(body map[string]any) (*CanonicalRequest, err
 			}
 		}
 
-		messages = append(messages, map[string]any{
-			"role":    openAIRole,
-			"content": contentParts,
-		})
+		message := map[string]any{"role": openAIRole, "content": ""}
+		if len(contentParts) > 0 {
+			message["content"] = contentParts
+		}
+		if len(toolCalls) > 0 {
+			message["tool_calls"] = toolCalls
+		}
+		messages = append(messages, message)
 	}
 
 	systemInstruction := ""
@@ -160,24 +214,87 @@ func geminiRoleToOpenAI(role string) string {
 func CanonicalToGemini(req *CanonicalRequest) map[string]any {
 	contents := make([]map[string]any, 0)
 	var systemParts []map[string]any
+	// tool_call_id → 工具名：OpenAI role=tool 只带 id，Gemini functionResponse 需要 name。
+	toolNames := make(map[string]string)
 
 	for _, msg := range req.Messages {
 		role, _ := msg["role"].(string)
-		geminiRole := openAIRoleToGemini(role)
 
 		if role == "system" {
-			if text, ok := msg["content"].(string); ok {
-				systemParts = append(systemParts, map[string]any{
-					"text": text,
+			switch content := msg["content"].(type) {
+			case string:
+				if content != "" {
+					systemParts = append(systemParts, map[string]any{"text": content})
+				}
+			case []any:
+				for _, raw := range content {
+					if part, ok := raw.(map[string]any); ok {
+						if text, ok := part["text"].(string); ok && text != "" {
+							systemParts = append(systemParts, map[string]any{"text": text})
+						}
+					}
+				}
+			}
+			continue
+		}
+
+		if role == "tool" || role == "function" {
+			name := ""
+			if id, _ := msg["tool_call_id"].(string); id != "" {
+				name = toolNames[id]
+			}
+			if direct, _ := msg["name"].(string); name == "" && direct != "" {
+				name = direct
+			}
+			if name == "" {
+				name = "tool"
+			}
+			part := map[string]any{
+				"functionResponse": map[string]any{
+					"name":     name,
+					"response": geminiFunctionResponsePayload(msg["content"]),
+				},
+			}
+			// 连续的工具结果合并进同一个 user content（Gemini 要求 functionResponse 位于 user 角色下）。
+			if n := len(contents); n > 0 && contents[n-1]["role"] == "user" && onlyFunctionResponses(contents[n-1]) {
+				existing, _ := contents[n-1]["parts"].([]map[string]any)
+				contents[n-1]["parts"] = append(existing, part)
+			} else {
+				contents = append(contents, map[string]any{
+					"role":  "user",
+					"parts": []map[string]any{part},
 				})
 			}
 			continue
 		}
 
 		parts := openAIContentToGeminiParts(msg["content"])
+		if role == "assistant" {
+			for _, raw := range toAnySlice(msg["tool_calls"]) {
+				tc, ok := raw.(map[string]any)
+				if !ok {
+					continue
+				}
+				fn, _ := tc["function"].(map[string]any)
+				name, _ := fn["name"].(string)
+				if name == "" {
+					continue
+				}
+				parts = append(parts, map[string]any{
+					"functionCall": map[string]any{
+						"name": name,
+						"args": parseToolArguments(fn["arguments"]),
+					},
+				})
+				if id, _ := tc["id"].(string); id != "" {
+					toolNames[id] = name
+				}
+			}
+		}
+
 		if len(parts) > 0 {
 			contents = append(contents, map[string]any{
-				"role":  geminiRole,
+				"role":  openAIRoleToGemini(role),
 				"parts": parts,
 			})
 		}
@@ -205,6 +322,55 @@ func CanonicalToGemini(req *CanonicalRequest) map[string]any {
 	}
 
 	return result
+}
+
+// geminiFunctionResponsePayload 把工具返回内容包装成 Gemini 期望的对象结构。
+func geminiFunctionResponsePayload(content any) map[string]any {
+	switch c := content.(type) {
+	case string:
+		return map[string]any{"output": c}
+	case map[string]any:
+		return c
+	case []any:
+		return map[string]any{"output": c}
+	default:
+		return map[string]any{}
+	}
+}
+
+// parseToolArguments 解析 OpenAI function.arguments（JSON 字符串）为对象。
+// 非法 JSON 时包成 {"raw": ...}，避免把不可解析的字符串直接塞给上游。
+func parseToolArguments(v any) map[string]any {
+	switch a := v.(type) {
+	case map[string]any:
+		return a
+	case string:
+		trimmed := strings.TrimSpace(a)
+		if trimmed == "" {
+			return map[string]any{}
+		}
+		var m map[string]any
+		if json.Unmarshal([]byte(trimmed), &m) == nil && m != nil {
+			return m
+		}
+		return map[string]any{"raw": trimmed}
+	default:
+		return map[string]any{}
+	}
+}
+
+// onlyFunctionResponses 判断一个 content 是否只包含 functionResponse parts。
+func onlyFunctionResponses(content map[string]any) bool {
+	parts, _ := content["parts"].([]map[string]any)
+	if len(parts) == 0 {
+		return false
+	}
+	for _, p := range parts {
+		if _, ok := p["functionResponse"]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func openAIRoleToGemini(role string) string {

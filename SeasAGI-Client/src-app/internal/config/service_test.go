@@ -464,6 +464,42 @@ func TestSaveCustomChannel_CreatesChannelID(t *testing.T) {
 	}
 }
 
+func TestSaveCustomChannel_DedupesFreeChannelByProviderAndBaseURL(t *testing.T) {
+	svc := newTestService(t)
+	first, err := svc.SaveCustomChannel(Channel{
+		ProviderType: "groq",
+		DisplayName:  "Groq",
+		BaseURL:      "https://api.groq.com/openai/v1/",
+		Models:       []string{"llama-3.3-70b"},
+	})
+	if err != nil {
+		t.Fatalf("first save: %v", err)
+	}
+	// 同一 provider + 同一 base_url（仅末尾斜杠/大小写差异）再次导入应复用原通道并合并模型。
+	second, err := svc.SaveCustomChannel(Channel{
+		ProviderType: "GROQ",
+		DisplayName:  "Groq Cloud",
+		BaseURL:      "https://api.groq.com/openai/v1",
+		Models:       []string{"llama-3.3-70b", "openai/gpt-oss-120b"},
+	})
+	if err != nil {
+		t.Fatalf("second save: %v", err)
+	}
+	if first != second {
+		t.Fatalf("expected same channel id, got %q and %q", first, second)
+	}
+	ch, ok := svc.GetChannel(first)
+	if !ok {
+		t.Fatal("channel not found")
+	}
+	if len(ch.Models) != 2 {
+		t.Errorf("merged models = %v, want 2 unique models", ch.Models)
+	}
+	if ch.BaseURL != "https://api.groq.com/openai/v1" {
+		t.Errorf("base_url = %q, want trailing slash trimmed", ch.BaseURL)
+	}
+}
+
 func TestDeleteCustomChannel(t *testing.T) {
 	svc := newTestService(t)
 	id, _ := svc.SaveCustomChannel(Channel{

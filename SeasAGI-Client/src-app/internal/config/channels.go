@@ -196,10 +196,13 @@ func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
 	if err := validateChannelBaseURL(ch.BaseURL); err != nil {
 		return "", err
 	}
+	// 统一去掉末尾斜杠，避免同一端点因 / 差异被判为两个通道，也避免拼接出 //v1。
+	ch.BaseURL = strings.TrimRight(strings.TrimSpace(ch.BaseURL), "/")
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	ch.ChannelType = "custom"
+	isNew := ch.ChannelID == ""
 	if ch.ChannelID == "" {
 		ch.ChannelID = generateChannelID()
 	}
@@ -237,8 +240,50 @@ func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
 		}
 	}
 
+	// 免费通道重复导入：同一 provider_type + base_url 视为同一通道，
+	// 复用已有通道并合并模型（平台更新模型列表后再次导入能生效），而不是新建重复通道。
+	if isNew {
+		for i := range s.channels {
+			existing := &s.channels[i]
+			if existing.ChannelType != "custom" {
+				continue
+			}
+			if !strings.EqualFold(existing.ProviderType, ch.ProviderType) {
+				continue
+			}
+			if !strings.EqualFold(strings.TrimRight(existing.BaseURL, "/"), ch.BaseURL) {
+				continue
+			}
+			merged := existing.Models
+			for _, m := range ch.Models {
+				if !containsString(merged, m) {
+					merged = append(merged, m)
+				}
+			}
+			existing.Models = merged
+			if len(ch.ProviderSpecificConfig) > 0 {
+				if existing.ProviderSpecificConfig == nil {
+					existing.ProviderSpecificConfig = map[string]string{}
+				}
+				for k, v := range ch.ProviderSpecificConfig {
+					existing.ProviderSpecificConfig[k] = v
+				}
+			}
+			return existing.ChannelID, s.saveLocked()
+		}
+	}
+
 	s.channels = append(s.channels, ch)
 	return ch.ChannelID, s.saveLocked()
+}
+
+func containsString(items []string, target string) bool {
+	for _, item := range items {
+		if item == target {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) DeleteCustomChannel(channelID string) error {

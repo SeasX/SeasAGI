@@ -80,7 +80,7 @@ export function FetchCloudCombos():Promise<Array<Record<string, any>>>;
 
 export function FetchEnterpriseChannels():Promise<Array<Record<string, any>>>;
 
-export function FetchFreeChannels():Promise<Array<Record<string, any>>>;
+export function FetchFreeChannels():Promise<Record<string, any>>;
 
 export function FetchMITMRoutingFromEnterprise():Promise<Record<string, any>>;
 

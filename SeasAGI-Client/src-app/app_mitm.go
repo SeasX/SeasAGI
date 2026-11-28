@@ -2,16 +2,39 @@ package main
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	neturl "net/url"
+	"strings"
 	"time"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/mitm"
 	"github.com/SeasAGI/SeasAGI-Client/internal/network"
 )
+
+// normalizeMITMDomainInput 只接受纯主机名，拒绝 URL/路径/空白等输入。
+// 只保留主机名（去掉端口），因为拦截匹配以 host 为准；带端口的输入会永远匹配不上规则。
+func normalizeMITMDomainInput(raw string) (string, error) {
+	d := strings.ToLower(strings.TrimSpace(raw))
+	if d == "" {
+		return "", fmt.Errorf("domain is required")
+	}
+	if strings.ContainsAny(d, " /\\@?#\t\r\n") {
+		return "", fmt.Errorf("invalid domain %q: use a bare hostname such as api.openai.com", raw)
+	}
+	if host, _, err := net.SplitHostPort(d); err == nil {
+		d = host
+	}
+	d = strings.Trim(d, ".")
+	if d == "" || (!strings.Contains(d, ".") && d != "localhost") {
+		return "", fmt.Errorf("invalid domain %q", raw)
+	}
+	return d, nil
+}
 
 // TestMITMDomain tests connectivity of the given domain through the MITM proxy.
 // Returns status code, latency (ms), whether it was intercepted, and error info.
@@ -30,6 +53,13 @@ func (a *App) TestMITMDomain(domain string) map[string]any {
 		return result
 	}
 
+	host, err := normalizeMITMDomainInput(domain)
+	if err != nil {
+		result["error"] = err.Error()
+		return result
+	}
+	result["domain"] = host
+
 	status := a.mitmMgr.GetStatus()
 	if status.State != mitm.StateRunning {
 		result["error"] = "MITM proxy not running"
@@ -40,21 +70,26 @@ func (a *App) TestMITMDomain(domain string) map[string]any {
 	intercepted := a.mitmMgr.GetRules()
 	isIntercepted := false
 	for _, d := range intercepted {
-		if d == domain {
+		if d == host {
 			isIntercepted = true
 			break
 		}
 	}
 	result["intercepted"] = isIntercepted
 
-	// Send an HTTPS request through the local proxy to test connectivity
-	// Validate TLS with the MITM CA cert pool to avoid "tls: failed to verify certificate" errors
-	proxyURL, _ := neturl.Parse(fmt.Sprintf("http://127.0.0.1:%d", status.ProxyPort))
-
-	tlsConfig := &tls.Config{}
-	if caPool := a.mitmMgr.CertPool(); caPool != nil {
-		tlsConfig.RootCAs = caPool
+	// Send an HTTPS request through the local proxy to test connectivity.
+	// 根证书池必须是「系统根证书 + MITM CA」：非拦截域名由代理直接隧道转发，证书链由真实上游签发，
+	// 只用 MITM CA 覆盖 RootCAs 会让这类域名必然校验证书失败。
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
 	}
+	if ca := a.mitmMgr.CACert(); ca != nil {
+		pool.AddCert(ca)
+	}
+	tlsConfig := &tls.Config{RootCAs: pool}
+
+	proxyURL, _ := neturl.Parse(fmt.Sprintf("http://127.0.0.1:%d", status.ProxyPort))
 
 	client := &http.Client{
 		Timeout: 10 * time.Second,
@@ -64,7 +99,7 @@ func (a *App) TestMITMDomain(domain string) map[string]any {
 		},
 	}
 
-	targetURL := fmt.Sprintf("https://%s/", domain)
+	targetURL := fmt.Sprintf("https://%s/", host)
 	start := time.Now()
 	resp, err := client.Get(targetURL)
 	latency := time.Since(start).Milliseconds()
@@ -342,7 +377,11 @@ func (a *App) AddMITMRule(domain string) error {
 	if a.mitmMgr == nil {
 		return fmt.Errorf("MITM manager not initialized")
 	}
-	return a.mitmMgr.AddRule(domain)
+	host, err := normalizeMITMDomainInput(domain)
+	if err != nil {
+		return err
+	}
+	return a.mitmMgr.AddRule(host)
 }
 
 // RemoveMITMRule dynamically removes an intercepted domain.
@@ -350,7 +389,11 @@ func (a *App) RemoveMITMRule(domain string) error {
 	if a.mitmMgr == nil {
 		return fmt.Errorf("MITM manager not initialized")
 	}
-	return a.mitmMgr.RemoveRule(domain)
+	host, err := normalizeMITMDomainInput(domain)
+	if err != nil {
+		return err
+	}
+	return a.mitmMgr.RemoveRule(host)
 }
 
 // GetMITMRecentIntercepts returns the most recent n interception log entries.

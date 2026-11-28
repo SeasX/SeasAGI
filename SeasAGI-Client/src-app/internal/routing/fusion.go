@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 )
 
 // FusionConfig is the Fusion routing configuration
@@ -21,6 +22,15 @@ type FusionTarget struct {
 	ChannelID string `json:"channel_id"`
 }
 
+// FusionPanelResult 是单个面板模型的执行结果（供网关写入链路观测数据）。
+type FusionPanelResult struct {
+	Model     string
+	ChannelID string
+	Response  string
+	Err       error
+	LatencyMs int64
+}
+
 // FusionExecutor is the executor interface (decoupled; does not depend on a concrete provider package)
 type FusionExecutor interface {
 	Execute(ctx context.Context, model string, channelID string, messages []map[string]any) (string, error)
@@ -28,26 +38,25 @@ type FusionExecutor interface {
 
 // ExecuteFusion fans out to multiple models concurrently and synthesizes the collected responses with the judge model
 func ExecuteFusion(ctx context.Context, cfg FusionConfig, messages []map[string]any, executor FusionExecutor) (string, error) {
+	text, _, err := ExecuteFusionDetailed(ctx, cfg, messages, executor)
+	return text, err
+}
+
+// ExecuteFusionDetailed 与 ExecuteFusion 行为一致，额外返回每个面板模型的执行结果。
+func ExecuteFusionDetailed(ctx context.Context, cfg FusionConfig, messages []map[string]any, executor FusionExecutor) (string, []FusionPanelResult, error) {
 	if len(cfg.PanelTargets) == 0 {
-		return "", fmt.Errorf("no panel targets")
+		return "", nil, fmt.Errorf("no panel targets")
 	}
 	if executor == nil {
-		return "", fmt.Errorf("no executor")
+		return "", nil, fmt.Errorf("no executor")
 	}
 
 	maxParallel := cfg.MaxParallel
-	if maxParallel <= 0 {
+	if maxParallel <= 0 || maxParallel > len(cfg.PanelTargets) {
 		maxParallel = len(cfg.PanelTargets)
 	}
 
-	// Concurrent fan-out
-	type result struct {
-		model    string
-		response string
-		err      error
-	}
-
-	results := make([]result, len(cfg.PanelTargets))
+	results := make([]FusionPanelResult, len(cfg.PanelTargets))
 	sem := make(chan struct{}, maxParallel)
 	var wg sync.WaitGroup
 
@@ -58,38 +67,46 @@ func ExecuteFusion(ctx context.Context, cfg FusionConfig, messages []map[string]
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
+			start := time.Now()
 			resp, err := executor.Execute(ctx, t.Model, t.ChannelID, messages)
-			results[idx] = result{model: t.Model, response: resp, err: err}
+			results[idx] = FusionPanelResult{
+				Model:     t.Model,
+				ChannelID: t.ChannelID,
+				Response:  resp,
+				Err:       err,
+				LatencyMs: time.Since(start).Milliseconds(),
+			}
 		}(i, target)
 	}
 	wg.Wait()
 
-	// Collect the successful responses
+	// Collect the successful responses (the first success is also the fallback for the single-success case)
 	var responses []string
-	for _, r := range results {
-		if r.err != nil {
+	firstSuccess := -1
+	for i, r := range results {
+		if r.Err != nil {
 			continue
 		}
-		responses = append(responses, fmt.Sprintf("[Model: %s]\n%s", r.model, r.response))
+		if firstSuccess < 0 {
+			firstSuccess = i
+		}
+		responses = append(responses, fmt.Sprintf("[Model: %s]\n%s", r.Model, r.Response))
 	}
 
 	if len(responses) == 0 {
-		return "", fmt.Errorf("all panel targets failed")
+		return "", results, fmt.Errorf("all panel targets failed")
 	}
 
-	// If only one succeeded and there is no judge model, return it directly
+	// If only one succeeded and there is no judge model, return it directly.
+	// 注意必须返回「成功的那一个」，而不是 results[0]（第一个目标可能已经失败）。
 	if len(responses) == 1 && cfg.JudgeModel == "" {
-		return results[0].response, nil
+		return results[firstSuccess].Response, results, nil
 	}
 
 	// Judge synthesis
 	if cfg.JudgeModel == "" {
 		// Concatenate and return when there is no judge
-		combined := ""
-		for _, r := range responses {
-			combined += r + "\n\n"
-		}
-		return combined, nil
+		return joinResponses(responses), results, nil
 	}
 
 	synthesisPrompt := cfg.SynthesisPrompt
@@ -105,9 +122,9 @@ func ExecuteFusion(ctx context.Context, cfg FusionConfig, messages []map[string]
 	synthesized, err := executor.Execute(ctx, cfg.JudgeModel, cfg.JudgeChannel, judgeMessages)
 	if err != nil {
 		// Return the concatenation when the judge fails
-		return joinResponses(responses), nil
+		return joinResponses(responses), results, nil
 	}
-	return synthesized, nil
+	return synthesized, results, nil
 }
 
 // joinResponses concatenates multiple responses

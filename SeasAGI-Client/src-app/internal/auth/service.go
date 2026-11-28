@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -197,10 +198,15 @@ func (s *Service) FetchFreeChannels(ctx context.Context) ([]map[string]interface
 	enterpriseURL := enterpriseAPIBaseURL()
 	if enterpriseURL != "" {
 		data, err := s.fetchFreeChannelsFrom(reqCtx, enterpriseURL)
-		if err == nil && len(data) > 0 {
+		// 企业端返回"空列表"也是有效结果（管理员尚未放行任何通道），不能因此回退到平台 API，
+		// 否则企业用户会看到平台的内置目录，与其审核结果不一致。
+		if err == nil {
+			if data == nil {
+				data = []map[string]interface{}{}
+			}
 			return data, nil
 		}
-		// Enterprise server failed or returned no data, fall back to the platform API
+		// 企业端请求失败时才回退到平台 API。
 	}
 
 	// Fallback: fetch from the open-source platform API
@@ -395,5 +401,5 @@ func platformAPIBaseURL() string {
 // enterpriseAPIBaseURL returns the enterprise server API base URL.
 // It is configured via the ENTERPRISE_API_BASE_URL environment variable; when unset it returns an empty string (meaning use the open-source platform API).
 func enterpriseAPIBaseURL() string {
-	return os.Getenv("ENTERPRISE_API_BASE_URL")
+	return strings.TrimRight(strings.TrimSpace(os.Getenv("ENTERPRISE_API_BASE_URL")), "/")
 }

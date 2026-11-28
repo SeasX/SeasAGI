@@ -198,7 +198,7 @@ func (a *OpenAIExecutor) ChatCompletions(ctx context.Context, config *ProviderCo
 		return nil, err
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, joinURL(config.BaseURL, "/v1/chat/completions"), bodyReader)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, apiPath(config.BaseURL, "/chat/completions"), bodyReader)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ func (a *OpenAIExecutor) ChatCompletions(ctx context.Context, config *ProviderCo
 
 func (a *OpenAIExecutor) ListModels(ctx context.Context, config *ProviderConfig) ([]ModelInfo, error) {
 	client := metadataHTTPClient
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, joinURL(config.BaseURL, "/v1/models"), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiPath(config.BaseURL, "/models"), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -571,6 +571,20 @@ func joinURL(baseURL, suffix string) string {
 	return strings.TrimRight(baseURL, "/") + suffix
 }
 
+// apiPath 按 base_url 是否已经包含版本段拼接 OpenAI 兼容路径。
+// 免费通道（Groq/OpenRouter/Gemini OpenAI 兼容端点等）的 base_url 通常已带 /v1，
+// 无条件再拼 /v1 会得到 /v1/v1/chat/completions 并返回 404。
+func apiPath(baseURL, path string) string {
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	lower := strings.ToLower(base)
+	if strings.HasSuffix(lower, "/v1") ||
+		strings.HasSuffix(lower, "/v1beta/openai") ||
+		strings.HasSuffix(lower, "/openai") {
+		return joinURL(base, path)
+	}
+	return joinURL(base, "/v1"+path)
+}
+
 func looksLikeAzure(config *ProviderConfig) bool {
 	if config == nil {
 		return false
@@ -643,10 +657,21 @@ func extractSystemPrompt(messages []map[string]any) string {
 		if role != "system" {
 			continue
 		}
-		if text, ok := message["content"].(string); ok {
-			text = strings.TrimSpace(text)
-			if text != "" {
+		switch content := message["content"].(type) {
+		case string:
+			if text := strings.TrimSpace(content); text != "" {
 				systems = append(systems, text)
+			}
+		case []any:
+			// OpenAI 也允许 system content 为 [{type:text,text:...}] 的分块数组。
+			for _, raw := range content {
+				if part, ok := raw.(map[string]any); ok {
+					if text, ok := part["text"].(string); ok {
+						if trimmed := strings.TrimSpace(text); trimmed != "" {
+							systems = append(systems, trimmed)
+						}
+					}
+				}
 			}
 		}
 	}

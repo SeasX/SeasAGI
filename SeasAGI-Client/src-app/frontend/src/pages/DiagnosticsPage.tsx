@@ -36,6 +36,13 @@ interface CircuitBreaker {
   last_error_at: string;
 }
 
+interface HealthCheck {
+  channel_id: string;
+  consecutive_failures: number;
+  last_result: string;
+  last_check: string;
+}
+
 interface DiagnosticsResult {
   port_check: PortCheck[];
   provider_health: ProviderHealth[];
@@ -44,6 +51,7 @@ interface DiagnosticsResult {
   egress_ip: string;
   tls_fingerprint: TLSFingerprint;
   circuit_breakers: CircuitBreaker[];
+  health_checks: HealthCheck[];
   timestamp: string;
 }
 
@@ -282,6 +290,39 @@ export function DiagnosticsPage() {
               <div className="diag-card">
                 {renderBadge(true, t('diagnostics.allClosed'), '')}
               </div>
+            )}
+          </section>
+
+          {/* 自动健康检查状态：最近一次探测结果与连续失败次数 */}
+          <section className="diag-section">
+            <h2>{t('diagnostics.healthChecks')}</h2>
+            {result.health_checks?.length > 0 ? (
+              <table className="diag-table">
+                <thead>
+                  <tr>
+                    <th>{t('diagnostics.healthChannel')}</th>
+                    <th>{t('diagnostics.consecutiveFailures')}</th>
+                    <th>{t('diagnostics.lastResult')}</th>
+                    <th>{t('diagnostics.lastCheck')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.health_checks.map((h) => (
+                    <tr key={h.channel_id}>
+                      <td>{h.channel_id}</td>
+                      <td>{h.consecutive_failures}</td>
+                      <td>
+                        <span className={h.last_result === 'healthy' ? 'badge-green' : 'badge-red'}>
+                          {h.last_result || '-'}
+                        </span>
+                      </td>
+                      <td>{h.last_check || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <div className="diag-card">{t('diagnostics.noData')}</div>
             )}
           </section>
 

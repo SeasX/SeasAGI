@@ -155,6 +155,16 @@ export function ChannelPage() {
     setSaving(false);
   };
 
+  const handleToggleEnabled = async (ch: Channel) => {
+    try {
+      await cmd.saveCustomChannel({ ...ch, enabled: !ch.enabled });
+      const refreshed = await cmd.listChannels();
+      setChannels(refreshed);
+    } catch (e: any) {
+      setValidationError(e?.message || String(e));
+    }
+  };
+
   const handleCopyErrorText = (_ch: Channel, err: string) => {
     navigator.clipboard.writeText(err);
   };
@@ -175,9 +185,14 @@ export function ChannelPage() {
           <div className="channel-header">
             <div className="channel-title-row">
               <span className="channel-name">{ch.display_name}</span>
-              <span className={`channel-status ${ch.health_status === "healthy" ? "ok" : "off"}`}>
-                {ch.health_status === "healthy" ? t("channel.enabled") : t("channel.disabled")}
+              <span className={`channel-status ${ch.enabled ? "ok" : "off"}`}>
+                {ch.enabled ? t("channel.enabled") : t("channel.disabled")}
               </span>
+              {ch.enabled && ch.health_status !== "healthy" && (
+                <span className="channel-health-warn" title={ch.last_error || t("channel.unavailable")}>
+                  {t("channel.unavailable")}
+                </span>
+              )}
             </div>
             <div className="channel-id-chip">{ch.channel_id}</div>
           </div>
@@ -216,6 +231,9 @@ export function ChannelPage() {
             </button>
             {ch.channel_type !== "platform" && (
               <>
+                <button onClick={() => handleToggleEnabled(ch)} className="btn-secondary">
+                  {ch.enabled ? t("channel.disable") : t("channel.enable")}
+                </button>
                 <button onClick={() => { setEditing(ch); setIsNew(false); }} className="btn-secondary">{t("channel.edit")}</button>
                 <button onClick={() => handleDelete(ch)} className="btn-danger">{t("channel.delete")}</button>
               </>

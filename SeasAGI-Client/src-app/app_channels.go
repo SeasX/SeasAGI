@@ -26,21 +26,27 @@ func (a *App) SyncPlatformChannels() error {
 	return a.configSvc.UpsertPlatformChannels(convertPlatformChannels(platformChannels))
 }
 
+// FreeChannelsResult 是免费通道拉取结果：区分"未登录 / 拉取失败 / 确实为空"，
+// 避免前端把三种情况都渲染成空白。
+type FreeChannelsResult struct {
+	LoggedIn bool             `json:"logged_in"`
+	Channels []map[string]any `json:"channels"`
+	Error    string           `json:"error,omitempty"`
+}
+
 // FetchFreeChannels pulls the free channel seed list from the enterprise server (preferred) or the platform API for display in the Token market.
-func (a *App) FetchFreeChannels() []map[string]any {
+func (a *App) FetchFreeChannels() FreeChannelsResult {
 	if !a.authSvc.IsLoggedIn() {
-		return []map[string]any{}
+		return FreeChannelsResult{LoggedIn: false, Channels: []map[string]any{}}
 	}
 	seeds, err := a.authSvc.FetchFreeChannels(a.ctx)
 	if err != nil {
-		// Return an empty list instead of an object with an error field: the frontend Token market
-		// accesses ch.models.length directly, and data without the models field would crash the page into a blank screen.
-		return []map[string]any{}
+		return FreeChannelsResult{LoggedIn: true, Channels: []map[string]any{}, Error: err.Error()}
 	}
 	if seeds == nil {
-		return []map[string]any{}
+		seeds = []map[string]any{}
 	}
-	return seeds
+	return FreeChannelsResult{LoggedIn: true, Channels: seeds}
 }
 
 // FetchEnterpriseChannels pulls the channel list from the enterprise server, including provider_type, base_url, and models.
@@ -168,18 +174,18 @@ func (a *App) testConnectivity(ch config.Channel, useGateway bool) (map[string]a
 	} else if ch.APIKey != "" {
 		apiKey = ch.APIKey
 	}
+	if apiKey == "" && ch.ChannelID != "" {
+		// 密钥只存在 keychain，配置对象里通常是空的；测试前补读一次，否则 apikey 通道会被误判为未配置。
+		if key, err := keychain.GetChannelKey(ch.ChannelID); err == nil {
+			apiKey = key
+		}
+	}
 
 	channelID := ch.ChannelID
 
 	if !useGateway {
 		// Direct connectivity check: GET {base_url}/v1/models (or /models as fallback)
-		if apiKey == "" {
-			return map[string]any{
-				"success": false,
-				"error":   "no API key configured for this channel",
-			}, nil
-		}
-
+		// 免费 noauth 通道没有密钥，这里不能直接判失败：只在不为空时附带 Authorization。
 		baseURL := strings.TrimRight(ch.BaseURL, "/")
 		endpoints := []string{baseURL + "/v1/models", baseURL + "/models", baseURL}
 		var lastErr string
@@ -188,7 +194,9 @@ func (a *App) testConnectivity(ch config.Channel, useGateway bool) (map[string]a
 			if err != nil {
 				continue
 			}
-			req.Header.Set("Authorization", "Bearer "+apiKey)
+			if apiKey != "" {
+				req.Header.Set("Authorization", "Bearer "+apiKey)
+			}
 			client := &http.Client{Timeout: 8 * time.Second}
 			resp, err := client.Do(req)
 			if err != nil {
@@ -198,11 +206,16 @@ func (a *App) testConnectivity(ch config.Channel, useGateway bool) (map[string]a
 			resp.Body.Close()
 			if resp.StatusCode < 500 {
 				_ = a.configSvc.UpdateChannelHealth(channelID, "healthy")
-				return map[string]any{
+				result := map[string]any{
 					"success":     true,
 					"message":     fmt.Sprintf("channel API is reachable (HTTP %d)", resp.StatusCode),
 					"status_code": resp.StatusCode,
-				}, nil
+				}
+				if (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) && apiKey == "" {
+					result["needs_auth"] = true
+					result["message"] = fmt.Sprintf("端点可达，但需要补充 API Key/Cookie（HTTP %d）", resp.StatusCode)
+				}
+				return result, nil
 			}
 			lastErr = fmt.Sprintf("server returned status %d", resp.StatusCode)
 		}
@@ -221,21 +234,19 @@ func (a *App) testConnectivity(ch config.Channel, useGateway bool) (map[string]a
 		}, nil
 	}
 
-	if apiKey == "" {
-		return map[string]any{
-			"success": false,
-			"error":   "no API key configured for this channel",
-		}, nil
-	}
-
 	token, err := a.localTokenStore.GetOrCreate()
 	if err != nil {
 		return nil, err
 	}
 
 	port := a.gatewaySvc.GetListenPort()
+	// 用该通道自己声明的模型做探活：固定 gpt-4o-mini 会让只提供免费模型的通道永远测试失败。
+	testModel := "gpt-4o-mini"
+	if len(ch.Models) > 0 && strings.TrimSpace(ch.Models[0]) != "" {
+		testModel = ch.Models[0]
+	}
 	body := map[string]any{
-		"model":      "gpt-4o-mini",
+		"model":      testModel,
 		"messages":   []map[string]string{{"role": "user", "content": "hi"}},
 		"max_tokens": 1,
 		"stream":     false,

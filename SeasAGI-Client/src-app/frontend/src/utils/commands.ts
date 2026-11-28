@@ -138,7 +138,7 @@ type WailsAppApi = {
   GetLogRotationConfig(): Promise<Record<string, any>>;
   SetLogRotationConfig(config: Record<string, any>): Promise<void>;
   GetCloudSyncStatus(): Promise<Record<string, any>>;
-  FetchFreeChannels(): Promise<Record<string, any>[]>;
+  FetchFreeChannels(): Promise<FreeChannelsResponse>;
   FetchEnterpriseChannels(): Promise<Record<string, any>[]>;
   FetchModelCatalog(): Promise<Record<string, any>[]>;
   FetchModelIndex(category: string): Promise<Record<string, any>>;
@@ -832,7 +832,14 @@ export async function getCloudSyncStatus(): Promise<Record<string, any>> {
   return getAppApi().GetCloudSyncStatus();
 }
 
-export async function fetchFreeChannels(): Promise<Record<string, any>[]> {
+// FreeChannelsResponse 区分未登录 / 拉取失败 / 空列表三种情况。
+export interface FreeChannelsResponse {
+  logged_in: boolean;
+  channels: Record<string, any>[];
+  error?: string;
+}
+
+export async function fetchFreeChannels(): Promise<FreeChannelsResponse> {
   return getAppApi().FetchFreeChannels();
 }
 

@@ -197,3 +197,59 @@ func TestFusionJudgeFailureFallback(t *testing.T) {
 		t.Error("expected non-empty fallback result")
 	}
 }
+
+// TestFusionSingleSuccessSkipsFailedFirstTarget 覆盖回归：第一个面板失败、仅后面一个成功时，
+// 必须返回成功目标的回答，而不是 results[0]（空字符串）。
+func TestFusionSingleSuccessSkipsFailedFirstTarget(t *testing.T) {
+	cfg := FusionConfig{
+		PanelTargets: []FusionTarget{
+			{Model: "fail-model", ChannelID: "ch1"},
+			{Model: "ok-model", ChannelID: "ch2"},
+		},
+	}
+	exec := &mockFusionExecutor{
+		failModel: "fail-model",
+		responses: map[string]string{"ok-model": "the only good answer"},
+	}
+	messages := []map[string]any{{"role": "user", "content": "test"}}
+
+	result, err := ExecuteFusion(context.Background(), cfg, messages, exec)
+	if err != nil {
+		t.Fatalf("ExecuteFusion: %v", err)
+	}
+	if result != "the only good answer" {
+		t.Errorf("expected the successful panel response, got %q", result)
+	}
+}
+
+// TestFusionDetailedResultsCarryLatencyAndErrors 验证详细结果包含每个面板的耗时与错误，供链路日志展示。
+func TestFusionDetailedResultsCarryLatencyAndErrors(t *testing.T) {
+	cfg := FusionConfig{
+		PanelTargets: []FusionTarget{
+			{Model: "fail-model", ChannelID: "ch1"},
+			{Model: "ok-model", ChannelID: "ch2"},
+		},
+	}
+	exec := &mockFusionExecutor{
+		failModel: "fail-model",
+		responses: map[string]string{"ok-model": "answer"},
+	}
+	messages := []map[string]any{{"role": "user", "content": "test"}}
+
+	_, results, err := ExecuteFusionDetailed(context.Background(), cfg, messages, exec)
+	if err != nil {
+		t.Fatalf("ExecuteFusionDetailed: %v", err)
+	}
+	if len(results) != 2 {
+		t.Fatalf("expected 2 panel results, got %d", len(results))
+	}
+	if results[0].Err == nil {
+		t.Error("expected first panel to carry an error")
+	}
+	if results[1].Err != nil || results[1].Response != "answer" {
+		t.Errorf("expected second panel success with answer, got %+v", results[1])
+	}
+	if results[1].LatencyMs < 0 {
+		t.Error("latency must not be negative")
+	}
+}

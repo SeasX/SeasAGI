@@ -43,6 +43,9 @@ export interface RouteStep {
   upstream_model: string;
   status: string;
   error?: string;
+  step_role?: string;
+  within_step?: boolean;
+  latency_ms?: number;
 }
 
 export interface RequestLog {
@@ -119,6 +122,10 @@ export interface ModelCombo {
   version?: number;
   // P3-21 market priority: true/default = try grant:// market assets first and fall back to own Key when exhausted; false = ignore market assets.
   market_priority?: boolean;
+  // Fusion 策略（strategy=fusion）：并发调用各步骤模型，再由评审模型合成最终回答。
+  fusion_judge_model?: string;
+  fusion_max_parallel?: number;
+  fusion_synthesis_prompt?: string;
 }
 
 // MITM routing action: passthrough=no rewrite; combo=rewrite to a Combo name; model=rewrite to a logical model name

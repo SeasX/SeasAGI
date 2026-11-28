@@ -23,17 +23,54 @@ interface FreeChannel {
   monthly_tokens: string;
   models: Array<{ model_id: string; model_name: string; capability: string }>;
   description: string;
+  region?: string;
+  tags?: string;
 }
 
 type MarketViewMode = "card" | "list";
 type FreeFilterTab = "all" | "keyless" | "recurring-monthly" | "one-time-initial";
 
-// Filter out dirty data missing the models field (e.g. error objects) to prevent ch.models.length from crashing into a blank screen on render.
+const normalizeFreeType = (v: unknown): FreeFilterTab | "all" => {
+  if (v === "keyless" || v === "recurring-monthly" || v === "one-time-initial") return v;
+  return "all";
+};
+
+const normalizeBaseURL = (v: unknown): string => String(v || "").trim().replace(/\/+$/, "");
+
+// 清洗免费通道数据：剔除缺少 provider/base_url 的脏数据，补默认值，并对
+// provider_id + base_url 去重，避免 React key 冲突与重复卡片。
 const normalizeFreeChannels = (data: unknown): FreeChannel[] => {
   if (!Array.isArray(data)) return [];
-  return data.filter(
-    (ch): ch is FreeChannel => !!ch && Array.isArray((ch as FreeChannel).models),
-  );
+  const seen = new Set<string>();
+  const out: FreeChannel[] = [];
+  for (const raw of data) {
+    if (!raw || typeof raw !== "object") continue;
+    const ch = raw as FreeChannel;
+    const providerId = String(ch.provider_id || "").trim();
+    const baseUrl = normalizeBaseURL(ch.base_url);
+    if (!providerId || !baseUrl) continue;
+    const key = `${providerId}|${baseUrl.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const models = Array.isArray(ch.models)
+      ? ch.models
+          .filter((m) => m && (m.model_id || m.model_name))
+          .map((m) => ({
+            model_id: String(m.model_id || m.model_name),
+            model_name: m.model_name || String(m.model_id || ""),
+            capability: m.capability || "chat",
+          }))
+      : [];
+    out.push({
+      ...ch,
+      provider_id: providerId,
+      base_url: baseUrl,
+      auth_type: String(ch.auth_type || "noauth"),
+      free_type: normalizeFreeType(ch.free_type),
+      models,
+    });
+  }
+  return out;
 };
 
 export function TokenMarketPage() {
@@ -49,6 +86,10 @@ export function TokenMarketPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [freeChannels, setFreeChannels] = useState<FreeChannel[]>([]);
   const [freeFilterTab, setFreeFilterTab] = useState<FreeFilterTab>("all");
+  const [freeLoading, setFreeLoading] = useState(false);
+  const [freeError, setFreeError] = useState<string | null>(null);
+  const [freeLoggedIn, setFreeLoggedIn] = useState(false);
+  const channels = useAppStore((s) => s.channels);
   const [viewMode, setViewMode] = useState<MarketViewMode>("card");
   const setChannels = useAppStore((s) => s.setChannels);
   const isLoggedIn = useAppStore((s) => s.auth.is_logged_in);
@@ -151,31 +192,51 @@ export function TokenMarketPage() {
     }
   };
 
+  // loadFreeChannels 拉取免费通道，并区分"未登录 / 请求失败 / 空列表"，便于前端展示对应空态。
+  const loadFreeChannels = async (force = false) => {
+    setFreeLoading(true);
+    setFreeError(null);
+    const now = Date.now();
+    const cacheAge = now - (freeChannelsCacheTime ?? 0);
+    if (!force && freeChannelsCache && freeChannelsCache.length > 0 && cacheAge < 5 * 60 * 1000) {
+      setFreeChannels(normalizeFreeChannels(freeChannelsCache));
+      setFreeLoggedIn(true);
+      setFreeLoading(false);
+      return;
+    }
+    try {
+      const result = await fetchFreeChannels();
+      setFreeLoggedIn(!!result.logged_in);
+      if (result.error) {
+        setFreeError(result.error);
+        setFreeChannels([]);
+        return;
+      }
+      const normalized = normalizeFreeChannels(result.channels);
+      setFreeChannels(normalized);
+      if (normalized.length > 0) {
+        setFreeChannelsCache(normalized);
+      } else {
+        setFreeChannelsCache([]);
+      }
+    } catch (e) {
+      setFreeError(e instanceof Error ? e.message : String(e));
+      setFreeChannels([]);
+    } finally {
+      setFreeLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchListings(1, false);
     fetchAccount();
     fetchNotice();
-    // F7: Use cached free channels if within 5 minutes.
-    // Empty lists do not hit the cache: avoid caching an empty result when logged out and still showing empty for 5 minutes after login.
-    const now = Date.now();
-    const cacheAge = now - (freeChannelsCacheTime ?? 0);
-    if (freeChannelsCache && freeChannelsCache.length > 0 && cacheAge < 5 * 60 * 1000) {
-      setFreeChannels(normalizeFreeChannels(freeChannelsCache));
-    } else {
-      (async () => {
-        try {
-          const data = await fetchFreeChannels();
-          const normalized = normalizeFreeChannels(data);
-          setFreeChannels(normalized);
-          if (normalized.length > 0) {
-            setFreeChannelsCache(data as unknown[]);
-          }
-        } catch {
-          setFreeChannels([]);
-        }
-      })();
+    loadFreeChannels();
+    if (isLoggedIn) {
+      // 同步本地通道，用于标记"已导入"并支持再次导入时更新模型。
+      listChannels().then((list) => setChannels(list)).catch(() => undefined);
     }
-  }, [filterKey]);
+  }, [filterKey, isLoggedIn]);
 
   const handleSearch = () => {
     setPage(1);
@@ -208,37 +269,74 @@ export function TokenMarketPage() {
     const keyless = freeChannels.filter((ch) => ch.free_type === "keyless").length;
     const recurring = freeChannels.filter((ch) => ch.free_type === "recurring-monthly").length;
     const oneTime = freeChannels.filter((ch) => ch.free_type === "one-time-initial").length;
-    const totalModels = freeChannels.reduce((sum, ch) => sum + ch.models.length, 0);
-    return { keyless, recurring, oneTime, totalModels };
+    // 同一模型可能出现在多个通道，按 model_id 去重后再统计"免费模型"数量。
+    const uniqueModels = new Set<string>();
+    for (const ch of freeChannels) {
+      for (const m of ch.models) uniqueModels.add(m.model_id);
+    }
+    return { keyless, recurring, oneTime, totalModels: uniqueModels.size };
   }, [freeChannels]);
 
-  // Free channel import: create a custom channel for the current user directly; usable in "Channel Management" once saved.
-  // noauth channels are enabled on import; apikey/web-cookie/oauth channels stay disabled after import,
-  // until the user adds credentials and enables them in "Channel Management".
+  // 已导入标记：按 provider_type + 规范化 base_url 与本地通道比对。
+  const importedKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const c of channels) {
+      if (c.channel_type === "platform") continue;
+      keys.add(`${String(c.provider_type || "").toLowerCase()}|${normalizeBaseURL(c.base_url).toLowerCase()}`);
+    }
+    return keys;
+  }, [channels]);
+
+  const isImported = (ch: FreeChannel) =>
+    importedKeys.has(`${ch.provider_id.toLowerCase()}|${ch.base_url.toLowerCase()}`);
+
+  // 免费通道导入：创建本地 custom 通道；noauth 通道导入即启用，
+  // 需要凭证的通道保持禁用，用户在「通道管理」补充 Key 后可手动启用。
+  // 重复导入不会新建通道：后端按 provider_type + base_url 复用并合并模型。
   const handleImportFreeChannel = async (ch: FreeChannel) => {
     if (importingId) return;
     setImportMsg(null);
     setImportingId(ch.provider_id);
     try {
       const current = await listChannels();
-      const duplicated = current.find(
-        (c) => c.channel_type !== "platform" && c.provider_type === ch.provider_id && c.base_url === ch.base_url,
-      );
-      if (duplicated) {
-        setChannels(current);
-        setImportMsg({ ok: false, text: t("tokenMarket.alreadyImported") });
+      setChannels(current);
+      const providerId = String(ch.provider_id || "").trim();
+      const baseUrl = normalizeBaseURL(ch.base_url);
+      if (!providerId || !baseUrl) {
+        setImportMsg({ ok: false, text: t("tokenMarket.importFailed") + ": invalid provider_id or base_url" });
         return;
       }
+      const models = Array.from(
+        new Set(
+          (ch.models || [])
+            .map((m) => String(m.model_id || m.model_name || "").trim())
+            .filter(Boolean),
+        ),
+      );
+      const already = current.some(
+        (c) =>
+          c.channel_type !== "platform" &&
+          String(c.provider_type || "").toLowerCase() === providerId.toLowerCase() &&
+          normalizeBaseURL(c.base_url).toLowerCase() === baseUrl.toLowerCase(),
+      );
       const channel: Channel = {
         channel_id: "",
         channel_type: "custom",
-        provider_type: ch.provider_id,
-        display_name: ch.display_name,
-        base_url: ch.base_url,
+        provider_type: providerId,
+        display_name: ch.display_name || providerId,
+        base_url: baseUrl,
         enabled: ch.auth_type === "noauth",
         health_status: "unknown",
-        provider_specific_config: { auth_type: ch.auth_type, free_type: ch.free_type },
-        models: ch.models.map((m) => m.model_id),
+        provider_specific_config: {
+          auth_type: ch.auth_type,
+          free_type: ch.free_type,
+          monthly_tokens: ch.monthly_tokens || "",
+          free_source: "token_market",
+          description: ch.description || "",
+          region: ch.region || "",
+          tags: ch.tags || "",
+        },
+        models,
         api_key: "",
       };
       await saveCustomChannel(channel);
@@ -246,8 +344,9 @@ export function TokenMarketPage() {
       setChannels(refreshed);
       setImportMsg({
         ok: true,
-        text:
-          ch.auth_type === "noauth"
+        text: already
+          ? t("tokenMarket.importUpdated", { name: ch.display_name })
+          : ch.auth_type === "noauth"
             ? t("tokenMarket.importSuccess", { name: ch.display_name })
             : t("tokenMarket.importNeedKey", { name: ch.display_name }),
       });
@@ -324,20 +423,22 @@ export function TokenMarketPage() {
         </div>
       </div>
 
-      {freeChannels.length > 0 && (
-        <div className="token-market-section token-market-free-section">
-          <div className="token-market-section-header">
-            <div>
-              <h2>{t("tokenMarket.freeChannels")}</h2>
-              <p>{t("tokenMarket.freeChannelsHint")}</p>
-            </div>
+      <div className="token-market-section token-market-free-section">
+        <div className="token-market-section-header">
+          <div>
+            <h2>{t("tokenMarket.freeChannels")}</h2>
+            <p>{t("tokenMarket.freeChannelsHint")}</p>
+          </div>
+          {freeChannels.length > 0 && (
             <div className="token-market-free-stats">
               <span className="free-stat-badge free-stat-keyless">{t("tokenMarket.keyless")}: {freeStats.keyless}</span>
               <span className="free-stat-badge free-stat-recurring">{t("tokenMarket.recurringMonthly")}: {freeStats.recurring}</span>
               <span className="free-stat-badge free-stat-onetime">{t("tokenMarket.oneTimeInitial")}: {freeStats.oneTime}</span>
               <span className="free-stat-badge free-stat-models">{t("tokenMarket.freeModels")}: {freeStats.totalModels}</span>
             </div>
-          </div>
+          )}
+        </div>
+        {freeChannels.length > 0 && (
           <div className="token-market-free-tabs">
             {(["all", "keyless", "recurring-monthly", "one-time-initial"] as FreeFilterTab[]).map((tab) => (
               <button
@@ -349,51 +450,86 @@ export function TokenMarketPage() {
               </button>
             ))}
           </div>
-          {importMsg && (
-            <div className={importMsg.ok ? "form-success" : "form-error"}>{importMsg.text}</div>
-          )}
-          <div className="token-market-free-grid">
-            {filteredFreeChannels.map((ch) => (
-              <div key={ch.provider_id} className="token-market-free-card">
-                <div className="token-market-free-card-top">
-                  <div>
-                    <div className="token-market-free-title">{ch.display_name}</div>
-                    <div className="token-market-free-url">{ch.base_url}</div>
-                  </div>
-                  <span className={`status-badge auth-${ch.auth_type}`}>
-                    {ch.auth_type === "noauth"
-                      ? t("tokenMarket.authNoauth")
-                      : ch.auth_type === "oauth"
-                        ? t("tokenMarket.authOauth")
-                        : ch.auth_type === "apikey"
-                          ? t("tokenMarket.authApikey")
-                          : t("tokenMarket.authWebCookie")}
-                  </span>
-                </div>
-                <div className="token-market-free-meta">
-                  <span>{t("tokenMarket.freeType")}: {ch.free_type}</span>
-                  <span>{t("tokenMarket.monthlyTokens")}: {ch.monthly_tokens}</span>
-                </div>
-                {ch.models.length > 0 && (
-                  <div className="token-market-tags">
-                    {ch.models.map((model) => (
-                      <span key={model.model_id} className="token-market-tag">{model.model_name}</span>
-                    ))}
-                  </div>
-                )}
-                <p className="token-market-free-desc">{ch.description}</p>
-                <button
-                  className="btn btn-sm btn-outline free-import-btn"
-                  onClick={() => handleImportFreeChannel(ch)}
-                  disabled={importingId === ch.provider_id}
-                >
-                  {importingId === ch.provider_id ? t("tokenMarket.importing") : t("tokenMarket.importAsChannel")}
-                </button>
-              </div>
-            ))}
+        )}
+        {importMsg && (
+          <div className={importMsg.ok ? "form-success" : "form-error"}>{importMsg.text}</div>
+        )}
+        {freeLoading ? (
+          <div className="loading-state">{t("common.loading")}</div>
+        ) : freeError ? (
+          <div className="form-error">
+            {t("tokenMarket.importFailed")}: {freeError}{" "}
+            <button className="btn btn-sm btn-outline" onClick={() => loadFreeChannels(true)}>
+              {t("tokenMarket.freeRetry")}
+            </button>
           </div>
-        </div>
-      )}
+        ) : !freeLoggedIn ? (
+          <div className="empty-state">{t("tokenMarket.freeLoginRequired")}</div>
+        ) : freeChannels.length === 0 ? (
+          <div className="empty-state">{t("tokenMarket.freeEmpty")}</div>
+        ) : filteredFreeChannels.length === 0 ? (
+          <div className="empty-state">{t("tokenMarket.freeEmpty")}</div>
+        ) : (
+          <div className="token-market-free-grid">
+            {filteredFreeChannels.map((ch) => {
+              const imported = isImported(ch);
+              return (
+                <div key={`${ch.provider_id}|${ch.base_url}`} className="token-market-free-card">
+                  <div className="token-market-free-card-top">
+                    <div>
+                      <div className="token-market-free-title">
+                        {ch.display_name}
+                        {imported && <span className="status-badge badge-green" style={{ marginLeft: 8 }}>{t("tokenMarket.freeChannelImported")}</span>}
+                      </div>
+                      <div className="token-market-free-url">{ch.base_url}</div>
+                    </div>
+                    <span className={`status-badge auth-${ch.auth_type === "api_key" ? "apikey" : ch.auth_type === "none" ? "noauth" : ch.auth_type === "web-cookie" ? "webcookie" : ch.auth_type}`}>
+                      {ch.auth_type === "noauth" || ch.auth_type === "none"
+                        ? t("tokenMarket.authNoauth")
+                        : ch.auth_type === "oauth"
+                          ? t("tokenMarket.authOauth")
+                          : ch.auth_type === "apikey" || ch.auth_type === "api_key"
+                            ? t("tokenMarket.authApikey")
+                            : t("tokenMarket.authWebCookie")}
+                    </span>
+                  </div>
+                  <div className="token-market-free-meta">
+                    <span>{t("tokenMarket.freeType")}: {ch.free_type === "keyless" ? t("tokenMarket.keyless") : ch.free_type === "recurring-monthly" ? t("tokenMarket.recurringMonthly") : ch.free_type === "one-time-initial" ? t("tokenMarket.oneTimeInitial") : ch.free_type}</span>
+                    {ch.region && <span>{ch.region === "china" ? t("tokenMarket.regionChina") : t("tokenMarket.regionOverseas")}</span>}
+                    {ch.monthly_tokens && <span>{t("tokenMarket.monthlyTokens")}: {ch.monthly_tokens}</span>}
+                  </div>
+                  {ch.models.length > 0 && (
+                    <div className="token-market-tags">
+                      {ch.models.map((model) => (
+                        <span key={model.model_id} className="token-market-tag" title={model.model_id}>{model.model_name || model.model_id}</span>
+                      ))}
+                    </div>
+                  )}
+                  {ch.description && <p className="token-market-free-desc">{ch.description}</p>}
+                  <div className="action-bar" style={{ gap: 8 }}>
+                    <button
+                      className="btn btn-sm btn-outline free-import-btn"
+                      onClick={() => handleImportFreeChannel(ch)}
+                      disabled={importingId === ch.provider_id}
+                    >
+                      {importingId === ch.provider_id
+                        ? t("tokenMarket.importing")
+                        : imported
+                          ? t("tokenMarket.importUpdated", { name: ch.display_name })
+                          : t("tokenMarket.importAsChannel")}
+                    </button>
+                    {imported && (
+                      <button className="btn btn-sm btn-ghost" onClick={() => navigate("/channels")}>
+                        {t("tokenMarket.freeGoToChannels")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {loading && <div className="loading-state">{t("common.loading")}</div>}
       {error && <div className="form-error">{error}</div>}

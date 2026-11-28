@@ -969,6 +969,10 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
                 <select value={editing.strategy} onChange={(e) => setEditing({ ...editing, strategy: e.target.value })}>
                   <option value="fallback">fallback</option>
                   <option value="round_robin">round_robin</option>
+                  <option value="weighted_round_robin">weighted_round_robin</option>
+                  <option value="fill_first">fill_first</option>
+                  <option value="priority">priority</option>
+                  <option value="fusion">fusion</option>
                 </select>
               </div>
               <div className="form-group">
@@ -1010,6 +1014,39 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
                 </label>
               </div>
             </div>
+
+            {editing.strategy === "fusion" && (
+              <>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>{t("combo.fusionJudgeModel")}</label>
+                    <input
+                      value={editing.fusion_judge_model || ""}
+                      onChange={(e) => setEditing({ ...editing, fusion_judge_model: e.target.value })}
+                      placeholder={t("combo.fusionJudgeModelPlaceholder")}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>{t("combo.fusionMaxParallel")}</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={editing.fusion_max_parallel || 0}
+                      onChange={(e) => setEditing({ ...editing, fusion_max_parallel: Number(e.target.value) || 0 })}
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label>{t("combo.fusionPrompt")}</label>
+                  <input
+                    value={editing.fusion_synthesis_prompt || ""}
+                    onChange={(e) => setEditing({ ...editing, fusion_synthesis_prompt: e.target.value })}
+                    placeholder={t("combo.fusionPromptPlaceholder")}
+                  />
+                </div>
+                <p className="hint">{t("combo.fusionHint")}</p>
+              </>
+            )}
 
             {/* P3-17: reverse references — MITM rules pointing to this Combo */}
             {editingSource === "edit" && referencingRules.length > 0 && (
@@ -1194,8 +1231,9 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
           <select value={step.channel_id || ""} onChange={(e) => onUpdate(index, "channel_id", e.target.value)}>
             <option value="">{t("combo.autoMatch")}</option>
             {channels.map((channel) => (
-              <option key={channel.channel_id} value={channel.channel_id}>
+              <option key={channel.channel_id} value={channel.channel_id} disabled={channel.enabled === false}>
                 {channel.display_name || channel.channel_id}
+                {channel.enabled === false ? ` (${t("channel.disabled")})` : ""}
               </option>
             ))}
             {grants.length > 0 && (
@@ -1340,7 +1378,9 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
                     key={ch.channel_id}
                     className={`btn-xs ${selected ? "btn-primary" : "btn-outline"}`}
                     onClick={() => onToggleChannel(index, ch.channel_id)}
-                    style={{ fontSize: 11 }}
+                    disabled={ch.enabled === false}
+                    title={ch.enabled === false ? t("channel.disabled") : undefined}
+                    style={{ fontSize: 11, opacity: ch.enabled === false ? 0.5 : 1 }}
                   >
                     {ch.display_name || ch.channel_id}
                   </button>

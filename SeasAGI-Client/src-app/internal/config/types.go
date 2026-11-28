@@ -208,6 +208,10 @@ type ModelCombo struct {
 	Status        string           `json:"status,omitempty"`
 	Source        string           `json:"source,omitempty"`
 	Version       int              `json:"version,omitempty"`
+	// Fusion 策略（strategy=fusion）配置：并发调用各步骤模型，再由评审模型合成最终回答。
+	FusionJudgeModel      string `json:"fusion_judge_model,omitempty"`
+	FusionMaxParallel     int    `json:"fusion_max_parallel,omitempty"`
+	FusionSynthesisPrompt string `json:"fusion_synthesis_prompt,omitempty"`
 	// MarketPriority controls the priority of grant:// market asset steps (P3-21):
 	// nil/true = market first (try market assets first, fall back to own Key when exhausted); explicit false = ignore market assets, use only own Key.
 	MarketPriority *bool `json:"market_priority,omitempty"`

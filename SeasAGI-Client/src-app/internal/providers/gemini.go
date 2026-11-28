@@ -153,7 +153,11 @@ func translateGeminiResponse(body io.ReadCloser, model string) (io.ReadCloser, h
 		Candidates []struct {
 			Content struct {
 				Parts []struct {
-					Text string `json:"text"`
+					Text         string `json:"text"`
+					FunctionCall *struct {
+						Name string          `json:"name"`
+						Args json.RawMessage `json:"args"`
+					} `json:"functionCall"`
 				} `json:"parts"`
 			} `json:"content"`
 			FinishReason string `json:"finishReason"`
@@ -169,9 +173,26 @@ func translateGeminiResponse(body io.ReadCloser, model string) (io.ReadCloser, h
 	}
 
 	var textBuilder strings.Builder
+	toolCalls := make([]map[string]any, 0)
 	if len(payload.Candidates) > 0 {
-		for _, part := range payload.Candidates[0].Content.Parts {
+		for i, part := range payload.Candidates[0].Content.Parts {
 			textBuilder.WriteString(part.Text)
+			if part.FunctionCall == nil || part.FunctionCall.Name == "" {
+				continue
+			}
+			args := "{}"
+			if len(part.FunctionCall.Args) > 0 && string(part.FunctionCall.Args) != "null" {
+				args = string(part.FunctionCall.Args)
+			}
+			// Gemini 不返回调用 ID，这里按 name+序号生成稳定 ID，供 OpenAI 客户端回传工具结果。
+			toolCalls = append(toolCalls, map[string]any{
+				"id":   fmt.Sprintf("call_%s_%d", part.FunctionCall.Name, i),
+				"type": "function",
+				"function": map[string]any{
+					"name":      part.FunctionCall.Name,
+					"arguments": args,
+				},
+			})
 		}
 	}
 	text := textBuilder.String()
@@ -179,6 +200,17 @@ func translateGeminiResponse(body io.ReadCloser, model string) (io.ReadCloser, h
 	finishReason := "stop"
 	if len(payload.Candidates) > 0 {
 		finishReason = geminiFinishReason(payload.Candidates[0].FinishReason)
+	}
+	if len(toolCalls) > 0 && finishReason == "stop" {
+		finishReason = "tool_calls"
+	}
+
+	message := map[string]any{
+		"role":    "assistant",
+		"content": text,
+	}
+	if len(toolCalls) > 0 {
+		message["tool_calls"] = toolCalls
 	}
 
 	openAIResp := map[string]any{
@@ -188,11 +220,8 @@ func translateGeminiResponse(body io.ReadCloser, model string) (io.ReadCloser, h
 		"model":   model,
 		"choices": []map[string]any{
 			{
-				"index": 0,
-				"message": map[string]any{
-					"role":    "assistant",
-					"content": text,
-				},
+				"index":         0,
+				"message":       message,
 				"finish_reason": finishReason,
 			},
 		},
@@ -244,6 +273,7 @@ func translateGeminiStream(body io.ReadCloser, model string) (io.ReadCloser, htt
 		scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 		sentRole := false
 		finishReason := "stop"
+		toolCallIndex := 0
 		inputTokens, outputTokens := 0, 0
 		usageSeen := false
 		var textBuf strings.Builder
@@ -278,7 +308,11 @@ func translateGeminiStream(body io.ReadCloser, model string) (io.ReadCloser, htt
 				Candidates []struct {
 					Content struct {
 						Parts []struct {
-							Text string `json:"text"`
+							Text         string `json:"text"`
+							FunctionCall *struct {
+								Name string          `json:"name"`
+								Args json.RawMessage `json:"args"`
+							} `json:"functionCall"`
 						} `json:"parts"`
 					} `json:"content"`
 					FinishReason string `json:"finishReason"`
@@ -309,8 +343,41 @@ func translateGeminiStream(body io.ReadCloser, model string) (io.ReadCloser, htt
 					finishReason = geminiFinishReason(payload.Candidates[0].FinishReason)
 				}
 				var textBuilder strings.Builder
-				for _, part := range payload.Candidates[0].Content.Parts {
+				for i, part := range payload.Candidates[0].Content.Parts {
 					textBuilder.WriteString(part.Text)
+					if part.FunctionCall == nil || part.FunctionCall.Name == "" {
+						continue
+					}
+					// Gemini stream 通常把完整 functionCall 放在一个 chunk 里，这里直接转换为 tool_calls delta。
+					args := "{}"
+					if len(part.FunctionCall.Args) > 0 && string(part.FunctionCall.Args) != "null" {
+						args = string(part.FunctionCall.Args)
+					}
+					_ = writeSSEChunk(writer, map[string]any{
+						"id":      id,
+						"object":  "chat.completion.chunk",
+						"created": created,
+						"model":   model,
+						"choices": []map[string]any{
+							{"index": 0, "delta": map[string]any{
+								"tool_calls": []map[string]any{
+									{
+										"index": toolCallIndex,
+										"id":    fmt.Sprintf("call_%s_%d", part.FunctionCall.Name, i),
+										"type":  "function",
+										"function": map[string]any{
+											"name":      part.FunctionCall.Name,
+											"arguments": args,
+										},
+									},
+								},
+							}},
+						},
+					})
+					toolCallIndex++
+					if finishReason == "stop" {
+						finishReason = "tool_calls"
+					}
 				}
 				if text := textBuilder.String(); text != "" {
 					textBuf.WriteString(text)

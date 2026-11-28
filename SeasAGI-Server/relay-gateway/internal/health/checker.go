@@ -66,8 +66,13 @@ func (h *Checker) checkAll() {
 		if !healthy {
 			consecFail = ch.Health.ConsecFail + 1
 		}
+		// 单次探测失败不立即判死：连续 3 次失败才标记 unhealthy，避免瞬时抖动导致整条通道被路由跳过。
+		healthyFlag := healthy
+		if !healthy && consecFail < 3 {
+			healthyFlag = ch.Health.Healthy
+		}
 		h.store.UpdateHealth(ch.ChannelID, channel.HealthStatus{
-			Healthy:    healthy,
+			Healthy:    healthyFlag,
 			StatusCode: statusCode,
 			Error:      errStr,
 			ConsecFail: consecFail,
@@ -125,7 +130,8 @@ func (h *Checker) checkOne(providerType, baseURL, apiKey string) (bool, int, str
 	}
 	defer resp.Body.Close()
 
-	healthy := resp.StatusCode >= 200 && resp.StatusCode < 400
+	// 429 说明通道可达但被限流，不应判定为不健康（否则会触发不必要的通道切换）。
+	healthy := (resp.StatusCode >= 200 && resp.StatusCode < 400) || resp.StatusCode == http.StatusTooManyRequests
 	if !healthy {
 		logging.Warningf("health check unhealthy for %s: status %d", baseURL, resp.StatusCode)
 	}

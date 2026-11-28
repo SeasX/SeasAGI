@@ -504,6 +504,15 @@ export function LogPage() {
                                 <div className="log-route-line">
                                   <span>{t("log.stepChannel")}：{step.channel_id}</span>
                                   <span>{t("log.stepModel")}：{step.upstream_model}</span>
+                                  {step.step_role && (
+                                    <span className="badge badge-blue">{step.step_role}</span>
+                                  )}
+                                  {step.within_step && (
+                                    <span className="badge">{t("log.withinStep")}</span>
+                                  )}
+                                  {(step.latency_ms || 0) > 0 && (
+                                    <span>{t("log.stepLatency")}：{formatDuration(step.latency_ms || 0)}</span>
+                                  )}
                                   <span className={step.status === "success" ? "text-green" : "text-red"}>
                                     {step.status === "success" ? t("log.success") : t("log.failure")}
                                   </span>

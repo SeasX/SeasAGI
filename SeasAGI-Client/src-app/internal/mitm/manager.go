@@ -332,6 +332,14 @@ func (m *Manager) CertPool() *x509.CertPool {
 	return m.ca.CertPool()
 }
 
+// CACert 返回 MITM CA 证书对象（用于与系统根证书池合并，测试非拦截域名时仍能校验证书链）。
+func (m *Manager) CACert() *x509.Certificate {
+	if m.ca == nil {
+		return nil
+	}
+	return m.ca.CACert()
+}
+
 // failWith records the error and sets the state to error.
 func (m *Manager) failWith(err error) {
 	m.state = StateError

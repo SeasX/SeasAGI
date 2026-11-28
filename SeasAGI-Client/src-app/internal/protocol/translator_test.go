@@ -193,7 +193,7 @@ func TestToAnthropicMessages_simpleMessages(t *testing.T) {
 	}
 }
 
-func TestToAnthropicMessages_systemRoleConvertsToUser(t *testing.T) {
+func TestToAnthropicMessages_systemRoleIsSkipped(t *testing.T) {
 	messages := []map[string]any{
 		{"role": "system", "content": "you are a helpful assistant"},
 		{"role": "user", "content": "hello"},
@@ -201,18 +201,15 @@ func TestToAnthropicMessages_systemRoleConvertsToUser(t *testing.T) {
 
 	result := ToAnthropicMessages(messages)
 
-	if len(result) != 2 {
-		t.Fatalf("expected 2 messages, got %d", len(result))
+	// system 由适配器写进顶层 system 字段；消息列表里必须跳过，否则会重复注入 system 提示词。
+	if len(result) != 1 {
+		t.Fatalf("expected 1 message, got %d", len(result))
 	}
-	// system role should be converted to user
 	if result[0]["role"] != "user" {
-		t.Errorf("expected role 'user' (converted from system), got %v", result[0]["role"])
+		t.Errorf("expected role 'user', got %v", result[0]["role"])
 	}
-	if result[0]["content"] != "you are a helpful assistant" {
-		t.Errorf("expected content 'you are a helpful assistant', got %v", result[0]["content"])
-	}
-	if result[1]["role"] != "user" {
-		t.Errorf("expected role 'user', got %v", result[1]["role"])
+	if result[0]["content"] != "hello" {
+		t.Errorf("expected content 'hello', got %v", result[0]["content"])
 	}
 }
 

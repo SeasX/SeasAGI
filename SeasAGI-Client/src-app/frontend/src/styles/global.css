@@ -1402,6 +1402,43 @@ body[data-theme="light"] .token-market-stat-card {
   gap: 16px;
 }
 
+.token-market-free-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.free-tab {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.free-tab.active {
+  border-color: var(--primary, #6366f1);
+  color: var(--primary, #6366f1);
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.token-market-free-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.free-stat-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 .token-market-free-card,
 .token-market-listing-card {
   padding: 14px;
@@ -1726,6 +1763,17 @@ body[data-theme="light"] .token-market-stat-card {
 .channel-status.off {
   background: rgba(239, 68, 68, 0.12);
   color: #dc2626;
+}
+
+.channel-health-warn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(234, 179, 8, 0.14);
+  color: #ca8a04;
 }
 
 .channel-id-chip {

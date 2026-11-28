@@ -35,7 +35,7 @@ func (d *DeepSeekExecutor) ChatCompletions(ctx context.Context, config *Provider
 		baseURL = "https://api.deepseek.com"
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, joinURL(baseURL, "/v1/chat/completions"), bodyReader)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, apiPath(baseURL, "/chat/completions"), bodyReader)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (d *DeepSeekExecutor) ListModels(ctx context.Context, config *ProviderConfi
 		baseURL = "https://api.deepseek.com"
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, joinURL(baseURL, "/v1/models"), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiPath(baseURL, "/models"), nil)
 	if err != nil {
 		return nil, err
 	}

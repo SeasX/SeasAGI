@@ -245,8 +245,9 @@ func healthChannelInfos(channels []config.Channel) []providers.HealthChannelInfo
 				}
 			}
 		}
-		// OAuth session channels have no API Key and ListModels cannot carry a refresh token; skip rather than misjudge.
-		if apiKey == "" {
+		// 需要 API Key/OAuth/Cookie 的通道无法用 listModels 探活；noauth 免费通道可以无认证探测，
+		// 因此只跳过"声明了凭证但当前无密钥"的通道。
+		if apiKey == "" && channelNeedsCredential(ch) {
 			continue
 		}
 		infos = append(infos, providers.HealthChannelInfo{
@@ -389,6 +390,14 @@ func (s *Service) GetCircuitBreakerSnapshot() []CircuitBreakerSnapshot {
 		out = append(out, CircuitBreakerSnapshot{ChannelID: channelID, State: state, CooldownSec: cooldown})
 	}
 	return out
+}
+
+// GetHealthSnapshot 返回自动健康检查器持有的通道状态（供诊断页展示最近一次探测结果）。
+func (s *Service) GetHealthSnapshot() []providers.HealthStateSnapshot {
+	if s.healthChecker == nil {
+		return nil
+	}
+	return s.healthChecker.Snapshot()
 }
 
 // SetAccessToken sets the local access token.

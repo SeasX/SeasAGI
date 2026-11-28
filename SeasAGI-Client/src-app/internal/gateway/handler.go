@@ -581,6 +581,84 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		logging.Warningf("prompt injection detected: severity=%s model=%s", injection.Severity, req.Model)
 	}
 
+	// Combo strategy=fusion：并发调用面板模型，并用评审模型合成最终回答。
+	// Fusion 需要读取完整回答再合成，因此不支持流式请求（显式报错，避免悄悄降级为单模型）。
+	if combo, ok := s.configSvc.GetModelCombo(normalizedModel); ok && strings.EqualFold(combo.Strategy, "fusion") {
+		if req.Stream {
+			status = "failure"
+			code := "fusion_stream_unsupported"
+			message := "fusion strategy does not support streaming requests; retry with stream=false"
+			errCode = &code
+			errMessage = &message
+			writeJSONError(w, http.StatusBadRequest, message)
+			return
+		}
+		fusedText, fusionSteps, fusionErr := s.executeFusion(r.Context(), plan, combo, req.Messages)
+		routeSteps = fusionSteps
+		routeTrace = summarizeAttemptTrace(fusionSteps)
+		s.recordComboMetrics(normalizedModel, len(fusionSteps), fusionErr == nil)
+		if fusionErr != nil {
+			status = "failure"
+			code := "fusion_error"
+			message := s.security.sanitizeError(secCfg, fusionErr.Error())
+			errCode = &code
+			errMessage = &message
+			writeJSONError(w, http.StatusBadGateway, message)
+			return
+		}
+		status = "success"
+		selectedChannelID = "fusion"
+		selectedChannelName = "Fusion Router"
+		selectedProvider = "fusion"
+		selectedUpstreamModel = combo.FusionJudgeModel
+		if selectedUpstreamModel == "" {
+			selectedUpstreamModel = "fusion:combined"
+		}
+
+		promptTokens := estimateMessagesTokens(req.Messages)
+		completionTokens := int64(protocol.EstimateTokens(fusedText))
+		respMap := map[string]any{
+			"id":      fmt.Sprintf("chatcmpl-fusion-%d", time.Now().UnixNano()),
+			"object":  "chat.completion",
+			"created": time.Now().Unix(),
+			"model":   req.Model,
+			"choices": []map[string]any{
+				{
+					"index": 0,
+					"message": map[string]any{
+						"role":    "assistant",
+						"content": fusedText,
+					},
+					"finish_reason": "stop",
+				},
+			},
+			"usage": map[string]any{
+				"prompt_tokens":     promptTokens,
+				"completion_tokens": completionTokens,
+				"total_tokens":      promptTokens + completionTokens,
+				"cost_estimated":    true,
+			},
+		}
+		respBytes, marshalErr := json.Marshal(respMap)
+		if marshalErr != nil {
+			status = "failure"
+			writeJSONError(w, http.StatusInternalServerError, "failed to encode fusion response")
+			return
+		}
+		if debugTrace {
+			respBytes = injectDebugKeys(respBytes, routeSteps, intent)
+		}
+		if req.SourceFormat != protocol.FormatOpenAIChat {
+			if converted, convErr := protocol.ConvertOpenAIResponseToSource(respBytes, req.SourceFormat, req.Model); convErr == nil {
+				respBytes = converted
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(respBytes)
+		return
+	}
+
 	// MITM rule directly selects a subscription asset (market_asset): on a hit, forward that Grant directly through the enterprise relay.
 	if mitm.GrantID != "" {
 		relayURL := s.configSvc.GetSelectedGrantRelayURL()

@@ -45,21 +45,32 @@ func NewHealthChecker(listFn func() []HealthChannelInfo, updateFn func(channelID
 }
 
 func (hc *HealthChecker) Start(ctx context.Context) {
-	ticker := time.NewTicker(hc.checkInterval)
-	defer ticker.Stop()
-
 	hc.runOnce()
 
 	for {
+		// 每轮重新读取检查间隔，使 SetCheckInterval 在运行期真正生效（原先 ticker 只在启动时创建一次）。
+		timer := time.NewTimer(hc.currentInterval())
 		select {
-		case <-ticker.C:
+		case <-timer.C:
 			hc.runOnce()
 		case <-ctx.Done():
+			timer.Stop()
 			return
 		case <-hc.stopCh:
+			timer.Stop()
 			return
 		}
 	}
+}
+
+// currentInterval 返回当前检查间隔（读锁保护，避免与 SetCheckInterval 竞争）。
+func (hc *HealthChecker) currentInterval() time.Duration {
+	hc.mu.Lock()
+	defer hc.mu.Unlock()
+	if hc.checkInterval <= 0 {
+		return 5 * time.Minute
+	}
+	return hc.checkInterval
 }
 
 func (hc *HealthChecker) Stop() {
@@ -68,41 +79,62 @@ func (hc *HealthChecker) Stop() {
 	})
 }
 
+// runOnce 并发探测所有启用通道。
+// 串行探测时，通道一多单轮耗时就会超过检查间隔；这里用 4 个并发 worker 控制单轮时长。
 func (hc *HealthChecker) runOnce() {
 	channels := hc.listFn()
 	if len(channels) == 0 {
 		return
 	}
 
+	sem := make(chan struct{}, 4)
+	var wg sync.WaitGroup
 	for _, ch := range channels {
 		if !ch.Enabled {
 			continue
 		}
+		wg.Add(1)
+		go func(ch HealthChannelInfo) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			hc.checkAndRecord(ch)
+		}(ch)
+	}
+	wg.Wait()
+}
 
-		healthy := hc.checkChannel(ch)
+// checkAndRecord 探测单个通道并更新状态。
+// updateFn 会在释放锁之后调用：配置写盘较慢，持锁调用会阻塞 GetChannelState 等读操作。
+func (hc *HealthChecker) checkAndRecord(ch HealthChannelInfo) {
+	healthy := hc.checkChannel(ch)
 
-		hc.mu.Lock()
-		state, exists := hc.states[ch.ChannelID]
-		if !exists {
-			state = &channelHealthState{}
-			hc.states[ch.ChannelID] = state
+	hc.mu.Lock()
+	state, exists := hc.states[ch.ChannelID]
+	if !exists {
+		state = &channelHealthState{}
+		hc.states[ch.ChannelID] = state
+	}
+	state.lastCheck = time.Now()
+
+	newHealth := ""
+	if healthy {
+		state.consecutiveFailures = 0
+		state.lastResult = "healthy"
+		if ch.HealthStatus != "healthy" {
+			newHealth = "healthy"
 		}
-		state.lastCheck = time.Now()
-
-		if healthy {
-			state.consecutiveFailures = 0
-			state.lastResult = "healthy"
-			if ch.HealthStatus != "healthy" {
-				_ = hc.updateFn(ch.ChannelID, "healthy")
-			}
-		} else {
-			state.consecutiveFailures++
-			state.lastResult = "unhealthy"
-			if state.consecutiveFailures >= hc.maxFailures && ch.HealthStatus != "unhealthy" {
-				_ = hc.updateFn(ch.ChannelID, "unhealthy")
-			}
+	} else {
+		state.consecutiveFailures++
+		state.lastResult = "unhealthy"
+		if state.consecutiveFailures >= hc.maxFailures && ch.HealthStatus != "unhealthy" {
+			newHealth = "unhealthy"
 		}
-		hc.mu.Unlock()
+	}
+	hc.mu.Unlock()
+
+	if newHealth != "" {
+		_ = hc.updateFn(ch.ChannelID, newHealth)
 	}
 }
 
@@ -144,6 +176,31 @@ func (hc *HealthChecker) GetAllStates() map[string]int {
 		states[id] = state.consecutiveFailures
 	}
 	return states
+}
+
+// HealthStateSnapshot 是健康检查器持有的单通道状态快照（供诊断页展示）。
+type HealthStateSnapshot struct {
+	ChannelID           string    `json:"channel_id"`
+	ConsecutiveFailures int       `json:"consecutive_failures"`
+	LastResult          string    `json:"last_result"`
+	LastCheck           time.Time `json:"last_check"`
+}
+
+// Snapshot 返回所有通道的健康检查状态快照。
+func (hc *HealthChecker) Snapshot() []HealthStateSnapshot {
+	hc.mu.Lock()
+	defer hc.mu.Unlock()
+
+	out := make([]HealthStateSnapshot, 0, len(hc.states))
+	for id, state := range hc.states {
+		out = append(out, HealthStateSnapshot{
+			ChannelID:           id,
+			ConsecutiveFailures: state.consecutiveFailures,
+			LastResult:          state.lastResult,
+			LastCheck:           state.lastCheck,
+		})
+	}
+	return out
 }
 
 func (hc *HealthChecker) SetCheckInterval(d time.Duration) {
