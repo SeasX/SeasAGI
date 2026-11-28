@@ -389,6 +389,11 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		if v, ok := rawBody["_seasagi_debug"].(bool); ok {
 			debugTrace = v
 			delete(rawBody, "_seasagi_debug") // do not pass through downstream
+			// bodyBytes may already contain this field (re-serialized above); refresh it so the Grant relay /
+			// passthrough paths do not forward the Playground-only flag to upstream providers.
+			if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
+				bodyBytes = remarshaled
+			}
 		}
 	}
 

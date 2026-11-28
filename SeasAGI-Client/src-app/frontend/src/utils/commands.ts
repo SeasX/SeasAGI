@@ -71,6 +71,8 @@ type WailsAppApi = {
   SetGrantFallbackToBYOK(enabled: boolean): Promise<void>;
   ChatCompletion(messages: Record<string, any>[], model: string): Promise<Record<string, any>>;
   ChatCompletionForChannel(channelId: string, messages: Record<string, any>[], model: string): Promise<Record<string, any>>;
+  ChatCompletionStream(messages: Record<string, any>[], model: string, channelId: string, options: PlaygroundRequestOptions): Promise<string>;
+  CancelChatCompletion(requestId: string): Promise<void>;
   ImageGeneration(prompt: string, model: string, params: Record<string, any>): Promise<Record<string, any>>;
   ImageGenerationForChannel(channelId: string, prompt: string, model: string, params: Record<string, any>): Promise<Record<string, any>>;
   VideoGeneration(prompt: string, model: string, params: Record<string, any>): Promise<Record<string, any>>;
@@ -245,6 +247,28 @@ export async function chatCompletion(messages: Record<string, any>[], model: str
 
 export async function chatCompletionForChannel(channelId: string, messages: Record<string, any>[], model: string): Promise<Record<string, any>> {
   return getAppApi().ChatCompletionForChannel(channelId, messages, model);
+}
+
+// Playground 流式请求的可选参数；零值表示使用上游默认。
+export interface PlaygroundRequestOptions {
+  system_prompt?: string;
+  temperature?: number;
+  max_tokens?: number;
+}
+
+// 发起流式对话，返回 request_id；增量内容通过 playground:stream 事件推送。
+export async function chatCompletionStream(
+  messages: Record<string, any>[],
+  model: string,
+  channelId: string,
+  options: PlaygroundRequestOptions = {},
+): Promise<string> {
+  return getAppApi().ChatCompletionStream(messages, model, channelId, options);
+}
+
+// 停止进行中的流式请求。
+export async function cancelChatCompletion(requestId: string): Promise<void> {
+  return getAppApi().CancelChatCompletion(requestId);
 }
 
 export async function imageGeneration(prompt: string, model: string, params: Record<string, any> = {}): Promise<Record<string, any>> {

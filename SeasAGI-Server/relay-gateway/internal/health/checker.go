@@ -2,6 +2,7 @@ package health
 
 import (
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"sync"
 	"time"
@@ -60,7 +61,7 @@ func (h *Checker) loop() {
 func (h *Checker) checkAll() {
 	channels := h.store.ListEnabledChannels()
 	for _, ch := range channels {
-		healthy, statusCode, errStr := h.checkOne(ch.BaseURL, ch.APIKey)
+		healthy, statusCode, errStr := h.checkOne(ch.ProviderType, ch.BaseURL, ch.APIKey)
 		consecFail := 0
 		if !healthy {
 			consecFail = ch.Health.ConsecFail + 1
@@ -74,18 +75,50 @@ func (h *Checker) checkAll() {
 	}
 }
 
-func (h *Checker) checkOne(baseURL, apiKey string) (bool, int, string) {
-	checkURL := strings.TrimRight(baseURL, "/") + "/v1/models"
+// healthClient 不跟随重定向：被污染的 BaseURL 不能借 30x 把探针引向其他主机。
+var healthClient = &http.Client{
+	Timeout: 10 * time.Second,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
+
+// checkOne 按通道协议构造探针，避免 Anthropic/Gemini 因鉴权方式不同被误判为不健康：
+//   - anthropic：GET {base}/v1/models + x-api-key + anthropic-version
+//   - gemini/vertex/google：GET {base}/models?key=...（base 通常已含 /v1beta）
+//   - 其余：GET {base}/v1/models + Authorization: Bearer
+func (h *Checker) checkOne(providerType, baseURL, apiKey string) (bool, int, string) {
+	base := strings.TrimRight(baseURL, "/")
+	provider := strings.ToLower(providerType)
+
+	checkURL := base + "/v1/models"
+	headers := map[string]string{}
+	switch {
+	case strings.Contains(provider, "anthropic"):
+		if apiKey != "" {
+			headers["x-api-key"] = apiKey
+		}
+		headers["anthropic-version"] = "2023-06-01"
+	case strings.Contains(provider, "gemini") || strings.Contains(provider, "vertex") || strings.Contains(provider, "google"):
+		checkURL = base + "/models"
+		if apiKey != "" {
+			checkURL += "?key=" + neturl.QueryEscape(apiKey)
+		}
+	default:
+		if apiKey != "" {
+			headers["Authorization"] = "Bearer " + apiKey
+		}
+	}
+
 	req, err := http.NewRequest(http.MethodGet, checkURL, nil)
 	if err != nil {
 		return false, 0, err.Error()
 	}
-	if apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+apiKey)
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := healthClient.Do(req)
 	if err != nil {
 		logging.Errorf("health check failed for %s: %v", baseURL, err)
 		return false, 0, err.Error()

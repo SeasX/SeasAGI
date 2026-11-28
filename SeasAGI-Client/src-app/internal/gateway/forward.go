@@ -86,11 +86,18 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		}
 		prevStepRole = step.StepRole
 
+		// 每次尝试统一计时：无论成功、熔断、配置错误还是并发超限，都记录本次尝试耗时。
+		stepStart := time.Now()
+		recordAttempt := func() {
+			attempt.LatencyMs = time.Since(stepStart).Milliseconds()
+			attempts = append(attempts, attempt)
+		}
+
 		cb := s.getCircuitBreaker(step.Channel.ChannelID)
 		if !cb.Allow() {
 			attempt.Status = "circuit_open"
 			attempt.Error = "circuit breaker is open"
-			attempts = append(attempts, attempt)
+			recordAttempt()
 			lastErr = fmt.Errorf("circuit breaker open for channel %s", step.Channel.ChannelID)
 			continue
 		}
@@ -99,7 +106,7 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		if err != nil {
 			attempt.Status = "configuration_error"
 			attempt.Error = err.Error()
-			attempts = append(attempts, attempt)
+			recordAttempt()
 			lastErr = err
 			continue
 		}
@@ -114,7 +121,7 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		if !s.concurrencyLimiter.Acquire(step.Channel.ChannelID) {
 			attempt.Status = "concurrency_limit"
 			attempt.Error = "channel at max concurrent requests"
-			attempts = append(attempts, attempt)
+			recordAttempt()
 			lastErr = fmt.Errorf("channel %s at concurrency limit", step.Channel.ChannelID)
 			continue
 		}
@@ -199,7 +206,7 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 			s.recordPenaltySuccess(step)
 			s.resolver.RecordSessionStep(sessionKey, step)
 			attempt.Status = "success"
-			attempts = append(attempts, attempt)
+			recordAttempt()
 			body := upstreamResp.Body
 			if body != nil {
 				// Slot ownership is transferred to the response body: it is released only on Body.Close (or stream-end close) (CL-15).
@@ -240,7 +247,7 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 			} else {
 				attempt.Status = "failure"
 			}
-			attempts = append(attempts, attempt)
+			recordAttempt()
 			if !retryable {
 				return nil, &step, attempts, err
 			}
@@ -254,7 +261,7 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		} else {
 			attempt.Status = "failure"
 		}
-		attempts = append(attempts, attempt)
+		recordAttempt()
 		if !retryable {
 			return nil, &step, attempts, err
 		}

@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { useTranslation } from "../i18n";
 
 const LANG_LABELS: Record<string, string> = {
@@ -19,6 +20,28 @@ const navConfig = [
 
 export function Layout() {
   const { t, locale, setLocale } = useTranslation();
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    const saved = window.localStorage.getItem("seasagi-admin-theme");
+    return saved === "light" ? "light" : "dark";
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    document.body.setAttribute("data-theme", theme);
+    window.localStorage.setItem("seasagi-admin-theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   return (
     <div className="layout">
@@ -66,8 +89,10 @@ export function Layout() {
         </div>
       </aside>
       <main className="main">
+        <div className="admin-topbar"><button type="button" onClick={() => setCommandOpen(true)}>⌘ K <span>Search & Commands</span></button><span>Community control plane</span><button className="theme-toggle" type="button" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")} aria-label="Toggle theme">{theme === "dark" ? "☼" : "☾"}</button></div>
         <Outlet />
       </main>
+      {commandOpen && <div className="admin-command-overlay" onClick={() => setCommandOpen(false)}><div className="admin-command" onClick={(event) => event.stopPropagation()}><input autoFocus placeholder="Search pages and actions" onKeyDown={(event) => event.key === "Escape" && setCommandOpen(false)} /><NavLink to="/" onClick={() => setCommandOpen(false)}>Go to Dashboard</NavLink><NavLink to="/channels" onClick={() => setCommandOpen(false)}>Manage Channels</NavLink><NavLink to="/usage" onClick={() => setCommandOpen(false)}>Usage and analytics</NavLink></div></div>}
     </div>
   );
 }

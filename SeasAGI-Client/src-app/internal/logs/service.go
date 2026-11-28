@@ -58,6 +58,7 @@ type RouteStep struct {
 	Error         string `json:"error,omitempty"`
 	StepRole      string `json:"step_role,omitempty"`      // primary / backup / last_resort
 	WithinStep    bool   `json:"within_step,omitempty"`    // true when this is a provider-fallback within the same logical step
+	LatencyMs     int64  `json:"latency_ms,omitempty"`     // 本次尝试的总耗时（含多 Key 轮换），供诊断页面展示
 	MaxPrice      *int   `json:"max_price,omitempty"`      // effective max_price constraint for this attempt
 	MaxLatencyMs  *int   `json:"max_latency_ms,omitempty"` // effective max_latency_ms constraint
 }

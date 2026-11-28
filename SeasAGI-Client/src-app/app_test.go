@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -88,11 +91,36 @@ func TestCurlCommandUsesCredentialPlaceholders(t *testing.T) {
 		if !strings.Contains(header, "$") {
 			t.Fatalf("%s 鉴权头必须是环境变量占位符，got %q", name, header)
 		}
-		cmd := buildCurlCommand("http://127.0.0.1:4318/v1/images/generations", header, `{"prompt":"p"}`)
+		cmd := buildCurlCommand("http://127.0.0.1:4318/v1/images/generations", []string{header}, `{"prompt":"p"}`)
 		for _, secret := range []string{"sk-", "oauth_", "Bearer eyJ"} {
 			if strings.Contains(cmd, secret) {
 				t.Fatalf("%s curl 命令不得包含明文凭证 %q: %s", name, secret, cmd)
 			}
 		}
+	}
+}
+
+// TestPlaygroundPostKeepsStatusOnNonJSON 验证上游返回纯文本（如网关 404）时，
+// Playground 仍能拿到真实状态码与错误摘要，而不是只看到 "failed to parse response"。
+func TestPlaygroundPostKeepsStatusOnNonJSON(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("404 page not found"))
+	}))
+	defer srv.Close()
+
+	result, status, err := playgroundPost(context.Background(), srv.URL, nil, []byte(`{}`))
+	if err != nil {
+		t.Fatalf("playgroundPost 不应返回解析错误: %v", err)
+	}
+	if status != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", status)
+	}
+	errObj, ok := result["error"].(map[string]any)
+	if !ok {
+		t.Fatalf("error 字段应为对象，got %#v", result["error"])
+	}
+	if msg, _ := errObj["message"].(string); !strings.Contains(msg, "404 page not found") {
+		t.Fatalf("error.message 应保留响应体摘要，got %q", msg)
 	}
 }

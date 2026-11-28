@@ -2294,6 +2294,91 @@ body[data-theme="light"] .token-market-stat-card {
   border-bottom-left-radius: 4px;
 }
 
+/* 请求失败的占位消息：与正常回答区分，且不进入下一次请求上下文 */
+.bubble-error {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--text);
+  border-bottom-left-radius: 4px;
+}
+
+.playground-send-btn {
+  flex-shrink: 0;
+  align-self: flex-end;
+  height: 38px;
+}
+
+/* 流式输出的光标 */
+.stream-caret {
+  display: inline-block;
+  margin-left: 2px;
+  animation: caret-blink 1s steps(2, start) infinite;
+  color: var(--primary);
+}
+@keyframes caret-blink {
+  to { visibility: hidden; }
+}
+
+/* Playground 请求参数折叠区 */
+.playground-params {
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+.playground-params summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.playground-params-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.playground-param-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 180px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.playground-param-field textarea,
+.playground-param-field input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+/* 图片结果操作区 */
+.playground-image-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+/* 禁用的模式页签 */
+.playground-mode-tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 消息内 cURL 复现命令 */
+.playground-curl {
+  margin-top: 8px;
+}
+.playground-curl summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .message-content {
   white-space: pre-wrap;
 }

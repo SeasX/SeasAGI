@@ -28,6 +28,33 @@ function toggleLang(){var b=document.body;var cur="en";for(var i=0;i<_langCycle.
 var langToggle=document.getElementById("langToggle");
 if(langToggle){langToggle.addEventListener("click",toggleLang);}
 
+var menuToggle=document.getElementById("menuToggle");
+var sidePanel=document.getElementById("sidePanel");
+if(menuToggle&&sidePanel){
+  menuToggle.addEventListener("click",function(){
+    var open=sidePanel.classList.toggle("open");
+    sidePanel.setAttribute("aria-hidden",open?"false":"true");
+  });
+  document.addEventListener("click",function(e){
+    if(sidePanel.classList.contains("open")&&!sidePanel.contains(e.target)&&e.target!==menuToggle){
+      sidePanel.classList.remove("open");
+      sidePanel.setAttribute("aria-hidden","true");
+    }
+  });
+}
+
+var quickInput=document.getElementById("quickInput");
+var quickInputField=document.getElementById("quickInputField");
+if(quickInput&&quickInputField){
+  quickInput.addEventListener("submit",function(e){
+    e.preventDefault();
+    var value=quickInputField.value.trim();
+    if(!value)return;
+    quickInputField.value="";
+    quickInputField.placeholder="Got it — configure a channel to start.";
+  });
+}
+
 // enterprise modal
 var entModal=document.getElementById("entModal");
 function showEntForm(){if(entModal){entModal.classList.add("open")}}

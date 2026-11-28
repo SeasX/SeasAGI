@@ -1,24 +1,34 @@
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "../i18n";
 import {
-  chatCompletion, chatCompletionForChannel,
+  chatCompletionStream, cancelChatCompletion,
   imageGeneration, imageGenerationForChannel,
-  videoGeneration, videoGenerationForChannel,
-  listChannels, getLocalAccessTokenStatus, listModelCombos,
+  listChannels, getRuntimeStatus, listModelCombos,
 } from "../utils/commands";
 import type { Channel, ModelCombo } from "../utils/types";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
 
-type PlaygroundMode = "text" | "image" | "video";
+type PlaygroundMode = "text" | "image";
+
+// 文本会话持久化：只保留最近若干条，避免 localStorage 无限增长
+const SESSION_KEY = "seasagi-playground-session";
+const MAX_PERSISTED = 60;
 
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  id?: string;
+  ts?: string;
+  // failed 标记请求失败的占位消息：只用于展示，不进入下一次请求的上下文
+  failed?: boolean;
+  // streaming 标记仍在接收增量内容
+  streaming?: boolean;
+  // requestId 用于匹配后端 playground:stream 事件
+  requestId?: string;
   model?: string;
-  latency?: number;
   channel?: string;
-  curlCommand?: string;
-  comboSteps?: { step: number; role: string; model: string; status: "ok" | "fallback" | "error"; latency_ms?: number }[];
-  intent?: { scenario: string; required_iq: string; confidence?: number };
+  // curl 为 done 事件下发的复现命令（凭证为环境变量占位符）
+  curl?: string;
 }
 
 interface ImageResult {
@@ -27,9 +37,19 @@ interface ImageResult {
   revised_prompt?: string;
 }
 
-interface VideoResult {
-  url?: string;
-  status?: string;
+function loadSession(): ChatMessage[] {
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((m: any) => typeof m?.content === "string" && (m.role === "user" || m.role === "assistant"))
+      .slice(-MAX_PERSISTED)
+      .map((m: any) => ({ ...m, streaming: false, requestId: undefined }));
+  } catch {
+    return [];
+  }
 }
 
 // M4.2 scenario-adaptive rendering: code blocks + images + plain text, zero dependency (no markdown lib)
@@ -48,7 +68,7 @@ function MessageContent({ content }: { content: string }) {
         <div key={key++} className="curl-command-block">
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
             <span className="text-muted">{m[1] || "code"}</span>
-            <button className="btn-link" onClick={() => navigator.clipboard.writeText(m![2])}>
+            <button className="btn-link" onClick={() => { navigator.clipboard?.writeText(m![2]).catch(() => {}); }}>
               {t("playground.copyCode")}
             </button>
           </div>
@@ -78,13 +98,18 @@ export function PlaygroundPage() {
   const [selectedCombo, setSelectedCombo] = useState("");
 
   // Text mode state
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(loadSession);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showCurl, setShowCurl] = useState<string | null>(null);
-  const [showComboTrace, setShowComboTrace] = useState<string | null>(null);
+  const [systemPrompt, setSystemPrompt] = useState("");
+  const [temperature, setTemperature] = useState("");
+  const [maxTokens, setMaxTokens] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // sessionRef 递增用于识别「清空会话」：清空后返回的旧请求结果不再写回，避免消息复活
+  const sessionRef = useRef(0);
+  // requestIdRef 保存当前流式请求 id，供停止按钮使用
+  const requestIdRef = useRef<string | null>(null);
 
   // Image mode state
   const [imagePrompt, setImagePrompt] = useState("");
@@ -95,26 +120,33 @@ export function PlaygroundPage() {
   const [imageError, setImageError] = useState("");
   const imagePromptRef = useRef<HTMLTextAreaElement>(null);
 
-  // Video mode state
-  const [videoPrompt, setVideoPrompt] = useState("");
-  const [videoResults, setVideoResults] = useState<VideoResult[]>([]);
-  const [videoLoading, setVideoLoading] = useState(false);
-  const [videoError, setVideoError] = useState("");
-  const videoPromptRef = useRef<HTMLTextAreaElement>(null);
-
-  const allModels: string[] = [];
-  for (const ch of channels) {
-    if (ch.enabled && ch.models) {
-      for (const m of ch.models) allModels.push(m);
+  // 图片模式优先只列出声明的 image 模态通道模型；若没有任何通道声明，则回退到全部模型
+  const modelSet = (() => {
+    const need = mode === "image" ? "image" : "";
+    const all: string[] = [];
+    for (const ch of channels) {
+      if (!ch.enabled || !ch.models) continue;
+      if (need && ch.supported_modalities?.length && !ch.supported_modalities.includes(need)) continue;
+      for (const m of ch.models) all.push(m);
     }
-  }
-  const modelSet = Array.from(new Set(allModels)).sort();
+    let unique = Array.from(new Set(all)).sort();
+    if (need && unique.length === 0) {
+      const fallback: string[] = [];
+      for (const ch of channels) {
+        if (ch.enabled && ch.models) for (const m of ch.models) fallback.push(m);
+      }
+      unique = Array.from(new Set(fallback)).sort();
+    }
+    return unique;
+  })();
 
   useEffect(() => {
     (async () => {
       try {
-        const status = await getLocalAccessTokenStatus();
-        setGatewayRunning(status.present);
+        // 用运行时状态判断网关是否真的在监听；GetLocalAccessTokenStatus 在 token 缺失时会自动创建，
+        // 导致“已运行”几乎恒为 true，警告条形同虚设。
+        const status = await getRuntimeStatus();
+        setGatewayRunning(status.gateway_running);
       } catch {}
     })();
     (async () => {
@@ -131,6 +163,40 @@ export function PlaygroundPage() {
     })();
   }, []);
 
+  // 订阅后端流式事件：按 requestId 增量写回对应消息
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    try {
+      off = EventsOn("playground:stream", (evt: any) => {
+        const { request_id, delta, done, error, curl } = evt || {};
+        if (!request_id) return;
+        setMessages((prev) => prev.map((m) => {
+          if (m.requestId !== request_id) return m;
+          if (error) return { ...m, content: m.content || String(error), failed: true, streaming: false, curl: curl || m.curl };
+          if (delta) return { ...m, content: m.content + delta };
+          if (done) return { ...m, streaming: false, curl: curl || m.curl };
+          return m;
+        }));
+        if (done || error) {
+          requestIdRef.current = null;
+          setLoading(false);
+        }
+      });
+    } catch {
+      // 非 Wails 环境（例如浏览器预览）没有事件通道，忽略即可
+    }
+    return () => { if (off) off(); };
+  }, []);
+
+  // 持久化文本会话（流式中的消息等结束后再写）
+  useEffect(() => {
+    try {
+      const persistable = messages.filter((m) => !m.streaming).slice(-MAX_PERSISTED)
+        .map(({ streaming: _s, requestId: _r, ...rest }) => rest);
+      window.localStorage.setItem(SESSION_KEY, JSON.stringify(persistable));
+    } catch {}
+  }, [messages]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
@@ -139,61 +205,70 @@ export function PlaygroundPage() {
     ? modelSet
     : (() => {
         const ch = channels.find(c => c.channel_id === selectedChannel);
-        return ch?.models?.sort() || [];
+        // 复制后再排序：sort() 会原地修改 channels 里的模型数组
+        return ch?.models ? [...ch.models].sort() : [];
       })();
+
+  const nowLabel = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const newId = () => `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
   // ── Text mode handlers ──
   const handleSend = async () => {
     const text = input.trim();
     if (!text || loading) return;
 
-    const userMsg: ChatMessage = { role: "user", content: text };
-    const newMessages = [...messages, userMsg];
-    setMessages(newMessages);
+    const session = sessionRef.current;
+    const userMsg: ChatMessage = { role: "user", content: text, ts: nowLabel(), id: newId() };
+    const assistantId = newId();
+    setMessages(prev => [...prev, userMsg, { role: "assistant", content: "", ts: nowLabel(), id: assistantId, streaming: true }]);
     setInput("");
     setLoading(true);
 
     try {
-      const payload = newMessages.map((m) => ({ role: m.role, content: m.content }));
+      // 失败占位消息只用于展示，不参与下一次请求的上下文
+      const payload = [...messages, userMsg].filter((m) => !m.failed).map((m) => ({ role: m.role, content: m.content }));
       const useCombo = selectedCombo !== "" ? combos.find(c => c.name === selectedCombo) : null;
       const model = useCombo ? (useCombo.steps?.[0]?.model || "gpt-4o") : (selectedModel === "auto" ? "gpt-4o" : selectedModel);
+      // Combo 名直接作为 model 交给本地网关解析
+      const requestModel = useCombo ? useCombo.name : model;
       const useChannel = selectedChannel !== "auto" ? selectedChannel : null;
-      const result = useCombo
-        ? await chatCompletion(payload, useCombo.name)
-        : useChannel
-          ? await chatCompletionForChannel(useChannel, payload, model)
-          : await chatCompletion(payload, model);
-
-      const curlCommand = result._curl_command as string | undefined;
       const channelLabel = useChannel ? channels.find(c => c.channel_id === useChannel)?.display_name || useChannel : "";
-      const gatewayStatus = result._gateway_status || result._status_code;
-      const isError = gatewayStatus >= 400;
-      const intent = result._intent
-        ? { scenario: result._intent.scenario as string, required_iq: result._intent.required_iq as string, confidence: result._intent.confidence as number | undefined }
-        : undefined;
-      const steps = result._combo_steps
-        ? (result._combo_steps as any[]).map((s: any, idx: number) => ({
-            step: idx + 1,
-            role: s.step_role || s.role || "",
-            model: s.upstream_model || s.model || "",
-            status: (s.status === "success" ? "ok" : s.status === "fallback" ? "fallback" : "error") as "ok" | "fallback" | "error",
-            latency_ms: s.latency_ms,
-          }))
-        : undefined;
 
-      if (isError) {
-        const errMsg = result.error?.message || `HTTP ${gatewayStatus}`;
-        setMessages([...newMessages, { role: "assistant", content: `Error: ${errMsg}`, curlCommand, comboSteps: steps, intent }]);
-      } else {
-        const content = result.choices?.[0]?.message?.content ?? JSON.stringify(result, null, 2);
-        setMessages([...newMessages, { role: "assistant", content, model: result.model || model, channel: channelLabel || undefined, curlCommand, comboSteps: steps, intent }]);
+      const reqId = await chatCompletionStream(payload, requestModel, useChannel || "", {
+        system_prompt: systemPrompt.trim() || undefined,
+        temperature: temperature.trim() ? Number(temperature) : undefined,
+        max_tokens: maxTokens.trim() ? Number(maxTokens) : undefined,
+      });
+
+      // 请求返回前会话已被清空：直接取消，避免结果写回旧会话
+      if (sessionRef.current !== session) {
+        await cancelChatCompletion(reqId);
+        return;
       }
+      requestIdRef.current = reqId;
+      setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, requestId: reqId, model: requestModel, channel: channelLabel || undefined } : m));
     } catch (err: any) {
-      setMessages([...newMessages, { role: "assistant", content: `Error: ${err.message}` }]);
-    } finally {
+      setMessages(prev => prev.map(m => m.id === assistantId
+        ? { ...m, content: err?.message || t("playground.requestFailed"), failed: true, streaming: false }
+        : m));
       setLoading(false);
-      setTimeout(() => inputRef.current?.focus(), 0);
     }
+  };
+
+  const handleStop = async () => {
+    const id = requestIdRef.current;
+    if (id) {
+      try { await cancelChatCompletion(id); } catch {}
+    }
+    requestIdRef.current = null;
+    setMessages(prev => prev.map(m => (m.streaming ? { ...m, streaming: false } : m)));
+    setLoading(false);
+  };
+
+  const handleClear = () => {
+    sessionRef.current += 1;
+    setMessages([]);
+    try { window.localStorage.removeItem(SESSION_KEY); } catch {}
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -214,9 +289,12 @@ export function PlaygroundPage() {
         ? await imageGenerationForChannel(useChannel, prompt, model, params)
         : await imageGeneration(prompt, model, params);
 
-      const status = result._gateway_status || result._status_code;
-      if (status >= 400) {
-        setImageError(result.error?.message || `HTTP ${status}`);
+      const status = typeof result._gateway_status === "number"
+        ? result._gateway_status
+        : typeof result._status_code === "number" ? result._status_code : undefined;
+      if (status !== undefined && status >= 400) {
+        const detail = typeof result.error === "string" ? result.error : result.error?.message;
+        setImageError(detail || `HTTP ${status}`);
       } else if (result.data && Array.isArray(result.data)) {
         const imgs: ImageResult[] = result.data.map((d: any) => ({ url: d.url, b64_json: d.b64_json, revised_prompt: d.revised_prompt }));
         setImageResults(prev => [...imgs, ...prev]);
@@ -230,41 +308,15 @@ export function PlaygroundPage() {
     }
   };
 
-  // ── Video mode handlers ──
-  const handleVideoGenerate = async () => {
-    const prompt = videoPrompt.trim();
-    if (!prompt || videoLoading) return;
-    setVideoLoading(true);
-    setVideoError("");
-    try {
-      const useChannel = selectedChannel !== "auto" ? selectedChannel : null;
-      const model = selectedModel === "auto" ? "sora" : selectedModel;
-      const result = useChannel
-        ? await videoGenerationForChannel(useChannel, prompt, model, {})
-        : await videoGeneration(prompt, model, {});
-
-      const status = result._gateway_status || result._status_code;
-      if (status >= 400) {
-        setVideoError(result.error?.message || `HTTP ${status}`);
-      } else if (result.data && Array.isArray(result.data)) {
-        const vids: VideoResult[] = result.data.map((d: any) => ({ url: d.url, status: d.status }));
-        setVideoResults(prev => [...vids, ...prev]);
-      } else if (result.url) {
-        setVideoResults(prev => [{ url: result.url, status: result.status }, ...prev]);
-      } else {
-        setVideoError(t("playground.video.noResults"));
-      }
-    } catch (err: any) {
-      setVideoError(err.message);
-    } finally {
-      setVideoLoading(false);
-    }
+  const removeImage = (index: number) => {
+    setImageResults(prev => prev.filter((_, i) => i !== index));
   };
 
-  const modeTabs: { key: PlaygroundMode; label: string; icon: string }[] = [
+  // 视频生成在本地网关没有端点，页签显式禁用（如需测试请直连支持视频的通道）
+  const modeTabs: { key: PlaygroundMode | "video"; label: string; icon: string; disabled?: boolean }[] = [
     { key: "text", label: t("playground.mode.text"), icon: "💬" },
     { key: "image", label: t("playground.mode.image"), icon: "🖼" },
-    { key: "video", label: t("playground.mode.video"), icon: "🎬" },
+    { key: "video", label: t("playground.mode.video"), icon: "🎬", disabled: true },
   ];
 
   return (
@@ -299,7 +351,9 @@ export function PlaygroundPage() {
           <button
             key={tab.key}
             className={`playground-mode-tab ${mode === tab.key ? "active" : ""}`}
-            onClick={() => setMode(tab.key)}
+            onClick={() => { if (!tab.disabled && tab.key !== "video") setMode(tab.key as PlaygroundMode); }}
+            disabled={tab.disabled}
+            title={tab.disabled ? t("playground.video.disabled") : undefined}
           >
             <span className="playground-mode-icon">{tab.icon}</span>
             <span>{tab.label}</span>
@@ -355,7 +409,7 @@ export function PlaygroundPage() {
             ))}
           </select>
           {mode === "text" && messages.length > 0 && (
-            <button className="btn-outline btn-sm" onClick={() => setMessages([])}>{t("playground.clear")}</button>
+            <button className="btn-outline btn-sm" onClick={handleClear}>{t("playground.clear")}</button>
           )}
         </div>
       </div>
@@ -363,6 +417,42 @@ export function PlaygroundPage() {
       {/* ── Text mode ── */}
       {mode === "text" && (
         <div className="playground-chat-container">
+          <details className="playground-params section-card">
+            <summary>{t("playground.paramsTitle")}</summary>
+            <div className="playground-params-grid">
+              <label className="playground-param-field">
+                <span>{t("playground.systemPrompt")}</span>
+                <textarea
+                  value={systemPrompt}
+                  onChange={(e) => setSystemPrompt(e.target.value)}
+                  rows={2}
+                  placeholder={t("playground.systemPromptPlaceholder")}
+                  disabled={loading}
+                />
+              </label>
+              <label className="playground-param-field">
+                <span>{t("playground.temperature")}</span>
+                <input
+                  type="number" min="0" max="2" step="0.1"
+                  value={temperature}
+                  onChange={(e) => setTemperature(e.target.value)}
+                  placeholder="0.7"
+                  disabled={loading}
+                />
+              </label>
+              <label className="playground-param-field">
+                <span>{t("playground.maxTokens")}</span>
+                <input
+                  type="number" min="1" step="1"
+                  value={maxTokens}
+                  onChange={(e) => setMaxTokens(e.target.value)}
+                  placeholder="2048"
+                  disabled={loading}
+                />
+              </label>
+            </div>
+          </details>
+
           <div className="playground-messages">
             {messages.length === 0 ? (
               <div className="empty-state playground-empty-state">
@@ -372,98 +462,68 @@ export function PlaygroundPage() {
             ) : (
               <>
                 {messages.map((msg, i) => (
-                  <div key={i} className={`playground-message ${msg.role === "user" ? "message-user" : "message-assistant"}`}>
+                  <div key={msg.id || i} className={`playground-message ${msg.role === "user" ? "message-user" : "message-assistant"}`}>
                     <div className="message-avatar">
                       {msg.role === "user" ? "U" : "AI"}
                     </div>
                     <div className="message-content-wrapper">
                       <div className="message-header">
                         <span className="message-author">{msg.role === "user" ? "User" : "SeasAGI"}</span>
-                        <span className="message-time">{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className="message-time">{msg.ts || ""}</span>
                       </div>
-                      <div className={`message-bubble ${msg.role === "user" ? "bubble-user" : "bubble-assistant"}`}>
-                        <div className="message-content"><MessageContent content={msg.content} /></div>
-                        {msg.role === "assistant" && (msg.model || msg.channel || msg.curlCommand || msg.comboSteps || msg.intent) && (
+                      <div className={`message-bubble ${msg.role === "user" ? "bubble-user" : msg.failed ? "bubble-error" : "bubble-assistant"}`}>
+                        <div className="message-content">
+                          {msg.content ? <MessageContent content={msg.content} /> : null}
+                          {msg.streaming && !msg.content && <div className="loading-dots"><span className="dot" /><span className="dot" /><span className="dot" /></div>}
+                          {msg.streaming && msg.content && <span className="stream-caret">▌</span>}
+                        </div>
+                        {msg.role === "assistant" && (msg.model || msg.channel) && (
                           <div className="message-meta">
-                            {msg.intent && (
-                              <span
-                                className="meta-item"
-                                title={`confidence: ${msg.intent.confidence ?? "-"}`}
-                              >
-                                {msg.intent.scenario === "image_gen" ? "🎨" : msg.intent.scenario === "code_logic" ? "🎯" : msg.intent.scenario === "creative" ? "✍️" : msg.intent.scenario === "research_audit" ? "📚" : msg.intent.scenario === "data_extract" ? "📊" : "💬"}{" "}
-                                {msg.intent.scenario} · IQ: {msg.intent.required_iq}
-                              </span>
-                            )}
                             {msg.channel && <span className="meta-item">{msg.channel}</span>}
                             {msg.model && <span className="meta-item">{msg.model}</span>}
-                            {msg.comboSteps && (
-                              <button className="btn-link btn-curl-toggle" onClick={() => setShowComboTrace(showComboTrace === `${i}` ? null : `${i}`)}>
-                                {showComboTrace === `${i}` ? t("playground.hideComboTrace") : t("playground.showComboTrace")}
-                              </button>
-                            )}
-                            {msg.curlCommand && (
-                              <button className="btn-link btn-curl-toggle" onClick={() => setShowCurl(showCurl === `${i}` ? null : `${i}`)}>
-                                {showCurl === `${i}` ? t("playground.hideCurl") : t("playground.showCurl")}
-                              </button>
-                            )}
                           </div>
                         )}
-                        {msg.role === "assistant" && msg.comboSteps && showComboTrace === `${i}` && (
-                          <div className="combo-trace-block">
-                            <div className="combo-trace-title">{t("playground.comboTraceTitle")}</div>
-                            {msg.comboSteps.map((step, si) => (
-                              <div key={si} className={`combo-trace-step combo-trace-${step.status}`}>
-                                <span className="combo-trace-step-num">#{step.step}</span>
-                                <span className="combo-trace-step-role">{step.role}</span>
-                                <span className="combo-trace-step-model">{step.model}</span>
-                                <span className="combo-trace-step-status">
-                                  {step.status === "ok" ? t("playground.traceOk") : step.status === "fallback" ? t("playground.traceFallback") : t("playground.traceFail")}
-                                </span>
-                                {step.latency_ms != null && <span className="combo-trace-step-latency">{step.latency_ms}ms</span>}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {msg.role === "assistant" && msg.curlCommand && showCurl === `${i}` && (
-                          <pre className="curl-command-block"><code>{msg.curlCommand}</code></pre>
+                        {msg.role === "assistant" && msg.curl && (
+                          <details className="playground-curl">
+                            <summary>{t("playground.showCurl")}</summary>
+                            <pre className="curl-command-block"><code>{msg.curl}</code></pre>
+                          </details>
                         )}
                       </div>
                     </div>
                   </div>
                 ))}
-                {loading && (
-                  <div className="playground-message message-assistant">
-                    <div className="message-avatar">AI</div>
-                    <div className="message-content-wrapper">
-                      <div className="message-header">
-                        <span className="message-author">SeasAGI</span>
-                        <span className="message-time">{t("playground.sending")}</span>
-                      </div>
-                      <div className="loading-dots"><span className="dot" /><span className="dot" /><span className="dot" /></div>
-                    </div>
-                  </div>
-                )}
                 <div ref={messagesEndRef} />
               </>
             )}
           </div>
           <div className="playground-input-bar">
-            <div className="input-wrapper" style={{ flex: 1, position: "relative", display: "flex", alignItems: "center" }}>
-              <button className="input-plus-btn" style={{ position: "absolute", left: "12px", background: "none", border: "none", color: "var(--text-muted)" }}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="16" /><line x1="8" y1="12" x2="16" y2="12" /></svg>
-              </button>
+            <div className="input-wrapper" style={{ flex: 1, position: "relative", display: "flex", alignItems: "center", gap: 8 }}>
               <textarea
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={t("playground.inputPlaceholder") || "给 #发现 发送消息"}
+                placeholder={t("playground.inputPlaceholder")}
                 rows={1}
                 className="playground-textarea"
-                style={{ paddingLeft: "44px", borderRadius: "8px", background: "#383a40", border: "none" }}
+                style={{ flex: 1, borderRadius: "8px", background: "#383a40", border: "none" }}
                 disabled={loading}
                 onInput={(e) => { const el = e.target as HTMLTextAreaElement; el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 160) + "px"; }}
               />
+              {loading ? (
+                <button className="btn-outline btn-sm playground-send-btn" onClick={handleStop}>
+                  {t("playground.stop")}
+                </button>
+              ) : (
+                <button
+                  className="btn-primary btn-sm playground-send-btn"
+                  onClick={handleSend}
+                  disabled={!input.trim()}
+                >
+                  {t("playground.send")}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -507,6 +567,11 @@ export function PlaygroundPage() {
               <button className="btn-primary" onClick={handleImageGenerate} disabled={imageLoading || !imagePrompt.trim()}>
                 {imageLoading ? t("playground.image.generating") : t("playground.image.generate")}
               </button>
+              {imageResults.length > 0 && (
+                <button className="btn-outline btn-sm" onClick={() => setImageResults([])} disabled={imageLoading}>
+                  {t("playground.clear")}
+                </button>
+              )}
             </div>
           </div>
 
@@ -532,62 +597,18 @@ export function PlaygroundPage() {
                       <img src={`data:image/png;base64,${img.b64_json}`} alt={img.revised_prompt || `result-${i}`} />
                     ) : null}
                     {img.revised_prompt && <p className="playground-image-caption">{img.revised_prompt}</p>}
-                    {img.url && (
-                      <a href={img.url} target="_blank" rel="noopener noreferrer" className="btn-link playground-image-download">
+                    <div className="playground-image-actions">
+                      <a
+                        href={img.url || `data:image/png;base64,${img.b64_json}`}
+                        download={img.url ? undefined : `seasagi-${Date.now()}.png`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-link"
+                      >
                         {t("playground.image.download")}
                       </a>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── Video mode ── */}
-      {mode === "video" && (
-        <div className="playground-gen-container section-card">
-          <div className="playground-gen-input-area">
-            <textarea
-              ref={videoPromptRef}
-              value={videoPrompt}
-              onChange={(e) => setVideoPrompt(e.target.value)}
-              placeholder={t("playground.video.promptPlaceholder")}
-              rows={3}
-              className="playground-textarea"
-              disabled={videoLoading}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleVideoGenerate(); } }}
-              onInput={(e) => { const el = e.target as HTMLTextAreaElement; el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 200) + "px"; }}
-            />
-            <div className="playground-gen-controls">
-              <button className="btn-primary" onClick={handleVideoGenerate} disabled={videoLoading || !videoPrompt.trim()}>
-                {videoLoading ? t("playground.video.generating") : t("playground.video.generate")}
-              </button>
-            </div>
-          </div>
-
-          {videoError && <div className="error-msg">{videoError}</div>}
-
-          <div className="playground-gen-results">
-            {videoResults.length === 0 && !videoLoading ? (
-              <div className="empty-state playground-empty-state">
-                <p className="playground-empty-title">{t("playground.video.empty")}</p>
-              </div>
-            ) : (
-              <div className="playground-video-list">
-                {videoLoading && (
-                  <div className="playground-video-card playground-video-loading">
-                    <div className="loading-dots"><span className="dot" /><span className="dot" /><span className="dot" /></div>
-                  </div>
-                )}
-                {videoResults.map((vid, i) => (
-                  <div key={i} className="playground-video-card">
-                    {vid.url ? (
-                      <video src={vid.url} controls loop className="playground-video-player" />
-                    ) : (
-                      <p className="text-dim">{vid.status || t("playground.video.processing")}</p>
-                    )}
+                      <button className="btn-link" onClick={() => removeImage(i)}>{t("playground.image.remove")}</button>
+                    </div>
                   </div>
                 ))}
               </div>
