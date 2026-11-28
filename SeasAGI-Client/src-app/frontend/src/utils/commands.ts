@@ -1,4 +1,4 @@
-import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats } from "../utils/types";
+import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, OptimizationScenariosState, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats } from "../utils/types";
 
 export type LocalTokenStatus = { present: boolean; masked: string };
 
@@ -20,6 +20,10 @@ type WailsAppApi = {
   GetUsageSummary(): Promise<UsageSummary>;
   GetOptimizationConfig(): Promise<OptimizationConfig>;
   SetOptimizationConfig(cfg: Record<string, any>): Promise<void>;
+  GetOptimizationScenarios(): Promise<OptimizationScenariosState>;
+  SetActiveOptimizationScenario(taskType: string): Promise<OptimizationScenariosState>;
+  UpdateOptimizationScenario(taskType: string, comboName: string, systemPrompt: string): Promise<OptimizationScenariosState>;
+  ResetOptimizationScenario(taskType: string): Promise<OptimizationScenariosState>;
   ApplyRecommendation(toModel: string, preset: string): Promise<void>;
   PreviewComboOptimization(mode: string, taskType: string): Promise<any>;
   ApplyComboOptimization(toModel: string, preset: string, updateExisting: boolean): Promise<void>;
@@ -618,6 +622,26 @@ export async function getOptimizationConfig(): Promise<OptimizationConfig> {
 
 export async function setOptimizationConfig(cfg: Record<string, any>): Promise<void> {
   return getAppApi().SetOptimizationConfig(cfg);
+}
+
+export async function getOptimizationScenarios(): Promise<OptimizationScenariosState> {
+  return getAppApi().GetOptimizationScenarios();
+}
+
+export async function setActiveOptimizationScenario(taskType: string): Promise<OptimizationScenariosState> {
+  return getAppApi().SetActiveOptimizationScenario(taskType);
+}
+
+export async function updateOptimizationScenario(
+  taskType: string,
+  comboName: string,
+  systemPrompt: string,
+): Promise<OptimizationScenariosState> {
+  return getAppApi().UpdateOptimizationScenario(taskType, comboName, systemPrompt);
+}
+
+export async function resetOptimizationScenario(taskType: string): Promise<OptimizationScenariosState> {
+  return getAppApi().ResetOptimizationScenario(taskType);
 }
 
 export async function applyRecommendation(toModel: string, preset: string): Promise<void> {

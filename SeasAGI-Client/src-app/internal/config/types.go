@@ -159,6 +159,14 @@ type MITMRoutingRule struct {
 	Source string `json:"source,omitempty"`
 }
 
+// OptimizationScenario 是"组合优化"中的一种场景配置：
+// 每种场景绑定一个模型组合与一段系统提示词，选中后对全局所有请求与模型组合生效。
+type OptimizationScenario struct {
+	TaskType     string `json:"task_type"`
+	ComboName    string `json:"combo_name,omitempty"`
+	SystemPrompt string `json:"system_prompt,omitempty"`
+}
+
 type OptimizationConfig struct {
 	Mode               string `json:"mode"`
 	PenaltyEnabled     bool   `json:"penalty_enabled"`
@@ -172,6 +180,9 @@ type OptimizationConfig struct {
 	StickyTTLSec       int    `json:"sticky_ttl_sec"`
 	PresetEnabled      bool   `json:"preset_enabled"`
 	DefaultPreset      string `json:"default_preset"`
+	// ActiveScenario 是当前全局启用的优化场景（空字符串表示未启用）。
+	ActiveScenario string                 `json:"active_scenario,omitempty"`
+	Scenarios      []OptimizationScenario `json:"scenarios,omitempty"`
 }
 
 type CandidateProvider struct {

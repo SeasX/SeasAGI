@@ -30,12 +30,20 @@ export function CallMCPUpstreamTool(arg1, arg2) {
   return window['go']['main']['App']['CallMCPUpstreamTool'](arg1, arg2);
 }
 
+export function CancelChatCompletion(arg1) {
+  return window['go']['main']['App']['CancelChatCompletion'](arg1);
+}
+
 export function ChatCompletion(arg1, arg2) {
   return window['go']['main']['App']['ChatCompletion'](arg1, arg2);
 }
 
 export function ChatCompletionForChannel(arg1, arg2, arg3) {
   return window['go']['main']['App']['ChatCompletionForChannel'](arg1, arg2, arg3);
+}
+
+export function ChatCompletionStream(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ChatCompletionStream'](arg1, arg2, arg3, arg4);
 }
 
 export function CheckUpdate() {
@@ -386,6 +394,10 @@ export function GetSyncStatus() {
   return window['go']['main']['App']['GetSyncStatus']();
 }
 
+export function GetTLSFingerprintStatus() {
+  return window['go']['main']['App']['GetTLSFingerprintStatus']();
+}
+
 export function GetTaskProfiles() {
   return window['go']['main']['App']['GetTaskProfiles']();
 }
@@ -700,6 +712,10 @@ export function SetSecurityConfig(arg1) {
 
 export function SetSelectedGrant(arg1, arg2) {
   return window['go']['main']['App']['SetSelectedGrant'](arg1, arg2);
+}
+
+export function SetTLSFingerprintProfile(arg1) {
+  return window['go']['main']['App']['SetTLSFingerprintProfile'](arg1);
 }
 
 export function SetUnknownModelPolicy(arg1) {

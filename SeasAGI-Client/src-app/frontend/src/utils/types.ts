@@ -322,6 +322,7 @@ export interface CloudCombo {
 }
 
 export interface OptimizationRecommendation {
+  type?: string;
   from_model: string;
   to_model: string;
   model_tag: string;
@@ -342,6 +343,17 @@ export interface OptimizationPlan {
   task_type?: TaskProfile["task_type"];
 }
 
+export interface OptimizationScenario {
+  task_type: TaskProfile["task_type"];
+  combo_name?: string;
+  system_prompt?: string;
+}
+
+export interface OptimizationScenariosState {
+  active: string;
+  scenarios: OptimizationScenario[];
+}
+
 export interface OptimizationConfig {
   mode: string;
   penalty_enabled: boolean;
@@ -355,6 +367,8 @@ export interface OptimizationConfig {
   sticky_ttl_sec: number;
   preset_enabled: boolean;
   default_preset: string;
+  active_scenario?: string;
+  scenarios?: OptimizationScenario[];
 }
 
 export interface ModelStatsEntry {

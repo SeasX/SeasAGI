@@ -400,14 +400,17 @@ func (a *App) GetOptimizationPlan(mode string, taskType string) map[string]any {
 	recommendations := make([]map[string]any, 0, len(plan.Recommendations))
 	for _, rec := range plan.Recommendations {
 		recommendations = append(recommendations, map[string]any{
-			"from_model":   rec.FromModel,
-			"to_model":     rec.ToModel,
-			"model_tag":    rec.ModelTag,
-			"channel_id":   rec.ChannelID,
-			"channel_name": rec.ChannelName,
-			"savings_usd":  rec.SavingsUSD,
-			"quality_diff": rec.QualityDiff,
-			"reason":       rec.Reason,
+			"type":           rec.Type,
+			"from_model":     rec.FromModel,
+			"to_model":       rec.ToModel,
+			"model_tag":      rec.ModelTag,
+			"channel_id":     rec.ChannelID,
+			"channel_name":   rec.ChannelName,
+			"savings_usd":    rec.SavingsUSD,
+			"quality_diff":   rec.QualityDiff,
+			"avg_latency_ms": rec.AvgLatencyMs,
+			"error_rate":     rec.ErrorRate,
+			"reason":         rec.Reason,
 		})
 	}
 	return map[string]any{
@@ -557,6 +560,7 @@ func (a *App) GetTaskProfiles() []map[string]any {
 
 func (a *App) GetOptimizationConfig() map[string]any {
 	cfg := a.configSvc.GetOptimizationConfig()
+	active, scenarios := a.configSvc.GetOptimizationScenarios()
 	return map[string]any{
 		"mode":                 cfg.Mode,
 		"penalty_enabled":      cfg.PenaltyEnabled,
@@ -570,46 +574,113 @@ func (a *App) GetOptimizationConfig() map[string]any {
 		"sticky_ttl_sec":       cfg.StickyTTLSec,
 		"preset_enabled":       cfg.PresetEnabled,
 		"default_preset":       cfg.DefaultPreset,
+		"active_scenario":      active,
+		"scenarios":            scenariosToMaps(scenarios),
 	}
 }
 
+// SetOptimizationConfig 支持部分更新：未传入的字段保留原值。
+// Wails 传入的 JSON 数字是 float64，必须用 numberToInt 转换，否则所有秒数会被写成 0。
 func (a *App) SetOptimizationConfig(cfg map[string]any) error {
-	parsed := config.OptimizationConfig{}
+	existing := a.configSvc.GetOptimizationConfig()
 	if v, ok := cfg["mode"]; ok {
-		parsed.Mode, _ = v.(string)
+		if s, ok := v.(string); ok {
+			existing.Mode = s
+		}
 	}
 	if v, ok := cfg["penalty_enabled"]; ok {
-		parsed.PenaltyEnabled, _ = v.(bool)
+		existing.PenaltyEnabled, _ = v.(bool)
 	}
 	if v, ok := cfg["penalty_decay_sec"]; ok {
-		parsed.PenaltyDecaySec, _ = v.(int)
+		if n, ok := numberToInt(v); ok {
+			existing.PenaltyDecaySec = n
+		}
 	}
 	if v, ok := cfg["health_check_enabled"]; ok {
-		parsed.HealthCheckEnabled, _ = v.(bool)
+		existing.HealthCheckEnabled, _ = v.(bool)
 	}
 	if v, ok := cfg["health_check_sec"]; ok {
-		parsed.HealthCheckSec, _ = v.(int)
+		if n, ok := numberToInt(v); ok {
+			existing.HealthCheckSec = n
+		}
 	}
 	if v, ok := cfg["health_max_failures"]; ok {
-		parsed.HealthMaxFailures, _ = v.(int)
+		if n, ok := numberToInt(v); ok {
+			existing.HealthMaxFailures = n
+		}
 	}
 	if v, ok := cfg["cooldown_enabled"]; ok {
-		parsed.CooldownEnabled, _ = v.(bool)
+		existing.CooldownEnabled, _ = v.(bool)
 	}
 	if v, ok := cfg["cooldown_sec"]; ok {
-		parsed.CooldownSec, _ = v.(int)
+		if n, ok := numberToInt(v); ok {
+			existing.CooldownSec = n
+		}
 	}
 	if v, ok := cfg["sticky_enabled"]; ok {
-		parsed.StickyEnabled, _ = v.(bool)
+		existing.StickyEnabled, _ = v.(bool)
 	}
 	if v, ok := cfg["sticky_ttl_sec"]; ok {
-		parsed.StickyTTLSec, _ = v.(int)
+		if n, ok := numberToInt(v); ok {
+			existing.StickyTTLSec = n
+		}
 	}
 	if v, ok := cfg["preset_enabled"]; ok {
-		parsed.PresetEnabled, _ = v.(bool)
+		existing.PresetEnabled, _ = v.(bool)
 	}
 	if v, ok := cfg["default_preset"]; ok {
-		parsed.DefaultPreset, _ = v.(string)
+		if s, ok := v.(string); ok {
+			existing.DefaultPreset = s
+		}
 	}
-	return a.configSvc.SetOptimizationConfig(parsed)
+	return a.configSvc.SetOptimizationConfig(existing)
+}
+
+// GetOptimizationScenarios 返回五种"组合优化"场景及其全局启用状态。
+func (a *App) GetOptimizationScenarios() map[string]any {
+	active, scenarios := a.configSvc.GetOptimizationScenarios()
+	return map[string]any{
+		"active":    active,
+		"scenarios": scenariosToMaps(scenarios),
+	}
+}
+
+// SetActiveOptimizationScenario 全局启用某个场景（空字符串表示停用）。
+func (a *App) SetActiveOptimizationScenario(taskType string) (map[string]any, error) {
+	if err := a.configSvc.SetActiveOptimizationScenario(taskType); err != nil {
+		return nil, err
+	}
+	return a.GetOptimizationScenarios(), nil
+}
+
+// UpdateOptimizationScenario 更新某个场景绑定的模型组合与系统提示词。
+func (a *App) UpdateOptimizationScenario(taskType string, comboName string, systemPrompt string) (map[string]any, error) {
+	if _, err := a.configSvc.UpdateOptimizationScenario(config.OptimizationScenario{
+		TaskType:     taskType,
+		ComboName:    comboName,
+		SystemPrompt: systemPrompt,
+	}); err != nil {
+		return nil, err
+	}
+	return a.GetOptimizationScenarios(), nil
+}
+
+// ResetOptimizationScenario 将某个场景恢复为出厂配置。
+func (a *App) ResetOptimizationScenario(taskType string) (map[string]any, error) {
+	if _, err := a.configSvc.ResetOptimizationScenario(taskType); err != nil {
+		return nil, err
+	}
+	return a.GetOptimizationScenarios(), nil
+}
+
+func scenariosToMaps(scenarios []config.OptimizationScenario) []map[string]any {
+	result := make([]map[string]any, 0, len(scenarios))
+	for _, sc := range scenarios {
+		result = append(result, map[string]any{
+			"task_type":     sc.TaskType,
+			"combo_name":    sc.ComboName,
+			"system_prompt": sc.SystemPrompt,
+		})
+	}
+	return result
 }

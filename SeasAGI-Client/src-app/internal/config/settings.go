@@ -41,6 +41,175 @@ func (s *Service) SetOptimizationConfig(cfg OptimizationConfig) error {
 	return s.saveLocked()
 }
 
+// optimizationTaskAliases 把网关/请求里的任务类型别名归一化为五种优化场景。
+var optimizationTaskAliases = map[string]string{
+	"general_chat":      "general_chat",
+	"general":           "general_chat",
+	"chat":              "general_chat",
+	"tool_calling":      "tool_calling",
+	"tool_call":         "tool_calling",
+	"tools":             "tool_calling",
+	"structured_output": "structured_output",
+	"structured":        "structured_output",
+	"json":              "structured_output",
+	"long_context":      "long_context",
+	"long":              "long_context",
+	"vision":            "vision",
+	"image":             "vision",
+	"multimodal":        "vision",
+}
+
+// NormalizeOptimizationTaskType 归一化任务类型；未知值原样返回（空字符串保持为空）。
+func NormalizeOptimizationTaskType(taskType string) string {
+	key := strings.ToLower(strings.TrimSpace(taskType))
+	if key == "" {
+		return ""
+	}
+	if normalized, ok := optimizationTaskAliases[key]; ok {
+		return normalized
+	}
+	return key
+}
+
+// ActiveOptimizationScenario 返回当前全局启用的优化场景；未启用时返回 false。
+func ActiveOptimizationScenario(cfg *OptimizationConfig) (OptimizationScenario, bool) {
+	if cfg == nil || cfg.ActiveScenario == "" {
+		return OptimizationScenario{}, false
+	}
+	active := NormalizeOptimizationTaskType(cfg.ActiveScenario)
+	for _, sc := range cfg.Scenarios {
+		if NormalizeOptimizationTaskType(sc.TaskType) == active {
+			return sc, true
+		}
+	}
+	return OptimizationScenario{}, false
+}
+
+// GetOptimizationScenarios 返回当前启用的场景与五种场景配置（含默认值兜底）。
+func (s *Service) GetOptimizationScenarios() (string, []OptimizationScenario) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	active := ""
+	scenarios := defaultOptimizationScenarios()
+	if s.config.Optimizations != nil {
+		active = NormalizeOptimizationTaskType(s.config.Optimizations.ActiveScenario)
+		if len(s.config.Optimizations.Scenarios) > 0 {
+			scenarios = append([]OptimizationScenario(nil), s.config.Optimizations.Scenarios...)
+		}
+	}
+	return active, scenarios
+}
+
+// SetActiveOptimizationScenario 全局启用某个场景；传入空字符串表示停用。
+func (s *Service) SetActiveOptimizationScenario(taskType string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.config.Optimizations == nil {
+		def := defaultOptimizationConfig()
+		s.config.Optimizations = &def
+	}
+	normalized := NormalizeOptimizationTaskType(taskType)
+	if normalized != "" {
+		found := false
+		for _, sc := range s.config.Optimizations.Scenarios {
+			if NormalizeOptimizationTaskType(sc.TaskType) == normalized {
+				found = true
+				break
+			}
+		}
+		if !found {
+			for _, def := range defaultOptimizationScenarios() {
+				if def.TaskType == normalized {
+					s.config.Optimizations.Scenarios = append(s.config.Optimizations.Scenarios, def)
+					found = true
+					break
+				}
+			}
+		}
+		if !found {
+			return fmt.Errorf("unknown optimization scenario: %s", taskType)
+		}
+	}
+	s.config.Optimizations.ActiveScenario = normalized
+	return s.saveLocked()
+}
+
+// UpdateOptimizationScenario 更新某个场景绑定的模型组合与系统提示词。
+func (s *Service) UpdateOptimizationScenario(sc OptimizationScenario) (OptimizationScenario, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.config.Optimizations == nil {
+		def := defaultOptimizationConfig()
+		s.config.Optimizations = &def
+	}
+	normalized := NormalizeOptimizationTaskType(sc.TaskType)
+	if normalized == "" {
+		return OptimizationScenario{}, errors.New("task_type is required")
+	}
+	sc.TaskType = normalized
+	sc.ComboName = strings.TrimSpace(sc.ComboName)
+	sc.SystemPrompt = strings.TrimSpace(sc.SystemPrompt)
+	if len(sc.SystemPrompt) > maxOptimizationPromptLen {
+		return OptimizationScenario{}, fmt.Errorf("system_prompt too long (max %d characters)", maxOptimizationPromptLen)
+	}
+	for i := range s.config.Optimizations.Scenarios {
+		if NormalizeOptimizationTaskType(s.config.Optimizations.Scenarios[i].TaskType) == normalized {
+			s.config.Optimizations.Scenarios[i] = sc
+			return sc, s.saveLocked()
+		}
+	}
+	known := false
+	for _, def := range defaultOptimizationScenarios() {
+		if def.TaskType == normalized {
+			known = true
+			break
+		}
+	}
+	if !known {
+		return OptimizationScenario{}, fmt.Errorf("unknown optimization scenario: %s", normalized)
+	}
+	s.config.Optimizations.Scenarios = append(s.config.Optimizations.Scenarios, sc)
+	return sc, s.saveLocked()
+}
+
+// ResetOptimizationScenario 将某个场景恢复为出厂配置。
+func (s *Service) ResetOptimizationScenario(taskType string) (OptimizationScenario, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normalized := NormalizeOptimizationTaskType(taskType)
+	var def OptimizationScenario
+	found := false
+	for _, item := range defaultOptimizationScenarios() {
+		if item.TaskType == normalized {
+			def = item
+			found = true
+			break
+		}
+	}
+	if !found {
+		return OptimizationScenario{}, fmt.Errorf("unknown optimization scenario: %s", taskType)
+	}
+	if s.config.Optimizations == nil {
+		cfg := defaultOptimizationConfig()
+		s.config.Optimizations = &cfg
+		return def, s.saveLocked()
+	}
+	replaced := false
+	for i := range s.config.Optimizations.Scenarios {
+		if NormalizeOptimizationTaskType(s.config.Optimizations.Scenarios[i].TaskType) == normalized {
+			s.config.Optimizations.Scenarios[i] = def
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		s.config.Optimizations.Scenarios = append(s.config.Optimizations.Scenarios, def)
+	}
+	return def, s.saveLocked()
+}
+
+const maxOptimizationPromptLen = 8000
+
 func (s *Service) GetRateLimitConfig() RateLimitConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

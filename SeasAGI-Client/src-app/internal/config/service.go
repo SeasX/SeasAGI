@@ -50,6 +50,44 @@ func defaultOptimizationConfig() OptimizationConfig {
 		StickyTTLSec:       1800,
 		PresetEnabled:      true,
 		DefaultPreset:      "budget",
+		Scenarios:          defaultOptimizationScenarios(),
+	}
+}
+
+// defaultOptimizationScenarios 为五种优化场景提供"确定组合 + 系统提示词"的出厂配置：
+// 用户选中场景后，提示词会全局注入所有请求；未指定模型/auto 请求会路由到绑定的组合。
+func defaultOptimizationScenarios() []OptimizationScenario {
+	return []OptimizationScenario{
+		{
+			TaskType:  "general_chat",
+			ComboName: "gpt-4o-fallback",
+			SystemPrompt: "你是一位严谨、友善的通用助手。回答要准确、结构清晰；不确定时明确说明，不要编造事实。" +
+				"除非用户要求，否则不要输出与问题无关的内容。",
+		},
+		{
+			TaskType:  "tool_calling",
+			ComboName: "claude-sonnet-round-robin",
+			SystemPrompt: "你是一个工具调用专家。优先通过提供的函数/工具获取事实，不要臆测工具结果。" +
+				"需要多步操作时按顺序调用工具，并在最终回答中说明使用了哪些工具及关键结果。",
+		},
+		{
+			TaskType:  "structured_output",
+			ComboName: "fast-cheap-fallback",
+			SystemPrompt: "你是一个严格的结构化输出引擎。只输出符合用户要求的 JSON（或指定格式），" +
+				"不要输出 Markdown 代码块、前后缀说明或多余文字。字段缺失时使用 null，不要编造字段。",
+		},
+		{
+			TaskType:  "long_context",
+			ComboName: "claude-opus-4-8-fallback",
+			SystemPrompt: "你擅长处理长上下文。回答前先在材料中定位关键信息，引用原文要点并注明来源位置；" +
+				"材料未提及时明确说明“材料中未提及”，不要引入外部假设。",
+		},
+		{
+			TaskType:  "vision",
+			ComboName: "gpt-4o-fallback",
+			SystemPrompt: "你是一个视觉理解助手。先客观描述图像中可见的元素、文字与布局，再结合问题给出结论；" +
+				"无法从图像确认的内容要明确说明，不要编造细节。",
+		},
 	}
 }
 
@@ -57,6 +95,31 @@ func (s *Service) ensureOptimizationConfig() {
 	if s.config.Optimizations == nil {
 		def := defaultOptimizationConfig()
 		s.config.Optimizations = &def
+		_ = s.saveLocked()
+		return
+	}
+	// 老配置缺少场景字段时补齐默认场景，保留用户已配置的模式与韧性参数。
+	changed := false
+	if len(s.config.Optimizations.Scenarios) == 0 {
+		s.config.Optimizations.Scenarios = defaultOptimizationScenarios()
+		changed = true
+	} else {
+		existing := make(map[string]struct{}, len(s.config.Optimizations.Scenarios))
+		for _, sc := range s.config.Optimizations.Scenarios {
+			existing[NormalizeOptimizationTaskType(sc.TaskType)] = struct{}{}
+		}
+		for _, def := range defaultOptimizationScenarios() {
+			if _, ok := existing[def.TaskType]; !ok {
+				s.config.Optimizations.Scenarios = append(s.config.Optimizations.Scenarios, def)
+				changed = true
+			}
+		}
+	}
+	if active := NormalizeOptimizationTaskType(s.config.Optimizations.ActiveScenario); active != s.config.Optimizations.ActiveScenario {
+		s.config.Optimizations.ActiveScenario = active
+		changed = true
+	}
+	if changed {
 		_ = s.saveLocked()
 	}
 }

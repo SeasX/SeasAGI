@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { getOptimizationPlan, getOptimizationConfig, setOptimizationConfig, applyRecommendation, syncOptimizationConfigToCloud, syncOptimizationConfigFromCloud, getCloudBilling, saveModelCombo, setDefaultComboName, previewComboOptimization, applyComboOptimization } from "../utils/commands";
-import type { OptimizationPlan, OptimizationConfig, CloudBilling, ModelCombo, TaskProfile } from "../utils/types";
+import { getOptimizationPlan, getOptimizationConfig, setOptimizationConfig, applyRecommendation, syncOptimizationConfigToCloud, syncOptimizationConfigFromCloud, getCloudBilling, saveModelCombo, setDefaultComboName, previewComboOptimization, applyComboOptimization, listModelCombos, getOptimizationScenarios, updateOptimizationScenario, resetOptimizationScenario, setActiveOptimizationScenario } from "../utils/commands";
+import type { OptimizationPlan, OptimizationConfig, CloudBilling, ModelCombo, TaskProfile, OptimizationScenario } from "../utils/types";
 import { useAppStore } from "../stores/appStore";
 import { useTranslation } from "../i18n";
 
@@ -98,7 +98,19 @@ function CheckCircleIcon() {
   );
 }
 
-export function OptimizationPage({ embedded, taskType = "general_chat" }: { embedded?: boolean; taskType?: TaskProfile["task_type"] }) {
+export function OptimizationPage({
+  embedded,
+  taskType = "general_chat",
+  activeScenario = "",
+  onSelectTaskType,
+  onScenariosChanged,
+}: {
+  embedded?: boolean;
+  taskType?: TaskProfile["task_type"];
+  activeScenario?: string;
+  onSelectTaskType?: (taskType: TaskProfile["task_type"]) => void | Promise<void>;
+  onScenariosChanged?: () => void | Promise<void>;
+}) {
   const { t } = useTranslation();
   const [plan, setPlan] = useState<OptimizationPlan | null>(null);
   const [config, setConfig] = useState<OptimizationConfig | null>(null);
@@ -114,6 +126,12 @@ export function OptimizationPage({ embedded, taskType = "general_chat" }: { embe
   const [showPreview, setShowPreview] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [applyingPreview, setApplyingPreview] = useState<string | null>(null);
+  const [scenarios, setScenarios] = useState<OptimizationScenario[]>([]);
+  const [combos, setCombos] = useState<ModelCombo[]>([]);
+  const [scenarioCombo, setScenarioCombo] = useState("");
+  const [scenarioPrompt, setScenarioPrompt] = useState("");
+  const [scenarioSaving, setScenarioSaving] = useState(false);
+  const [scenarioMsg, setScenarioMsg] = useState<string | null>(null);
   const currentTaskMetaKeys = TASK_TYPE_META_KEYS[taskType] || TASK_TYPE_META_KEYS.general_chat;
   const currentTaskMeta = useMemo(
     () => ({
@@ -139,21 +157,97 @@ export function OptimizationPage({ embedded, taskType = "general_chat" }: { embe
     (async () => {
       setLoading(true);
       try {
-        const [cfg, p, b] = await Promise.all([
+        // 先读配置拿到保存的 mode，再用同一 mode 生成计划，避免「UI 模式与计划内容不一致」。
+        const [cfg, b, scenarioState, comboList] = await Promise.all([
           getOptimizationConfig(),
-          getOptimizationPlan("value_first", taskType),
           getCloudBilling().catch(() => null),
+          getOptimizationScenarios().catch(() => ({ active: "", scenarios: [] })),
+          listModelCombos().catch(() => [] as ModelCombo[]),
         ]);
+        const mode = cfg.mode || "value_first";
         setConfig(cfg);
-        setPlan(p);
         setBilling(b);
-        setActiveMode(cfg.mode || "value_first");
+        setActiveMode(mode);
+        setScenarios(scenarioState.scenarios || []);
+        setCombos(comboList || []);
+        setPlan(await getOptimizationPlan(mode, taskType));
       } catch {
       } finally {
         setLoading(false);
       }
     })();
   }, [taskType]);
+
+  // 场景切换或配置保存后，同步编辑表单内容。
+  useEffect(() => {
+    const sc = scenarios.find((item) => item.task_type === taskType);
+    setScenarioCombo(sc?.combo_name || "");
+    setScenarioPrompt(sc?.system_prompt || "");
+    setScenarioMsg(null);
+  }, [taskType, scenarios]);
+
+  const enableScenario = async () => {
+    setScenarioSaving(true);
+    try {
+      if (onSelectTaskType) {
+        await onSelectTaskType(taskType);
+      } else {
+        await setActiveOptimizationScenario(taskType);
+      }
+      setScenarioMsg(t("optimization.scenario.enabledToast"));
+    } catch (e) {
+      setScenarioMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setScenarioSaving(false);
+    }
+  };
+
+  // enableScenarioFor 供场景卡片点击使用：切换并全局启用目标场景。
+  const enableScenarioFor = async (target: TaskProfile["task_type"]) => {
+    setScenarioSaving(true);
+    setScenarioMsg(null);
+    try {
+      if (onSelectTaskType) {
+        await onSelectTaskType(target);
+      } else {
+        await setActiveOptimizationScenario(target);
+      }
+    } catch (e) {
+      setScenarioMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setScenarioSaving(false);
+    }
+  };
+
+  const saveScenario = async () => {
+    setScenarioSaving(true);
+    setScenarioMsg(null);
+    try {
+      const state = await updateOptimizationScenario(taskType, scenarioCombo, scenarioPrompt);
+      setScenarios(state.scenarios || []);
+      setScenarioMsg(t("optimization.scenario.saved"));
+      await onScenariosChanged?.();
+    } catch (e) {
+      setScenarioMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setScenarioSaving(false);
+    }
+  };
+
+  const resetScenario = async () => {
+    setScenarioSaving(true);
+    setScenarioMsg(null);
+    try {
+      const state = await resetOptimizationScenario(taskType);
+      setScenarios(state.scenarios || []);
+      setScenarioMsg(t("optimization.scenario.resetDone"));
+      await onScenariosChanged?.();
+    } catch (e) {
+      setScenarioMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setScenarioSaving(false);
+    }
+  };
 
   const switchMode = async (mode: string) => {
     setLoading(true);
@@ -259,19 +353,88 @@ export function OptimizationPage({ embedded, taskType = "general_chat" }: { embe
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
           {taskSections.map((section) => (
-            <div
+            <button
+              type="button"
               key={section.key}
+              className={`scenario-card ${section.active ? "active" : ""}`}
+              onClick={() => {
+                if (section.key !== taskType) {
+                  void enableScenarioFor(section.key as TaskProfile["task_type"]);
+                }
+              }}
+              title={t("optimization.scenario.selectHint")}
               style={{
                 border: section.active ? "1px solid var(--accent)" : "1px solid var(--border)",
                 background: section.active ? "var(--primary-soft)" : "var(--bg-elevated)",
                 borderRadius: 12,
                 padding: 14,
+                textAlign: "left",
+                cursor: "pointer",
+                color: "inherit",
               }}
             >
-              <div style={{ fontWeight: 600, marginBottom: 6 }}>{section.title}</div>
+              <div style={{ fontWeight: 600, marginBottom: 6, display: "flex", alignItems: "center", gap: 8 }}>
+                {section.title}
+                {activeScenario === section.key && (
+                  <span className="scenario-active-pill">{t("optimization.scenario.activePill")}</span>
+                )}
+              </div>
               <div className="text-muted">{section.subtitle}</div>
-            </div>
+            </button>
           ))}
+        </div>
+      </div>
+
+      <div className="section section-card scenario-config-panel">
+        <div className="section-heading-row">
+          <h2 className="section-title">{t("optimization.scenario.title", { name: currentTaskMeta.title })}</h2>
+          <div className="section-meta-text">{t("optimization.scenario.globalHint")}</div>
+        </div>
+        {activeScenario === taskType ? (
+          <div className="scenario-status scenario-status-active">
+            {t("optimization.scenario.activeBanner", { name: currentTaskMeta.title })}
+          </div>
+        ) : (
+          <div className="scenario-status">
+            <span>{t("optimization.scenario.inactiveHint")}</span>
+            <button className="btn btn-sm btn-primary" onClick={enableScenario} disabled={scenarioSaving}>
+              {t("optimization.scenario.enable")}
+            </button>
+          </div>
+        )}
+        <div className="form-group" style={{ marginTop: 12 }}>
+          <label>{t("optimization.scenario.combo")}</label>
+          <select value={scenarioCombo} onChange={(e) => setScenarioCombo(e.target.value)}>
+            <option value="">{t("optimization.scenario.noCombo")}</option>
+            {combos.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.display_name || c.name}
+              </option>
+            ))}
+            {scenarioCombo && !combos.some((c) => c.name === scenarioCombo) && (
+              <option value={scenarioCombo}>{scenarioCombo}（{t("optimization.scenario.comboMissing")}）</option>
+            )}
+          </select>
+          <p className="text-muted" style={{ fontSize: 12, marginTop: 4 }}>{t("optimization.scenario.comboHint")}</p>
+        </div>
+        <div className="form-group">
+          <label>{t("optimization.scenario.prompt")}</label>
+          <textarea
+            rows={5}
+            value={scenarioPrompt}
+            onChange={(e) => setScenarioPrompt(e.target.value)}
+            placeholder={t("optimization.scenario.promptPlaceholder")}
+          />
+          <p className="text-muted" style={{ fontSize: 12, marginTop: 4 }}>{t("optimization.scenario.promptHint")}</p>
+        </div>
+        <div className="action-bar">
+          <button className="btn btn-sm btn-primary" onClick={saveScenario} disabled={scenarioSaving}>
+            {scenarioSaving ? t("optimization.scenario.saving") : t("optimization.scenario.save")}
+          </button>
+          <button className="btn btn-sm btn-outline" onClick={resetScenario} disabled={scenarioSaving}>
+            {t("optimization.scenario.reset")}
+          </button>
+          {scenarioMsg && <span className="scenario-msg">{scenarioMsg}</span>}
         </div>
       </div>
 
@@ -564,10 +727,15 @@ export function OptimizationPage({ embedded, taskType = "general_chat" }: { embe
                   if (!toModel) return;
                   setApplyingPreview(toModel);
                   try {
-                    await applyComboOptimization(toModel, activeMode, true);
+                    // preset 只接受 intelligence/speed/budget；这里传用户配置的排序预设，
+                    // 之前误传 activeMode（value_first 等）会导致后端报错但 Combo 已落盘。
+                    await applyComboOptimization(toModel, config?.default_preset || "budget", true);
                     setAppliedRecs(prev => new Set(prev).add(toModel));
                     setShowPreview(false);
-                  } catch {}
+                  } catch (e) {
+                    setSyncMsg(e instanceof Error ? e.message : String(e));
+                    setTimeout(() => setSyncMsg(null), 3000);
+                  }
                   setApplyingPreview(null);
                 }}
               >

@@ -372,6 +372,25 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		req.Messages = rtk.ApplyPipelineToMessages(req.Messages, rtkPipeline)
 	}
 
+	// 组合优化场景（全局）：选中场景后，系统提示词注入所有请求与所有模型组合；
+	// 未指定模型 / auto 请求会路由到该场景绑定的模型组合。MITM 显式规则优先级更高。
+	if scenario, ok := config.ActiveOptimizationScenario(cfg.Optimizations); ok {
+		if !mitm.Matched && scenario.ComboName != "" &&
+			(requestedModel == "" || requestedModel == cfg.DefaultModel || strings.EqualFold(requestedModel, "auto")) {
+			if _, exists := s.configSvc.GetModelCombo(scenario.ComboName); exists {
+				req.Model = scenario.ComboName
+			} else {
+				logging.Warningf("optimization scenario %s: combo %q not found, keep requested model %q",
+					scenario.TaskType, scenario.ComboName, req.Model)
+			}
+		}
+		req.Messages = injectScenarioSystemPrompt(req.Messages, scenario.SystemPrompt)
+		if req.Extra == nil {
+			req.Extra = make(map[string]any)
+		}
+		req.Extra["_optimization_scenario"] = scenario.TaskType
+	}
+
 	// Caveman/RTK only modify the canonical messages; here the modified messages are written back to rawBody and bodyBytes is
 	// re-serialized so that both the Grant relay (forwards bodyBytes directly) and Passthrough (forwards rawBody) paths
 	// receive the injected/compressed content, in the same manner as the DLP above. Only for the openai-chat source format:

@@ -45,6 +45,8 @@ export function OptimizationWorkbenchPage() {
     ["combos", "optimization", "templates", "analysis", "eval"].includes(initialTab) ? initialTab : "combos"
   );
   const [activeTaskType, setActiveTaskType] = useState<TaskType>("general_chat");
+  const [activeScenario, setActiveScenario] = useState("");
+  const [scenarioBusy, setScenarioBusy] = useState(false);
 
   useEffect(() => {
     const tab = searchParams.get("tab") as WorkbenchTab;
@@ -55,6 +57,14 @@ export function OptimizationWorkbenchPage() {
 
   useEffect(() => {
     void cmd.getTaskProfiles().then((profiles) => setTaskProfiles(profiles || [])).catch(() => undefined);
+    void cmd.getOptimizationScenarios()
+      .then((state) => {
+        setActiveScenario(state.active || "");
+        if (state.active && state.active in TASK_TYPE_LABEL_KEYS) {
+          setActiveTaskType(state.active as TaskType);
+        }
+      })
+      .catch(() => undefined);
   }, [setTaskProfiles]);
 
   const switchTab = (tab: WorkbenchTab) => {
@@ -62,8 +72,40 @@ export function OptimizationWorkbenchPage() {
     setSearchParams({ tab }, { replace: true });
   };
 
-  const switchTaskType = (taskType: TaskType) => {
+  // 选择优化场景 = 全局启用：持久化到配置后，网关对所有请求注入提示词并应用场景组合。
+  const switchTaskType = async (taskType: TaskType) => {
     setActiveTaskType(taskType);
+    setActiveScenario(taskType);
+    setScenarioBusy(true);
+    try {
+      const state = await cmd.setActiveOptimizationScenario(taskType);
+      setActiveScenario(state.active || "");
+    } catch {
+      // 持久化失败时保留本地选择，用户可在配置区重新保存。
+    } finally {
+      setScenarioBusy(false);
+    }
+  };
+
+  const disableScenario = async () => {
+    setScenarioBusy(true);
+    try {
+      const state = await cmd.setActiveOptimizationScenario("");
+      setActiveScenario(state.active || "");
+    } catch {
+      // 忽略：下一次操作会重试
+    } finally {
+      setScenarioBusy(false);
+    }
+  };
+
+  const refreshScenarios = async () => {
+    try {
+      const state = await cmd.getOptimizationScenarios();
+      setActiveScenario(state.active || "");
+    } catch {
+      // ignore
+    }
   };
 
   return (
@@ -91,25 +133,49 @@ export function OptimizationWorkbenchPage() {
 
       {activeTab === "optimization" && (
         <div className="task-type-toolbar">
-          <div className="task-type-label">{t("workbench.taskTypeLabel")}</div>
+          <div className="task-type-label">
+            {t("workbench.taskTypeLabel")}
+            {activeScenario && (
+              <span className="scenario-global-badge">
+                {t("optimization.scenario.activeBadge", {
+                  name: t(TASK_TYPE_LABEL_KEYS[activeScenario as TaskType] || "workbench.taskTypeLabel"),
+                })}
+              </span>
+            )}
+          </div>
           <div className="task-type-buttons">
             {(Object.keys(TASK_TYPE_LABEL_KEYS) as TaskType[]).map((taskType) => (
               <button
                 key={taskType}
                 className={`task-type-btn ${activeTaskType === taskType ? "active" : ""}`}
                 onClick={() => switchTaskType(taskType)}
+                disabled={scenarioBusy}
                 title={t(TASK_TYPE_DESC_KEYS[taskType])}
               >
                 {t(TASK_TYPE_LABEL_KEYS[taskType])}
+                {activeScenario === taskType && <span className="scenario-dot" aria-hidden />}
               </button>
             ))}
+            {activeScenario && (
+              <button className="task-type-btn scenario-disable-btn" onClick={disableScenario} disabled={scenarioBusy}>
+                {t("optimization.scenario.disable")}
+              </button>
+            )}
           </div>
         </div>
       )}
 
       <div className="tab-content">
         {activeTab === "combos" && <ComboPage embedded />}
-        {activeTab === "optimization" && <OptimizationPage embedded taskType={activeTaskType} />}
+        {activeTab === "optimization" && (
+          <OptimizationPage
+            embedded
+            taskType={activeTaskType}
+            activeScenario={activeScenario}
+            onSelectTaskType={switchTaskType}
+            onScenariosChanged={refreshScenarios}
+          />
+        )}
         {activeTab === "templates" && <ComboPage embedded showTemplatesTab />}
         {activeTab === "analysis" && <ExecAnalysisPage />}
         {activeTab === "eval" && <EvalPage />}

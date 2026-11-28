@@ -3982,3 +3982,87 @@ body[data-theme="light"] .mi-rank-badge {
 body[data-theme="light"] .model-index-page .token-market-table td {
   border-color: rgba(15, 23, 42, 0.08);
 }
+
+/* ===== 组合优化：场景选择与全局配置 ===== */
+.scenario-global-badge {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: rgba(34, 197, 94, 0.14);
+  color: #16a34a;
+}
+
+.scenario-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.scenario-disable-btn {
+  opacity: 0.85;
+}
+
+.scenario-card {
+  font: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.scenario-card:hover {
+  border-color: var(--accent) !important;
+}
+
+.scenario-active-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: rgba(34, 197, 94, 0.15);
+  color: #16a34a;
+}
+
+.scenario-config-panel .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scenario-config-panel select,
+.scenario-config-panel textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.scenario-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.scenario-status-active {
+  border-style: solid;
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.08);
+  color: #16a34a;
+}
+
+.scenario-msg {
+  font-size: 12px;
+  color: var(--text-secondary);
+}

@@ -339,6 +339,9 @@ export namespace config {
 	    status?: string;
 	    source?: string;
 	    version?: number;
+	    fusion_judge_model?: string;
+	    fusion_max_parallel?: number;
+	    fusion_synthesis_prompt?: string;
 	    market_priority?: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -362,6 +365,9 @@ export namespace config {
 	        this.status = source["status"];
 	        this.source = source["source"];
 	        this.version = source["version"];
+	        this.fusion_judge_model = source["fusion_judge_model"];
+	        this.fusion_max_parallel = source["fusion_max_parallel"];
+	        this.fusion_synthesis_prompt = source["fusion_synthesis_prompt"];
 	        this.market_priority = source["market_priority"];
 	    }
 	
@@ -398,6 +404,7 @@ export namespace config {
 	    rtk_max_output_chars: number;
 	    caveman_enabled: boolean;
 	    caveman_style: string;
+	    tls_fingerprint_profile?: string;
 	    model_combos?: ModelCombo[];
 	    combo_templates?: ModelCombo[];
 	    optimizations?: OptimizationConfig;
@@ -432,6 +439,7 @@ export namespace config {
 	        this.rtk_max_output_chars = source["rtk_max_output_chars"];
 	        this.caveman_enabled = source["caveman_enabled"];
 	        this.caveman_style = source["caveman_style"];
+	        this.tls_fingerprint_profile = source["tls_fingerprint_profile"];
 	        this.model_combos = this.convertValues(source["model_combos"], ModelCombo);
 	        this.combo_templates = this.convertValues(source["combo_templates"], ModelCombo);
 	        this.optimizations = this.convertValues(source["optimizations"], OptimizationConfig);
@@ -645,6 +653,7 @@ export namespace logs {
 	    error?: string;
 	    step_role?: string;
 	    within_step?: boolean;
+	    latency_ms?: number;
 	    max_price?: number;
 	    max_latency_ms?: number;
 	
@@ -660,6 +669,7 @@ export namespace logs {
 	        this.error = source["error"];
 	        this.step_role = source["step_role"];
 	        this.within_step = source["within_step"];
+	        this.latency_ms = source["latency_ms"];
 	        this.max_price = source["max_price"];
 	        this.max_latency_ms = source["max_latency_ms"];
 	    }
@@ -741,6 +751,43 @@ export namespace logs {
 		    }
 		    return a;
 		}
+	}
+
+}
+
+export namespace main {
+	
+	export class FreeChannelsResult {
+	    logged_in: boolean;
+	    channels: any[];
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FreeChannelsResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.logged_in = source["logged_in"];
+	        this.channels = source["channels"];
+	        this.error = source["error"];
+	    }
+	}
+	export class PlaygroundOptions {
+	    system_prompt?: string;
+	    temperature?: number;
+	    max_tokens?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PlaygroundOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.system_prompt = source["system_prompt"];
+	        this.temperature = source["temperature"];
+	        this.max_tokens = source["max_tokens"];
+	    }
 	}
 
 }
