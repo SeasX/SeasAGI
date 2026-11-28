@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from '../i18n';
-import { runDiagnostics } from '../utils/commands';
+import { runDiagnostics, setTLSFingerprintProfile } from '../utils/commands';
 
 interface PortCheck {
   port: number;
@@ -23,9 +23,10 @@ interface SystemProxy {
 }
 
 interface TLSFingerprint {
+  enabled: boolean;
   current_profile: string;
   available_profiles: string[];
-  circuit_breaker_state: string;
+  note?: string;
 }
 
 interface CircuitBreaker {
@@ -50,6 +51,7 @@ export function DiagnosticsPage() {
   const { t } = useTranslation();
   const [result, setResult] = useState<DiagnosticsResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [tlsSaving, setTlsSaving] = useState(false);
   const [error, setError] = useState('');
 
   const runDiag = async () => {
@@ -68,6 +70,20 @@ export function DiagnosticsPage() {
   useEffect(() => {
     runDiag();
   }, []);
+
+  // 切换出站 TLS 指纹档位：保存后立即重跑诊断，确保展示的是真实生效状态。
+  const changeTLSProfile = async (profile: string) => {
+    setTlsSaving(true);
+    setError('');
+    try {
+      await setTLSFingerprintProfile(profile);
+      await runDiag();
+    } catch (e: any) {
+      setError(e?.message || String(e));
+    } finally {
+      setTlsSaving(false);
+    }
+  };
 
   const renderBadge = (ok: boolean, okText: string, failText: string) => (
     <span className={ok ? 'badge-green' : 'badge-red'}>
@@ -214,14 +230,28 @@ export function DiagnosticsPage() {
                 <span className="diag-value">{result.tls_fingerprint?.current_profile}</span>
               </div>
               <div className="diag-card">
-                <span className="diag-label">{t('diagnostics.profiles')}</span>
-                <span className="diag-value">{result.tls_fingerprint?.available_profiles?.join(', ')}</span>
+                <span className="diag-label">{t('diagnostics.profileSelector')}</span>
+                <select
+                  className="select-input"
+                  value={result.tls_fingerprint?.current_profile || 'default'}
+                  onChange={(e) => changeTLSProfile(e.target.value)}
+                  disabled={tlsSaving}
+                >
+                  {(result.tls_fingerprint?.available_profiles || ['default']).map((profile) => (
+                    <option key={profile} value={profile}>{profile}</option>
+                  ))}
+                </select>
               </div>
               <div className="diag-card">
-                <span className="diag-label">{t('diagnostics.breakerState')}</span>
-                <span className="badge-blue">{result.tls_fingerprint?.circuit_breaker_state}</span>
+                <span className="diag-label">{t('diagnostics.tlsEnabled')}</span>
+                <span className={result.tls_fingerprint?.enabled ? 'badge-green' : 'badge-blue'}>
+                  {result.tls_fingerprint?.enabled ? 'ON' : 'OFF'}
+                </span>
               </div>
             </div>
+            {result.tls_fingerprint?.note && (
+              <p className="diag-empty">{result.tls_fingerprint.note}</p>
+            )}
           </section>
 
           {/* Circuit breaker status */}

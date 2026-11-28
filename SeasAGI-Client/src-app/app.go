@@ -25,8 +25,10 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/mitm"
 	"github.com/SeasAGI/SeasAGI-Client/internal/optimizer"
 	"github.com/SeasAGI/SeasAGI-Client/internal/perf"
+	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/presets"
 	"github.com/SeasAGI/SeasAGI-Client/internal/prompts"
+	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 	"github.com/SeasAGI/SeasAGI-Client/internal/rtk"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sessions"
@@ -69,6 +71,9 @@ type App struct {
 	mcpServer       *mcp.GatewayServer
 	mcpUpstream     *mcp.Manager
 	perfAuditor     *perf.Auditor
+	// pluginRegistry 是进程级插件注册表：插件页的列表与启停必须操作同一实例，
+	// 否则每次调用新建注册表会导致页面恒为空、开关"假成功"。
+	pluginRegistry *plugin.Registry
 }
 
 func NewApp(
@@ -110,6 +115,7 @@ func NewApp(
 		mcpServer:       mcp.NewGatewayServer(),
 		mcpUpstream:     mcp.NewManager(),
 		perfAuditor:     perf.NewAuditor(),
+		pluginRegistry:  plugin.NewRegistry(),
 	}
 	// ENH-9 T1: wire upstream MCP tool injection into the gateway.
 	if gatewaySvc != nil {
@@ -117,6 +123,8 @@ func NewApp(
 			app.mcpUpstream.SetServers(app.mcpSvc.ListServers())
 			return app.mcpUpstream.AggregatedTools(context.Background())
 		})
+		// 插件 Hook 与插件管理页共用同一注册表实例，启用/禁用立即影响网关转发。
+		gatewaySvc.SetPluginRegistry(app.pluginRegistry)
 	}
 	// MAG-11: MCP tool calls are recorded in the unified usage stream so tool
 	// usage is observable next to model usage. Both the built-in server and the
@@ -133,6 +141,8 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	auth.SetPlatformAPIBaseURL(a.configSvc.GetPlatformAPIBaseURL())
 	a.restoreMarketNode()
+	// 应用持久化的 TLS 指纹档位（空 = Go 默认）。
+	_ = providers.SetTLSFingerprint(a.configSvc.GetConfig().TLSFingerprintProfile)
 }
 
 func (a *App) GetAppInfo() map[string]any {

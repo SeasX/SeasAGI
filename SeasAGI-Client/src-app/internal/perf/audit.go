@@ -60,14 +60,13 @@ func NewAuditor() *Auditor {
 
 // MeasureColdStart measures cold start time.
 // phaseFn executes the phases in order and records their durations.
+// 注意：测量期间不持有 a.mu —— phaseFn 里可能调用 RecordDBQuery/AddFinding，
+// 之前持锁执行会因 sync.Mutex 不可重入而直接死锁。
 func (a *Auditor) MeasureColdStart(phaseFn func(recorder PhaseRecorder)) *ColdStartResult {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.coldStartPhases = make([]PhaseTiming, 0)
+	phases := make([]PhaseTiming, 0)
+	recorder := PhaseRecorder{phases: &phases}
 	start := time.Now()
 
-	recorder := PhaseRecorder{auditor: a}
 	phaseFn(recorder)
 
 	totalMs := time.Since(start).Milliseconds()
@@ -75,9 +74,13 @@ func (a *Auditor) MeasureColdStart(phaseFn func(recorder PhaseRecorder)) *ColdSt
 	var memStats runtime.MemStats
 	runtime.ReadMemStats(&memStats)
 
+	a.mu.Lock()
+	a.coldStartPhases = phases
+	a.mu.Unlock()
+
 	return &ColdStartResult{
 		TotalMs:        totalMs,
-		Phases:         a.coldStartPhases,
+		Phases:         phases,
 		GoroutineCount: runtime.NumGoroutine(),
 		MemAllocBytes:  memStats.Alloc,
 	}
@@ -85,14 +88,18 @@ func (a *Auditor) MeasureColdStart(phaseFn func(recorder PhaseRecorder)) *ColdSt
 
 // PhaseRecorder records phase timings.
 type PhaseRecorder struct {
-	auditor *Auditor
+	phases *[]PhaseTiming
 }
 
 // Phase records the duration of a single phase.
 func (r PhaseRecorder) Phase(name string, fn func()) {
+	if r.phases == nil {
+		fn()
+		return
+	}
 	start := time.Now()
 	fn()
-	r.auditor.coldStartPhases = append(r.auditor.coldStartPhases, PhaseTiming{
+	*r.phases = append(*r.phases, PhaseTiming{
 		Name:       name,
 		DurationMs: time.Since(start).Milliseconds(),
 	})

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -25,6 +26,11 @@ func (s *Store) ensureDir() error {
 	return os.MkdirAll(s.dataDir, 0755)
 }
 
+// validID 校验 suiteID/runID：ID 来自前端，含路径分隔符时 filepath.Join 会写出数据目录之外。
+func validID(id string) bool {
+	return id != "" && id != "." && id != ".." && !strings.ContainsAny(id, `/\`)
+}
+
 // suitePath returns the suite file path.
 func (s *Store) suitePath(suiteID string) string {
 	return filepath.Join(s.dataDir, fmt.Sprintf("suite-%s.json", suiteID))
@@ -40,6 +46,9 @@ func (s *Store) SaveSuite(suite *EvalSuite) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if suite == nil || !validID(suite.ID) {
+		return fmt.Errorf("非法 suite ID")
+	}
 	if err := s.ensureDir(); err != nil {
 		return fmt.Errorf("创建目录失败: %w", err)
 	}
@@ -57,6 +66,9 @@ func (s *Store) LoadSuite(suiteID string) (*EvalSuite, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	if !validID(suiteID) {
+		return nil, fmt.Errorf("非法 suite ID: %q", suiteID)
+	}
 	data, err := os.ReadFile(s.suitePath(suiteID))
 	if err != nil {
 		return nil, err
@@ -124,6 +136,9 @@ func (s *Store) SaveRun(run *PersistedEvalRun) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if run == nil || !validID(run.ID) {
+		return fmt.Errorf("非法 run ID")
+	}
 	if err := s.ensureDir(); err != nil {
 		return fmt.Errorf("创建目录失败: %w", err)
 	}
@@ -141,6 +156,9 @@ func (s *Store) LoadRun(runID string) (*PersistedEvalRun, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	if !validID(runID) {
+		return nil, fmt.Errorf("非法 run ID: %q", runID)
+	}
 	data, err := os.ReadFile(s.runPath(runID))
 	if err != nil {
 		return nil, err
@@ -245,6 +263,9 @@ func (s *Store) DeleteSuite(suiteID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if !validID(suiteID) {
+		return fmt.Errorf("非法 suite ID: %q", suiteID)
+	}
 	return os.Remove(s.suitePath(suiteID))
 }
 
@@ -253,5 +274,8 @@ func (s *Store) DeleteRun(runID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if !validID(runID) {
+		return fmt.Errorf("非法 run ID: %q", runID)
+	}
 	return os.Remove(s.runPath(runID))
 }

@@ -2,8 +2,12 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -71,6 +75,9 @@ func (s *Service) ListServers() []MCPServer {
 }
 
 func (s *Service) SaveServer(server MCPServer) error {
+	if err := validateServerTarget(server); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, existing := range s.servers {
@@ -84,6 +91,34 @@ func (s *Service) SaveServer(server MCPServer) error {
 	s.servers = append(s.servers, server)
 	s.persist()
 	s.syncToApps()
+	return nil
+}
+
+// validateServerTarget 校验 HTTP/SSE 型 MCP Server 的地址：
+// 必须为 http/https，且拒绝链路本地与云元数据地址（本地 loopback 的 MCP Server 是常见用法，予以保留）。
+func validateServerTarget(server MCPServer) error {
+	transport := strings.ToLower(strings.TrimSpace(server.Transport))
+	if transport == "stdio" || (transport == "" && strings.TrimSpace(server.Command) != "") {
+		return nil
+	}
+	raw := strings.TrimSpace(server.URL)
+	if raw == "" {
+		return fmt.Errorf("mcp server %q requires a URL for %s transport", server.Name, transport)
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("invalid mcp server url: %w", err)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("mcp server url must use http or https")
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == "metadata.google.internal" {
+		return fmt.Errorf("mcp server url must not target cloud metadata")
+	}
+	if ip := net.ParseIP(host); ip != nil && (ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()) {
+		return fmt.Errorf("mcp server url must not target link-local addresses")
+	}
 	return nil
 }
 

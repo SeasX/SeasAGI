@@ -49,6 +49,20 @@ func (cb *CircuitBreaker) RecordSuccess() {
 	cb.failures = 0
 }
 
+// Snapshot 返回当前状态与剩余冷却秒数，供诊断页展示真实熔断状态。
+func (cb *CircuitBreaker) Snapshot() (state string, cooldownSec int64) {
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+
+	if cb.failures >= cb.maxFailures {
+		if time.Now().Before(cb.openUntil) {
+			return "open", int64(time.Until(cb.openUntil).Round(time.Second) / time.Second)
+		}
+		return "half-open", 0
+	}
+	return "closed", 0
+}
+
 func (cb *CircuitBreaker) State() string {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()

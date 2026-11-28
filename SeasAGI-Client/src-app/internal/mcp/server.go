@@ -19,6 +19,9 @@ const (
 // builtinServer is the catalog server name for built-in tools.
 const builtinServer = "builtin"
 
+// maxAuditLog caps the in-memory audit log so long-running sessions do not grow unbounded.
+const maxAuditLog = 200
+
 // GatewayServer is the SeasAGI MCP Server — provides the MCP protocol interface.
 type GatewayServer struct {
 	mu         sync.RWMutex
@@ -152,7 +155,7 @@ func (s *GatewayServer) CallTool(name string, args map[string]interface{}) (inte
 	return result, err
 }
 
-// addAudit appends an audit log entry.
+// addAudit appends an audit log entry, keeping only the most recent maxAuditLog entries.
 func (s *GatewayServer) addAudit(toolName string, args interface{}, success bool, errMsg string) {
 	s.auditLog = append(s.auditLog, AuditEntry{
 		ToolName:  toolName,
@@ -161,6 +164,9 @@ func (s *GatewayServer) addAudit(toolName string, args interface{}, success bool
 		Error:     errMsg,
 		Timestamp: nowFormatted(),
 	})
+	if len(s.auditLog) > maxAuditLog {
+		s.auditLog = s.auditLog[len(s.auditLog)-maxAuditLog:]
+	}
 }
 
 // GetAuditLog returns the audit log.
@@ -248,6 +254,11 @@ func (s *GatewayServer) handleJSONRPC(request map[string]interface{}) map[string
 			}
 		}
 
+		// 结构化结果必须序列化为合法 JSON：%v 会输出 Go map 文本（map[...]），MCP 客户端无法解析。
+		payload, mErr := json.Marshal(result)
+		if mErr != nil {
+			payload = []byte(fmt.Sprintf(`{"error":%q}`, mErr.Error()))
+		}
 		return map[string]interface{}{
 			"jsonrpc": "2.0",
 			"id":      id,
@@ -255,7 +266,7 @@ func (s *GatewayServer) handleJSONRPC(request map[string]interface{}) map[string
 				"content": []map[string]interface{}{
 					{
 						"type": "text",
-						"text": fmt.Sprintf("%v", result),
+						"text": string(payload),
 					},
 				},
 			},

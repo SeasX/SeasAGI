@@ -231,6 +231,14 @@ func (s *Service) SetCavemanConfig(enabled bool, style string) error {
 	return s.saveLocked()
 }
 
+// SetTLSFingerprintProfile 设置并持久化出站 TLS 指纹档位；空字符串表示恢复 Go 默认。
+func (s *Service) SetTLSFingerprintProfile(profile string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.TLSFingerprintProfile = profile
+	return s.saveLocked()
+}
+
 func (s *Service) SetDefaultModel(modelName, channelID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

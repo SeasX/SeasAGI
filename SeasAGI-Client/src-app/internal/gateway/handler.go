@@ -12,6 +12,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
+	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
@@ -233,6 +234,33 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
+	// 插件 onRequest Hook：在 DLP 之后、协议解析之前执行。
+	// 插件可以改写请求体（例如追加 system 提示），也可以直接阻断请求并返回自定义响应。
+	if s.pluginRegistry != nil && rawBody != nil {
+		hookModel, _ := rawBody["model"].(string)
+		hookCtx := &plugin.PluginContext{
+			RequestID: fmt.Sprintf("req_%d", time.Now().UnixNano()),
+			Body:      rawBody,
+			Model:     hookModel,
+			Metadata:  map[string]interface{}{},
+		}
+		if result := s.pluginRegistry.RunOnRequest(hookCtx); result != nil {
+			if result.Blocked {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusOK)
+				_ = json.NewEncoder(w).Encode(result.Response)
+				return
+			}
+			// 仅接受 map 形式的请求体改写；其他类型保持原请求，避免破坏协议解析。
+			if body, ok := result.Body.(map[string]any); ok && body != nil {
+				if remarshaled, mErr := json.Marshal(body); mErr == nil {
+					rawBody = body
+					bodyBytes = remarshaled
+				}
+			}
+		}
+	}
+
 	req, err := func() (*protocol.CanonicalRequest, error) {
 		if forcedSourceFormat == "" {
 			return protocol.ParseRequest(bodyBytes)
@@ -267,6 +295,24 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(cached)
+			// 缓存命中同样写入请求日志与本地用量统计，避免排障时"请求消失"（命中不产生上游费用）。
+			_ = s.logSvc.RecordLog(logs.RequestLog{
+				RequestID:        fmt.Sprintf("req_%d", time.Now().UnixNano()),
+				CreatedAt:        time.Now().UTC().Format(time.RFC3339),
+				LogicalModelName: req.Model,
+				ChannelID:        "cache",
+				UpstreamModel:    "cache",
+				Status:           "success",
+				HTTPStatus:       http.StatusOK,
+			})
+			capture.recordUsage(s.usageSvc, usageMeta{
+				ChannelID:   "cache",
+				ChannelName: "Response Cache",
+				Model:       req.Model,
+				Provider:    "cache",
+				Headers:     w.Header(),
+				Always:      true,
+			})
 			return
 		}
 		defer func() {

@@ -27,6 +27,12 @@ export function SettingsPage() {
   const [mitmError, setMitmError] = useState("");
   const [mitmToggling, setMitmToggling] = useState(false);
   const [mitmDomainTests, setMitmDomainTests] = useState<Record<string, { loading: boolean; result: Record<string, any> | null }>>({});
+  const [rtkMaxCharsInput, setRtkMaxCharsInput] = useState("");
+
+  // 把持久化的单次工具输出上限同步到输入框（配置加载完成或保存成功时刷新）。
+  useEffect(() => {
+    setRtkMaxCharsInput(String(appConfig?.rtk_max_output_chars || 8000));
+  }, [appConfig?.rtk_max_output_chars]);
 
   const handleLogout = async () => {
     try {
@@ -97,20 +103,31 @@ export function SettingsPage() {
   const cavemanEnabled = appConfig?.caveman_enabled ?? false;
 
   // Save RTK/Caveman settings to the backend (persist + hot-reload gateway), then update frontend state on success.
-  const saveRTKSettings = async (next: { rtk_enabled?: boolean; caveman_enabled?: boolean; caveman_style?: string }) => {
+  const saveRTKSettings = async (next: { rtk_enabled?: boolean; caveman_enabled?: boolean; caveman_style?: string; rtk_max_output_chars?: number }) => {
     if (!appConfig) return;
     const merged = {
       rtk_enabled: appConfig.rtk_enabled,
       caveman_enabled: appConfig.caveman_enabled,
       caveman_style: appConfig.caveman_style,
+      rtk_max_output_chars: appConfig.rtk_max_output_chars || 8000,
       ...next,
     };
     try {
-      await cmd.setRTKSettings(merged.rtk_enabled, appConfig.rtk_max_output_chars, merged.caveman_enabled, merged.caveman_style);
+      await cmd.setRTKSettings(merged.rtk_enabled, merged.rtk_max_output_chars, merged.caveman_enabled, merged.caveman_style);
       setAppConfig({ ...appConfig, ...merged });
     } catch (e) {
       console.error(e);
     }
+  };
+
+  // 提交工具输出上限：过小的值会失去压缩意义，低于 200 时回退为原值。
+  const commitRtkMaxChars = () => {
+    const parsed = Number.parseInt(rtkMaxCharsInput, 10);
+    if (!Number.isFinite(parsed) || parsed < 200) {
+      setRtkMaxCharsInput(String(appConfig?.rtk_max_output_chars || 8000));
+      return;
+    }
+    void saveRTKSettings({ rtk_max_output_chars: parsed });
   };
 
   const toggleRtkEnabled = () => {
@@ -289,6 +306,28 @@ export function SettingsPage() {
                 />
                 <label htmlFor="rtkEnabled" onClick={(event) => event.stopPropagation()}>{t("settings.enable")}</label>
               </div>
+            </div>
+
+            <div className="form-row" style={{ marginTop: 16 }}>
+              <label htmlFor="rtkMaxChars">{t("settings.rtkMaxChars")}</label>
+              <input
+                id="rtkMaxChars"
+                type="number"
+                min={200}
+                step={500}
+                value={rtkMaxCharsInput}
+                onChange={(e) => setRtkMaxCharsInput(e.target.value)}
+                onBlur={commitRtkMaxChars}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    commitRtkMaxChars();
+                  }
+                }}
+                style={{ maxWidth: 200 }}
+                disabled={!rtkEnabled}
+              />
+              <p className="hint" style={{ marginTop: 6 }}>{t("settings.rtkMaxCharsHint")}</p>
             </div>
           </div>
         </div>
@@ -860,12 +899,20 @@ function PerfAuditPanel() {
             <span className="diag-value">{report.total_findings || 0}</span>
           </div>
           <div className="diag-card">
-            <span className="diag-label">{t('perf.slowQueries')}</span>
-            <span className="badge-red">{report.slow_queries || 0}</span>
+            <span className="diag-label">{t('perf.slowRequests')}</span>
+            <span className="badge-red">{report.slow_requests || 0}</span>
           </div>
           <div className="diag-card">
-            <span className="diag-label">{t('perf.totalDbQueries')}</span>
-            <span className="diag-value">{report.total_db_queries || 0}</span>
+            <span className="diag-label">{t('perf.totalRequests')}</span>
+            <span className="diag-value">{report.total_requests || 0}</span>
+          </div>
+          <div className="diag-card">
+            <span className="diag-label">{t('perf.goroutines')}</span>
+            <span className="diag-value">{report.goroutine_count || 0}</span>
+          </div>
+          <div className="diag-card">
+            <span className="diag-label">{t('perf.heapAlloc')}</span>
+            <span className="diag-value">{Number(report.heap_alloc_mb || 0).toFixed(1)} MB</span>
           </div>
         </div>
       )}

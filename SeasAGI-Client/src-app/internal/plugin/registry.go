@@ -3,7 +3,18 @@ package plugin
 import (
 	"sort"
 	"sync"
+	"time"
 )
+
+// maxAuditEntries 限制审计日志长度，避免长时间运行后无界增长。
+const maxAuditEntries = 200
+
+// AuditEntry 是插件运行期审计条目（注册、启用、禁用、卸载）。
+type AuditEntry struct {
+	Plugin    string `json:"plugin"`
+	Action    string `json:"action"`
+	Timestamp string `json:"timestamp"`
+}
 
 // Registry is the plugin registry.
 type Registry struct {
@@ -11,6 +22,29 @@ type Registry struct {
 	plugins     map[string]*Plugin
 	hookMap     map[HookEvent][]HookRegistration
 	rateLimiter *RateLimiter
+	audit       []AuditEntry
+}
+
+// addAuditLocked 追加审计条目（调用方必须已持有写锁）。
+func (r *Registry) addAuditLocked(pluginName, action string) {
+	r.audit = append(r.audit, AuditEntry{
+		Plugin:    pluginName,
+		Action:    action,
+		Timestamp: time.Now().UTC().Format(time.RFC3339),
+	})
+	if len(r.audit) > maxAuditEntries {
+		r.audit = append([]AuditEntry(nil), r.audit[len(r.audit)-maxAuditEntries:]...)
+	}
+}
+
+// GetAuditLog 返回审计日志快照（按时间正序）。
+func (r *Registry) GetAuditLog() []AuditEntry {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	out := make([]AuditEntry, len(r.audit))
+	copy(out, r.audit)
+	return out
 }
 
 // NewRegistry creates a registry.
@@ -32,6 +66,7 @@ func (r *Registry) Register(p *Plugin) {
 	}
 
 	r.plugins[p.Name] = p
+	r.addAuditLocked(p.Name, "register")
 
 	// Register all non-nil hooks
 	if p.Enabled {
@@ -104,6 +139,7 @@ func (r *Registry) Unregister(pluginName string) {
 	defer r.mu.Unlock()
 
 	delete(r.plugins, pluginName)
+	r.addAuditLocked(pluginName, "unregister")
 
 	// Remove from all hook lists
 	for event, list := range r.hookMap {
@@ -132,6 +168,7 @@ func (r *Registry) Enable(pluginName string) bool {
 
 	p.Enabled = true
 	r.registerHooksUnlocked(p)
+	r.addAuditLocked(pluginName, "enable")
 	return true
 }
 
@@ -146,6 +183,7 @@ func (r *Registry) Disable(pluginName string) bool {
 	}
 
 	p.Enabled = false
+	r.addAuditLocked(pluginName, "disable")
 
 	// Remove from all hook lists
 	for event, list := range r.hookMap {

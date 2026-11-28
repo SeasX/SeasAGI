@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -194,8 +195,13 @@ func (s *PluginStore) InstallFromGitHub(repoURL, version string) error {
 	if manifest.Name == "" {
 		return fmt.Errorf("plugin store: manifest missing name")
 	}
+	// 名称来自远端清单，必须是单一目录名：否则 "../../x" 会把文件写到插件目录之外。
+	name := strings.TrimSpace(manifest.Name)
+	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+		return fmt.Errorf("plugin store: invalid plugin name %q", manifest.Name)
+	}
 
-	installDir := filepath.Join(s.baseDir, manifest.Name)
+	installDir := filepath.Join(s.baseDir, name)
 	_ = os.MkdirAll(installDir, 0o755)
 
 	// Save manifest

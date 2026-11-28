@@ -71,3 +71,66 @@ func TestApplyPipelineToMessagesNonStringContent(t *testing.T) {
 		t.Error("non-string tool content must be preserved")
 	}
 }
+
+// TestApplyPipelineToMessagesAnthropicToolResult 验证 Anthropic 原生 tool_result 内容块也会被压缩。
+func TestApplyPipelineToMessagesAnthropicToolResult(t *testing.T) {
+	p := NewPipeline(true, 1000)
+	original := bigToolOutput()
+	msgs := []map[string]any{
+		{"role": "user", "content": []any{
+			map[string]any{"type": "tool_result", "tool_use_id": "t1", "content": original},
+			map[string]any{"type": "text", "text": "keep me"},
+		}},
+	}
+	ApplyPipelineToMessages(msgs, p)
+
+	blocks := msgs[0]["content"].([]any)
+	toolResult := blocks[0].(map[string]any)
+	if got := toolResult["content"].(string); len(got) >= len(original) {
+		t.Errorf("anthropic tool_result content should be compressed: got %d chars, want < %d", len(got), len(original))
+	}
+	if text := blocks[1].(map[string]any)["text"]; text != "keep me" {
+		t.Error("non tool_result blocks must be preserved")
+	}
+}
+
+// TestApplyPipelineToMessagesAnthropicNestedTextBlocks 验证 tool_result 内部 text 块数组也会被压缩。
+func TestApplyPipelineToMessagesAnthropicNestedTextBlocks(t *testing.T) {
+	p := NewPipeline(true, 1000)
+	original := bigToolOutput()
+	msgs := []map[string]any{
+		{"role": "user", "content": []any{
+			map[string]any{"type": "tool_result", "content": []any{
+				map[string]any{"type": "text", "text": original},
+			}},
+		}},
+	}
+	ApplyPipelineToMessages(msgs, p)
+
+	block := msgs[0]["content"].([]any)[0].(map[string]any)
+	inner := block["content"].([]any)[0].(map[string]any)
+	if got := inner["text"].(string); len(got) >= len(original) {
+		t.Errorf("nested anthropic text block should be compressed: got %d chars, want < %d", len(got), len(original))
+	}
+}
+
+// TestApplyPipelineToMessagesGeminiFunctionResponse 验证 Gemini functionResponse 的字符串输出会被压缩。
+func TestApplyPipelineToMessagesGeminiFunctionResponse(t *testing.T) {
+	p := NewPipeline(true, 1000)
+	original := bigToolOutput()
+	msgs := []map[string]any{
+		{"role": "user", "content": []any{
+			map[string]any{"functionResponse": map[string]any{
+				"name":     "run_command",
+				"response": map[string]any{"output": original},
+			}},
+		}},
+	}
+	ApplyPipelineToMessages(msgs, p)
+
+	fr := msgs[0]["content"].([]any)[0].(map[string]any)["functionResponse"].(map[string]any)
+	output := fr["response"].(map[string]any)["output"].(string)
+	if len(output) >= len(original) {
+		t.Errorf("gemini functionResponse output should be compressed: got %d chars, want < %d", len(output), len(original))
+	}
+}

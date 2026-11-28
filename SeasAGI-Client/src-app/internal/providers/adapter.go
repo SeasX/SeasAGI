@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,32 +12,85 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
+	tlsfp "github.com/SeasAGI/SeasAGI-Client/internal/tls"
 	"github.com/SeasAGI/SeasAGI-Client/internal/urlguard"
 )
 
-// sharedTransport is the process-wide shared HTTP connection pool. It only bounds the time spent
-// waiting for response headers; it does not set a Client.Timeout covering the whole response body,
-// which would hard-truncate long streaming outputs.
-var sharedTransport = &http.Transport{
-	Proxy:                 http.ProxyFromEnvironment,
-	DialContext:           (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
-	ForceAttemptHTTP2:     true,
-	MaxIdleConns:          128,
-	MaxIdleConnsPerHost:   32,
-	IdleConnTimeout:       90 * time.Second,
-	TLSHandshakeTimeout:   15 * time.Second,
-	ExpectContinueTimeout: 1 * time.Second,
-	ResponseHeaderTimeout: 120 * time.Second,
+// newSharedTransport 构建出站共享连接池（未启用 TLS 指纹时即 Go 默认 TLS 行为）。
+func newSharedTransport() *http.Transport {
+	return &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          128,
+		MaxIdleConnsPerHost:   32,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		ResponseHeaderTimeout: 120 * time.Second,
+	}
+}
+
+// transportHolder 让出站 Transport 可以在运行期热切换（切换 TLS 指纹档位），
+// 同时保持 sharedHTTPClient/metadataHTTPClient 等既有客户端的引用不变。
+// http.Transport 内部有连接池，直接替换全局变量会与在途请求产生数据竞争。
+type transportHolder struct {
+	current atomic.Pointer[http.Transport]
+}
+
+func (h *transportHolder) RoundTrip(req *http.Request) (*http.Response, error) {
+	return h.current.Load().RoundTrip(req)
+}
+
+// sharedTransportSwitch 是所有出站请求共用的可切换 Transport。
+var sharedTransportSwitch = func() *transportHolder {
+	h := &transportHolder{}
+	h.current.Store(newSharedTransport())
+	return h
+}()
+
+// SetTLSFingerprint 按档位重建出站 Transport 并热切换。
+// 空档位表示恢复 Go 默认 TLS 配置。返回 false 表示档位未知。
+//
+// 说明：Go 标准库无法伪装 TLS 1.3 的扩展顺序（完整的 JA3/JA4 伪装需要 uTLS），
+// 此实现影响的是 TLS 1.2 的 CipherSuites 顺序、版本区间与 ALPN，可降低部分
+// 服务端对 Go 默认握手特征的识别概率，但不是完整的浏览器指纹。
+func SetTLSFingerprint(profile string) bool {
+	transport := newSharedTransport()
+	switch profile {
+	case "":
+		// Go 默认
+	case tlsfp.Chrome124.Name:
+		transport.TLSClientConfig = tlsConfigFromProfile(tlsfp.Chrome124)
+	case tlsfp.Firefox120.Name:
+		transport.TLSClientConfig = tlsConfigFromProfile(tlsfp.Firefox120)
+	default:
+		return false
+	}
+	if old := sharedTransportSwitch.current.Swap(transport); old != nil {
+		old.CloseIdleConnections()
+	}
+	return true
+}
+
+// tlsConfigFromProfile 把指纹档位转换为 crypto/tls 配置。
+func tlsConfigFromProfile(profile tlsfp.FingerprintProfile) *tls.Config {
+	return &tls.Config{
+		MinVersion:   profile.ClientSpec.MinVersion,
+		MaxVersion:   profile.ClientSpec.MaxVersion,
+		CipherSuites: profile.ClientSpec.CipherSuites,
+	}
 }
 
 // sharedHTTPClient is used for chat/completion requests (including streaming); timeouts are controlled by ctx and the Transport.
-var sharedHTTPClient = &http.Client{Transport: sharedTransport, CheckRedirect: secureRedirectPolicy}
+var sharedHTTPClient = &http.Client{Transport: sharedTransportSwitch, CheckRedirect: secureRedirectPolicy}
 
 // metadataHTTPClient is used for short requests such as model listing, keeping an overall timeout.
-var metadataHTTPClient = &http.Client{Transport: sharedTransport, Timeout: 30 * time.Second, CheckRedirect: secureRedirectPolicy}
+var metadataHTTPClient = &http.Client{Transport: sharedTransportSwitch, Timeout: 30 * time.Second, CheckRedirect: secureRedirectPolicy}
 
 // secureRedirectPolicy is the unified outbound redirect policy: strip credentials on cross-host redirects and forbid https downgrades (CL-S10).
 func secureRedirectPolicy(req *http.Request, via []*http.Request) error {

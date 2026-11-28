@@ -14,6 +14,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
+	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 	"github.com/SeasAGI/SeasAGI-Client/internal/rtk"
@@ -86,6 +87,15 @@ type Service struct {
 	// ENH-9 T1: upstream MCP tool injection (returns OpenAI tool definitions).
 	mcpToolProvider func() []map[string]any
 	mcpMu           sync.RWMutex
+	// 进程级插件注册表：onRequest Hook 在转发前执行，可改写请求体或直接阻断。
+	pluginRegistry *plugin.Registry
+}
+
+// SetPluginRegistry 注册插件表（由 App 注入，与插件管理页共用同一实例）。
+func (s *Service) SetPluginRegistry(registry *plugin.Registry) {
+	s.mcpMu.Lock()
+	s.pluginRegistry = registry
+	s.mcpMu.Unlock()
 }
 
 // SetMCPToolProvider registers an upstream MCP tool provider.
@@ -354,6 +364,34 @@ func (s *Service) GetListenPort() int {
 	return s.listenPort
 }
 
+// CircuitBreakerSnapshot 是本地网关某个通道熔断器的快照。
+type CircuitBreakerSnapshot struct {
+	ChannelID   string `json:"channel_id"`
+	State       string `json:"state"`
+	CooldownSec int64  `json:"cooldown_sec"`
+}
+
+// GetCircuitBreakerSnapshot 返回本地网关所有非 closed 状态的通道熔断器，
+// 供诊断页展示真实的本地熔断状态（此前只展示服务端下发的 provider 健康指标）。
+func (s *Service) GetCircuitBreakerSnapshot() []CircuitBreakerSnapshot {
+	s.cbMu.RLock()
+	defer s.cbMu.RUnlock()
+
+	out := make([]CircuitBreakerSnapshot, 0, len(s.circuitBreakers))
+	for channelID, cb := range s.circuitBreakers {
+		if cb == nil {
+			continue
+		}
+		state, cooldown := cb.Snapshot()
+		if state == "closed" {
+			continue
+		}
+		out = append(out, CircuitBreakerSnapshot{ChannelID: channelID, State: state, CooldownSec: cooldown})
+	}
+	return out
+}
+
+// SetAccessToken sets the local access token.
 func (s *Service) SetAccessToken(token string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

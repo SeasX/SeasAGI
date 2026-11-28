@@ -5,20 +5,22 @@ import (
 )
 
 type AppConfig struct {
-	ListenPort            int                  `json:"listen_port"`
-	DefaultModel          string               `json:"default_model"`
-	DefaultChannelID      string               `json:"default_channel_id"`
-	RoutingStrategy       string               `json:"routing_strategy"`
-	StickyChannelUse      int                  `json:"sticky_channel_use"`
-	AutoLaunch            bool                 `json:"auto_launch"`
-	AutoUpdate            bool                 `json:"auto_update"`
-	LogRetentionDays      int                  `json:"log_retention_days"`
-	AnalyticsEnabled      bool                 `json:"analytics_enabled"`
-	Locale                string               `json:"locale"`
-	RTKEnabled            bool                 `json:"rtk_enabled"`
-	RTKMaxOutputChars     int                  `json:"rtk_max_output_chars"`
-	CavemanEnabled        bool                 `json:"caveman_enabled"`
-	CavemanStyle          string               `json:"caveman_style"`
+	ListenPort        int    `json:"listen_port"`
+	DefaultModel      string `json:"default_model"`
+	DefaultChannelID  string `json:"default_channel_id"`
+	RoutingStrategy   string `json:"routing_strategy"`
+	StickyChannelUse  int    `json:"sticky_channel_use"`
+	AutoLaunch        bool   `json:"auto_launch"`
+	AutoUpdate        bool   `json:"auto_update"`
+	LogRetentionDays  int    `json:"log_retention_days"`
+	AnalyticsEnabled  bool   `json:"analytics_enabled"`
+	Locale            string `json:"locale"`
+	RTKEnabled        bool   `json:"rtk_enabled"`
+	RTKMaxOutputChars int    `json:"rtk_max_output_chars"`
+	CavemanEnabled    bool   `json:"caveman_enabled"`
+	CavemanStyle      string `json:"caveman_style"`
+	// TLSFingerprintProfile 是出站 TLS 指纹档位（"chrome_124" / "firefox_120"）；空字符串表示不伪装（Go 默认）。
+	TLSFingerprintProfile string               `json:"tls_fingerprint_profile,omitempty"`
 	ModelCombos           []ModelCombo         `json:"model_combos,omitempty"`
 	ComboTemplates        []ModelCombo         `json:"combo_templates,omitempty"`
 	Optimizations         *OptimizationConfig  `json:"optimizations,omitempty"`

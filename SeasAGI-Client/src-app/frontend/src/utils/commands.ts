@@ -116,6 +116,7 @@ type WailsAppApi = {
   GetMITMEnvHint(): Promise<Record<string, string>>;
   TestMITMDomain(domain: string): Promise<Record<string, any>>;
   RunDiagnostics(): Promise<Record<string, any>>;
+  SetTLSFingerprintProfile(profile: string): Promise<void>;
   ListEvalSuites(): Promise<Record<string, any>[]>;
   CreateEvalSuite(suite: Record<string, any>): Promise<Record<string, any>>;
   RunEvalSuite(suiteID: string): Promise<Record<string, any>>;
@@ -729,6 +730,10 @@ export async function testMITMDomain(domain: string): Promise<Record<string, any
 
 export async function runDiagnostics(): Promise<Record<string, any>> {
   return getAppApi().RunDiagnostics();
+}
+
+export async function setTLSFingerprintProfile(profile: string): Promise<void> {
+  return getAppApi().SetTLSFingerprintProfile(profile);
 }
 
 export async function listEvalSuites(): Promise<Record<string, any>[]> {

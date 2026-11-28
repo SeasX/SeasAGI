@@ -479,8 +479,10 @@ func (s *Store) UpdateHealth(channelID string, health HealthStatus) {
 	if ch, ok := s.channels[channelID]; ok {
 		ch.Health = health
 		ch.LastCheck = time.Now()
+		// 连续失败只标记为不健康（选路自动跳过），不再永久禁用：
+		// 禁用后健康检查不再探测该通道，只能人工恢复，形成不可逆熔断。
 		if health.ConsecFail >= 3 {
-			ch.Enabled = false
+			ch.Health.Healthy = false
 		}
 	}
 	s.mu.Unlock()

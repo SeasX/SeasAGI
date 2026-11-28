@@ -453,6 +453,10 @@ func (s *Service) FetchProviderHealthMetrics(providerID string) []map[string]any
 	if err != nil {
 		return nil
 	}
+	// 诊断页会同步调用本接口：必须带超时，否则平台 API 不可达时整个诊断流程会一直挂住。
+	reqCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	req = req.WithContext(reqCtx)
 	req.Header.Set("Authorization", "Bearer "+s.GetPlatformToken())
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -477,6 +481,9 @@ func (s *Service) FetchProviderHealthSummary() []map[string]any {
 	if err != nil {
 		return nil
 	}
+	reqCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	req = req.WithContext(reqCtx)
 	req.Header.Set("Authorization", "Bearer "+s.GetPlatformToken())
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

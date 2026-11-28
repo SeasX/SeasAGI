@@ -22,12 +22,14 @@ interface EvalCaseInput {
 
 interface RunResult {
   id: string;
+  target?: string;
   total: number;
   passed: number;
   failed: number;
   errors: number;
   pass_rate: number;
   avg_latency: number;
+  error?: string;
 }
 
 export function EvalPage() {
@@ -35,6 +37,7 @@ export function EvalPage() {
   const [suites, setSuites] = useState<EvalSuite[]>([]);
   const [loading, setLoading] = useState(false);
   const [runResult, setRunResult] = useState<RunResult | null>(null);
+  const [runningSuite, setRunningSuite] = useState<string | null>(null);
   const [scorecard, setScorecard] = useState<Record<string, any> | null>(null);
   const [showCreate, setShowCreate] = useState(false);
 
@@ -67,7 +70,7 @@ export function EvalPage() {
 
   const handleCreate = async () => {
     try {
-      await createEvalSuite({
+      const created = await createEvalSuite({
         ...newSuite,
         cases: cases.map(c => ({
           id: c.id,
@@ -77,6 +80,11 @@ export function EvalPage() {
           match: c.match,
         })),
       });
+      // 后端以 {error} 返回失败（例如 suite ID 非法），不能当作创建成功。
+      if (created && (created as Record<string, any>).error) {
+        alert((created as Record<string, any>).error);
+        return;
+      }
       setShowCreate(false);
       loadSuites();
     } catch (e: any) {
@@ -85,13 +93,21 @@ export function EvalPage() {
   };
 
   const handleRun = async (suiteID: string) => {
+    setRunningSuite(suiteID);
     try {
       const result = await runEvalSuite(suiteID);
+      // 真实执行可能失败（未配置目标模型、网关不可用、全部用例超时等），需直接提示而不是渲染空结果。
+      if (result && (result as Record<string, any>).error) {
+        alert((result as Record<string, any>).error);
+        return;
+      }
       setRunResult(result as RunResult);
       const sc = await getEvalScorecard(suiteID);
       setScorecard(sc);
     } catch (e: any) {
       alert(e?.message || String(e));
+    } finally {
+      setRunningSuite(null);
     }
   };
 
@@ -185,8 +201,12 @@ export function EvalPage() {
               {s.target_ref && <span>{t('eval.target')}: {s.target_ref}</span>}
               <span className="diag-timestamp">{s.created_at}</span>
             </div>
-            <button className="btn btn-primary btn-sm" onClick={() => handleRun(s.id)}>
-              {t('eval.runSuite')}
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => handleRun(s.id)}
+              disabled={runningSuite !== null}
+            >
+              {runningSuite === s.id ? t('eval.running') : t('eval.runSuite')}
             </button>
           </div>
         ))}
@@ -197,6 +217,12 @@ export function EvalPage() {
         <div className="eval-run-result">
           <h3>{t('eval.runResult')}</h3>
           <div className="diag-grid">
+            {runResult.target && (
+              <div className="diag-card">
+                <span className="diag-label">{t('eval.target')}</span>
+                <span className="diag-value">{runResult.target}</span>
+              </div>
+            )}
             <div className="diag-card">
               <span className="diag-label">{t('eval.total')}</span>
               <span className="diag-value">{runResult.total}</span>
@@ -215,7 +241,7 @@ export function EvalPage() {
             </div>
             <div className="diag-card">
               <span className="diag-label">{t('eval.passRate')}</span>
-              <span className="diag-value">{runResult.pass_rate.toFixed(1)}%</span>
+              <span className="diag-value">{Number(runResult.pass_rate || 0).toFixed(1)}%</span>
             </div>
             <div className="diag-card">
               <span className="diag-label">{t('eval.avgLatency')}</span>

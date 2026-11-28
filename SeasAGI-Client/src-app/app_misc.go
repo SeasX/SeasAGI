@@ -1,12 +1,15 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -15,12 +18,15 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/mcp"
 	"github.com/SeasAGI/SeasAGI-Client/internal/mitm"
 	"github.com/SeasAGI/SeasAGI-Client/internal/network"
+	"github.com/SeasAGI/SeasAGI-Client/internal/perf"
 	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/presets"
 	"github.com/SeasAGI/SeasAGI-Client/internal/prompts"
+	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sessions"
 	"github.com/SeasAGI/SeasAGI-Client/internal/skills"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sync"
+	tlsfp "github.com/SeasAGI/SeasAGI-Client/internal/tls"
 	"github.com/SeasAGI/SeasAGI-Client/internal/tunnel"
 	"github.com/SeasAGI/SeasAGI-Client/internal/updater"
 )
@@ -118,9 +124,47 @@ func (a *App) RunEvalSuite(suiteID string) map[string]any {
 		return map[string]any{"error": err.Error()}
 	}
 
-	// Use a simple echo executor (a real scenario would call the router)
+	// 解析评测目标：套件显式指定 model/combo 时优先，否则回退到默认 Combo / 默认模型。
+	targetModel := strings.TrimSpace(suite.TargetRef)
+	if targetModel == "" {
+		cfg := a.configSvc.GetConfig()
+		targetModel = cfg.DefaultComboName
+		if targetModel == "" {
+			targetModel = cfg.DefaultModel
+		}
+	}
+	if targetModel == "" {
+		return map[string]any{"error": "未配置评测目标：请先在设置中选择默认模型，或在测试套件中指定 target_ref"}
+	}
+
+	// 真实执行：每个用例走一次本地网关（或 Grant 中继），拿真实模型输出再做断言。
 	executor := func(prompt string, timeout int) (string, error) {
-		return prompt, nil
+		if timeout <= 0 {
+			timeout = 30
+		}
+		type outcome struct {
+			text string
+			err  error
+		}
+		ch := make(chan outcome, 1)
+		go func() {
+			res, callErr := a.ChatCompletion([]map[string]any{{"role": "user", "content": prompt}}, targetModel)
+			if callErr != nil {
+				ch <- outcome{err: callErr}
+				return
+			}
+			if status, ok := res["_gateway_status"].(int); ok && status >= 400 {
+				ch <- outcome{err: fmt.Errorf("网关返回 HTTP %d：%s", status, extractEvalOutput(res))}
+				return
+			}
+			ch <- outcome{text: extractEvalOutput(res)}
+		}()
+		select {
+		case out := <-ch:
+			return out.text, out.err
+		case <-time.After(time.Duration(timeout) * time.Second):
+			return "", fmt.Errorf("评测用例超时（%ds）", timeout)
+		}
 	}
 
 	runner := eval.NewRunner(executor)
@@ -128,10 +172,14 @@ func (a *App) RunEvalSuite(suiteID string) map[string]any {
 	if err != nil {
 		return map[string]any{"error": err.Error()}
 	}
+	run.TargetRef = targetModel
 
-	store.SaveRun(run)
+	if err := store.SaveRun(run); err != nil {
+		return map[string]any{"error": fmt.Sprintf("保存评测结果失败：%v", err)}
+	}
 	return map[string]any{
 		"id":          run.ID,
+		"target":      targetModel,
 		"total":       run.Total,
 		"passed":      run.Passed,
 		"failed":      run.Failed,
@@ -139,6 +187,30 @@ func (a *App) RunEvalSuite(suiteID string) map[string]any {
 		"pass_rate":   run.PassRate,
 		"avg_latency": run.AvgLatencyMs,
 	}
+}
+
+// extractEvalOutput 从 OpenAI 兼容响应中取出首条 assistant 文本。
+// 取不到时回退为 JSON 文本，让 contains/exact 断言至少基于真实返回而不是空串。
+func extractEvalOutput(res map[string]any) string {
+	if res == nil {
+		return ""
+	}
+	if choices, ok := res["choices"].([]any); ok && len(choices) > 0 {
+		if first, ok := choices[0].(map[string]any); ok {
+			if msg, ok := first["message"].(map[string]any); ok {
+				if content, ok := msg["content"].(string); ok {
+					return content
+				}
+			}
+			if text, ok := first["text"].(string); ok {
+				return text
+			}
+		}
+	}
+	if b, err := json.Marshal(res); err == nil {
+		return string(b)
+	}
+	return ""
 }
 
 // GetEvalScorecard gets the Eval scorecard.
@@ -162,13 +234,17 @@ func (a *App) GetEvalScorecard(suiteID string) map[string]any {
 
 // === UI-Batch 3: Plugin management page ===
 
+// pluginReg 返回进程级插件注册表。NewApp 已初始化；此处兜底避免空指针。
+func (a *App) pluginReg() *plugin.Registry {
+	if a.pluginRegistry == nil {
+		a.pluginRegistry = plugin.NewRegistry()
+	}
+	return a.pluginRegistry
+}
+
 // ListPlugins lists all registered plugins.
 func (a *App) ListPlugins() []map[string]any {
-	registry := plugin.NewRegistry()
-	defer registry.Reset()
-
-	// Fetch from the built-in plugin registry (if any)
-	plugins := registry.ListPlugins()
+	plugins := a.pluginReg().ListPlugins()
 	result := make([]map[string]any, 0, len(plugins))
 	for _, p := range plugins {
 		result = append(result, map[string]any{
@@ -182,14 +258,16 @@ func (a *App) ListPlugins() []map[string]any {
 
 // TogglePlugin enables/disables a plugin.
 func (a *App) TogglePlugin(pluginName string, enabled bool) bool {
-	// A real scenario would operate on the global registry
-	return true
+	registry := a.pluginReg()
+	if enabled {
+		return registry.Enable(pluginName)
+	}
+	return registry.Disable(pluginName)
 }
 
 // GetPluginHooks gets the registered Hook events.
 func (a *App) GetPluginHooks() []map[string]any {
-	registry := plugin.NewRegistry()
-	defer registry.Reset()
+	registry := a.pluginReg()
 
 	events := registry.GetActiveEvents()
 	result := make([]map[string]any, 0, len(events))
@@ -205,7 +283,16 @@ func (a *App) GetPluginHooks() []map[string]any {
 
 // GetPluginAuditLog gets the plugin audit log.
 func (a *App) GetPluginAuditLog() []map[string]any {
-	return []map[string]any{}
+	entries := a.pluginReg().GetAuditLog()
+	result := make([]map[string]any, 0, len(entries))
+	for _, e := range entries {
+		result = append(result, map[string]any{
+			"plugin":    e.Plugin,
+			"action":    e.Action,
+			"timestamp": e.Timestamp,
+		})
+	}
+	return result
 }
 
 // SearchNotion searches pages and databases in Notion.
@@ -236,15 +323,80 @@ func (a *App) SearchObsidian(apiKey, baseURL, query string) []map[string]any {
 
 // === UI-Batch 6: Performance audit + MCP Gateway ===
 
-// GetPerfAuditReport gets the performance audit report (reuses the auditor that lives for the App lifetime, avoiding a reset on every call).
+// GetPerfAuditReport 生成性能审计报告：合并网关真实请求耗时、Go 运行时指标与已记录的审计发现。
+// 之前只返回空的 Auditor 数据（没有任何调用方写入），页面永远是 0。
 func (a *App) GetPerfAuditReport() map[string]any {
+	const slowRequestMs = 2000
+	const maxSlowFindings = 20
+
 	report := a.perfAuditor.GenerateReport()
+	findings := append([]perf.Finding(nil), report.Findings...)
+
+	totalRequests, slowRequests := 0, 0
+	if a.logSvc != nil {
+		if entries, err := a.logSvc.ListLogs(500, 0); err == nil {
+			totalRequests = len(entries)
+			for _, entry := range entries {
+				if entry.DurationMs < slowRequestMs {
+					continue
+				}
+				slowRequests++
+				if len(findings) >= len(report.Findings)+maxSlowFindings {
+					continue
+				}
+				findings = append(findings, perf.Finding{
+					ID:       fmt.Sprintf("slow-request-%d", slowRequests),
+					Category: "request_latency",
+					Title:    "Slow Gateway Request",
+					Description: fmt.Sprintf("%s via %s took %.0fms (status %s)",
+						entry.LogicalModelName, entry.ChannelID, entry.DurationMs, entry.Status),
+					Effort: 2,
+					Impact: 3,
+					Score:  6,
+				})
+			}
+		}
+	}
+
+	// 运行时指标：协程泄漏与堆内存膨胀是最常见的两类隐性性能问题。
+	var memStats runtime.MemStats
+	runtime.ReadMemStats(&memStats)
+	goroutines := runtime.NumGoroutine()
+	if goroutines > 500 {
+		findings = append(findings, perf.Finding{
+			ID:          "goroutine-high",
+			Category:    "goroutine",
+			Title:       "High Goroutine Count",
+			Description: fmt.Sprintf("%d goroutines running, check for leaked background workers", goroutines),
+			Effort:      3,
+			Impact:      4,
+			Score:       12,
+		})
+	}
+	if memStats.Alloc > 768<<20 {
+		findings = append(findings, perf.Finding{
+			ID:          "memory-high",
+			Category:    "memory",
+			Title:       "High Heap Allocation",
+			Description: fmt.Sprintf("heap allocation reached %.0f MB", float64(memStats.Alloc)/(1<<20)),
+			Effort:      3,
+			Impact:      4,
+			Score:       12,
+		})
+	}
+
+	sort.Slice(findings, func(i, j int) bool { return findings[i].Score > findings[j].Score })
+
 	return map[string]any{
-		"total_findings":   report.TotalFindings,
+		"total_findings":   len(findings),
 		"slow_queries":     report.SlowQueries,
 		"total_db_queries": report.TotalDBQueries,
-		"findings":         report.Findings,
-		"generated_at":     report.GeneratedAt,
+		"slow_requests":    slowRequests,
+		"total_requests":   totalRequests,
+		"goroutine_count":  goroutines,
+		"heap_alloc_mb":    float64(memStats.Alloc) / (1 << 20),
+		"findings":         findings,
+		"generated_at":     time.Now().UTC().Format(time.RFC3339),
 	}
 }
 
@@ -394,6 +546,32 @@ func (a *App) ImportCustomPreset(data []byte) error {
 	return a.presetsSvc.ImportCustom(data)
 }
 
+// GetTLSFingerprintStatus 返回出站 TLS 指纹的真实生效状态（供诊断页展示）。
+func (a *App) GetTLSFingerprintStatus() map[string]any {
+	profile := a.configSvc.GetConfig().TLSFingerprintProfile
+	current := "default"
+	if profile != "" {
+		current = profile
+	}
+	return map[string]any{
+		"enabled":            profile != "",
+		"current_profile":    current,
+		"available_profiles": []string{"default", tlsfp.Chrome124.Name, tlsfp.Firefox120.Name},
+		"note":               "仅对使用共享出站连接池的执行器生效；Go 标准库无法伪装 TLS 1.3 扩展顺序（完整 JA3/JA4 需 uTLS）",
+	}
+}
+
+// SetTLSFingerprintProfile 切换并持久化出站 TLS 指纹档位，立即对后续请求生效。
+func (a *App) SetTLSFingerprintProfile(profile string) error {
+	if !providers.SetTLSFingerprint(profile) {
+		return fmt.Errorf("unknown TLS fingerprint profile: %q", profile)
+	}
+	if err := a.configSvc.SetTLSFingerprintProfile(profile); err != nil {
+		return err
+	}
+	return nil
+}
+
 // RunDiagnostics runs system diagnostics, checking port/connectivity/certificate/proxy/TLS fingerprint/circuit breaker status.
 func (a *App) RunDiagnostics() map[string]any {
 	result := map[string]any{
@@ -463,25 +641,33 @@ func (a *App) RunDiagnostics() map[string]any {
 	egressIP := detectEgressIP()
 	result["egress_ip"] = egressIP
 
-	// 5. TLS fingerprint status (get the current profile from internal/tls)
-	result["tls_fingerprint"] = map[string]any{
-		"current_profile":       "Chrome 124",
-		"available_profiles":    []string{"Chrome 124", "Firefox 120"},
-		"circuit_breaker_state": "closed",
-	}
+	// 5. TLS 指纹：读取真实配置（禁用时明确显示 default，不再伪造 Chrome 124）
+	result["tls_fingerprint"] = a.GetTLSFingerprintStatus()
 
-	// 6. Circuit breaker status (aggregated from ProviderHealthMetrics)
+	// 6. Circuit breaker status: 服务端下发的 provider 健康指标 + 本地网关真实熔断器。
 	breakers := []map[string]any{}
 	if metrics := a.GetProviderHealthMetrics(""); len(metrics) > 0 {
 		for _, m := range metrics {
-			if m["is_circuit_open"] != nil && m["is_circuit_open"].(bool) {
+			if isOpen, _ := m["is_circuit_open"].(bool); isOpen {
 				breakers = append(breakers, map[string]any{
 					"provider_id":    m["provider_id"],
 					"state":          "open",
 					"cooldown_until": m["cooldown_until"],
 					"last_error_at":  m["last_error_at"],
+					"source":         "platform",
 				})
 			}
+		}
+	}
+	if a.gatewaySvc != nil {
+		for _, cb := range a.gatewaySvc.GetCircuitBreakerSnapshot() {
+			breakers = append(breakers, map[string]any{
+				"provider_id":    cb.ChannelID,
+				"state":          cb.State,
+				"cooldown_until": fmt.Sprintf("%ds", cb.CooldownSec),
+				"last_error_at":  "-",
+				"source":         "gateway",
+			})
 		}
 	}
 	result["circuit_breakers"] = breakers

@@ -243,20 +243,13 @@ func ChatCompletions(c *gin.Context) {
 
 	duration := time.Since(start)
 	if channelStore != nil {
-		healthy := resp.StatusCode >= 200 && resp.StatusCode < 400
-		ch, _ := channelStore.GetChannel(channelID)
-		consecFail := 0
-		if !healthy {
-			consecFail = 1
-			if ch != nil {
-				consecFail = ch.Health.ConsecFail + 1
-			}
+		switch {
+		case resp.StatusCode >= 500:
+			updateChannelHealth(channelID, false, resp.StatusCode, "")
+		case resp.StatusCode >= 200 && resp.StatusCode < 400:
+			updateChannelHealth(channelID, true, resp.StatusCode, "")
 		}
-		channelStore.UpdateHealth(channelID, channel.HealthStatus{
-			Healthy:    healthy,
-			StatusCode: resp.StatusCode,
-			ConsecFail: consecFail,
-		})
+		// 4xx 属于请求侧问题（含 429 限流、401 凭证错误），不计入通道连续失败，避免误判整条通道不可用。
 	}
 
 	// ENH-10: do not commit an empty stream. If the upstream returned 200 and closed before
@@ -559,6 +552,10 @@ func updateChannelHealth(channelID string, healthy bool, statusCode int, errMsg 
 
 func updateChannelHealthAfterRequest(channelID string, healthy bool, statusCode int) {
 	if channelStore == nil {
+		return
+	}
+	// 4xx 是请求侧问题（限流、鉴权、参数错误），不应污染通道健康计数；仅 5xx/成功改变状态。
+	if statusCode >= 400 && statusCode < 500 {
 		return
 	}
 	ch, _ := channelStore.GetChannel(channelID)

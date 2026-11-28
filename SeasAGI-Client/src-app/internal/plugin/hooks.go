@@ -1,5 +1,16 @@
 package plugin
 
+// safeHook 执行插件 handler 并隔离 panic。
+// 插件是进程内代码，一旦 panic 会沿网关请求 goroutine 向上打穿整个请求，因此统一在此兜底。
+func safeHook(handler HookHandler, ctx *PluginContext) (result *BlockingResult) {
+	defer func() {
+		if recover() != nil {
+			result = nil
+		}
+	}()
+	return handler(ctx)
+}
+
 // EmitHook emits a non-blocking event (fire-and-forget).
 // A handler error does not interrupt other handlers.
 func (r *Registry) EmitHook(event HookEvent, ctx *PluginContext) {
@@ -12,7 +23,7 @@ func (r *Registry) EmitHook(event HookEvent, ctx *PluginContext) {
 			continue
 		}
 		// Non-blocking hooks ignore the return value
-		reg.Handler(ctx)
+		safeHook(reg.Handler, ctx)
 	}
 }
 
@@ -46,7 +57,7 @@ func (r *Registry) EmitHookBlocking(event HookEvent, ctx *PluginContext) *Blocki
 			Metadata:   mergedMetadata,
 		}
 
-		result := reg.Handler(currentCtx)
+		result := safeHook(reg.Handler, currentCtx)
 		if result == nil {
 			continue
 		}
@@ -110,7 +121,7 @@ func (r *Registry) RunOnResponse(ctx *PluginContext, response interface{}) inter
 			Metadata:   ctx.Metadata,
 		}
 
-		result := reg.Handler(currentCtx)
+		result := safeHook(reg.Handler, currentCtx)
 		if result != nil && result.Response != nil {
 			currentResponse = result.Response
 		}

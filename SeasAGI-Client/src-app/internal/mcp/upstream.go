@@ -19,6 +19,9 @@ import (
 // the gateway pulls tool lists and injects them into chat requests under the server__tool namespace,
 // recording server/tool/duration/success for each tools/call for logging and usage observability.
 
+// mcpCallTimeout 是单次工具调用的上限，避免子进程或上游无响应时永久挂起。
+const mcpCallTimeout = 30 * time.Second
+
 // UpstreamTool is a tool exposed by an upstream MCP Server.
 type UpstreamTool struct {
 	Name        string          `json:"name"`
@@ -61,9 +64,15 @@ func NewManager() *Manager {
 	return &Manager{
 		toolCache: make(map[string][]UpstreamTool),
 		maxLog:    200,
-		client:    &http.Client{Timeout: 20 * time.Second},
-		catalog:   catalog,
-		router:    NewRouter(catalog, NewCapabilityNegotiator(ClientCapabilities{})),
+		client: &http.Client{
+			Timeout: 20 * time.Second,
+			// 不跟随重定向：MCP Server 地址来自用户配置，避免 30x 把请求带到其他主机。
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+		catalog: catalog,
+		router:  NewRouter(catalog, NewCapabilityNegotiator(ClientCapabilities{})),
 	}
 }
 
@@ -86,10 +95,16 @@ func (m *Manager) SetClientCapabilities(caps ClientCapabilities) {
 	m.router.SetCapabilities(caps)
 }
 
-// SetServers replaces the upstream MCP Server list and clears the tool cache.
+// SetServers replaces the upstream MCP Server list and clears the tool cache only when the list actually changed.
 func (m *Manager) SetServers(servers []MCPServer) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// 配置未变化时保留工具缓存：原先每次请求注入前都会清空，导致频繁重复 tools/list。
+	if a, err1 := json.Marshal(m.servers); err1 == nil {
+		if b, err2 := json.Marshal(servers); err2 == nil && bytes.Equal(a, b) {
+			return
+		}
+	}
 	m.servers = append([]MCPServer(nil), servers...)
 	m.toolCache = make(map[string][]UpstreamTool)
 }
@@ -132,6 +147,9 @@ func (m *Manager) CallTool(ctx context.Context, qualified string, args json.RawM
 	if serverName == "" || toolName == "" {
 		return nil, fmt.Errorf("invalid tool name %q, expected server__tool", qualified)
 	}
+	// 统一加调用超时：stdio 路径原先用 context.Background()，子进程不输出会永久阻塞。
+	ctx, cancel := context.WithTimeout(ctx, mcpCallTimeout)
+	defer cancel()
 	var target *MCPServer
 	m.mu.Lock()
 	for i := range m.servers {
