@@ -119,6 +119,13 @@ const (
 // in the form `grant://{grant_id}`. The resolver recognizes it as a virtual channel and forwards it via the enterprise relay.
 const MarketGrantChannelPrefix = "grant://"
 
+// Playground 直选订阅（R2-3）：本地网关凭以下头把请求转发到指定 Grant，
+// 等价于「MITM 命中一个订阅资产」，无需先建 Combo。
+const (
+	HeaderMarketGrant = "X-SeasAGI-Market-Grant"
+	HeaderMarketRelay = "X-SeasAGI-Market-Relay"
+)
+
 // MITM source marker header: injected by the MITM proxy; the gateway uses it for "source → target" routing mapping.
 const (
 	HeaderMITMSource   = "X-SeasAGI-MITM"
@@ -321,6 +328,9 @@ type Service struct {
 	// settings-derived defaults. It is resolved state held in memory; AppConfig
 	// keeps its existing shape.
 	moduleConfig *ModuleConfig
+	// grantStatuses 缓存 Token 市场 Grant 的最近已知状态（active/exhausted/expired/revoked），
+	// 供路由把 grant:// 虚拟通道映射为真实健康度（R2-2）。仅运行时状态，不落盘。
+	grantStatuses map[string]string
 }
 
 type persistedState struct {

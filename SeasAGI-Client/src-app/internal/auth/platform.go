@@ -281,18 +281,27 @@ func (s *Service) DoPlatformRequest(method, path string, body []byte) (int, []by
 }
 
 type ActiveGrant struct {
-	GrantID          string  `json:"grant_id"`
-	GrantorUserID    string  `json:"grantor_user_id"`
-	ChannelID        string  `json:"channel_id"`
-	TokenFingerprint string  `json:"token_fingerprint"`
-	GrantedQuotaUSD  float64 `json:"granted_quota_usd"`
-	UsedQuotaUSD     float64 `json:"used_quota_usd"`
-	RemainingQuota   float64 `json:"remaining_quota"`
-	GrantedTokens    int64   `json:"granted_tokens"`
-	UsedTokens       int64   `json:"used_tokens"`
-	RemainingTokens  int64   `json:"remaining_tokens"`
-	Status           string  `json:"status"`
-	ExpiresAt        string  `json:"expires_at"`
+	GrantID          string       `json:"grant_id"`
+	GrantorUserID    string       `json:"grantor_user_id"`
+	ChannelID        string       `json:"channel_id"`
+	TokenFingerprint string       `json:"token_fingerprint"`
+	GrantedQuotaUSD  float64      `json:"granted_quota_usd"`
+	UsedQuotaUSD     float64      `json:"used_quota_usd"`
+	RemainingQuota   float64      `json:"remaining_quota"`
+	GrantedTokens    int64        `json:"granted_tokens"`
+	UsedTokens       int64        `json:"used_tokens"`
+	RemainingTokens  int64        `json:"remaining_tokens"`
+	Status           string       `json:"status"`
+	ExpiresAt        string       `json:"expires_at"`
+	Models           []GrantModel `json:"models"`
+}
+
+// GrantModel 是订阅 Grant 可用的模型及其单价（R2-1：Combo 编辑器据此直接选择模型）。
+type GrantModel struct {
+	ModelID          string  `json:"model_id"`
+	WireProtocol     string  `json:"wire_protocol"`
+	InputPricePer1M  float64 `json:"input_price_per_1m"`
+	OutputPricePer1M float64 `json:"output_price_per_1m"`
 }
 
 func (s *Service) FetchActiveGrants() ([]ActiveGrant, error) {

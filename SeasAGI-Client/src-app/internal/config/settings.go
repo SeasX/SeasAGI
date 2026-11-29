@@ -487,6 +487,25 @@ func (s *Service) GetSelectedGrantRelayURL() string {
 	return s.config.SelectedGrantRelayURL
 }
 
+// SetMarketGrantStatuses 更新 Token 市场 Grant 的最近已知状态，供路由映射通道健康度（R2-2）。
+func (s *Service) SetMarketGrantStatuses(statuses map[string]string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.grantStatuses == nil {
+		s.grantStatuses = make(map[string]string)
+	}
+	for grantID, status := range statuses {
+		s.grantStatuses[grantID] = status
+	}
+}
+
+// MarketGrantStatus 返回 Grant 的最近已知状态；未知时返回空串。
+func (s *Service) MarketGrantStatus(grantID string) string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.grantStatuses[grantID]
+}
+
 func (s *Service) SetSelectedGrant(grantID, relayURL string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -171,6 +171,8 @@ export function GetOptimizationConfig():Promise<Record<string, any>>;
 
 export function GetOptimizationPlan(arg1:string,arg2:string):Promise<Record<string, any>>;
 
+export function GetOptimizationScenarios():Promise<Record<string, any>>;
+
 export function GetOverageUsage():Promise<Record<string, any>>;
 
 export function GetPerfAuditReport():Promise<Record<string, any>>;
@@ -360,6 +362,12 @@ export function SetMITMManager(arg1:mitm.Manager):Promise<void>;
 export function SetMITMRoutingConfig(arg1:Record<string, any>):Promise<void>;
 
 export function SetOptimizationConfig(arg1:Record<string, any>):Promise<void>;
+
+export function SetActiveOptimizationScenario(arg1:string):Promise<Record<string, any>>;
+
+export function UpdateOptimizationScenario(arg1:string,arg2:string,arg3:string):Promise<Record<string, any>>;
+
+export function ResetOptimizationScenario(arg1:string):Promise<Record<string, any>>;
 
 export function SetPlatformAPIBaseURL(arg1:string):Promise<void>;
 

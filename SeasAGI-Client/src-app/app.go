@@ -74,6 +74,10 @@ type App struct {
 	// pluginRegistry 是进程级插件注册表：插件页的列表与启停必须操作同一实例，
 	// 否则每次调用新建注册表会导致页面恒为空、开关"假成功"。
 	pluginRegistry *plugin.Registry
+	// grantNotifier 由托盘注入，用于订阅到期/耗尽提醒（R1-2）。
+	grantNotifier func(title, body string)
+	// grantWatcherRunning 保证订阅状态轮询只有一个协程。
+	grantWatcherRunning int32
 }
 
 func NewApp(

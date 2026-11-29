@@ -207,7 +207,9 @@ type playgroundStreamEvent struct {
 	Delta     string `json:"delta,omitempty"`
 	Done      bool   `json:"done,omitempty"`
 	Error     string `json:"error,omitempty"`
-	Curl      string `json:"curl,omitempty"` // done 事件附带复现命令，凭证为环境变量占位符
+	// Code 是网关返回的结构化错误码（如 grant_exhausted），前端据此给出续费引导（R1-1）。
+	Code string `json:"code,omitempty"`
+	Curl string `json:"curl,omitempty"` // done 事件附带复现命令，凭证为环境变量占位符
 }
 
 var (
@@ -235,6 +237,26 @@ func (a *App) ChatCompletionStream(messages []map[string]any, model string, chan
 		}
 		targetURL = fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", gatewayPort)
 		headers["Authorization"] = "Bearer " + token
+	} else if config.IsMarketGrantChannelID(channelID) {
+		// Playground 直选订阅（R2-3）：仍经本地网关转发，用请求头指定 Grant 与中转地址，
+		// 复用与 Combo grant 步骤完全一致的 market-first 转发链路。
+		gatewayPort := a.gatewaySvc.GetListenPort()
+		if gatewayPort == 0 {
+			return "", fmt.Errorf("local gateway is not running")
+		}
+		token, err := a.localTokenStore.GetOrCreate()
+		if err != nil {
+			return "", fmt.Errorf("failed to get access token: %w", err)
+		}
+		grantID := strings.TrimPrefix(channelID, config.MarketGrantChannelPrefix)
+		relayURL := a.marketRelayURL()
+		if relayURL == "" {
+			return "", fmt.Errorf("no token market relay gateway available; open Token Market and select a subscription first")
+		}
+		targetURL = fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", gatewayPort)
+		headers["Authorization"] = "Bearer " + token
+		headers[config.HeaderMarketGrant] = grantID
+		headers[config.HeaderMarketRelay] = relayURL
 	} else {
 		ch, ok := a.configSvc.GetChannel(channelID)
 		if !ok {
@@ -294,6 +316,35 @@ func (a *App) ChatCompletionStream(messages []map[string]any, model string, chan
 	return reqID, nil
 }
 
+// parsePlaygroundError 解析网关错误响应，保留结构化错误码，供前端做续费引导（R1-1）。
+// 兼容两种形态：{"error":{"message","code"}} 与 {"error":"...","code":"..."}。
+func parsePlaygroundError(reqID string, status int, body []byte) playgroundStreamEvent {
+	text := strings.TrimSpace(string(body))
+	evt := playgroundStreamEvent{RequestID: reqID, Error: text}
+	var wrapped struct {
+		Error struct {
+			Message string `json:"message"`
+			Code    string `json:"code"`
+		} `json:"error"`
+		Code string `json:"code"`
+	}
+	if json.Unmarshal(body, &wrapped) == nil {
+		if wrapped.Error.Code != "" {
+			evt.Code = wrapped.Error.Code
+		}
+		if wrapped.Error.Message != "" {
+			evt.Error = wrapped.Error.Message
+		}
+		if evt.Code == "" && wrapped.Code != "" {
+			evt.Code = wrapped.Code
+		}
+	}
+	if evt.Error == "" {
+		evt.Error = fmt.Sprintf("upstream returned HTTP %d", status)
+	}
+	return evt
+}
+
 // runPlaygroundStream 在后台读取 SSE 并推送事件；无论成功、失败还是取消，最后都会发送 done 事件。
 func (a *App) runPlaygroundStream(ctx context.Context, reqID, targetURL string, headers map[string]string, body []byte, curlCmd string) {
 	defer func() {
@@ -329,11 +380,8 @@ func (a *App) runPlaygroundStream(ctx context.Context, reqID, targetURL string, 
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		text := strings.TrimSpace(string(msg))
-		if text == "" {
-			text = fmt.Sprintf("upstream returned HTTP %d", resp.StatusCode)
-		}
-		runtime.EventsEmit(a.ctx, playgroundStreamEventName, playgroundStreamEvent{RequestID: reqID, Error: text})
+		evt := parsePlaygroundError(reqID, resp.StatusCode, msg)
+		runtime.EventsEmit(a.ctx, playgroundStreamEventName, evt)
 		return
 	}
 

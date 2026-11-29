@@ -173,6 +173,8 @@ func runDesktop() {
 		}
 		trayMgr.Notify("SeasAGI 已接管 "+name, host)
 	})
+	// R1-2: 订阅到期/耗尽时通过托盘提醒用户及时续费。
+	app.SetGrantStatusNotifier(trayMgr.Notify)
 
 	shutdownDeps := func() {
 		shutdownOnce.Do(func() {
@@ -245,6 +247,8 @@ func runDesktop() {
 			if authSvc.IsLoggedIn() {
 				go gatewaySvc.Start(lifecycleCtx)
 			}
+			// R1-2: 周期刷新订阅状态（路由健康度 + 到期/耗尽提醒）。
+			go app.StartMarketGrantWatcher(lifecycleCtx)
 			go network.WatchSystemEvents(lifecycleCtx)
 		},
 		OnShutdown: func(_ context.Context) {

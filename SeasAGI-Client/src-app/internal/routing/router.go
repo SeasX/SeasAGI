@@ -506,7 +506,9 @@ func (r *Resolver) lookupChannel(channelID string) (config.Channel, bool) {
 }
 
 // marketGrantChannel constructs the virtual channel for a Token market Grant. The relay base is the currently selected Grant relay.
+// 健康度来自平台快照状态（R2-2）：active → healthy，exhausted/expired/revoked → down，未知 → unknown。
 func (r *Resolver) marketGrantChannel(channelID string) config.Channel {
+	grantID := strings.TrimPrefix(channelID, config.MarketGrantChannelPrefix)
 	return config.Channel{
 		ChannelID:    channelID,
 		ChannelType:  "market_grant",
@@ -515,7 +517,19 @@ func (r *Resolver) marketGrantChannel(channelID string) config.Channel {
 		DisplayName:  "Token Market Grant",
 		BaseURL:      r.configSvc.GetSelectedGrantRelayURL(),
 		Enabled:      true,
-		HealthStatus: "healthy",
+		HealthStatus: marketGrantHealth(r.configSvc.MarketGrantStatus(grantID)),
+	}
+}
+
+// marketGrantHealth 把 Grant 状态映射为通道健康度。
+func marketGrantHealth(status string) string {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "active":
+		return "healthy"
+	case "exhausted", "expired", "revoked", "suspended", "distributed":
+		return "down"
+	default:
+		return "unknown"
 	}
 }
 

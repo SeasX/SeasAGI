@@ -5,7 +5,6 @@ import { useTeamStore } from "../stores/teamStore";
 import * as cmd from "../utils/commands";
 import { useTranslation } from "../i18n";
 import { formatPlanTier, normalizePlanTier } from "../utils/plan";
-import { getErrorMessage } from "../utils/errors";
 
 /* --- Team Cost Snapshot (local store) --- */
 function TeamCostSnapshot() {
@@ -55,15 +54,10 @@ export function HomePage() {
   const setCloudBilling = useAppStore((s) => s.setCloudBilling);
   const setCloudUsage = useAppStore((s) => s.setCloudUsage);
   const setDefaultComboName = useAppStore((s) => s.setDefaultComboName);
-  const activeGrants = useAppStore((s) => s.activeGrants);
-  const selectedGrant = useAppStore((s) => s.selectedGrant);
-  const setActiveGrants = useAppStore((s) => s.setActiveGrants);
-  const setSelectedGrant = useAppStore((s) => s.setSelectedGrant);
   const { t } = useTranslation();
 
   const [loadingCloud, setLoadingCloud] = useState(false);
   const [cloudError, setCloudError] = useState("");
-  const [grantFallback, setGrantFallback] = useState(false);
   const baseUrl = `http://127.0.0.1:${runtime?.listen_port || 4318}/v1`;
 
   const isRunning = runtime?.gateway_running ?? false;
@@ -95,72 +89,6 @@ export function HomePage() {
       if (name) setDefaultComboName(name);
     }).catch(() => {});
   }, [setDefaultComboName]);
-
-  // P8: Fetch active grants and load selected grant
-  useEffect(() => {
-    if (auth.is_logged_in) {
-      cmd.fetchActiveGrants().then((grants) => {
-        setActiveGrants(grants || []);
-      }).catch(() => {});
-      cmd.getSelectedGrant().then((sg) => {
-        if (sg && sg.grant_id) {
-          setSelectedGrant(sg);
-        }
-      }).catch(() => {});
-      cmd.getGrantFallbackToBYOK().then((enabled) => {
-        setGrantFallback(Boolean(enabled));
-      }).catch(() => {});
-    } else {
-      setActiveGrants([]);
-      setSelectedGrant(null);
-    }
-  }, [auth.is_logged_in, setActiveGrants, setSelectedGrant]);
-
-  const handleToggleGrantFallback = async () => {
-    const next = !grantFallback;
-    setGrantFallback(next);
-    try {
-      await cmd.setGrantFallbackToBYOK(next);
-    } catch {
-      setGrantFallback(!next);
-    }
-  };
-
-  const handleSelectGrant = async (grantID: string) => {
-    const relayGW = cloudBilling?.relay_gateways?.[0];
-    if (!relayGW) return;
-    const relayURL = `http://${relayGW.host}:${relayGW.port}`;
-    await cmd.setSelectedGrant(grantID, relayURL);
-    setSelectedGrant({ grant_id: grantID, relay_url: relayURL });
-  };
-
-  const handleClearGrant = async () => {
-    await cmd.clearSelectedGrant();
-    setSelectedGrant(null);
-  };
-
-  // P2-14: "quick-apply" a market asset into a Combo containing a grant:// step (migration path that de-emphasizes the global selector).
-  const handleGrantToCombo = async (grantID: string) => {
-    const model = window.prompt(t("home.marketModelPrompt"));
-    if (!model || !model.trim()) return;
-    const comboName = window.prompt(t("home.marketComboNamePrompt"), `Market-Grant-${grantID.slice(0, 8)}`);
-    if (!comboName || !comboName.trim()) return;
-    const name = comboName.trim();
-    try {
-      await cmd.saveModelCombo({
-        name,
-        display_name: name,
-        strategy: "fallback",
-        sticky_uses: 1,
-        // P3-21: enable market priority by default (try market assets first).
-        market_priority: true,
-        steps: [{ channel_id: `grant://${grantID}`, model: model.trim() }],
-      });
-      window.alert(t("home.marketComboCreated", { name }));
-    } catch (e) {
-      window.alert(t("home.marketComboFailed", { error: getErrorMessage(e, t("mitmRouting.unknownError")) }));
-    }
-  };
 
   const handleToggleGateway = async () => {
     try {
@@ -354,72 +282,6 @@ export function HomePage() {
 
       {auth.is_logged_in && (cloudBilling?.plan_id === "teams" || cloudBilling?.plan_id === "enterprise") && (
         <TeamCostSnapshot />
-      )}
-
-      {auth.is_logged_in && activeGrants.length > 0 && (
-        <div className="section section-card">
-          <div className="section-heading">
-            <h2>Token Grants</h2>
-            <p className="hint">Active grants from token market purchases</p>
-            {/* P4-27: The global Grant selector is kept for compatibility (deprecated); prefer the embedded market assets in Create Combo. */}
-            <p className="hint" style={{ color: "var(--text-muted, #999)" }}>
-              Global selection is kept for compatibility; prefer
-              {" "}
-              <strong>Create Combo</strong>
-              {" "}
-              to embed a grant into a combo (supports MITM routing &amp; fallback).
-            </p>
-          </div>
-          <label className="snapshot-item" style={{ marginBottom: 12, cursor: "pointer" }}>
-            <span className="snapshot-label">{t("home.grantFallbackLabel")}</span>
-            <span className="snapshot-value">
-              <input
-                type="checkbox"
-                checked={grantFallback}
-                onChange={handleToggleGrantFallback}
-                style={{ marginRight: 8 }}
-              />
-              {grantFallback ? t("home.grantFallbackOn") : t("home.grantFallbackOff")}
-            </span>
-            <span className="snapshot-sub">{t("home.grantFallbackHint")}</span>
-          </label>
-          {selectedGrant && (
-            <div className="snapshot-item" style={{ marginBottom: 12, padding: 8, background: "var(--color-bg-secondary, #f5f5f5)", borderRadius: 8 }}>
-              <span className="snapshot-label">Selected Grant</span>
-              <span className="snapshot-value">
-                <strong>{String(selectedGrant.grant_id || "").slice(0, 16)}...</strong>
-                <button className="btn-secondary btn-sm" style={{ marginLeft: 8 }} onClick={handleClearGrant}>Clear</button>
-              </span>
-            </div>
-          )}
-          <div className="snapshot-grid">
-            {activeGrants.map((g) => (
-              <div key={g.grant_id} className="snapshot-item" style={{ flexDirection: "column", alignItems: "flex-start", gap: 4 }}>
-                <span className="snapshot-label">Grant {String(g.grant_id).slice(0, 12)}...</span>
-                <span className="snapshot-value">
-                  <strong>${(g.remaining_quota || 0).toFixed(2)}</strong> remaining
-                </span>
-                <span className="snapshot-sub">{(g.remaining_tokens || 0).toLocaleString()} tokens left</span>
-                <button
-                  className={selectedGrant?.grant_id === g.grant_id ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
-                  style={{ marginTop: 4 }}
-                  onClick={() => handleSelectGrant(g.grant_id)}
-                  disabled={!cloudBilling?.relay_gateways?.length}
-                >
-                  {selectedGrant?.grant_id === g.grant_id ? "Selected" : "Select"}
-                </button>
-                <button
-                  className="btn-secondary btn-sm"
-                  style={{ marginTop: 4 }}
-                  onClick={() => handleGrantToCombo(g.grant_id)}
-                  title="Create a combo that embeds this grant (grant://)"
-                >
-                  Create Combo
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
       )}
 
       <div className="page-hero">

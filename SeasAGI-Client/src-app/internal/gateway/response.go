@@ -140,3 +140,40 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 		},
 	})
 }
+
+// writeJSONErrorCode 写出带结构化错误码的 JSON 错误（如 grant_exhausted / grant_expired），
+// 前端据此区分「额度耗尽」「订阅到期」等场景并给出续费引导（R1-1）。
+func writeJSONErrorCode(w http.ResponseWriter, status int, code, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"error": map[string]any{
+			"message": message,
+			"type":    "invalid_request_error",
+			"code":    code,
+		},
+	})
+}
+
+// writeGrantRelayFailure 把 relay 失败写回客户端，并返回写入的 code/message 供日志记录。
+// relay 的 grant_exhausted / grant_expired 等结构化错误码会原样透传（R1-1）。
+func writeGrantRelayFailure(w http.ResponseWriter, gerr error, prefix string) (*string, *string) {
+	code := "grant_relay_error"
+	status := http.StatusBadGateway
+	detail := "token market relay request failed"
+	if gerr != nil {
+		detail = gerr.Error()
+	}
+	var relErr *grantRelayError
+	if errors.As(gerr, &relErr) {
+		code = relErr.Code
+		// 4xx（额度耗尽/到期等）原样透传；relay 自身 5xx 统一回 502（上游故障，非调用方错误）。
+		if relErr.StatusCode >= 400 && relErr.StatusCode < 500 {
+			status = relErr.StatusCode
+		}
+		detail = relErr.Message
+	}
+	message := prefix + ": " + detail
+	writeJSONErrorCode(w, status, code, message)
+	return &code, &message
+}

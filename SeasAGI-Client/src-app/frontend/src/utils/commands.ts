@@ -2,6 +2,32 @@ import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, Ap
 
 export type LocalTokenStatus = { present: boolean; masked: string };
 
+// ActiveGrant 是 Token 市场订阅授权（R3-4：替换 Record<string, any>，字段拼写错误编译期可见）。
+// 索引签名保留，兼容既有按 Record<string, any> 消费的调用点。
+export interface ActiveGrantModel {
+  model_id: string;
+  wire_protocol?: string;
+  input_price_per_1m?: number;
+  output_price_per_1m?: number;
+}
+
+export interface ActiveGrant {
+  grant_id: string;
+  grantor_user_id?: string;
+  channel_id?: string;
+  token_fingerprint?: string;
+  granted_quota_usd?: number;
+  used_quota_usd?: number;
+  remaining_quota?: number;
+  granted_tokens?: number;
+  used_tokens?: number;
+  remaining_tokens?: number;
+  status?: string;
+  expires_at?: string;
+  models?: ActiveGrantModel[];
+  [key: string]: any;
+}
+
 type WailsAppApi = {
   StartLocalGateway(): Promise<void>;
   StopLocalGateway(): Promise<void>;
@@ -67,7 +93,7 @@ type WailsAppApi = {
   SetLocale(locale: string): Promise<void>;
   GetLocale(): Promise<string>;
   GetPlans(): Promise<Record<string, any>[]>;
-  FetchActiveGrants(): Promise<Record<string, any>[]>;
+  FetchActiveGrants(): Promise<ActiveGrant[]>;
   SetSelectedGrant(grantID: string, relayURL: string): Promise<void>;
   GetSelectedGrant(): Promise<Record<string, any>>;
   ClearSelectedGrant(): Promise<void>;
@@ -576,7 +602,7 @@ export async function getInvoices(): Promise<Invoice[]> {
   return [];
 }
 
-export async function fetchActiveGrants(): Promise<Record<string, any>[]> {
+export async function fetchActiveGrants(): Promise<ActiveGrant[]> {
   return getAppApi().FetchActiveGrants();
 }
 

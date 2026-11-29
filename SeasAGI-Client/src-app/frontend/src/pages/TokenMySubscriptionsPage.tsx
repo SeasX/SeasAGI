@@ -91,11 +91,43 @@ export function TokenMySubscriptionsPage() {
     }
   };
 
+  // R4-3：只读聚合概览（订阅数 / 剩余额度合计 / 最近到期）。
+  // 明确「各订阅额度独立」，不做合并可用额度，避免误导为可共享。
+  const activeItems = items.filter((s) => s.status === "active" || s.status === "past_due");
+  const totalRemaining = activeItems.reduce((sum, s) => sum + (Number(s.remaining_usd) || 0), 0);
+  const nextExpiry = activeItems
+    .map((s) => s.current_period_end)
+    .filter(Boolean)
+    .sort()[0] || "-";
+
   return (
     <div className="page-container">
       <div className="page-header">
         <h1>{t("tokenMarket.mySubscriptions")}</h1>
       </div>
+
+      {items.length > 0 && (
+        <div className="section section-card">
+          <div className="section-heading">
+            <h2>{t("tokenMarket.grantOverviewTitle")}</h2>
+            <p className="hint">{t("tokenMarket.grantsIndependentHint")}</p>
+          </div>
+          <div className="hero-metrics" style={{ marginTop: 8 }}>
+            <div className="hero-metric-card">
+              <span className="hero-metric-label">{t("tokenMarket.activeSubscriptions")}</span>
+              <strong className="hero-metric-value">{activeItems.length}</strong>
+            </div>
+            <div className="hero-metric-card">
+              <span className="hero-metric-label">{t("tokenMarket.totalRemaining")}</span>
+              <strong className="hero-metric-value">${totalRemaining.toFixed(2)}</strong>
+            </div>
+            <div className="hero-metric-card">
+              <span className="hero-metric-label">{t("tokenMarket.nextExpiry")}</span>
+              <strong className="hero-metric-value">{nextExpiry}</strong>
+            </div>
+          </div>
+        </div>
+      )}
 
       {loading && <p className="form-hint">{t("common.loading")}</p>}
       {error && <div className="form-error">{error}</div>}

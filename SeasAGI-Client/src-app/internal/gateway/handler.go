@@ -350,6 +350,11 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
+	// Playground 直选订阅（R2-3）：请求头显式指定 Grant 时，等价于 MITM 命中一个订阅资产。
+	if gid := strings.TrimSpace(r.Header.Get(config.HeaderMarketGrant)); gid != "" && !mitm.Matched {
+		mitm = mitmDecision{Matched: true, GrantID: gid}
+	}
+
 	if rawBody != nil {
 		rawBody = protocol.DedupToolsInRequest(rawBody)
 		if toolsRaw, ok := rawBody["tools"]; ok {
@@ -681,6 +686,10 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	// MITM rule directly selects a subscription asset (market_asset): on a hit, forward that Grant directly through the enterprise relay.
 	if mitm.GrantID != "" {
 		relayURL := s.configSvc.GetSelectedGrantRelayURL()
+		// Playground 直选订阅时由 App 层解析并透传中转地址（R2-3）。
+		if override := strings.TrimSpace(r.Header.Get(config.HeaderMarketRelay)); override != "" {
+			relayURL = override
+		}
 		if relayURL == "" {
 			writeJSONError(w, http.StatusBadGateway, "token market relay url is not configured")
 			return
@@ -697,11 +706,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		// P1: an explicit subscription route failure fails closed by default; silently falling back to BYOK is forbidden.
 		if !s.configSvc.GetGrantFallbackToBYOK() {
 			status = "failure"
-			code := "grant_relay_error"
-			message := "token market relay failed and BYOK fallback is disabled: " + gerr.Error()
-			errCode = &code
-			errMessage = &message
-			writeJSONError(w, http.StatusBadGateway, message)
+			errCode, errMessage = writeGrantRelayFailure(w, gerr, "token market relay failed and BYOK fallback is disabled")
 			return
 		}
 		logging.Warningf("mitm market_asset relay failed: %v; falling back to normal routing", gerr)
@@ -725,11 +730,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		// P1: when a globally selected Grant fails, fail closed by default to avoid the user thinking they are consuming subscription quota.
 		if !s.configSvc.GetGrantFallbackToBYOK() {
 			status = "failure"
-			code := "grant_relay_error"
-			message := "token market relay failed and BYOK fallback is disabled: " + err.Error()
-			errCode = &code
-			errMessage = &message
-			writeJSONError(w, http.StatusBadGateway, message)
+			errCode, errMessage = writeGrantRelayFailure(w, err, "token market relay failed and BYOK fallback is disabled")
 			return
 		}
 		// Grant routing failed, fall through to normal BYOK routing
@@ -741,6 +742,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	if grantSteps, rest := splitMarketGrantSteps(plan); len(grantSteps) > 0 {
 		combo, ok := s.configSvc.GetModelCombo(normalizedModel)
 		marketFirst := marketFirstForCombo(combo, ok)
+		var lastGrantErr error
 		if marketFirst {
 			for _, step := range grantSteps {
 				gid := grantIDFromChannelID(step.Channel.ChannelID)
@@ -750,6 +752,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 				resp, gerr := s.forwardViaGrant(r.Context(), step.Channel.BaseURL, gid, req.SourceFormat,
 					step.UpstreamModel, r.URL.Path, bodyBytes)
 				if gerr != nil {
+					lastGrantErr = gerr
 					continue
 				}
 				status = "success"
@@ -764,25 +767,20 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		// P1: when all explicit market steps in a Combo fail, fail closed by default (own-Key is used only if the user enables fallback).
 		if marketFirst && !s.configSvc.GetGrantFallbackToBYOK() {
 			status = "failure"
-			code := "grant_relay_error"
-			message := "all token market grant routes failed and BYOK fallback is disabled"
-			errCode = &code
-			errMessage = &message
-			writeJSONError(w, http.StatusBadGateway, message)
+			errCode, errMessage = writeGrantRelayFailure(w, lastGrantErr, "all token market grant routes failed and BYOK fallback is disabled")
 			return
 		}
 		// Market priority not enabled (or user allows fallback) -> fall back to own-Key steps.
 		plan = rest
 		if len(plan) == 0 {
 			status = "failure"
-			code := "grant_relay_error"
-			message := "all token market grant routes failed"
 			if !marketFirst {
-				message = "market assets disabled for this combo and no fallback channel available"
+				code, message := "grant_relay_error", "market assets disabled for this combo and no fallback channel available"
+				errCode, errMessage = &code, &message
+				writeJSONError(w, http.StatusBadGateway, message)
+				return
 			}
-			errCode = &code
-			errMessage = &message
-			writeJSONError(w, http.StatusBadGateway, message)
+			errCode, errMessage = writeGrantRelayFailure(w, lastGrantErr, "all token market grant routes failed")
 			return
 		}
 	}

@@ -7,6 +7,7 @@ import { useAppStore } from "../stores/appStore";
 import * as cmd from "../utils/commands";
 import { getErrorMessage } from "../utils/errors";
 import type { Channel, MITMRoutingRule, ModelCombo, ModelComboStep, ProviderHealthSummary, QuickStrategy, QuickStrategyAlias } from "../utils/types";
+import type { ActiveGrant } from "../utils/commands";
 import { useTranslation } from "../i18n";
 import { validateForm, comboFormSchema } from "../utils/validation";
 
@@ -180,7 +181,7 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
   // M4.3: fetch Provider health when the editor opens, used by the radar chart and step health dots
   const [providerHealth, setProviderHealth] = useState<ProviderHealthSummary[]>([]);
   // P1-9: Token market purchased grants (Grant), referenced by Combo steps via grant://
-  const [grants, setGrants] = useState<Record<string, any>[]>([]);
+  const [grants, setGrants] = useState<ActiveGrant[]>([]);
   // P3-17: reverse references — which MITM routing rules point to the current Combo
   const [mitmRules, setMitmRules] = useState<MITMRoutingRule[]>([]);
   const [searchParams] = useSearchParams();
@@ -1148,7 +1149,7 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
   step: ModelComboStep;
   index: number;
   channels: Channel[];
-  grants: Record<string, any>[];
+  grants: ActiveGrant[];
   health: ProviderHealthSummary[];
   onUpdate: (index: number, key: "channel_id" | "model", value: string) => void;
   onRemove: (index: number) => void;
@@ -1215,6 +1216,10 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
   const stepGrant = grantId ? grants.find((g) => String(g.grant_id) === grantId) : undefined;
   const grantMissing = !!grantId && !stepGrant;
   const grantWarn = grantMissing || (stepGrant ? grantStateOf(stepGrant) !== "active" : false);
+  // R2-1：订阅已声明模型清单时，编辑器把 model 从手填改为下拉，避免拼错模型名。
+  const grantModels = (stepGrant?.models || []).map((m) => String(m.model_id || "")).filter(Boolean);
+  // R2-4：所选模型不在订阅清单内时给出交集预警。
+  const grantModelMissing = grantModels.length > 0 && !!step.model && !grantModels.includes(step.model);
 
   return (
     <div ref={setNodeRef} style={style} className={`combo-step-card ${isDragging ? "is-dragging" : ""}`}>
@@ -1253,11 +1258,28 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
         <div className="form-group">
           <label>{t("combo.modelName")}</label>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <input value={step.model} onChange={(e) => onUpdate(index, "model", e.target.value)} placeholder={t("combo.modelPlaceholder")} style={{ flex: 1 }} />
+            {grantModels.length > 0 ? (
+              <select value={step.model} onChange={(e) => onUpdate(index, "model", e.target.value)} style={{ flex: 1 }}>
+                <option value="">{t("combo.marketAssetModelSelect")}</option>
+                {grantModels.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+                {step.model && !grantModels.includes(step.model) && (
+                  <option value={step.model}>{t("combo.marketAssetModelCustom", { model: step.model })}</option>
+                )}
+              </select>
+            ) : (
+              <input value={step.model} onChange={(e) => onUpdate(index, "model", e.target.value)} placeholder={t("combo.modelPlaceholder")} style={{ flex: 1 }} />
+            )}
             {step.model && <span className={`cost-tier-badge ${costTier.cls}`} title={t("combo.costEstimator")}>{t(costTier.key)}</span>}
             {grantWarn && (
               <span className="badge badge-red" title={t("combo.marketAssetStepWarn")}>
                 ⚠ {t("combo.marketAssetStepWarn")}
+              </span>
+            )}
+            {grantModelMissing && (
+              <span className="badge badge-red" title={t("combo.marketAssetModelNotInGrant")}>
+                ⚠ {t("combo.marketAssetModelNotInGrant")}
               </span>
             )}
             {healthDotCls && (

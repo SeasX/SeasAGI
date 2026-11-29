@@ -71,10 +71,10 @@ func (s *smoothWRRState) initGroup(key string, candidates []PlanStep) {
 // It returns the selected PlanStep and its index in the original slice.
 //
 // Algorithm:
-//   1. For each item: currentWeight += weight
-//   2. Find the item with the highest currentWeight
-//   3. That item: currentWeight -= totalWeight
-//   4. Return the selected item
+//  1. For each item: currentWeight += weight
+//  2. Find the item with the highest currentWeight
+//  3. That item: currentWeight -= totalWeight
+//  4. Return the selected item
 //
 // This produces a smooth interleaved distribution that avoids bursts.
 func (s *smoothWRRState) selectNext(key string) (PlanStep, int, bool) {

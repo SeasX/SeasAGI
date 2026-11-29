@@ -223,3 +223,26 @@ func TestMarketGrantFailureFailsClosed(t *testing.T) {
 		t.Fatalf("fail-closed must not fall back to BYOK, got %d upstream hits", hits)
 	}
 }
+
+// R1-1：relay 的 402 grant_exhausted 必须原样透传给调用方，供前端做续费引导。
+func TestMarketGrantExhaustedPropagatesCode(t *testing.T) {
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusPaymentRequired)
+		_, _ = io.WriteString(w, `{"error":"subscription quota exhausted, please renew","code":"grant_exhausted"}`)
+	}))
+	t.Cleanup(relay.Close)
+	upstream, _ := newRecordingUpstream(t, "/v1/chat/completions", "byok-should-not-be-used")
+	svc := newIntegrationGateway(t, marketGrantConfig(t, upstream.URL, relay.URL, false))
+
+	resp := postProtocol(t, svc, "/v1/chat/completions",
+		`{"model":"test-model","messages":[{"role":"user","content":"ping"}]}`,
+		svc.handleChatCompletions)
+
+	if resp.Code != http.StatusPaymentRequired {
+		t.Fatalf("expected 402 passthrough, got %d: %s", resp.Code, resp.Body.String())
+	}
+	if !strings.Contains(resp.Body.String(), `"grant_exhausted"`) {
+		t.Fatalf("expected structured code in body, got %s", resp.Body.String())
+	}
+}

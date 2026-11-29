@@ -310,6 +310,10 @@ export function GetOptimizationPlan(arg1, arg2) {
   return window['go']['main']['App']['GetOptimizationPlan'](arg1, arg2);
 }
 
+export function GetOptimizationScenarios() {
+  return window['go']['main']['App']['GetOptimizationScenarios']();
+}
+
 export function GetOverageUsage() {
   return window['go']['main']['App']['GetOverageUsage']();
 }
@@ -688,6 +692,18 @@ export function SetMITMRoutingConfig(arg1) {
 
 export function SetOptimizationConfig(arg1) {
   return window['go']['main']['App']['SetOptimizationConfig'](arg1);
+}
+
+export function SetActiveOptimizationScenario(arg1) {
+  return window['go']['main']['App']['SetActiveOptimizationScenario'](arg1);
+}
+
+export function UpdateOptimizationScenario(arg1, arg2, arg3) {
+  return window['go']['main']['App']['UpdateOptimizationScenario'](arg1, arg2, arg3);
+}
+
+export function ResetOptimizationScenario(arg1) {
+  return window['go']['main']['App']['ResetOptimizationScenario'](arg1);
 }
 
 export function SetPlatformAPIBaseURL(arg1) {

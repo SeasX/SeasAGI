@@ -1,14 +1,19 @@
 import { useState, useRef, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "../i18n";
 import {
   chatCompletionStream, cancelChatCompletion,
   imageGeneration, imageGenerationForChannel,
-  listChannels, getRuntimeStatus, listModelCombos,
+  listChannels, getRuntimeStatus, listModelCombos, fetchActiveGrants,
 } from "../utils/commands";
 import type { Channel, ModelCombo } from "../utils/types";
+import type { ActiveGrant } from "../utils/commands";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type PlaygroundMode = "text" | "image";
+
+// 与后端 config.MarketGrantChannelPrefix 一致：grant://{grant_id}
+const GRANT_CHANNEL_PREFIX = "grant://";
 
 // 文本会话持久化：只保留最近若干条，避免 localStorage 无限增长
 const SESSION_KEY = "seasagi-playground-session";
@@ -27,6 +32,8 @@ interface ChatMessage {
   requestId?: string;
   model?: string;
   channel?: string;
+  // code 为网关结构化错误码（如 grant_exhausted），用于展示续费引导入口
+  code?: string;
   // curl 为 done 事件下发的复现命令（凭证为环境变量占位符）
   curl?: string;
 }
@@ -92,6 +99,8 @@ export function PlaygroundPage() {
   // Shared state
   const [channels, setChannels] = useState<Channel[]>([]);
   const [combos, setCombos] = useState<ModelCombo[]>([]);
+  // R2-3：Playground 直选 Token 市场订阅（grant:// 虚拟通道）
+  const [grants, setGrants] = useState<ActiveGrant[]>([]);
   const [gatewayRunning, setGatewayRunning] = useState(false);
   const [selectedChannel, setSelectedChannel] = useState("auto");
   const [selectedModel, setSelectedModel] = useState("auto");
@@ -161,18 +170,35 @@ export function PlaygroundPage() {
         setCombos(comboList);
       } catch {}
     })();
+    (async () => {
+      // 未登录或网络失败时静默失败：订阅下拉仅在有数据时展示。
+      try {
+        const grantList = await fetchActiveGrants();
+        setGrants(grantList || []);
+      } catch {}
+    })();
   }, []);
+
+  // 订阅类错误码映射为可读文案；未知 code 回退到后端原文（R1-1）。
+  const localizeStreamError = (code: string | undefined, fallback?: string) => {
+    if (code) {
+      const key = `playground.error.${code}`;
+      const msg = t(key);
+      if (msg && msg !== key) return msg;
+    }
+    return fallback || t("playground.requestFailed");
+  };
 
   // 订阅后端流式事件：按 requestId 增量写回对应消息
   useEffect(() => {
     let off: (() => void) | undefined;
     try {
       off = EventsOn("playground:stream", (evt: any) => {
-        const { request_id, delta, done, error, curl } = evt || {};
+        const { request_id, delta, done, error, code, curl } = evt || {};
         if (!request_id) return;
         setMessages((prev) => prev.map((m) => {
           if (m.requestId !== request_id) return m;
-          if (error) return { ...m, content: m.content || String(error), failed: true, streaming: false, curl: curl || m.curl };
+          if (error) return { ...m, content: m.content || localizeStreamError(code, String(error)), failed: true, streaming: false, code, curl: curl || m.curl };
           if (delta) return { ...m, content: m.content + delta };
           if (done) return { ...m, streaming: false, curl: curl || m.curl };
           return m;
@@ -201,13 +227,21 @@ export function PlaygroundPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const availableModels = selectedChannel === "auto"
-    ? modelSet
-    : (() => {
-        const ch = channels.find(c => c.channel_id === selectedChannel);
-        // 复制后再排序：sort() 会原地修改 channels 里的模型数组
-        return ch?.models ? [...ch.models].sort() : [];
-      })();
+  // R2-3：选中的是否为 Token 市场订阅虚拟通道
+  const selectedGrant = selectedChannel.startsWith(GRANT_CHANNEL_PREFIX)
+    ? grants.find((g) => GRANT_CHANNEL_PREFIX + g.grant_id === selectedChannel)
+    : undefined;
+  const grantChannelModels = (selectedGrant?.models || []).map((m) => m.model_id).filter(Boolean);
+
+  const availableModels = selectedGrant
+    ? grantChannelModels
+    : selectedChannel === "auto"
+      ? modelSet
+      : (() => {
+          const ch = channels.find(c => c.channel_id === selectedChannel);
+          // 复制后再排序：sort() 会原地修改 channels 里的模型数组
+          return ch?.models ? [...ch.models].sort() : [];
+        })();
 
   const nowLabel = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const newId = () => `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -228,11 +262,15 @@ export function PlaygroundPage() {
       // 失败占位消息只用于展示，不参与下一次请求的上下文
       const payload = [...messages, userMsg].filter((m) => !m.failed).map((m) => ({ role: m.role, content: m.content }));
       const useCombo = selectedCombo !== "" ? combos.find(c => c.name === selectedCombo) : null;
-      const model = useCombo ? (useCombo.steps?.[0]?.model || "gpt-4o") : (selectedModel === "auto" ? "gpt-4o" : selectedModel);
+      const model = useCombo ? (useCombo.steps?.[0]?.model || "gpt-4o") : (selectedModel === "auto" ? (grantChannelModels[0] || "gpt-4o") : selectedModel);
       // Combo 名直接作为 model 交给本地网关解析
       const requestModel = useCombo ? useCombo.name : model;
       const useChannel = selectedChannel !== "auto" ? selectedChannel : null;
-      const channelLabel = useChannel ? channels.find(c => c.channel_id === useChannel)?.display_name || useChannel : "";
+      const channelLabel = useChannel
+        ? (selectedGrant
+            ? `Grant ${selectedGrant.grant_id.slice(0, 12)}`
+            : channels.find(c => c.channel_id === useChannel)?.display_name || useChannel)
+        : "";
 
       const reqId = await chatCompletionStream(payload, requestModel, useChannel || "", {
         system_prompt: systemPrompt.trim() || undefined,
@@ -283,7 +321,8 @@ export function PlaygroundPage() {
     setImageError("");
     try {
       const params: Record<string, any> = { size: imageSize, n: imageCount };
-      const useChannel = selectedChannel !== "auto" ? selectedChannel : null;
+      // 订阅通道仅支持对话，图片生成回退到网关默认路由。
+      const useChannel = selectedChannel !== "auto" && !selectedChannel.startsWith(GRANT_CHANNEL_PREFIX) ? selectedChannel : null;
       const model = selectedModel === "auto" ? "dall-e-3" : selectedModel;
       const result = useChannel
         ? await imageGenerationForChannel(useChannel, prompt, model, params)
@@ -335,7 +374,11 @@ export function PlaygroundPage() {
           <div className="hero-metric-card">
             <span className="hero-metric-label">{t("playground.channel")}</span>
             <strong className="hero-metric-value">
-              {selectedChannel === "auto" ? t("playground.auto") : (channels.find(c => c.channel_id === selectedChannel)?.display_name || selectedChannel)}
+              {selectedChannel === "auto"
+                ? t("playground.auto")
+                : (selectedGrant
+                    ? `Grant ${selectedGrant.grant_id.slice(0, 12)}`
+                    : channels.find(c => c.channel_id === selectedChannel)?.display_name || selectedChannel)}
             </strong>
           </div>
         </div>
@@ -386,7 +429,19 @@ export function PlaygroundPage() {
           )}
           <select
             value={selectedChannel}
-            onChange={(e) => { setSelectedChannel(e.target.value); setSelectedModel("auto"); setSelectedCombo(""); }}
+            onChange={(e) => {
+              const next = e.target.value;
+              setSelectedChannel(next);
+              setSelectedCombo("");
+              // 直选订阅时自动选中该订阅的第一个模型，减少一次手动操作。
+              if (next.startsWith(GRANT_CHANNEL_PREFIX)) {
+                const g = grants.find((x) => GRANT_CHANNEL_PREFIX + x.grant_id === next);
+                const first = (g?.models || []).map((m) => m.model_id).filter(Boolean)[0];
+                setSelectedModel(first || "auto");
+              } else {
+                setSelectedModel("auto");
+              }
+            }}
             className="select-input"
             style={{ minWidth: 160, height: "32px", fontSize: "13px" }}
             disabled={!!(mode === "text" && selectedCombo)}
@@ -395,6 +450,15 @@ export function PlaygroundPage() {
             {channels.filter(c => c.enabled).map((ch) => (
               <option key={ch.channel_id} value={ch.channel_id}>{ch.display_name || ch.channel_id}</option>
             ))}
+            {grants.length > 0 && (
+              <optgroup label={t("playground.marketGrantGroup")}>
+                {grants.map((g) => (
+                  <option key={g.grant_id} value={GRANT_CHANNEL_PREFIX + g.grant_id}>
+                    Grant {g.grant_id.slice(0, 12)} · ${Number(g.remaining_quota ?? 0).toFixed(2)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
           <select
             value={selectedModel}
@@ -481,6 +545,11 @@ export function PlaygroundPage() {
                           <div className="message-meta">
                             {msg.channel && <span className="meta-item">{msg.channel}</span>}
                             {msg.model && <span className="meta-item">{msg.model}</span>}
+                          </div>
+                        )}
+                        {msg.role === "assistant" && msg.failed && msg.code?.startsWith("grant") && (
+                          <div className="message-meta">
+                            <Link to="/token-market" className="meta-item">{t("playground.viewSubscription")}</Link>
                           </div>
                         )}
                         {msg.role === "assistant" && msg.curl && (

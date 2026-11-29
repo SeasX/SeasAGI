@@ -30,8 +30,10 @@ var cacheInclusiveProviders = map[string]bool{
 }
 
 // NormalizeUsage normalizes vendor-specific raw usage into v2 details, ensuring
-//   InputTokens == Uncached + CacheRead + CacheWrite
-//   OutputTokens == NonReasoning + Reasoning
+//
+//	InputTokens == Uncached + CacheRead + CacheWrite
+//	OutputTokens == NonReasoning + Reasoning
+//
 // For inputs whose cache writes are already split by TTL, it also backfills the
 // CacheWriteTokens total.
 func NormalizeUsage(provider string, raw UsageRaw) UsageDetail {

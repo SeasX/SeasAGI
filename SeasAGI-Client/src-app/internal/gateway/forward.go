@@ -476,6 +476,35 @@ func summarizeAttemptTrace(attempts []logs.RouteStep) string {
 	return strings.Join(items, " -> ")
 }
 
+// grantRelayError 保留 relay 返回的 HTTP 状态与结构化错误码（grant_exhausted / grant_expired ...），
+// 使上层能把「额度耗尽」与普通网络错误区分开，前端据此给出续费引导（R1-1）。
+type grantRelayError struct {
+	StatusCode int
+	Code       string
+	Message    string
+}
+
+func (e *grantRelayError) Error() string { return e.Message }
+
+// parseGrantRelayError 解析 relay 错误体：{"error":"...","code":"grant_exhausted"}。
+// 解析失败时保留原始文本，code 置为 grant_relay_error。
+func parseGrantRelayError(status int, body []byte) *grantRelayError {
+	ge := &grantRelayError{StatusCode: status, Code: "grant_relay_error", Message: fmt.Sprintf("grant relay returned %d: %s", status, string(body))}
+	var payload struct {
+		Error string `json:"error"`
+		Code  string `json:"code"`
+	}
+	if json.Unmarshal(body, &payload) == nil {
+		if payload.Code != "" {
+			ge.Code = payload.Code
+		}
+		if payload.Error != "" {
+			ge.Message = payload.Error
+		}
+	}
+	return ge
+}
+
 // forwardViaGrant routes a request through the enterprise relay gateway using the
 // user's active Token Market grant.
 //
@@ -523,7 +552,7 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 	if resp.StatusCode >= 400 {
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		return nil, fmt.Errorf("grant relay returned %d: %s", resp.StatusCode, string(bodyBytes))
+		return nil, parseGrantRelayError(resp.StatusCode, bodyBytes)
 	}
 	return resp, nil
 }

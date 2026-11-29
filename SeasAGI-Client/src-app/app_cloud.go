@@ -629,7 +629,17 @@ func (a *App) FetchActiveGrants() ([]map[string]any, error) {
 		return nil, err
 	}
 	result := make([]map[string]any, 0, len(grants))
+	statuses := make(map[string]string, len(grants))
 	for _, g := range grants {
+		models := make([]map[string]any, 0, len(g.Models))
+		for _, m := range g.Models {
+			models = append(models, map[string]any{
+				"model_id":            m.ModelID,
+				"wire_protocol":       m.WireProtocol,
+				"input_price_per_1m":  m.InputPricePer1M,
+				"output_price_per_1m": m.OutputPricePer1M,
+			})
+		}
 		result = append(result, map[string]any{
 			"grant_id":          g.GrantID,
 			"grantor_user_id":   g.GrantorUserID,
@@ -643,9 +653,100 @@ func (a *App) FetchActiveGrants() ([]map[string]any, error) {
 			"remaining_tokens":  g.RemainingTokens,
 			"status":            g.Status,
 			"expires_at":        g.ExpiresAt,
+			"models":            models,
 		})
+		statuses[g.GrantID] = effectiveGrantStatus(g.Status, g.ExpiresAt)
 	}
+	// 同步到路由层：grant:// 虚拟通道按真实状态展示健康度（R2-2）。
+	a.configSvc.SetMarketGrantStatuses(statuses)
 	return result, nil
+}
+
+// effectiveGrantStatus 把「已过期」折算为 expired，供通道健康度与通知统一判断。
+func effectiveGrantStatus(status, expiresAt string) string {
+	if exp := strings.TrimSpace(expiresAt); exp != "" {
+		if t, err := time.Parse(time.RFC3339, exp); err == nil && time.Now().After(t) {
+			return "expired"
+		}
+	}
+	return status
+}
+
+// marketRelayURL 返回 Token 市场中转地址：优先用户已选订阅，其次云账单下发的 relay_gateways。
+func (a *App) marketRelayURL() string {
+	if u := strings.TrimSpace(a.configSvc.GetSelectedGrantRelayURL()); u != "" {
+		return u
+	}
+	billing, err := a.authSvc.FetchCloudBilling()
+	if err != nil || billing == nil {
+		return ""
+	}
+	for _, gw := range billing.RelayGateways {
+		if gw.Host != "" && gw.Port > 0 {
+			return fmt.Sprintf("http://%s:%d", gw.Host, gw.Port)
+		}
+	}
+	return ""
+}
+
+// SetGrantStatusNotifier 注入系统通知能力（托盘），供订阅状态变化时提醒用户（R1-2）。
+func (a *App) SetGrantStatusNotifier(fn func(title, body string)) {
+	a.grantNotifier = fn
+}
+
+// StartMarketGrantWatcher 周期刷新订阅状态：更新路由健康度，并在「可用 → 耗尽/到期」时通知。
+// 复用平台已有的 /token-market/grants/active 查询，不引入推送基础设施。
+func (a *App) StartMarketGrantWatcher(ctx context.Context) {
+	if !atomic.CompareAndSwapInt32(&a.grantWatcherRunning, 0, 1) {
+		return
+	}
+	defer atomic.StoreInt32(&a.grantWatcherRunning, 0)
+
+	prev := make(map[string]string)
+	refresh := func() {
+		if !a.authSvc.IsLoggedIn() {
+			return
+		}
+		grants, err := a.authSvc.FetchActiveGrants()
+		if err != nil {
+			logging.Debugf("grant watcher: fetch active grants failed: %v", err)
+			return
+		}
+		statuses := make(map[string]string, len(grants))
+		for _, g := range grants {
+			state := effectiveGrantStatus(g.Status, g.ExpiresAt)
+			statuses[g.GrantID] = state
+			if prevState, ok := prev[g.GrantID]; ok && prevState == "active" && state != "active" {
+				if a.grantNotifier != nil {
+					title := "订阅额度已用尽"
+					if state == "expired" {
+						title = "订阅已到期"
+					}
+					a.grantNotifier(title, fmt.Sprintf("Grant %s 状态变为 %s，请及时续费以继续使用。", g.GrantID, state))
+				}
+			}
+		}
+		// 已不在活跃列表中的 Grant（撤销/删除）同样需要更新健康度。
+		for grantID := range prev {
+			if _, ok := statuses[grantID]; !ok {
+				statuses[grantID] = "revoked"
+			}
+		}
+		a.configSvc.SetMarketGrantStatuses(statuses)
+		prev = statuses
+	}
+
+	refresh()
+	ticker := time.NewTicker(5 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			refresh()
+		}
+	}
 }
 
 // SetSelectedGrant selects the global subscription Grant.
