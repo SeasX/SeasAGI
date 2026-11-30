@@ -32,9 +32,14 @@ type mitmDecision struct {
 	HeaderMismatch bool
 }
 
+// enterpriseRoutingRulesFn reads enterprise-delivered rules. It is a
+// package-level variable so tests can inject rules without network access; the
+// default behavior is unchanged.
+var enterpriseRoutingRulesFn = mitm.EnterpriseRoutingRules
+
 // effectiveMITMRouting merges local rules with enterprise-delivered rules (enterprise rules last; see sortedMITMRules).
 func effectiveMITMRouting(cfg config.MITMRoutingConfig) config.MITMRoutingConfig {
-	ent := mitm.EnterpriseRoutingRules()
+	ent := enterpriseRoutingRulesFn()
 	if len(ent) == 0 {
 		return cfg
 	}

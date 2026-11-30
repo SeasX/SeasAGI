@@ -20,9 +20,12 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/buildinfo"
 )
 
+// releaseCheckURL is a variable (not a const) only so tests can point it at an
+// httptest server; production behavior is unchanged.
+var releaseCheckURL = "https://api.github.com/repos/SeasX/seasagi/releases/latest"
+
 const (
-	releaseCheckURL = "https://api.github.com/repos/SeasX/seasagi/releases/latest"
-	checkInterval   = 4 * time.Hour
+	checkInterval = 4 * time.Hour
 
 	maxChecksumManifestSize = 1 << 20    // checksum manifest max 1MB
 	maxDownloadSize         = 1 << 30    // installer max 1GB, to prevent filling the disk
@@ -394,7 +397,9 @@ func validateHTTPSURL(raw string) error {
 	return nil
 }
 
-func newSecureHTTPClient(timeout time.Duration) *http.Client {
+// newSecureHTTPClient is a package variable so tests can inject a client that
+// trusts an httptest TLS certificate; production behavior is unchanged.
+var newSecureHTTPClient = func(timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {

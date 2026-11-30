@@ -78,6 +78,15 @@ var (
 	oauthSessions   = map[string]*oauthSession{}
 )
 
+// These indirections keep production behaviour unchanged while letting tests replace
+// the random source and the outbound OAuth calls without hitting real providers.
+var (
+	randRead                     = rand.Read
+	exchangeAuthorizationCodeFn  = exchangeAuthorizationCode
+	fetchUserInfoFn              = fetchUserInfo
+	findOrCreateUserByIdentityFn = findOrCreateUserByIdentity
+)
+
 func saveOAuthSession(s *oauthSession) {
 	oauthSessionsMu.Lock()
 	defer oauthSessionsMu.Unlock()
@@ -253,19 +262,19 @@ func OAuthCallback(c *gin.Context) {
 		return
 	}
 
-	providerToken, err := exchangeAuthorizationCode(cfg, code, publicBaseURL()+oauthCallbackPath, sess.CodeVerifier)
+	providerToken, err := exchangeAuthorizationCodeFn(cfg, code, publicBaseURL()+oauthCallbackPath, sess.CodeVerifier)
 	if err != nil {
 		fail(i18n.TFromContext(c, "auth.oauthExchangeFailed"))
 		return
 	}
 
-	info, err := fetchUserInfo(cfg, providerToken)
+	info, err := fetchUserInfoFn(cfg, providerToken)
 	if err != nil {
 		fail(i18n.TFromContext(c, "auth.oauthUserInfoFailed"))
 		return
 	}
 
-	userID, err := findOrCreateUserByIdentity(cfg.Name, info.ProviderUserID, info.Email)
+	userID, err := findOrCreateUserByIdentityFn(cfg.Name, info.ProviderUserID, info.Email)
 	if err != nil {
 		fail(i18n.TFromContext(c, "auth.tokenGenerationFailed"))
 		return
@@ -577,7 +586,7 @@ func findOrCreateUserByIdentity(provider, providerUserID, email string) (string,
 
 func randomHex(n int) (string, error) {
 	buf := make([]byte, n)
-	if _, err := rand.Read(buf); err != nil {
+	if _, err := randRead(buf); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(buf), nil

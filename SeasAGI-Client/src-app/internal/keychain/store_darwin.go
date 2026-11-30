@@ -173,32 +173,48 @@ func cErrString(p *C.char) string {
 	return strings.TrimSpace(C.GoString(p))
 }
 
-func platformGet(keyID string) (string, error) {
+// The raw Security.framework calls are indirected through injectable package-level
+// variables (using unsafe.Pointer so tests never need cgo types) so that tests can
+// supply an in-memory fake without touching the real system keychain. In production
+// they still perform the actual cgo calls; behavior is unchanged.
+var (
+	kcReadRaw = func(cSvc, cKey unsafe.Pointer) (secret, errPtr unsafe.Pointer, rc int) {
+		var s, e *C.char
+		r := C.kc_read((*C.char)(cSvc), (*C.char)(cKey), &s, &e)
+		return unsafe.Pointer(s), unsafe.Pointer(e), int(r)
+	}
+	kcWriteRaw = func(cSvc, cKey, cSecret unsafe.Pointer) (errPtr unsafe.Pointer, rc int) {
+		var e *C.char
+		r := C.kc_write((*C.char)(cSvc), (*C.char)(cKey), (*C.char)(cSecret), &e)
+		return unsafe.Pointer(e), int(r)
+	}
+	kcRemoveRaw = func(cSvc, cKey unsafe.Pointer) (errPtr unsafe.Pointer, rc int) {
+		var e *C.char
+		r := C.kc_remove((*C.char)(cSvc), (*C.char)(cKey), &e)
+		return unsafe.Pointer(e), int(r)
+	}
+)
+
+func keychainRead(keyID string) (string, int, string) {
 	cKey := cString(keyID)
 	cSvc := cString(serviceName)
 	defer freeCString(cKey)
 	defer freeCString(cSvc)
 
-	var secret *C.char
-	var cErr *C.char
-	rc := C.kc_read(cSvc, cKey, &secret, &cErr)
-	defer freeCString(secret)
-	defer freeCString(cErr)
+	secretPtr, errPtr, rc := kcReadRaw(unsafe.Pointer(cSvc), unsafe.Pointer(cKey))
+	defer freeCString((*C.char)(secretPtr))
+	defer freeCString((*C.char)(errPtr))
 
-	switch rc {
-	case 1:
-		return "", nil
-	case 0:
-		if secret == nil {
-			return "", nil
-		}
-		return strings.TrimSpace(C.GoString(secret)), nil
-	default:
-		return "", fmt.Errorf("read keychain entry %s: %s", keyID, cErrString(cErr))
+	if rc != 0 {
+		return "", rc, cErrString((*C.char)(errPtr))
 	}
+	if secretPtr == nil {
+		return "", rc, ""
+	}
+	return C.GoString((*C.char)(secretPtr)), rc, ""
 }
 
-func platformSave(keyID, secret string) error {
+func keychainWrite(keyID, secret string) (int, string) {
 	cKey := cString(keyID)
 	cSvc := cString(serviceName)
 	cSecret := cString(secret)
@@ -206,26 +222,52 @@ func platformSave(keyID, secret string) error {
 	defer freeCString(cSvc)
 	defer freeCString(cSecret)
 
-	var cErr *C.char
-	rc := C.kc_write(cSvc, cKey, cSecret, &cErr)
-	defer freeCString(cErr)
+	errPtr, rc := kcWriteRaw(unsafe.Pointer(cSvc), unsafe.Pointer(cKey), unsafe.Pointer(cSecret))
+	defer freeCString((*C.char)(errPtr))
 	if rc != 0 {
-		return fmt.Errorf("save keychain entry %s: %s", keyID, cErrString(cErr))
+		return rc, cErrString((*C.char)(errPtr))
 	}
-	return nil
+	return rc, ""
 }
 
-func platformDelete(keyID string) error {
+func keychainRemove(keyID string) (int, string) {
 	cKey := cString(keyID)
 	cSvc := cString(serviceName)
 	defer freeCString(cKey)
 	defer freeCString(cSvc)
 
-	var cErr *C.char
-	rc := C.kc_remove(cSvc, cKey, &cErr)
-	defer freeCString(cErr)
+	errPtr, rc := kcRemoveRaw(unsafe.Pointer(cSvc), unsafe.Pointer(cKey))
+	defer freeCString((*C.char)(errPtr))
 	if rc != 0 {
-		return fmt.Errorf("delete keychain entry %s: %s", keyID, cErrString(cErr))
+		return rc, cErrString((*C.char)(errPtr))
+	}
+	return rc, ""
+}
+
+func platformGet(keyID string) (string, error) {
+	secret, rc, errMsg := keychainRead(keyID)
+	switch rc {
+	case 1:
+		return "", nil
+	case 0:
+		return strings.TrimSpace(secret), nil
+	default:
+		return "", fmt.Errorf("read keychain entry %s: %s", keyID, errMsg)
+	}
+}
+
+func platformSave(keyID, secret string) error {
+	rc, errMsg := keychainWrite(keyID, secret)
+	if rc != 0 {
+		return fmt.Errorf("save keychain entry %s: %s", keyID, errMsg)
+	}
+	return nil
+}
+
+func platformDelete(keyID string) error {
+	rc, errMsg := keychainRemove(keyID)
+	if rc != 0 {
+		return fmt.Errorf("delete keychain entry %s: %s", keyID, errMsg)
 	}
 	return nil
 }

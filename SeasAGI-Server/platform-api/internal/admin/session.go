@@ -28,6 +28,8 @@ const (
 var (
 	sessionAttemptsMu sync.Mutex
 	sessionAttempts   = map[string]*sessionAttempt{}
+	// randRead is the random source for session tokens; tests can replace it to simulate failures.
+	randRead = rand.Read
 )
 
 type sessionAttempt struct {
@@ -178,7 +180,7 @@ func hashToken(token string) string {
 
 func randomToken() (string, error) {
 	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
+	if _, err := randRead(b); err != nil {
 		return "", fmt.Errorf("generate token: %w", err)
 	}
 	return hex.EncodeToString(b), nil

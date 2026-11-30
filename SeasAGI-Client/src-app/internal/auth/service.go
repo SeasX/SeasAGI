@@ -15,6 +15,13 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 )
 
+// getPlatformToken / clearPlatformToken are package-level vars so unit tests can override the
+// system keychain without touching real credentials (mirrors savePlatformToken in oauth.go).
+var (
+	getPlatformToken   = keychain.GetPlatformToken
+	clearPlatformToken = keychain.ClearPlatformToken
+)
+
 type AuthInfo struct {
 	IsLoggedIn bool    `json:"is_logged_in"`
 	UserID     *string `json:"user_id"`
@@ -29,7 +36,7 @@ type Service struct {
 }
 
 func NewService() *Service {
-	token, _ := keychain.GetPlatformToken()
+	token, _ := getPlatformToken()
 	svc := &Service{
 		info:  AuthInfo{IsLoggedIn: false},
 		token: token,
@@ -60,7 +67,7 @@ func (s *Service) Login(email, password string) error {
 		Email:      &email,
 	}
 	s.token = token
-	_ = keychain.SavePlatformToken(token)
+	_ = savePlatformToken(token)
 
 	return nil
 }
@@ -70,7 +77,7 @@ func (s *Service) Logout() error {
 	defer s.mu.Unlock()
 	s.info = AuthInfo{IsLoggedIn: false}
 	s.token = ""
-	_ = keychain.ClearPlatformToken()
+	_ = clearPlatformToken()
 	return nil
 }
 

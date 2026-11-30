@@ -293,10 +293,34 @@ func (m *Manager) callHTTP(ctx context.Context, srv MCPServer, method string, pa
 	return parseRPCResult(data)
 }
 
-func (m *Manager) callStdio(ctx context.Context, srv MCPServer, method string, params json.RawMessage) (json.RawMessage, error) {
-	if strings.TrimSpace(srv.Command) == "" {
-		return nil, fmt.Errorf("mcp server %q requires command for stdio transport", srv.Name)
-	}
+// stdioProcess abstracts a spawned stdio MCP transport so tests can substitute an
+// in-memory pipe transport. The production implementation wraps *exec.Cmd.
+type stdioProcess interface {
+	stdin() io.WriteCloser
+	stdout() io.Reader
+	close()
+}
+
+// startStdioProcess spawns the stdio transport for srv. It is a package-level
+// variable so tests can swap in an in-memory transport; production keeps the
+// exec-backed behavior.
+var startStdioProcess = startExecStdioProcess
+
+type execStdioProcess struct {
+	cmd *exec.Cmd
+	in  io.WriteCloser
+	out io.Reader
+}
+
+func (p *execStdioProcess) stdin() io.WriteCloser { return p.in }
+func (p *execStdioProcess) stdout() io.Reader     { return p.out }
+func (p *execStdioProcess) close() {
+	_ = p.in.Close()
+	_ = p.cmd.Process.Kill()
+	_, _ = p.cmd.Process.Wait()
+}
+
+func startExecStdioProcess(ctx context.Context, srv MCPServer) (stdioProcess, error) {
 	cmd := exec.CommandContext(ctx, srv.Command, srv.Args...)
 	cmd.Env = cmd.Environ()
 	for k, v := range srv.Env {
@@ -313,18 +337,25 @@ func (m *Manager) callStdio(ctx context.Context, srv MCPServer, method string, p
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	defer func() {
-		_ = stdin.Close()
-		_ = cmd.Process.Kill()
-		_, _ = cmd.Process.Wait()
-	}()
+	return &execStdioProcess{cmd: cmd, in: stdin, out: stdout}, nil
+}
 
-	reader := bufio.NewReader(stdout)
+func (m *Manager) callStdio(ctx context.Context, srv MCPServer, method string, params json.RawMessage) (json.RawMessage, error) {
+	if strings.TrimSpace(srv.Command) == "" {
+		return nil, fmt.Errorf("mcp server %q requires command for stdio transport", srv.Name)
+	}
+	proc, err := startStdioProcess(ctx, srv)
+	if err != nil {
+		return nil, err
+	}
+	defer proc.close()
+
+	reader := bufio.NewReader(proc.stdout())
 	write := func(id int, method string, params json.RawMessage) error {
 		line, _ := json.Marshal(map[string]any{
 			"jsonrpc": "2.0", "id": id, "method": method, "params": rawOrEmpty(params),
 		})
-		_, err := stdin.Write(append(line, '\n'))
+		_, err := proc.stdin().Write(append(line, '\n'))
 		return err
 	}
 	// initialize handshake (id=1), then send the initialized notification.
@@ -335,7 +366,7 @@ func (m *Manager) callStdio(ctx context.Context, srv MCPServer, method string, p
 		return nil, err
 	}
 	notif, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
-	if _, err := stdin.Write(append(notif, '\n')); err != nil {
+	if _, err := proc.stdin().Write(append(notif, '\n')); err != nil {
 		return nil, err
 	}
 	if err := write(2, method, params); err != nil {

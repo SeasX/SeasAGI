@@ -15,6 +15,17 @@ import (
 
 const darwinCertLabel = "SeasAGI MITM CA"
 
+// 可测试性：把 security CLI 调用抽成包级函数变量，默认实现保持原行为，
+// 测试中可替换为假实现并在 t.Cleanup 还原（不改变对外行为）。
+var (
+	securityRun = func(args ...string) error {
+		return exec.Command("security", args...).Run()
+	}
+	securityCombinedOutput = func(args ...string) ([]byte, error) {
+		return exec.Command("security", args...).CombinedOutput()
+	}
+)
+
 type darwinTrustInstaller struct {
 	certLabel string
 }
@@ -91,8 +102,7 @@ func (d *darwinTrustInstaller) Uninstall() error {
 func (d *darwinTrustInstaller) IsInstalled() (bool, error) {
 	userKeychain := darwinUserKeychainPath()
 	for _, keychain := range []string{userKeychain, "/Library/Keychains/System.keychain"} {
-		cmd := exec.Command("security", "find-certificate", "-a", "-c", d.certLabel, keychain)
-		if err := cmd.Run(); err == nil {
+		if err := securityRun("find-certificate", "-a", "-c", d.certLabel, keychain); err == nil {
 			return true, nil
 		}
 	}
@@ -114,16 +124,14 @@ func (d *darwinTrustInstaller) isInstalledFingerprint(fingerprint string) (bool,
 }
 
 func (d *darwinTrustInstaller) installToKeychain(keychain, certFile string) error {
-	cmd := exec.Command("security", "add-trusted-cert", "-d", "-r", "trustRoot", "-p", "ssl", "-k", keychain, certFile)
-	if output, err := cmd.CombinedOutput(); err != nil {
+	if output, err := securityCombinedOutput("add-trusted-cert", "-d", "-r", "trustRoot", "-p", "ssl", "-k", keychain, certFile); err != nil {
 		return fmt.Errorf("security add-trusted-cert (%s): %w: %s", keychain, err, strings.TrimSpace(string(output)))
 	}
 	return nil
 }
 
 func (d *darwinTrustInstaller) uninstallFromKeychain(keychain string) error {
-	cmd := exec.Command("security", "delete-certificate", "-c", d.certLabel, keychain)
-	if output, err := cmd.CombinedOutput(); err != nil {
+	if output, err := securityCombinedOutput("delete-certificate", "-c", d.certLabel, keychain); err != nil {
 		out := string(output)
 		if strings.Contains(out, "could not be found") || strings.Contains(out, "The specified item could not be found") {
 			return nil
@@ -137,8 +145,7 @@ func (d *darwinTrustInstaller) uninstallFromKeychain(keychain string) error {
 }
 
 func darwinKeychainHasFingerprint(keychain, certLabel, fingerprint string) (bool, error) {
-	cmd := exec.Command("security", "find-certificate", "-a", "-c", certLabel, "-Z", keychain)
-	output, err := cmd.CombinedOutput()
+	output, err := securityCombinedOutput("find-certificate", "-a", "-c", certLabel, "-Z", keychain)
 	if err != nil {
 		out := string(output)
 		if strings.Contains(out, "could not be found") || strings.TrimSpace(out) == "" {

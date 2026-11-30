@@ -41,6 +41,14 @@ const (
 	syncHMACKeyBytes = 32
 )
 
+// syncKeychainGet/syncKeychainSave/syncRandRead 默认指向真实实现，测试中可替换为内存假实现，
+// 以便单元测试不触碰真实 OS keychain / 熵源；生产行为保持不变。
+var (
+	syncKeychainGet  = keychain.GetSecret
+	syncKeychainSave = keychain.SaveSecret
+	syncRandRead     = rand.Read
+)
+
 // signedEnvelope is the unified wrapper for remote config:
 //   - v1: payload is the base64 of the raw JSON, signature is the HMAC-SHA256 (hex) over the raw payload bytes.
 //   - v2: payload is the base64 of the AES-256-GCM ciphertext, nonce is the base64 of a random nonce,
@@ -66,7 +74,7 @@ func syncVerificationKey() (string, error) {
 	if key := syncKeyFromEnv(); key != "" {
 		return key, nil
 	}
-	key, err := keychain.GetSecret(syncHMACSecretName)
+	key, err := syncKeychainGet(syncHMACSecretName)
 	if err != nil {
 		return "", fmt.Errorf("cloud sync signing key unavailable: %w", err)
 	}
@@ -83,15 +91,15 @@ func syncSigningKey() (string, error) {
 	if key := syncKeyFromEnv(); key != "" {
 		return key, nil
 	}
-	if key, err := keychain.GetSecret(syncHMACSecretName); err == nil && strings.TrimSpace(key) != "" {
+	if key, err := syncKeychainGet(syncHMACSecretName); err == nil && strings.TrimSpace(key) != "" {
 		return strings.TrimSpace(key), nil
 	}
 	buf := make([]byte, syncHMACKeyBytes)
-	if _, err := rand.Read(buf); err != nil {
+	if _, err := syncRandRead(buf); err != nil {
 		return "", fmt.Errorf("generate cloud sync signing key: %w", err)
 	}
 	key := hex.EncodeToString(buf)
-	if err := keychain.SaveSecret(syncHMACSecretName, key); err != nil {
+	if err := syncKeychainSave(syncHMACSecretName, key); err != nil {
 		return "", fmt.Errorf("persist cloud sync signing key: %w", err)
 	}
 	return key, nil
@@ -128,7 +136,7 @@ func sealSyncPayload(payload []byte, key string) ([]byte, error) {
 		return nil, fmt.Errorf("init sync AEAD: %w", err)
 	}
 	nonce := make([]byte, gcm.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
+	if _, err := syncRandRead(nonce); err != nil {
 		return nil, fmt.Errorf("generate sync nonce: %w", err)
 	}
 	ciphertext := gcm.Seal(nil, nonce, payload, nil)

@@ -21,6 +21,11 @@ type Service struct {
 	configSvc *config.Service
 }
 
+// getChannelKey reads a channel's API key from the system keychain. It is a package-level
+// variable so tests can inject failures without touching the real keychain; production
+// behavior is identical to calling keychain.GetChannelKey directly.
+var getChannelKey = keychain.GetChannelKey
+
 func NewService(configSvc *config.Service) *Service {
 	return &Service{configSvc: configSvc}
 }
@@ -83,7 +88,7 @@ func providerConfigFromChannel(channel config.Channel) (*providers.ProviderConfi
 	apiKey := channel.APIKey
 	if apiKey == "" && channel.ChannelType == "custom" {
 		var err error
-		apiKey, err = keychain.GetChannelKey(channel.ChannelID)
+		apiKey, err = getChannelKey(channel.ChannelID)
 		if err != nil {
 			return nil, err
 		}

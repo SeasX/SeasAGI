@@ -191,8 +191,13 @@ func BuildImportSkillURL(name, repoURL string) string {
 	)
 }
 
+// runtimeGOOS is a variable rather than a direct runtime.GOOS read so tests can
+// exercise every platform branch; it defaults to the real runtime.GOOS so
+// production behavior is unchanged.
+var runtimeGOOS = runtime.GOOS
+
 func RegisterURLScheme() error {
-	switch runtime.GOOS {
+	switch runtimeGOOS {
 	case "darwin":
 		return registerMacOS()
 	case "linux":

@@ -4,7 +4,6 @@ package network
 
 import (
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strings"
 )
@@ -29,8 +28,7 @@ func (d *darwinProxySetter) detectNetworkService() (string, error) {
 		return d.networkService, nil
 	}
 
-	cmd := exec.Command("networksetup", "-listallnetworkservices")
-	output, err := cmd.Output()
+	output, err := commandOutput("networksetup", "-listallnetworkservices")
 	if err != nil {
 		return "", fmt.Errorf("list network services: %w", err)
 	}
@@ -70,11 +68,11 @@ func (d *darwinProxySetter) Set(addr string) error {
 	}
 
 	// Set the HTTP proxy
-	if output, err := exec.Command("networksetup", "-setwebproxy", service, host, port).CombinedOutput(); err != nil {
+	if output, err := commandCombinedOutput("networksetup", "-setwebproxy", service, host, port); err != nil {
 		return fmt.Errorf("setwebproxy: %w: %s", err, string(output))
 	}
 	// Set the HTTPS proxy
-	if output, err := exec.Command("networksetup", "-setsecurewebproxy", service, host, port).CombinedOutput(); err != nil {
+	if output, err := commandCombinedOutput("networksetup", "-setsecurewebproxy", service, host, port); err != nil {
 		return fmt.Errorf("setsecurewebproxy: %w: %s", err, string(output))
 	}
 	return nil
@@ -86,8 +84,8 @@ func (d *darwinProxySetter) Clear() error {
 		return err
 	}
 
-	_ = exec.Command("networksetup", "-setwebproxystate", service, "off").Run()
-	_ = exec.Command("networksetup", "-setsecurewebproxystate", service, "off").Run()
+	_ = commandRun("networksetup", "-setwebproxystate", service, "off")
+	_ = commandRun("networksetup", "-setsecurewebproxystate", service, "off")
 	return nil
 }
 
@@ -97,8 +95,7 @@ func (d *darwinProxySetter) IsActive() (bool, error) {
 		return false, err
 	}
 
-	cmd := exec.Command("networksetup", "-getwebproxy", service)
-	output, err := cmd.Output()
+	output, err := commandOutput("networksetup", "-getwebproxy", service)
 	if err != nil {
 		return false, nil
 	}
@@ -116,7 +113,7 @@ func (d *darwinProxySetter) CurrentAddr() (string, error) {
 		return "", err
 	}
 
-	output, err := exec.Command("networksetup", "-getwebproxy", service).Output()
+	output, err := commandOutput("networksetup", "-getwebproxy", service)
 	if err != nil {
 		return "", nil
 	}

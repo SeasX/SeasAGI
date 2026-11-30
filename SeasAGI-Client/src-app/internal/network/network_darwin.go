@@ -8,8 +8,23 @@ import (
 	"strings"
 )
 
+// 可测试性：把外部命令执行与 os.Executable 抽成包级函数变量，默认实现保持原行为，
+// 测试中可替换为假实现并在 t.Cleanup 还原（不改变对外行为）。
+var (
+	commandOutput = func(name string, args ...string) ([]byte, error) {
+		return exec.Command(name, args...).Output()
+	}
+	commandCombinedOutput = func(name string, args ...string) ([]byte, error) {
+		return exec.Command(name, args...).CombinedOutput()
+	}
+	commandRun = func(name string, args ...string) error {
+		return exec.Command(name, args...).Run()
+	}
+	osExecutable = os.Executable
+)
+
 func isSystemAwake() bool {
-	out, err := exec.Command("pmset", "-g", "powerstate", "IODisplayWrangler").Output()
+	out, err := commandOutput("pmset", "-g", "powerstate", "IODisplayWrangler")
 	if err != nil {
 		return true
 	}
@@ -18,7 +33,7 @@ func isSystemAwake() bool {
 }
 
 func captureNetworkID() string {
-	out, err := exec.Command("networksetup", "-listallhardwareports").Output()
+	out, err := commandOutput("networksetup", "-listallhardwareports")
 	if err != nil {
 		return ""
 	}
@@ -30,7 +45,7 @@ func SetAutoLaunch(enabled bool) error {
 	plistPath := filepath.Join(home, "Library", "LaunchAgents", "com.seasagi.desktop.plist")
 
 	if enabled {
-		exePath, err := os.Executable()
+		exePath, err := osExecutable()
 		if err != nil {
 			return err
 		}

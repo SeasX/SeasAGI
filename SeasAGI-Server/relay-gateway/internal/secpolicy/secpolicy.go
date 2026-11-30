@@ -9,6 +9,16 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 )
 
+// Logging and randomness hooks are package-level variables only so tests can
+// observe warning/fatal output and simulate rand failures without touching the
+// real logger. Production behavior is unchanged.
+var (
+	logWarningf = logging.Warningf
+	logErrorf   = logging.Errorf
+	logFatal    = logging.Fatal
+	randRead    = rand.Read
+)
+
 // weakPatterns are substrings that indicate a placeholder, default or
 // previously shipped development secret.
 var weakPatterns = []string{
@@ -44,12 +54,12 @@ func ensureSecrets() {
 	for _, name := range requiredSecrets {
 		if os.Getenv(name) == "" {
 			b := make([]byte, 32)
-			if _, err := rand.Read(b); err != nil {
-				logging.Warningf("failed to auto-generate %s: %v", name, err)
+			if _, err := randRead(b); err != nil {
+				logWarningf("failed to auto-generate %s: %v", name, err)
 				continue
 			}
 			os.Setenv(name, hex.EncodeToString(b))
-			logging.Warningf("[dev] %s not set — auto-generated a random secret. Set it explicitly in production via .env.", name)
+			logWarningf("[dev] %s not set — auto-generated a random secret. Set it explicitly in production via .env.", name)
 		}
 	}
 }
@@ -80,21 +90,21 @@ func ValidateStartup() {
 
 	if isDebug {
 		if len(missing) > 0 {
-			logging.Warningf("[dev] missing secrets: %v", missing)
+			logWarningf("[dev] missing secrets: %v", missing)
 		}
 		if len(weak) > 0 {
-			logging.Warningf("[dev] weak secrets: %v", weak)
+			logWarningf("[dev] weak secrets: %v", weak)
 		}
 		return
 	}
 
 	if len(missing) > 0 {
-		logging.Errorf("FATAL: missing required secrets: %v", missing)
+		logErrorf("FATAL: missing required secrets: %v", missing)
 	}
 	if len(weak) > 0 {
-		logging.Errorf("FATAL: weak secrets: %v", weak)
+		logErrorf("FATAL: weak secrets: %v", weak)
 	}
-	logging.Fatal("Startup aborted: required secrets are missing or weak in production mode. Set explicit strong values in .env before starting.")
+	logFatal("Startup aborted: required secrets are missing or weak in production mode. Set explicit strong values in .env before starting.")
 }
 
 // weakSecretReason returns a non-empty string if the secret value is weak.

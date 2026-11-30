@@ -159,28 +159,23 @@ func writeKeyFile(path string, data []byte) error {
 		return fmt.Errorf("create temp keychain entry: %w", err)
 	}
 	tmpName := tmp.Name()
-	cleanup := func() {
+	defer func() {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-	}
+	}()
 	if err := tmp.Chmod(keychainFileMode); err != nil {
-		cleanup()
 		return fmt.Errorf("chmod temp keychain entry: %w", err)
 	}
 	if _, err := tmp.Write(data); err != nil {
-		cleanup()
 		return fmt.Errorf("write temp keychain entry: %w", err)
 	}
 	if err := tmp.Sync(); err != nil {
-		cleanup()
 		return fmt.Errorf("sync temp keychain entry: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmpName)
 		return fmt.Errorf("close temp keychain entry: %w", err)
 	}
 	if err := os.Rename(tmpName, path); err != nil {
-		_ = os.Remove(tmpName)
 		return fmt.Errorf("replace keychain entry: %w", err)
 	}
 	return nil

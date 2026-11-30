@@ -153,6 +153,15 @@ func envKeyName(keyID string) string {
 //   - Others (Linux, etc.): encrypted with AES-256-GCM, then persisted to a 0600 file; the master key is also 0600
 //
 // No platform may write credentials to process environment variables: environment variables are visible to child processes and are not persisted.
-func getKey(keyID string) (string, error) { return platformGet(keyID) }
-func saveKey(keyID, secret string) error  { return platformSave(keyID, secret) }
-func deleteKey(keyID string) error        { return platformDelete(keyID) }
+// platformGetFunc/platformSaveFunc/platformDeleteFunc default to the platform-specific
+// implementation. Tests replace them with an in-memory fake so that unit tests never
+// touch the real OS keychain; behavior in production is unchanged.
+var (
+	platformGetFunc    = platformGet
+	platformSaveFunc   = platformSave
+	platformDeleteFunc = platformDelete
+)
+
+func getKey(keyID string) (string, error) { return platformGetFunc(keyID) }
+func saveKey(keyID, secret string) error  { return platformSaveFunc(keyID, secret) }
+func deleteKey(keyID string) error        { return platformDeleteFunc(keyID) }

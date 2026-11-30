@@ -29,6 +29,10 @@ var (
 	store     *TraceStore
 )
 
+// openSQLiteFn is a package-level seam over openSQLite so tests can simulate
+// driver open failures. Production always uses openSQLite.
+var openSQLiteFn = openSQLite
+
 const (
 	// traceBatchSize, once reached, immediately wakes the writer goroutine to avoid unbounded buffer growth.
 	traceBatchSize = 256
@@ -47,7 +51,7 @@ type TraceStore struct {
 
 func InitStore(dbPath string) {
 	storeOnce.Do(func() {
-		db, err := openSQLite(dbPath)
+		db, err := openSQLiteFn(dbPath)
 		if err != nil {
 			logging.Errorf("trace store open error: %v", err)
 			return

@@ -150,9 +150,12 @@ func (s *Service) writeToAppFile(targetApp, content string) error {
 	return os.WriteFile(filePath, []byte(content), 0644)
 }
 
+// syncToApp writes the default preset of targetApp to its app file. It is an
+// internal helper that expects the caller to hold s.mu; its only caller
+// (SavePreset) already holds the write lock. It intentionally does not lock the
+// mutex itself, which previously self-deadlocked because SavePreset held the
+// write lock while this function tried to acquire a read lock.
 func (s *Service) syncToApp(targetApp string) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
 	for _, preset := range s.presets {
 		if preset.TargetApp == targetApp && preset.IsDefault {
 			_ = s.writeToAppFile(targetApp, preset.Content)

@@ -21,6 +21,9 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 )
 
+// channelKeyProvider 读取通道密钥；抽成包级变量便于测试注入，默认实现保持不变。
+var channelKeyProvider = keychain.GetChannelKey
+
 // grantClient returns the Grant relay HTTP client (initialized during construction; once is a fallback for test literals).
 func (s *Service) grantClient() *http.Client {
 	s.grantHTTPClientOnce.Do(func() {
@@ -312,7 +315,7 @@ func (s *Service) getKeyRotator(channelID string, keys []string) *providers.KeyR
 func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.ProviderConfig, error) {
 	apiKey := channel.APIKey
 	if channel.ChannelType == "custom" && apiKey == "" {
-		key, err := keychain.GetChannelKey(channel.ChannelID)
+		key, err := channelKeyProvider(channel.ChannelID)
 		switch {
 		case err == nil:
 			apiKey = key

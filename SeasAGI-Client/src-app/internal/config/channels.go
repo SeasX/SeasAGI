@@ -63,28 +63,39 @@ func (p ChannelPublic) toChannel() Channel {
 	}
 }
 
+// keychainCredentialStore 的委托调用抽成包级函数变量：默认值仍指向真实 keychain 实现，
+// 生产行为完全不变；测试可临时替换为内存假对象，从而在不触碰真实系统钥匙串的前提下覆盖封装方法。
+var (
+	keychainSaveChannelKey  = keychain.SaveChannelKey
+	keychainGetChannelKey   = keychain.GetChannelKey
+	keychainSaveChannelKeys = keychain.SaveChannelKeys
+	keychainGetChannelKeys  = keychain.GetChannelKeys
+	keychainSaveSecret      = keychain.SaveSecret
+	keychainGetSecret       = keychain.GetSecret
+)
+
 func (keychainCredentialStore) SaveChannelKey(channelID, apiKey string) error {
-	return keychain.SaveChannelKey(channelID, apiKey)
+	return keychainSaveChannelKey(channelID, apiKey)
 }
 
 func (keychainCredentialStore) GetChannelKey(channelID string) (string, error) {
-	return keychain.GetChannelKey(channelID)
+	return keychainGetChannelKey(channelID)
 }
 
 func (keychainCredentialStore) SaveChannelKeys(channelID string, apiKeys []string) error {
-	return keychain.SaveChannelKeys(channelID, apiKeys)
+	return keychainSaveChannelKeys(channelID, apiKeys)
 }
 
 func (keychainCredentialStore) GetChannelKeys(channelID string) ([]string, error) {
-	return keychain.GetChannelKeys(channelID)
+	return keychainGetChannelKeys(channelID)
 }
 
 func (keychainCredentialStore) SaveSecret(name, value string) error {
-	return keychain.SaveSecret(name, value)
+	return keychainSaveSecret(name, value)
 }
 
 func (keychainCredentialStore) GetSecret(name string) (string, error) {
-	return keychain.GetSecret(name)
+	return keychainGetSecret(name)
 }
 
 // ListChannelsPublic returns the whitelist DTO list for frontend display and config export (contains no credentials).

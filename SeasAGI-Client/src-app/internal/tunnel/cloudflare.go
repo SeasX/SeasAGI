@@ -137,13 +137,21 @@ func cloudflaredAssetFor(goos, goarch string) (cloudflaredAsset, bool) {
 	return asset, ok
 }
 
+// cloudflaredPlatform reports the target platform used to select a pinned
+// asset. It is a package variable so tests can exercise a specific platform;
+// production behavior is unchanged.
+var cloudflaredPlatform = func() (goos, goarch string) {
+	return runtime.GOOS, runtime.GOARCH
+}
+
 // ensureCloudflared only uses the SeasAGI-managed pinned-version binary and never
 // resolves from PATH, avoiding a same-named executable planted by the user or an
 // attacker.
 func ensureCloudflared() (string, error) {
-	asset, ok := cloudflaredAssetFor(runtime.GOOS, runtime.GOARCH)
+	goos, goarch := cloudflaredPlatform()
+	asset, ok := cloudflaredAssetFor(goos, goarch)
 	if !ok {
-		return "", fmt.Errorf("no pinned cloudflared build for %s/%s", runtime.GOOS, runtime.GOARCH)
+		return "", fmt.Errorf("no pinned cloudflared build for %s/%s", goos, goarch)
 	}
 
 	dir, err := cloudflaredCacheDir()
@@ -151,7 +159,7 @@ func ensureCloudflared() (string, error) {
 		return "", err
 	}
 	name := "cloudflared-" + cloudflaredVersion
-	if runtime.GOOS == "windows" {
+	if goos == "windows" {
 		name += ".exe"
 	}
 	binPath := filepath.Join(dir, name)
@@ -229,9 +237,16 @@ func isHexDigest(s string) bool {
 	return err == nil
 }
 
+// cloudflaredDownloadURL builds the release download URL. It is a package
+// variable so tests can point the downloader at a local server; production
+// behavior is unchanged.
+var cloudflaredDownloadURL = func(name string) string {
+	return fmt.Sprintf("https://github.com/cloudflare/cloudflared/releases/download/%s/%s",
+		cloudflaredVersion, name)
+}
+
 func downloadCloudflared(binPath string, asset cloudflaredAsset) error {
-	downloadURL := fmt.Sprintf("https://github.com/cloudflare/cloudflared/releases/download/%s/%s",
-		cloudflaredVersion, asset.Name)
+	downloadURL := cloudflaredDownloadURL(asset.Name)
 
 	client := &http.Client{Timeout: 5 * time.Minute}
 	resp, err := client.Get(downloadURL)

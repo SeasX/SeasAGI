@@ -11,6 +11,10 @@ var (
 	lastNetworkID  string
 	onWakeCB       func()
 	onNetworkCB    func()
+
+	// 可测试性：探测周期抽成包级变量，默认值保持原有行为，测试可缩短以加速用例。
+	sleepWakeInterval     = 2 * time.Second
+	networkChangeInterval = 5 * time.Second
 )
 
 func OnWake(cb func()) {
@@ -32,7 +36,7 @@ func WatchSystemEvents(ctx context.Context) {
 
 func watchSleepWake(ctx context.Context) {
 	wasAwake := true
-	ticker := time.NewTicker(2 * time.Second)
+	ticker := time.NewTicker(sleepWakeInterval)
 	defer ticker.Stop()
 
 	for {
@@ -59,7 +63,7 @@ func watchSleepWake(ctx context.Context) {
 
 func watchNetworkChange(ctx context.Context) {
 	lastNetworkID = captureNetworkID()
-	ticker := time.NewTicker(5 * time.Second)
+	ticker := time.NewTicker(networkChangeInterval)
 	defer ticker.Stop()
 
 	for {

@@ -15,6 +15,9 @@ import (
 // redactedValue is the placeholder that replaces sensitive values on export.
 const redactedValue = "[REDACTED]"
 
+// userHomeDir 默认指向标准库实现，测试中可替换以覆盖 HOME 解析失败分支。
+var userHomeDir = os.UserHomeDir
+
 type ExportData struct {
 	Version         string            `json:"version"`
 	ExportedAt      string            `json:"exported_at"`
@@ -51,7 +54,7 @@ type Service struct {
 }
 
 func NewService(configSvc *config.Service) *Service {
-	home, _ := os.UserHomeDir()
+	home, _ := userHomeDir()
 	if home == "" {
 		home = "/tmp"
 	}

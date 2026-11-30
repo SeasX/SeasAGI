@@ -46,10 +46,11 @@ type sessionEntry struct {
 	ExpiresAt time.Time
 }
 
-const (
-	sessionTTL      = 30 * time.Minute
-	cleanupInterval = 10 * time.Minute
-)
+const sessionTTL = 30 * time.Minute
+
+// cleanupInterval 为会话清理周期。声明为变量以便测试注入更短的周期；
+// 默认值与原先的常量保持一致，对外行为不变。
+var cleanupInterval = 10 * time.Minute
 
 func NewResolver(configSvc *config.Service) *Resolver {
 	r := &Resolver{

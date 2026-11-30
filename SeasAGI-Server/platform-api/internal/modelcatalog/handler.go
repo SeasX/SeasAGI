@@ -166,6 +166,11 @@ func (r modelRow) toResponse() gin.H {
 	}
 }
 
+// readCatalogFile reads the catalog file from disk. It is a package-level
+// variable only so tests can simulate read failures; production behavior is
+// unchanged.
+var readCatalogFile = os.ReadFile
+
 // findCatalogFile searches for data/model-catalog.yaml in the current working
 // directory and a few parent directories.
 func findCatalogFile() (string, error) {
@@ -260,7 +265,7 @@ func LoadAndSyncCatalog() error {
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(path)
+	data, err := readCatalogFile(path)
 	if err != nil {
 		return fmt.Errorf("read catalog file: %w", err)
 	}

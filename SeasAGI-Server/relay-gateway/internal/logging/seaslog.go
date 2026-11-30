@@ -33,6 +33,11 @@ var (
 	baseDir  string
 )
 
+// exitProcess terminates the process after a fatal log. It is a package-level
+// variable only so tests can observe Fatal/Fatalf without exiting; production
+// behavior is unchanged (defaults to os.Exit).
+var exitProcess = os.Exit
+
 // Init initializes the global logger. When baseLogDir is empty, it defaults to /var/log/seasagi.
 func Init(baseLogDir string) error {
 	globalMu.Lock()
@@ -208,7 +213,7 @@ func Emergency(msg string, context ...map[string]string) error {
 func Fatal(msg string) {
 	_ = Emergency(msg)
 	_ = Close()
-	os.Exit(1)
+	exitProcess(1)
 }
 
 // Fatalf logs at EMERGENCY level after formatting and then exits.

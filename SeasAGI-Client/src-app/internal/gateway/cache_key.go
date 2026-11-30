@@ -22,6 +22,10 @@ const (
 
 var emptyToolsFingerprint = "sha256:" + sha256Hex(emptyToolsCanonicalJSON)
 
+// canonicalToolsJSONMarshal serializes the normalized tools definition; overridable
+// in tests to exercise the error path while keeping default behavior unchanged.
+var canonicalToolsJSONMarshal = json.Marshal
+
 // CacheKeyV2 is the versioned cache key composition (MAG-8).
 //
 // BaseKey reuses the existing request normalization (see cache.GenerateKey and
@@ -75,7 +79,7 @@ func CanonicalToolsFingerprint(tools any) string {
 	if isEmptyToolsValue(normalized) {
 		return emptyToolsFingerprint
 	}
-	canonical, err := json.Marshal(normalized)
+	canonical, err := canonicalToolsJSONMarshal(normalized)
 	if err != nil {
 		return invalidToolsFingerprint
 	}

@@ -24,6 +24,17 @@ const (
 	defaultBatchWorkers = 3
 )
 
+// batchServeItem executes one batch item in-process. It is a package-level
+// variable so tests can inject an in-process fake instead of exercising the
+// full forwarding chain; the default behavior is unchanged.
+var batchServeItem = func(s *Service, path string, body []byte, token string) (int, []byte) {
+	return s.ServeGatewayRequest(path, body, token)
+}
+
+// batchIDRandRead is the entropy source for batch IDs, overridable in tests to
+// cover the failure fallback branch.
+var batchIDRandRead = rand.Read
+
 // batchItem is a single batch request.
 type batchItem struct {
 	CustomID string          `json:"custom_id"`
@@ -234,7 +245,7 @@ func (s *Service) runBatch(job *batchJob, items []batchItem, token string) {
 			defer wg.Done()
 			defer func() { <-sem }()
 
-			status, resp := s.ServeGatewayRequest(item.URL, item.Body, token)
+			status, resp := batchServeItem(s, item.URL, item.Body, token)
 			res := batchResult{CustomID: item.CustomID, Status: status}
 			if status >= 400 {
 				res.Error = strings.TrimSpace(string(resp))
@@ -315,7 +326,7 @@ func writeUnsupportedEndpoint(w http.ResponseWriter, endpoint string) {
 
 func newBatchID() string {
 	buf := make([]byte, 8)
-	if _, err := rand.Read(buf); err != nil {
+	if _, err := batchIDRandRead(buf); err != nil {
 		return fmt.Sprintf("batch_%d", time.Now().UnixNano())
 	}
 	return "batch_" + hex.EncodeToString(buf)

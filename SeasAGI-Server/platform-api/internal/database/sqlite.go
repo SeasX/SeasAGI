@@ -16,6 +16,12 @@ var DB *sql.DB
 // ReadDB is a read-only connection pool: WAL mode allows multiple readers and a single writer, avoiding contention between statistics queries and write requests.
 var ReadDB *sql.DB
 
+// openSQLiteFunc opens a SQLite connection pool. It defaults to openSQLite
+// (which differs between the cgo and pure-Go drivers). It is a package-level
+// variable only so tests can simulate connection failures; production behavior
+// is unchanged.
+var openSQLiteFunc = openSQLite
+
 var dbFilePath string
 
 // Path returns the current database file path.
@@ -44,7 +50,7 @@ func Init(dbPath string) error {
 	Close()
 
 	var err error
-	DB, err = openSQLite(dbPath)
+	DB, err = openSQLiteFunc(dbPath)
 	if err != nil {
 		return fmt.Errorf("failed to open database: %w", err)
 	}
@@ -52,7 +58,7 @@ func Init(dbPath string) error {
 	DB.SetMaxOpenConns(1)
 	DB.SetMaxIdleConns(1)
 
-	ReadDB, err = openSQLite(dbPath)
+	ReadDB, err = openSQLiteFunc(dbPath)
 	if err != nil {
 		return fmt.Errorf("failed to open read database: %w", err)
 	}

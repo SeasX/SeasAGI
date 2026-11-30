@@ -1,0 +1,331 @@
+package sessions
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// writeAppSessionFile 在指定 app 的会话目录下写入一个文件，用于覆盖 claude/codex/gemini 分支。
+func writeAppSessionFile(t *testing.T, homeDir, app, name string, content []byte) string {
+	t.Helper()
+	var dir string
+	switch app {
+	case "claude":
+		dir = filepath.Join(homeDir, ".claude", "projects")
+	case "codex":
+		dir = filepath.Join(homeDir, ".codex", "sessions")
+	case "gemini":
+		dir = filepath.Join(homeDir, ".gemini", "sessions")
+	}
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, content, 0644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestListSessions_UnknownApp(t *testing.T) {
+	_, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	s := NewService()
+	sessions, err := s.ListSessions("unknown", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sessions != nil {
+		t.Fatalf("未知 app 应返回 nil，实际 %v", sessions)
+	}
+}
+
+func TestListSessions_MissingDir(t *testing.T) {
+	_, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	s := NewService()
+	// codex 目录不存在时，walkFn 会吞掉 lstat 错误，因此返回空结果而非错误
+	sessions, err := s.ListSessions("codex", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sessions) != 0 {
+		t.Fatalf("目录不存在时应返回空结果，实际 %d", len(sessions))
+	}
+}
+
+func TestListSessions_GeminiApp(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	writeAppSessionFile(t, homeDir, "gemini", "g1.json", []byte(`{"title":"Gemini Session","model":"gemini-2.0"}`))
+
+	s := NewService()
+	sessions, err := s.ListSessions("gemini", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sessions) != 1 {
+		t.Fatalf("期望 1 个会话，实际 %d", len(sessions))
+	}
+	if sessions[0].App != "gemini" {
+		t.Fatalf("App 应为 gemini，实际 %q", sessions[0].App)
+	}
+}
+
+func TestListSessions_EnrichVariants(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	// 包含 title/model/created_at/messages 的合法文件
+	writeAppSessionFile(t, homeDir, "codex", "with-meta.json", []byte(`{
+		"title": "Meta",
+		"model": "gpt-4o",
+		"created_at": "2024-01-02T03:04:05Z",
+		"messages": [{"role": "user"}, {"role": "assistant"}]
+	}`))
+	// created_at 非法格式，覆盖 time.Parse 失败分支
+	writeAppSessionFile(t, homeDir, "codex", "bad-time.json", []byte(`{"created_at":"not-a-time"}`))
+	// 非法 JSON，覆盖 enrichSession 反序列化失败分支
+	writeAppSessionFile(t, homeDir, "codex", "broken.json", []byte("not json"))
+	// 非 .json/.jsonl 扩展名应被忽略
+	writeAppSessionFile(t, homeDir, "codex", "ignore.txt", []byte("x"))
+
+	s := NewService()
+	sessions, err := s.ListSessions("codex", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sessions) != 3 {
+		t.Fatalf("期望 3 个会话，实际 %d", len(sessions))
+	}
+
+	byID := make(map[string]Session)
+	for _, sess := range sessions {
+		byID[sess.ID] = sess
+	}
+	meta := byID["with-meta"]
+	if meta.Title != "Meta" || meta.Model != "gpt-4o" {
+		t.Fatalf("enrich 后 title/model 不正确: %+v", meta)
+	}
+	if meta.MessageCount != 2 {
+		t.Fatalf("MessageCount 应为 2，实际 %d", meta.MessageCount)
+	}
+	if meta.CreatedAt.Year() != 2024 {
+		t.Fatalf("CreatedAt 应被解析为 2024 年，实际 %v", meta.CreatedAt)
+	}
+	if broken := byID["broken"]; broken.Title != "broken" {
+		t.Fatalf("反序列化失败时应保留文件名作为标题，实际 %q", broken.Title)
+	}
+}
+
+func TestListSessions_UnreadableFile(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	path := writeAppSessionFile(t, homeDir, "claude", "secret.json", []byte(`{"title":"x"}`))
+	if err := os.Chmod(path, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o600) })
+
+	s := NewService()
+	sessions, err := s.ListSessions("claude", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sessions) != 1 {
+		t.Fatalf("无法读取内容时仍应返回会话条目，实际 %d", len(sessions))
+	}
+}
+
+func TestGetSession_UnknownApp(t *testing.T) {
+	_, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	s := NewService()
+	sess, err := s.GetSession("unknown", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess != nil {
+		t.Fatalf("未知 app 应返回 nil，实际 %+v", sess)
+	}
+}
+
+func TestGetSession_MissingDir(t *testing.T) {
+	_, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	s := NewService()
+	// gemini 目录不存在时，walkFn 会吞掉 lstat 错误，因此返回 nil 而非错误
+	sess, err := s.GetSession("gemini", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess != nil {
+		t.Fatalf("目录不存在时应返回 nil，实际 %+v", sess)
+	}
+}
+
+func TestGetSession_CodexFound(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	writeAppSessionFile(t, homeDir, "codex", "abc.json", []byte(`{"title":"T"}`))
+
+	s := NewService()
+	sess, err := s.GetSession("codex", "abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess == nil || sess.ID != "abc" || sess.App != "codex" {
+		t.Fatalf("未按预期找到 codex 会话: %+v", sess)
+	}
+}
+
+func TestGetSession_NonMatchingFile(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	// 存在一个不匹配的文件，遍历时需走 "继续遍历" 分支
+	writeAppSessionFile(t, homeDir, "claude", "other.json", []byte(`{"title":"Other"}`))
+	writeAppSessionFile(t, homeDir, "claude", "target.json", []byte(`{"title":"Target"}`))
+
+	s := NewService()
+	sess, err := s.GetSession("claude", "target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess == nil || sess.ID != "target" {
+		t.Fatalf("应找到 target 会话，实际 %+v", sess)
+	}
+}
+
+func TestGetMessages_GetSessionMissingDir(t *testing.T) {
+	_, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	s := NewService()
+	// codex 目录不存在时 GetSession 返回 nil，GetMessages 应返回 nil 且无错误
+	msgs, err := s.GetMessages("codex", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if msgs != nil {
+		t.Fatalf("会话不存在时应返回 nil，实际 %v", msgs)
+	}
+}
+
+func TestGetMessages_SessionNotFound(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	if err := os.MkdirAll(filepath.Join(homeDir, ".claude", "projects"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	s := NewService()
+	msgs, err := s.GetMessages("claude", "missing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if msgs != nil {
+		t.Fatalf("会话不存在时应返回 nil，实际 %v", msgs)
+	}
+}
+
+func TestGetMessages_InvalidJSON(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	writeAppSessionFile(t, homeDir, "claude", "bad.json", []byte("not json"))
+
+	s := NewService()
+	if _, err := s.GetMessages("claude", "bad"); err == nil {
+		t.Fatal("非法 JSON 应返回错误")
+	}
+}
+
+func TestGetMessages_UnreadableFile(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	// GetSession 只按文件名匹配（内容读取失败不影响查找），随后 GetMessages 读取内容时失败
+	path := writeAppSessionFile(t, homeDir, "claude", "locked.json", []byte(`{"messages":[]}`))
+	if err := os.Chmod(path, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o600) })
+
+	s := NewService()
+	if _, err := s.GetMessages("claude", "locked"); err == nil {
+		t.Fatal("文件不可读时应返回错误")
+	}
+}
+
+func TestGetMessages_NonObjectEntry(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	writeAppSessionFile(t, homeDir, "claude", "mixed.json", []byte(`{"messages":["plain",{"role":"user","content":"hi"}]}`))
+
+	s := NewService()
+	msgs, err := s.GetMessages("claude", "mixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 1 {
+		t.Fatalf("非对象条目应被跳过，期望 1 条消息，实际 %d", len(msgs))
+	}
+	if msgs[0].Role != "user" || msgs[0].Content != "hi" {
+		t.Fatalf("消息内容不正确: %+v", msgs[0])
+	}
+}
+
+func TestSearchSessions_Limit(t *testing.T) {
+	homeDir, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	createSessionFile(t, homeDir, "s1", map[string]interface{}{"title": "Go A"})
+	createSessionFile(t, homeDir, "s2", map[string]interface{}{"title": "Go B"})
+	createSessionFile(t, homeDir, "s3", map[string]interface{}{"title": "Go C"})
+
+	s := NewService()
+	res, err := s.SearchSessions("claude", "go", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 2 {
+		t.Fatalf("limit 生效后应为 2，实际 %d", len(res))
+	}
+}
+
+func TestSearchSessions_MissingDir(t *testing.T) {
+	_, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	s := NewService()
+	// codex 目录不存在时 ListSessions 返回空结果，SearchSessions 应返回空且无错误
+	res, err := s.SearchSessions("codex", "x", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 0 {
+		t.Fatalf("目录不存在时应返回空结果，实际 %d", len(res))
+	}
+}
+
+func TestDeleteSession_MissingDir(t *testing.T) {
+	_, cleanup := setupTestDir(t)
+	defer cleanup()
+
+	s := NewService()
+	// gemini 目录不存在时 GetSession 返回 nil，DeleteSession 应返回 nil
+	if err := s.DeleteSession("gemini", "x"); err != nil {
+		t.Fatalf("会话不存在时应返回 nil，实际 %v", err)
+	}
+}

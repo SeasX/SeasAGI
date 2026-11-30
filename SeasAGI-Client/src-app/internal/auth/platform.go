@@ -11,8 +11,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 )
 
 var (
@@ -89,7 +87,7 @@ func (s *Service) Register(email, password, displayName string) error {
 		Email:      &email,
 	}
 	s.token = result.AccessToken
-	_ = keychain.SavePlatformToken(result.AccessToken)
+	_ = savePlatformToken(result.AccessToken)
 
 	return nil
 }
