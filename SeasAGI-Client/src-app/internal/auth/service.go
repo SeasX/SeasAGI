@@ -35,6 +35,14 @@ type Service struct {
 	oauthRunning bool
 }
 
+// UseEphemeralCredentials 让鉴权服务只使用进程内存中的凭证：不读取也不写入系统钥匙串。
+// 仅供无头/自动化进程隔离使用，避免测试读写用户真实凭证；生产桌面进程不会调用。
+func UseEphemeralCredentials() {
+	getPlatformToken = func() (string, error) { return "", nil }
+	savePlatformToken = func(string) error { return nil }
+	clearPlatformToken = func() error { return nil }
+}
+
 func NewService() *Service {
 	token, _ := getPlatformToken()
 	svc := &Service{

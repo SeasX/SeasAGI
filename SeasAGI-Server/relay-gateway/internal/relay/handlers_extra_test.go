@@ -881,12 +881,12 @@ func TestShortHashAndRecordTrace(t *testing.T) {
 	}
 
 	// 未初始化 trace store 时安全返回。
-	recordTrace("trace-1", "tenant", "user", "device", "ch", "m", "POST", "/p", 200, 5, "127.0.0.1")
+	recordTrace("trace-1", "tenant", "user", "device", "ch", "m", "POST", "/p", 200, 5, "127.0.0.1", "chat")
 
 	trace.InitStore(filepath.Join(t.TempDir(), "trace.db"))
 	if trace.GetStore() == nil {
 		t.Fatal("trace store should be initialized")
 	}
 	// 已初始化时写入路径也应安全执行。
-	recordTrace("trace-2", "", "", "", "", "m", "POST", "/p", 500, 7, "")
+	recordTrace("trace-2", "", "", "", "", "m", "POST", "/p", 500, 7, "", "chat")
 }

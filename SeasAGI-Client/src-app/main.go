@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	gsync "sync"
 	"sync/atomic"
 	"syscall"
@@ -53,11 +54,60 @@ var trayIcon []byte
 var quitting int32
 
 func main() {
+	if os.Getenv("SEASAGI_HEADLESS") == "1" || len(os.Args) > 1 && os.Args[1] == "--headless" {
+		runHeadless()
+		return
+	}
 	if os.Getenv("SEASAGI_WEB") == "1" || len(os.Args) > 1 && os.Args[1] == "--web" {
 		runWebUI()
 		return
 	}
 	runDesktop()
+}
+
+// runHeadless 启动无界面本地网关：只装配配置/鉴权/日志/网关，不启动 Wails 窗口、托盘、MITM。
+// 供自动化与 E2E 使用。访问令牌必须由 SEASAGI_HEADLESS_TOKEN 显式注入：不读写系统钥匙串，
+// 避免自动化污染用户真实凭证；未提供令牌时直接退出（fail-closed），
+// 不会以无鉴权状态把 127.0.0.1 网关暴露给本机其他进程。
+func runHeadless() {
+	token := strings.TrimSpace(os.Getenv("SEASAGI_HEADLESS_TOKEN"))
+	if token == "" {
+		logging.Error("SEASAGI_HEADLESS_TOKEN is required in headless mode")
+		os.Exit(2)
+	}
+
+	cfg, _ := config.LoadOrDefault()
+	// 无头进程只使用内存凭证，不读写系统钥匙串；平台地址由隔离配置指定。
+	auth.UseEphemeralCredentials()
+	authSvc := auth.NewService()
+	configSvc := config.NewService(cfg)
+	auth.SetPlatformAPIBaseURL(configSvc.GetPlatformAPIBaseURL())
+	logSvc := logs.NewService()
+	gatewaySvc := gateway.NewService(cfg.ListenPort, token, configSvc, authSvc, logSvc)
+
+	if port := strings.TrimSpace(os.Getenv("SEASAGI_HEADLESS_CONTROL_PORT")); port != "" {
+		ctrl, err := startHeadlessControl(port, token, authSvc)
+		if err != nil {
+			logging.Errorf("headless control server start failed: %v", err)
+			os.Exit(1)
+		}
+		defer ctrl.Close()
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		if err := gatewaySvc.Start(ctx); err != nil {
+			logging.Errorf("headless gateway stopped: %v", err)
+			os.Exit(1)
+		}
+	}()
+	logging.Infof("SeasAGI headless gateway listening on 127.0.0.1:%d", cfg.ListenPort)
+
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+	<-sigCh
+	gatewaySvc.Stop()
 }
 
 func runWebUI() {

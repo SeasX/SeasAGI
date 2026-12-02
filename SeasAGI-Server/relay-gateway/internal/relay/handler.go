@@ -18,6 +18,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/telemetry"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/timeutil"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/usage"
 	"github.com/gin-gonic/gin"
 )
 
@@ -51,7 +52,10 @@ func SetChannelStore(s *channel.Store) {
 	channelStore = s
 }
 
-func recordTrace(traceID, tenantID, userID, deviceID, channelID, model, method, path string, statusCode, latencyMs int, clientIP string) {
+// recordTrace 记录一次请求的追踪与用量：本地 trace 落库、OTLP 旁路导出，
+// 并向控制面异步回传用量（旁路失败不影响转发结果）。
+// capability 为空时由平台侧按 chat 处理。
+func recordTrace(traceID, tenantID, userID, deviceID, channelID, model, method, path string, statusCode, latencyMs int, clientIP, capability string) {
 	if s := trace.GetStore(); s != nil {
 		s.Insert(trace.Record{
 			TraceID:    traceID,
@@ -68,6 +72,17 @@ func recordTrace(traceID, tenantID, userID, deviceID, channelID, model, method, 
 			CreatedAt:  timeutil.NowSQLite(),
 		})
 	}
+	// 社区版不解析上游响应体，token 数留 0；请求数、模型、状态码仍然准确。
+	usage.ReportAsync(usage.Event{
+		RequestID:  traceID,
+		UserID:     userID,
+		DeviceID:   deviceID,
+		ChannelID:  channelID,
+		Model:      model,
+		Capability: capability,
+		LatencyMs:  latencyMs,
+		StatusCode: statusCode,
+	})
 	// ENH-7: OTLP side-channel export; the community edition does not parse upstream usage, so token/cost are left empty.
 	end := time.Now()
 	attrs := map[string]any{
@@ -270,14 +285,14 @@ func ChatCompletions(c *gin.Context) {
 					ConsecFail: consecFail,
 				})
 			}
-			recordTrace(traceID, tenantID, userID, deviceID, channelID, req.Model, "POST", "/v1/chat/completions", http.StatusBadGateway, int(duration.Milliseconds()), c.ClientIP())
+			recordTrace(traceID, tenantID, userID, deviceID, channelID, req.Model, "POST", "/v1/chat/completions", http.StatusBadGateway, int(duration.Milliseconds()), c.ClientIP(), "chat")
 			c.JSON(http.StatusBadGateway, gin.H{"error": "upstream stream ended before first content", "trace_id": traceID})
 			return
 		}
 		streamPrefix, bodyReader = prefix, reader
 	}
 
-	recordTrace(traceID, tenantID, userID, deviceID, channelID, req.Model, "POST", "/v1/chat/completions", resp.StatusCode, int(duration.Milliseconds()), c.ClientIP())
+	recordTrace(traceID, tenantID, userID, deviceID, channelID, req.Model, "POST", "/v1/chat/completions", resp.StatusCode, int(duration.Milliseconds()), c.ClientIP(), "chat")
 
 	copyUpstreamHeaders(c.Writer.Header(), resp.Header)
 	c.Writer.WriteHeader(resp.StatusCode)
@@ -426,7 +441,7 @@ func relayJSON(c *gin.Context, upstreamPath, capability string) {
 	healthy := resp.StatusCode >= 200 && resp.StatusCode < 400
 	updateChannelHealthAfterRequest(resolvedChannelID, healthy, resp.StatusCode)
 
-	recordTrace(traceID, tenantID, userID, deviceID, resolvedChannelID, req.Model, "POST", upstreamPath, resp.StatusCode, int(duration.Milliseconds()), c.ClientIP())
+	recordTrace(traceID, tenantID, userID, deviceID, resolvedChannelID, req.Model, "POST", upstreamPath, resp.StatusCode, int(duration.Milliseconds()), c.ClientIP(), capability)
 
 	copyUpstreamHeaders(c.Writer.Header(), resp.Header)
 	c.Writer.WriteHeader(resp.StatusCode)
@@ -507,7 +522,7 @@ func relayMultipart(c *gin.Context, upstreamPath, capability string) {
 	healthy := resp.StatusCode >= 200 && resp.StatusCode < 400
 	updateChannelHealthAfterRequest(resolvedChannelID, healthy, resp.StatusCode)
 
-	recordTrace(traceID, tenantID, userID, deviceID, resolvedChannelID, model, "POST", upstreamPath, resp.StatusCode, int(duration.Milliseconds()), c.ClientIP())
+	recordTrace(traceID, tenantID, userID, deviceID, resolvedChannelID, model, "POST", upstreamPath, resp.StatusCode, int(duration.Milliseconds()), c.ClientIP(), capability)
 
 	copyUpstreamHeaders(c.Writer.Header(), resp.Header)
 	c.Writer.WriteHeader(resp.StatusCode)

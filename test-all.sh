@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# test-all.sh — run all tests (Client + Server) in one go
+# test-all.sh — run all tests (Client + Server + E2E) in one go.
+# E2E 黑盒用例已分别接入 test-client.sh（客户端用例）与 test-server.sh（社区版 + 企业版）。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

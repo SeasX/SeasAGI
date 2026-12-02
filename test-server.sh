@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# test-server.sh — SeasAGI-Server unit tests + build verification
+# test-server.sh — SeasAGI-Server unit tests + build verification + server E2E
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVER_DIR="$SCRIPT_DIR/SeasAGI-Server"
+E2E_DIR="$SCRIPT_DIR/E2ETest"
+# 企业版仓库可能与本仓库同级（工作区根）或内嵌，两种布局都兼容。
 ENTERPRISE_DIR="$SCRIPT_DIR/SeasAGI-Server-Enterprise"
+if [ ! -d "$ENTERPRISE_DIR" ] && [ -d "$SCRIPT_DIR/../SeasAGI-Server-Enterprise" ]; then
+  ENTERPRISE_DIR="$(cd "$SCRIPT_DIR/../SeasAGI-Server-Enterprise" && pwd)"
+fi
 
 echo "=========================================="
 echo "  SeasAGI-Server Test Suite"
@@ -14,7 +19,7 @@ FAIL=0
 
 # ── Platform API ──
 echo ""
-echo "[1/4] Platform API — build + test ..."
+echo "[1/5] Platform API — build + test ..."
 cd "$SERVER_DIR/platform-api"
 if ! go build ./... 2>&1; then
   echo "❌ Platform API build FAILED"
@@ -31,7 +36,7 @@ fi
 
 # ── Relay Gateway ──
 echo ""
-echo "[2/4] Relay Gateway — build + test ..."
+echo "[2/5] Relay Gateway — build + test ..."
 cd "$SERVER_DIR/relay-gateway"
 if ! go build ./... 2>&1; then
   echo "❌ Relay Gateway build FAILED"
@@ -49,7 +54,7 @@ fi
 # ── Enterprise edition (if present) ──
 echo ""
 if [ -d "$ENTERPRISE_DIR" ]; then
-  echo "[3/4] Enterprise Server — build + test ..."
+  echo "[3/5] Enterprise Server — build + test ..."
   if [ -d "$ENTERPRISE_DIR/platform-api" ]; then
     cd "$ENTERPRISE_DIR/platform-api"
     if ! go build ./... 2>&1; then
@@ -81,12 +86,12 @@ if [ -d "$ENTERPRISE_DIR" ]; then
     fi
   fi
 else
-  echo "[3/4] Enterprise Server — skipped (not found)"
+  echo "[3/5] Enterprise Server — skipped (not found)"
 fi
 
 # ── Admin frontend ──
 echo ""
-echo "[4/4] Admin frontend — TypeScript type check ..."
+echo "[4/5] Admin frontend — TypeScript type check ..."
 if [ -d "$SERVER_DIR/src-admin" ]; then
   cd "$SERVER_DIR/src-admin"
   if ! npx tsc --noEmit 2>&1; then
@@ -97,6 +102,32 @@ if [ -d "$SERVER_DIR/src-admin" ]; then
   fi
 else
   echo "  skipped (not found)"
+fi
+
+# ── E2E: 社区版/企业版黑盒用例（真实编译并拉起 platform-api / relay-gateway）──
+echo ""
+echo "[5/5] E2E — community + enterprise ..."
+if [ -d "$E2E_DIR" ]; then
+  cd "$E2E_DIR"
+  if ! go test ./e2e -run '^(TestCommunity|TestSmoke)' -count=1 -timeout 1800s 2>&1; then
+    echo "❌ Community E2E FAILED"
+    FAIL=1
+  else
+    echo "✅ Community E2E passed"
+  fi
+else
+  echo "  Community E2E skipped (E2ETest not found)"
+fi
+if [ -d "$ENTERPRISE_DIR/e2e" ]; then
+  cd "$ENTERPRISE_DIR/e2e"
+  if ! go test ./... -count=1 -timeout 1800s 2>&1; then
+    echo "❌ Enterprise E2E FAILED"
+    FAIL=1
+  else
+    echo "✅ Enterprise E2E passed"
+  fi
+else
+  echo "  Enterprise E2E skipped (not found)"
 fi
 
 echo ""

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channelsync"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/health"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/middleware"
@@ -55,6 +56,10 @@ func Execute() error {
 	appCtx, stopApp := context.WithCancel(context.Background())
 	defer stopApp()
 	trace.StartRetention(appCtx, trace.GetStore(), trace.RetentionConfigFromEnv())
+
+	// 控制面→数据面通道打通：周期性把平台下发的通道快照合并进本地 store
+	// （只补齐本地不存在的通道，不覆盖本地运维状态与凭证）。
+	defer channelsync.Start(appCtx, store)()
 
 	go routerLimiter.CleanupLoop(time.Minute)
 
