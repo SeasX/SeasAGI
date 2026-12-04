@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"os"
 	"strings"
 	"time"
 
@@ -28,15 +29,20 @@ type securityGuard struct {
 	engine         *security.Engine
 	sanitizer      *security.ErrorSanitizer
 	entityDetector *security.GuardedDetector
+	modelGuardrail *security.ModelGuardrail
 }
 
 func newSecurityGuard() *securityGuard {
 	engine := security.NewEngine()
 	security.RegisterBuiltinGuardrails(engine)
+	// 模型检测器默认关闭（Endpoint 为空）：注册但不产生任何外呼。
+	modelGuardrail := security.NewModelGuardrail(security.ModelGuardrailConfig{})
+	engine.Register(modelGuardrail)
 	return &securityGuard{
 		engine:         engine,
 		sanitizer:      security.NewErrorSanitizer(true),
 		entityDetector: sharedEntityDetector,
+		modelGuardrail: modelGuardrail,
 	}
 }
 
@@ -76,6 +82,15 @@ func policyMap(cfg config.SecurityConfig) map[string]security.Mode {
 		"pii_dlp":      piiDefault,
 		"response_pii": security.ModeWarn,
 	}
+	// 模型检测器：默认关闭；开启后只允许 warn 或 block（无法定位可脱敏片段）。
+	modelMode := security.ModeOff
+	if cfg.ModelGuardrailEnabled {
+		modelMode = security.ModeFromString(cfg.ModelGuardrailAction, security.ModeBlock)
+		if modelMode != security.ModeWarn {
+			modelMode = security.ModeBlock
+		}
+	}
+	policies["model_guardrail"] = modelMode
 	for rule, raw := range cfg.GuardrailOverrides {
 		policies[rule] = security.ModeFromString(raw, policies[rule])
 	}
@@ -88,6 +103,18 @@ func (g *securityGuard) configure(cfg config.SecurityConfig) {
 	}
 	for rule, mode := range policyMap(cfg) {
 		g.engine.SetPolicy(rule, mode)
+	}
+	if g.modelGuardrail != nil {
+		g.modelGuardrail.Configure(security.ModelGuardrailConfig{
+			Enabled:  cfg.ModelGuardrailEnabled,
+			Endpoint: cfg.ModelGuardrailEndpoint,
+			Model:    cfg.ModelGuardrailModel,
+			// API Key 只从环境变量读取，避免写入明文配置或导出文件。
+			APIKey:        strings.TrimSpace(os.Getenv("SEASAGI_MODEL_GUARDRAIL_API_KEY")),
+			Threshold:     cfg.ModelGuardrailThreshold,
+			OnUnavailable: cfg.ModelGuardrailOnUnavailable,
+			Timeout:       time.Duration(cfg.ModelGuardrailTimeoutMs) * time.Millisecond,
+		})
 	}
 }
 
@@ -173,6 +200,25 @@ func (g *securityGuard) runPreCall(cfg config.SecurityConfig, msgs []map[string]
 			}
 		case strings.HasPrefix(f.Rule, "pii_dlp"):
 			maskedHits++
+		case strings.HasPrefix(f.Rule, "model_guardrail"):
+			finding.Detected = true
+			finding.Severity = f.Severity
+			// 只回填规则名，不回填任何原文片段。
+			finding.Pattern = f.Rule
+			if f.Mode == security.ModeBlock {
+				finding.Block = true
+				switch {
+				case strings.HasSuffix(f.Rule, ":detector_unavailable"):
+					finding.Reason = "guardrail_detector_unavailable"
+					finding.Detail = "Request blocked by security policy: model guardrail detector is unavailable"
+				case strings.HasSuffix(f.Rule, ":work_budget_exceeded"):
+					finding.Reason = "guardrail_work_budget_exceeded"
+					finding.Detail = "Request blocked by security policy: model guardrail work budget exceeded"
+				default:
+					finding.Reason = "model_guardrail_blocked"
+					finding.Detail = "Request blocked by security policy: unsafe content detected"
+				}
+			}
 		}
 	}
 

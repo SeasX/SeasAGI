@@ -1,9 +1,18 @@
 import { useState, useEffect } from "react";
 import { useAppStore } from "../stores/appStore";
 import * as cmd from "../utils/commands";
+import type { ChannelSubscriptionStatus } from "../utils/commands";
 import type { Channel } from "../utils/types";
 import { useTranslation } from "../i18n";
 import { validateForm, channelFormSchema } from "../utils/validation";
+
+// formatTokenTTL 把剩余秒数格式化为便于阅读的倒计时（P2-6 订阅账户状态展示）。
+const formatTokenTTL = (sec: number) => {
+  if (sec <= 0) return "0s";
+  if (sec >= 3600) return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
+  if (sec >= 60) return `${Math.floor(sec / 60)}m`;
+  return `${Math.floor(sec)}s`;
+};
 
 const modalityIcon = (m: string) => {
   switch (m) {
@@ -34,6 +43,56 @@ export function ChannelPage() {
 
   const [showAPIKey, setShowAPIKey] = useState(false);
   const [modelCatalog, setModelCatalog] = useState<Record<string, any>[]>([]);
+  // P2-6：订阅型账户（OAuth）令牌状态，只含时间与错误摘要，不含令牌明文。
+  const [subStatus, setSubStatus] = useState<Record<string, ChannelSubscriptionStatus>>({});
+  const [refreshingSub, setRefreshingSub] = useState<string | null>(null);
+  const [subMessage, setSubMessage] = useState<{ channelId: string; ok: boolean; message: string } | null>(null);
+
+  // Load OAuth token status for subscription channels so the card can show refresh state.
+  useEffect(() => {
+    const oauthChannels = channels.filter((ch) => ch.auth_type === "oauth" && ch.channel_type !== "platform");
+    if (oauthChannels.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const entries = await Promise.all(
+        oauthChannels.map(async (ch) => {
+          try {
+            return [ch.channel_id, await cmd.getChannelSubscriptionStatus(ch.channel_id)] as const;
+          } catch {
+            return null;
+          }
+        })
+      );
+      if (cancelled) return;
+      setSubStatus((prev) => {
+        const next = { ...prev };
+        for (const entry of entries) {
+          if (entry) next[entry[0]] = entry[1];
+        }
+        return next;
+      });
+    })();
+    return () => { cancelled = true; };
+  }, [channels]);
+
+  const handleRefreshSubscription = async (ch: Channel) => {
+    setRefreshingSub(ch.channel_id);
+    setSubMessage(null);
+    try {
+      const status = await cmd.refreshChannelSubscriptionToken(ch.channel_id);
+      setSubStatus((prev) => ({ ...prev, [ch.channel_id]: status }));
+      setSubMessage({ channelId: ch.channel_id, ok: true, message: t("channel.tokenRefreshed") });
+    } catch (e: any) {
+      setSubMessage({ channelId: ch.channel_id, ok: false, message: e?.message || String(e) });
+      try {
+        const status = await cmd.getChannelSubscriptionStatus(ch.channel_id);
+        setSubStatus((prev) => ({ ...prev, [ch.channel_id]: status }));
+      } catch {
+        // status refresh is best-effort; the error message above is already shown
+      }
+    }
+    setRefreshingSub(null);
+  };
 
   // Fetch model catalog from enterprise server for auto-complete (7.2.4)
   useEffect(() => {
@@ -72,6 +131,9 @@ export function ChannelPage() {
 
   const platformChannels = channels.filter((ch) => ch.channel_type === "platform");
   const customChannels = channels.filter((ch) => ch.channel_type !== "platform");
+  // 订阅型账户模式：显式 auth_type 优先，旧数据按 token 端点推断（P2-6）。
+  const editingAuthType: "api_key" | "oauth" =
+    editing && (editing.auth_type === "oauth" || (!editing.auth_type && !!editing.oauth_token_url)) ? "oauth" : "api_key";
 
   const handleTest = async (ch: Channel) => {
     setTesting(ch.channel_id);
@@ -205,6 +267,42 @@ export function ChannelPage() {
               </span>
             )}
           </div>
+          {ch.auth_type === "oauth" && (() => {
+            const status = subStatus[ch.channel_id];
+            const healthy = !!status && status.cached && !status.needs_refresh && !status.last_error;
+            const label = !status
+              ? t("channel.tokenUnknown")
+              : status.last_error
+              ? t("channel.tokenInvalid")
+              : !status.cached
+              ? t("channel.tokenMissing")
+              : status.needs_refresh
+              ? t("channel.tokenNeedsRefresh")
+              : t("channel.tokenValid");
+            return (
+              <div className="channel-meta">
+                <span className={`channel-status ${healthy ? "ok" : "off"}`}>
+                  {t("channel.subscriptionAccount")} · {label}
+                </span>
+                {status?.cached && status.expires_in_sec > 0 && (
+                  <span className="channel-models">{t("channel.tokenExpiresIn", { time: formatTokenTTL(status.expires_in_sec) })}</span>
+                )}
+                <button
+                  className="btn-link"
+                  onClick={() => handleRefreshSubscription(ch)}
+                  disabled={refreshingSub === ch.channel_id}
+                >
+                  {refreshingSub === ch.channel_id ? t("channel.refreshing") : t("channel.refreshNow")}
+                </button>
+                {status?.last_error && <span className="channel-health-warn" title={status.last_error}>{t("channel.tokenInvalid")}</span>}
+                {subMessage?.channelId === ch.channel_id && (
+                  <span className={`test-result ${subMessage.ok ? "test-ok" : "test-fail"}`}>
+                    {subMessage.ok ? "✓" : "✗"} {subMessage.message}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
           {ch.health_status !== "healthy" && (
             <div className="error-bar">
               <span>{t("channel.unavailable")}</span>
@@ -282,7 +380,7 @@ export function ChannelPage() {
             )}
             <button
               onClick={() => {
-                setEditing({ channel_id: "", channel_type: "custom", provider_type: "openai", display_name: "", base_url: "", api_key: "", enabled: true, models: [], health_status: "unknown", provider_specific_config: {} });
+                setEditing({ channel_id: "", channel_type: "custom", provider_type: "openai", display_name: "", base_url: "", api_key: "", enabled: true, models: [], health_status: "unknown", provider_specific_config: {}, auth_type: "api_key" });
                 setIsNew(true);
               }}
               className="btn-primary"
@@ -341,6 +439,73 @@ export function ChannelPage() {
                 <option value="custom">Custom</option>
               </select>
             </div>
+
+            <div className="form-group">
+              <label>{t("channel.credentialMode")}</label>
+              <select
+                value={editingAuthType}
+                onChange={(e) => {
+                  const mode = e.target.value;
+                  if (mode === "oauth") {
+                    setEditing({ ...editing, auth_type: "oauth" });
+                  } else {
+                    // 切回 API Key 时清空 OAuth 字段：显式模式会阻止后端从钥匙串恢复旧订阅凭据。
+                    setEditing({
+                      ...editing,
+                      auth_type: "api_key",
+                      oauth_token_url: "",
+                      oauth_client_id: "",
+                      oauth_refresh_token: "",
+                      oauth_client_secret: "",
+                    });
+                  }
+                }}
+              >
+                <option value="api_key">{t("channel.credentialApiKey")}</option>
+                <option value="oauth">{t("channel.credentialOAuth")}</option>
+              </select>
+            </div>
+
+            {editingAuthType === "oauth" && (
+              <>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>{t("channel.oauthTokenUrl")}</label>
+                    <input
+                      value={editing.oauth_token_url || ""}
+                      onChange={(e) => setEditing({ ...editing, oauth_token_url: e.target.value })}
+                      placeholder="https://provider.example.com/oauth/token"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>{t("channel.oauthClientId")}</label>
+                    <input
+                      value={editing.oauth_client_id || ""}
+                      onChange={(e) => setEditing({ ...editing, oauth_client_id: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label>{t("channel.oauthRefreshToken")}</label>
+                  <input
+                    type="password"
+                    value={editing.oauth_refresh_token || ""}
+                    onChange={(e) => setEditing({ ...editing, oauth_refresh_token: e.target.value })}
+                    placeholder={t("channel.oauthKeepPlaceholder")}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>{t("channel.oauthClientSecret")}</label>
+                  <input
+                    type="password"
+                    value={editing.oauth_client_secret || ""}
+                    onChange={(e) => setEditing({ ...editing, oauth_client_secret: e.target.value })}
+                    placeholder={t("channel.oauthKeepPlaceholder")}
+                  />
+                </div>
+                <p className="hint" style={{ marginTop: -4, fontSize: 12 }}>{t("channel.oauthHint")}</p>
+              </>
+            )}
 
             <div className="form-group">
               <label>{t("channel.baseUrl")}</label>

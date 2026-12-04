@@ -16,10 +16,11 @@ import (
 )
 
 // TestRelayAttackMatrix covers privilege escalation, parameter tampering, and replay on the community relay data plane:
-//   a) calling /relay/chat/completions without/with forged credentials → 401;
-//   b) forging X-Upstream-Model does not change the actual upstream model;
-//   c) sending two consecutive requests with the same X-Request-Id: the community relay does not
-//      suppress metering by client request_id, the server creates an independent trace record per request, and both requests hit the upstream.
+//
+//	a) calling /relay/chat/completions without/with forged credentials → 401;
+//	b) forging X-Upstream-Model does not change the actual upstream model;
+//	c) sending two consecutive requests with the same X-Request-Id: the community relay does not
+//	   suppress metering by client request_id, the server creates an independent trace record per request, and both requests hit the upstream.
 func TestRelayAttackMatrix(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("HOME", t.TempDir())

@@ -3,6 +3,7 @@ package protocol
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -90,8 +91,10 @@ func translateInputToMessages(input json.RawMessage) ([]map[string]any, error) {
 
 // TranslateFromChatCompletions converts a Chat Completions response into a Responses API response
 func TranslateFromChatCompletions(chatResp map[string]any, model string) (*ResponsesResponse, error) {
+	// Responses 对象的 id 必须以 resp_ 开头；上游 Chat Completions 返回的 chatcmpl-* 不能直接复用，
+	// 否则本地续接绑定（P1-5）无法识别响应 id。
 	id, _ := chatResp["id"].(string)
-	if id == "" {
+	if !strings.HasPrefix(id, "resp_") {
 		id = fmt.Sprintf("resp_%d", time.Now().UnixNano())
 	}
 

@@ -55,30 +55,49 @@ func platformURL() string {
 }
 
 // ReportAsync 在后台上报一条用量事件；必填字段不全或缺少内部令牌时静默跳过。
+// 已初始化持久化 outbox 时先落盘再由 worker 重投（P2-4），否则保持原 fire-and-forget。
 func ReportAsync(ev Event) {
 	token := internalToken()
-	if token == "" || ev.RequestID == "" || ev.UserID == "" || ev.ChannelID == "" || ev.Model == "" {
+	if token == "" || !validEvent(ev) {
+		return
+	}
+	if outbox := GetOutbox(); outbox != nil {
+		outbox.Enqueue(ev)
 		return
 	}
 	go func() {
-		body, err := json.Marshal(ev)
-		if err != nil {
-			return
-		}
-		req, err := http.NewRequest(http.MethodPost, platformURL()+"/api/v1/internal/usage", bytes.NewReader(body))
-		if err != nil {
-			return
-		}
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "Bearer "+token)
-		resp, err := reportClient.Do(req)
-		if err != nil {
-			logging.Warningf("usage report failed (request_id=%s): %v", ev.RequestID, err)
-			return
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			logging.Warningf("usage report rejected with status %d (request_id=%s)", resp.StatusCode, ev.RequestID)
-		}
+		postEvent(ev, token)
 	}()
+}
+
+// postEvent 发送一条用量事件并返回是否已被平台接收。
+// 2xx 为接收；401/403/429/5xx 为可重试失败；其它 4xx 视为永久拒绝。
+func postEvent(ev Event, token string) bool {
+	body, err := json.Marshal(ev)
+	if err != nil {
+		return false
+	}
+	req, err := http.NewRequest(http.MethodPost, platformURL()+"/api/v1/internal/usage", bytes.NewReader(body))
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := reportClient.Do(req)
+	if err != nil {
+		logging.Warningf("usage report failed (request_id=%s): %v", ev.RequestID, err)
+		return false
+	}
+	defer resp.Body.Close()
+	switch {
+	case resp.StatusCode >= 200 && resp.StatusCode < 300:
+		return true
+	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden ||
+		resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
+		logging.Warningf("usage report retryable failure with status %d (request_id=%s)", resp.StatusCode, ev.RequestID)
+		return false
+	default:
+		logging.Warningf("usage report rejected with status %d (request_id=%s), dropping", resp.StatusCode, ev.RequestID)
+		return true
+	}
 }

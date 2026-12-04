@@ -15,6 +15,12 @@ export interface Channel {
   retry_config?: RetryConfig;
   last_error?: string;
   extra?: Record<string, string>;
+  // P2-6 订阅型账户：client_id 与 token 端点是可展示的元数据，refresh token / client secret 永远不会回显。
+  auth_type?: "api_key" | "oauth" | "none";
+  oauth_client_id?: string;
+  oauth_token_url?: string;
+  oauth_refresh_token?: string;
+  oauth_client_secret?: string;
 }
 
 export interface RetryConfig {
@@ -188,12 +194,151 @@ export interface AuthState {
   email: string | null;
 }
 
+// SemanticCandidate is one semantic routing candidate (P1-2).
+export interface SemanticCandidate {
+  id: string;
+  model: string;
+  description?: string;
+}
+
+// SemanticRoutingConfig is the client-side semantic routing config; disabled by default.
+export interface SemanticRoutingConfig {
+  enabled: boolean;
+  alias: string;
+  endpoint: string;
+  model: string;
+  classifier_timeout_ms: number;
+  min_confidence: number;
+  default_candidate: string;
+  candidates: SemanticCandidate[];
+  max_input_bytes: number;
+}
+
+// ModelPricing is one model price entry (micro-USD per 1M tokens).
+export interface ModelPricing {
+  model: string;
+  input_micro_per_1m: number;
+  output_micro_per_1m: number;
+  cache_read_micro_per_1m?: number;
+  cache_write_5m_micro_per_1m?: number;
+  cache_write_1h_micro_per_1m?: number;
+  image_micro_per_1m?: number;
+  audio_micro_per_1m?: number;
+  reasoning_micro_per_1m?: number;
+  request_fixed_micro?: number;
+}
+
+// PriceEvidence is the auditable pricing snapshot for one request (P0-2).
+export interface PriceEvidence {
+  model: string;
+  source: "priced" | "fallback" | "skipped" | string;
+  version: string;
+  currency: string;
+  unit: string;
+  price: ModelPricing;
+  cost_micro: number;
+  shadow_price?: ModelPricing;
+  shadow_cost_micro?: number;
+  shadow_delta_micro?: number;
+}
+
+// UsageRecord is one local accounting record with price evidence.
+export interface UsageRecord {
+  timestamp: string;
+  channel_id: string;
+  channel_name: string;
+  model: string;
+  request_count: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_micro: number;
+  cost_usd: number;
+  pricing_status?: string;
+  billing_skipped?: boolean;
+  cost_estimated?: boolean;
+  price_evidence?: PriceEvidence;
+}
+
+// ProjectUsage is usage aggregated per project/cost center (P0-3).
+export interface ProjectUsage {
+  project_id: string;
+  cost_center: string;
+  requests: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_micro: number;
+  cost_usd: number;
+}
+
+// AttributionConfig is the local default project/cost center; headers override it.
+export interface AttributionConfig {
+  default_project_id?: string;
+  default_cost_center?: string;
+}
+
+// BillReconciliationEntry 是账单对账的一条差异明细（P0-1）。
+export interface BillReconciliationEntry {
+  date: string;
+  model: string;
+  status: "matched" | "provider_only" | "local_only" | "amount_mismatch" | string;
+  bill_input_tokens: number;
+  bill_output_tokens: number;
+  local_input_tokens: number;
+  local_output_tokens: number;
+  bill_cost_micro: number;
+  local_cost_micro: number;
+  diff_micro: number;
+  note?: string;
+}
+
+export interface BillReconciliationSummary {
+  matched: number;
+  provider_only: number;
+  local_only: number;
+  amount_mismatch: number;
+}
+
+// BillReconciliationReport 是本地账单对账结果。
+export interface BillReconciliationReport {
+  generated_at: string;
+  rule: {
+    amount_tolerance_micro: number;
+    ratio_tolerance: number;
+    date_from?: string;
+    date_to?: string;
+  };
+  summary: BillReconciliationSummary;
+  entries: BillReconciliationEntry[];
+  bill_cost_micro: number;
+  local_cost_micro: number;
+  diff_micro: number;
+  warnings?: string[];
+}
+
+// ReconcileRequest 是提交给本地对账引擎的参数。
+export interface ReconcileRequest {
+  csv: string;
+  amount_tolerance_usd: number;
+  ratio_tolerance: number;
+  date_from?: string;
+  date_to?: string;
+  mapping?: Record<string, string>;
+}
+
 // SecurityConfig corresponds to the client content governance config (ENH-5).
 export interface SecurityConfig {
   pii_masking_enabled: boolean;
   prompt_injection_action: "off" | "log" | "block" | string;
   error_sanitize_enabled: boolean;
   guardrail_overrides?: Record<string, string>;
+  // 模型级内容检测：默认关闭；开启后调用 OpenAI Chat 兼容分类端点。
+  model_guardrail_enabled?: boolean;
+  model_guardrail_action?: "warn" | "block" | string;
+  model_guardrail_endpoint?: string;
+  model_guardrail_model?: string;
+  model_guardrail_threshold?: number;
+  model_guardrail_on_unavailable?: "fail_closed" | "allow_with_audit" | string;
+  model_guardrail_timeout_ms?: number;
 }
 
 // GuardrailHit is the most recent content governance hit (already sanitized).

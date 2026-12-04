@@ -7,6 +7,7 @@ import { SUPPORTED_LOCALES, type Locale } from "../i18n/index";
 import { getErrorMessage } from "../utils/errors";
 import type { MITMStatus, GuardrailHit, SecurityConfig, ResponseCacheConfig, ResponseCacheStats } from "../utils/types";
 import { MITMRoutingPanel } from "../components/MITMRoutingPanel";
+import { SemanticRoutingPanel } from "../components/SemanticRoutingPanel";
 
 export function SettingsPage() {
   const auth = useAppStore((s) => s.auth);
@@ -425,6 +426,8 @@ export function SettingsPage() {
                t("settings.routingHint")}
             </p>
           </div>
+
+          <SemanticRoutingPanel />
 
           <div className="tab-content section-card">
             <div className="section-heading">
@@ -1542,6 +1545,85 @@ function SecurityPanel() {
             <label htmlFor="errorSanitize">{t("settings.enable")}</label>
           </div>
         </div>
+
+        <div className={`settings-toggle-card settings-toggle-card-selectable${security.model_guardrail_enabled ? " is-active" : ""}`}>
+          <div>
+            <div className="settings-toggle-title">{t("settings.guardrailModelTitle")}</div>
+            <div className="hint">{t("settings.guardrailModelHint")}</div>
+          </div>
+          <div className="form-checkbox" style={{ marginBottom: 0 }}>
+            <input
+              type="checkbox"
+              id="modelGuardrail"
+              checked={!!security.model_guardrail_enabled}
+              disabled={saving}
+              onChange={(e) => void persistSecurity({ ...security, model_guardrail_enabled: e.target.checked })}
+            />
+            <label htmlFor="modelGuardrail">{t("settings.enable")}</label>
+          </div>
+        </div>
+
+        {security.model_guardrail_enabled && (
+          <div className="settings-toggle-card" style={{ flexDirection: "column", alignItems: "stretch", gap: 12 }}>
+            <div className="form-group">
+              <label className="form-label">{t("settings.guardrailModelEndpoint")}</label>
+              <input
+                className="form-input"
+                value={security.model_guardrail_endpoint || ""}
+                disabled={saving}
+                onChange={(e) => setSecurity({ ...security, model_guardrail_endpoint: e.target.value })}
+                onBlur={() => void persistSecurity(security)}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">{t("settings.guardrailModelName")}</label>
+              <input
+                className="form-input"
+                value={security.model_guardrail_model || ""}
+                disabled={saving}
+                onChange={(e) => setSecurity({ ...security, model_guardrail_model: e.target.value })}
+                onBlur={() => void persistSecurity(security)}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">{t("settings.guardrailModelThreshold")}</label>
+              <input
+                className="form-input"
+                type="number"
+                min={0}
+                max={1}
+                step={0.05}
+                value={security.model_guardrail_threshold ?? 0.7}
+                disabled={saving}
+                onChange={(e) => setSecurity({ ...security, model_guardrail_threshold: Number(e.target.value) })}
+                onBlur={() => void persistSecurity(security)}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">{t("settings.guardrailModelAction")}</label>
+              <select
+                value={security.model_guardrail_action || "block"}
+                disabled={saving}
+                onChange={(e) => void persistSecurity({ ...security, model_guardrail_action: e.target.value })}
+              >
+                <option value="warn">{t("settings.guardrailActionLog")}</option>
+                <option value="block">{t("settings.guardrailActionBlock")}</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">{t("settings.guardrailModelOnUnavailable")}</label>
+              <select
+                value={security.model_guardrail_on_unavailable || "fail_closed"}
+                disabled={saving}
+                onChange={(e) => void persistSecurity({ ...security, model_guardrail_on_unavailable: e.target.value })}
+              >
+                <option value="fail_closed">{t("settings.guardrailModelFailClosed")}</option>
+                <option value="allow_with_audit">{t("settings.guardrailModelAllowAudit")}</option>
+              </select>
+            </div>
+            <p className="hint">{t("settings.guardrailModelApiKeyHint")}</p>
+          </div>
+        )}
       </div>
 
       <div className="tab-content section-card">

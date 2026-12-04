@@ -35,6 +35,9 @@ type usageCapture struct {
 	held          []byte
 	heldArgs      strings.Builder
 	heldActive    bool
+
+	// responseID 记录 Responses 响应的 id，用于本地续接绑定（P1-5）。
+	responseID string
 }
 
 func newUsageCapture(w http.ResponseWriter, stream bool) *usageCapture {
@@ -184,6 +187,14 @@ func (c *usageCapture) scanSSEDataLocked(data string) {
 			c.sseUsage = u
 		}
 	}
+	// Responses streaming: 从 response.created/completed 事件中捕获 response id。
+	if kind, _ := chunk["type"].(string); kind == "response.created" || kind == "response.completed" {
+		if resp, ok := chunk["response"].(map[string]any); ok {
+			if id, _ := resp["id"].(string); id != "" {
+				c.responseID = id
+			}
+		}
+	}
 }
 
 // toolCallArguments collects tool-call arguments from an SSE data payload
@@ -283,8 +294,19 @@ func (c *usageCapture) usageSnapshot() (status int, ttftMs int64, usageObj map[s
 		if u, ok := m["usage"].(map[string]any); ok && len(u) > 0 {
 			usageObj = u
 		}
+		// Responses 非流式响应：id 形如 resp_xxx。
+		if id, _ := m["id"].(string); strings.HasPrefix(id, "resp_") {
+			c.responseID = id
+		}
 	}
 	return status, ttftMs, usageObj, body
+}
+
+// ResponseID 返回捕获到的 Responses 响应 id（用于本地续接绑定）。
+func (c *usageCapture) ResponseID() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.responseID
 }
 
 // usageMeta describes the accounting context of a single request.
@@ -299,6 +321,9 @@ type usageMeta struct {
 	Always bool
 	// FallbackInputTokens is the fallback estimate of input tokens when the response has no usage (e.g. rerank document tokens).
 	FallbackInputTokens int64
+	// P0-3 本地项目/成本中心归属
+	ProjectID  string
+	CostCenter string
 }
 
 // recordUsage writes the captured usage to the accounting service; it records only on successful responses (status < 400).
@@ -357,6 +382,9 @@ func (c *usageCapture) recordUsage(svc *usage.Service, meta usageMeta) (int64, f
 	}
 
 	detail.RateLimitRemaining, detail.RateLimitLimit, detail.RateLimitReset = usage.ExtractRateLimitHeaders(meta.Headers)
+	// P0-3 本地项目/成本中心归属
+	detail.ProjectID = meta.ProjectID
+	detail.CostCenter = meta.CostCenter
 	// ENH-9 T4: Agent / session attribution, for aggregating usage and cost by Agent.
 	if meta.Headers != nil {
 		detail.AgentID = strings.TrimSpace(meta.Headers.Get("X-Agent-Id"))

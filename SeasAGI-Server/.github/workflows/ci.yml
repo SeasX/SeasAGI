@@ -7,9 +7,14 @@ on:
     branches: [main, master]
 
 jobs:
+  # 后端测试按包分片并行，避免单 job 接近超时上限。
   platform-api:
-    name: platform-api
+    name: platform-api (shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: platform-api
@@ -19,12 +24,23 @@ jobs:
         with:
           go-version: '1.25'
       - run: go build ./...
-      - run: go test ./... -timeout 300s
       - run: go vet ./...
+      - name: go test (shard)
+        run: |
+          pkgs=$(go list ./... | awk -v s=${{ matrix.shard }} 'NR % 3 == s % 3')
+          if [ -z "$pkgs" ]; then
+            echo "no packages in this shard"
+            exit 0
+          fi
+          go test $pkgs -timeout 300s
 
   relay-gateway:
-    name: relay-gateway
+    name: relay-gateway (shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: relay-gateway
@@ -34,15 +50,78 @@ jobs:
         with:
           go-version: '1.25'
       - run: go build ./...
-      - run: go test ./... -timeout 300s
       - run: go vet ./...
+      - name: go test (shard)
+        run: |
+          pkgs=$(go list ./... | awk -v s=${{ matrix.shard }} 'NR % 3 == s % 3')
+          if [ -z "$pkgs" ]; then
+            echo "no packages in this shard"
+            exit 0
+          fi
+          go test $pkgs -timeout 300s
 
-  env-docs:
-    name: env-docs
+  gofmt:
+    name: gofmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - run: |
+          out=$(gofmt -l platform-api relay-gateway)
+          if [ -n "$out" ]; then
+            echo "以下文件未通过 gofmt，请运行 gofmt -w："
+            echo "$out"
+            exit 1
+          fi
+
+  # golangci-lint 先以告警模式运行（continue-on-error），观察一轮历史问题后改为阻断。
+  golangci-lint:
+    name: golangci-lint (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - uses: golangci/golangci-lint-action@v6
+        with:
+          version: latest
+          working-directory: platform-api
+      - uses: golangci/golangci-lint-action@v6
+        with:
+          version: latest
+          working-directory: relay-gateway
+
+  # env 契约：代码读取的变量必须能在 deploy/.env.example 配置并已文档化。
+  env-contract:
+    name: env-contract
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - run: node scripts/check-env-contract.mjs
       - run: node scripts/check-env-docs.mjs
+
+  # 源码行数上限同样先告警，避免一次性阻断历史大文件。
+  file-size:
+    name: file-size (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/check-file-size.mjs
+
+  private-key-scan:
+    name: private-key scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/scan_private_keys.py

@@ -167,6 +167,10 @@ In production (`GIN_MODE=release`), both services refuse to start when `JWT_SECR
 |----------|-------------|---------|
 | `API_PORT` | Platform API listen port | `9318` |
 | `DB_PATH` | SQLite database path | `~/.seasagi/platform-api.db` |
+| `INTERNAL_API_TOKEN` | Inter-service token for `/api/v1/internal/*` (shared with relay-gateway; falls back to `ADMIN_SECRET` when unset) | — |
+| `SHUTDOWN_TIMEOUT_SEC` | Graceful shutdown timeout for the platform HTTP server (seconds) | `20` |
+| `SEASAGI_ENV` | Environment marker; `production` enforces production-only session safeguards | empty |
+| `SEASAGI_DEBUG_BODY` | Log request/response bodies with sensitive fields masked (set `1` to enable) | disabled |
 | `JWT_SECRET` | JWT signing secret (required in production) | — |
 | `JWT_REFRESH_SECRET` | JWT refresh token secret (required in production) | — |
 | `ADMIN_SECRET` | Admin API secret | — |
@@ -191,6 +195,7 @@ In production (`GIN_MODE=release`), both services refuse to start when `JWT_SECR
 | `RELAY_PORT` | Relay gateway port | `8318` |
 | `RATE_LIMIT_RPM` | Global rate limit (requests/min) | `60` |
 | `HEALTH_CHECK_INTERVAL_SEC` | Channel health check interval | `60` |
+| `CHANNEL_SYNC_INTERVAL_SEC` | Control-plane channel snapshot sync interval (seconds) | `60` |
 | `POLICY_CACHE_SEC` | Policy cache refresh interval | `60` |
 | `PLATFORM_API_URL` | Platform API base URL for channel snapshot sync | `http://127.0.0.1:9318` |
 | `METRICS_TOKEN` | `/metrics` bearer token (falls back to `ADMIN_SECRET`) | — |
@@ -198,6 +203,13 @@ In production (`GIN_MODE=release`), both services refuse to start when `JWT_SECR
 | `RELAY_MAX_REQUEST_BODY_BYTES` | Maximum request body size in bytes (relay gateway) | `67108864` (64MB) |
 | `TRACE_RETENTION_DAYS` | Trace retention in days (`<=0` disables purging; platform-api and relay-gateway) | `30` |
 | `TRACE_PURGE_INTERVAL_HOURS` | Trace purge interval in hours (`<1` is treated as `1`) | `6` |
+| `SEASAGI_HOOKS_ENABLED` | Master switch for the relay request-chain hook registry (off keeps existing trace/usage behavior) | `false` |
+| `SEASAGI_HOOKS_ALLOW_EXTERNAL` | Allow executing external hooks (only built-in hooks are registered today) | `false` |
+| `SEASAGI_HOOKS_DISABLED_STAGES` | Comma-separated stages to disable: `privacy,cache,route,transform,usage,billing,trace` | empty |
+
+Runtime data lives in `~/.seasagi/`: `relay-gateway.db` (channel/trace/response-job cache) and `usage-outbox.jsonl` (durable usage queue).
+
+Usage events are appended to the outbox before being reported to the platform and retried with exponential backoff; the platform deduplicates by `request_id`, so restarts or short platform outages neither lose nor double-count usage. `GET /ops/overview` exposes `usage_outbox_pending` for monitoring.
 
 ## API Endpoints
 

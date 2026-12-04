@@ -161,6 +161,21 @@ func (r *Resolver) ReorderBySession(candidates []PlanStep, sessionKey string) []
 // ResolveChatPlan resolves a model (or combo) into an ordered list of PlanSteps.
 // taskType indicates the type of request: "chat", "tools", "json", "long_context".
 // intent carries the scenario-aware intent (v0.2.0); nil disables intent routing.
+// ResolveBoundPlan 用 Responses 续接绑定固定原线路（P1-5）。
+// 渠道不可用时返回错误，由调用方决定拒绝还是回退；这里选择拒绝，避免上下文串线。
+func (r *Resolver) ResolveBoundPlan(channelID, upstreamModel string) ([]PlanStep, error) {
+	channelID = strings.TrimSpace(channelID)
+	channel, ok := r.lookupChannel(channelID)
+	if !ok || !channel.Enabled {
+		return nil, &RoutingError{Type: "routing_error", Message: "bound channel is unavailable"}
+	}
+	model := strings.TrimSpace(upstreamModel)
+	if model == "" {
+		model = r.configSvc.GetConfig().DefaultModel
+	}
+	return []PlanStep{{Channel: channel, UpstreamModel: model, StepRole: "primary"}}, nil
+}
+
 func (r *Resolver) ResolveChatPlan(model string, taskType string, intent *IntentContext) (string, []PlanStep, error) {
 	if combo, ok := r.configSvc.GetModelCombo(model); ok {
 		steps := r.resolveComboSteps(combo)

@@ -1,8 +1,51 @@
 # SeasAGI standard model catalog.
 # Contains model metadata for routing, cost optimization, and Combo intelligence.
 # Synced into the model_catalog table on platform-api startup.
+#
+# P2-2：目录三层化
+#   routes  对外别名层：客户端只看到 alias，目标按 weight 从高到低尝试；
+#           未声明的能力/模态/参数/上下文从主目标库存条目继承。
+#   models  上游库存层：provider 真实模型名、价格与能力声明。
+#   派生    未显式声明的模型名与模型级 aliases 会自动生成派生路由，旧目录可平滑升级。
 
-version: 1
+version: 2
+routes:
+  - alias: "gpt-4o-latest"
+    display_name: "GPT-4o (latest)"
+    targets:
+      - model: "gpt-4o"
+        weight: 100
+  - alias: "claude-sonnet-latest"
+    display_name: "Claude Sonnet (latest)"
+    targets:
+      - model: "claude-sonnet-4-5"
+        weight: 100
+  # 多目标别名：主目标继承的能力之外，显式收窄为纯文本以演示能力准入。
+  - alias: "chat-fast"
+    display_name: "Fast chat (multi-provider)"
+    input_modalities: ["text"]
+    supported_parameters: ["temperature", "tools", "response_format"]
+    targets:
+      - model: "gpt-4o-mini"
+        weight: 100
+      - model: "qwen-turbo"
+        weight: 50
+      - model: "gemini-2.0-flash"
+        weight: 20
+  - alias: "embedding-default"
+    display_name: "Default embeddings"
+    targets:
+      - model: "text-embedding-3-small"
+        weight: 100
+      - model: "text-embedding-3-large"
+        weight: 50
+  - alias: "rerank-default"
+    display_name: "Default reranker"
+    targets:
+      - model: "rerank-v3.5"
+        weight: 100
+      - model: "jina-reranker-v2-base-multilingual"
+        weight: 50
 models:
   # ---- OpenAI ----
   - name: "gpt-4o"
@@ -167,6 +210,27 @@ models:
     updated_at: "2026-11-18"
     metadata:
       price_per_image: "0.04"
+  - name: "dall-e-2"
+    display_name: "DALL-E 2"
+    description: "Image generation and editing model for variations and inpainting"
+    category: "openai"
+    family: "dall-e"
+    provider: "openai"
+    modality: "image"
+    context_window: 4000
+    max_output_tokens: 0
+    input_modalities: ["text", "image"]
+    output_modalities: ["image"]
+    capabilities: ["image", "image_edit"]
+    supported_parameters: ["size", "n", "response_format"]
+    pricing:
+      input_micro_per_1m: 0
+      output_micro_per_1m: 0
+    endpoints: ["images/generations", "images/edits", "images/variations"]
+    source: "seasagi-standard-catalog"
+    updated_at: "2026-12-04"
+    metadata:
+      price_per_image: "0.02"
   - name: "tts-1"
     display_name: "TTS-1"
     description: "Text-to-speech model for audio generation"
@@ -185,8 +249,9 @@ models:
       output_micro_per_1m: 0
     endpoints: ["audio/speech"]
     source: "seasagi-standard-catalog"
-    updated_at: "2026-11-18"
-    metadata: {}
+    updated_at: "2026-12-04"
+    metadata:
+      price_per_1m_chars: "15"
   - name: "whisper-1"
     display_name: "Whisper-1"
     description: "Speech-to-text model for audio transcription"
@@ -203,10 +268,11 @@ models:
     pricing:
       input_micro_per_1m: 6000000
       output_micro_per_1m: 0
-    endpoints: ["audio/transcriptions"]
+    endpoints: ["audio/transcriptions", "audio/translations"]
     source: "seasagi-standard-catalog"
-    updated_at: "2026-11-18"
-    metadata: {}
+    updated_at: "2026-12-04"
+    metadata:
+      price_per_audio_minute: "0.006"
   - name: "rerank-v3.5"
     display_name: "Cohere Rerank v3.5"
     description: "Cross-encoder reranking for search results"
@@ -416,3 +482,2384 @@ models:
     source: "seasagi-standard-catalog"
     updated_at: "2026-11-18"
     metadata: {}
+
+  # ---- Imported provider inventory (TokenHub PublicProviderConf snapshot, 2026-10-16) ----
+  - name: "gpt-6.1-sol"
+    display_name: "GPT-6.1 Sol"
+    description: "Tool calling requires Responses; Chat Completions supports requests without tools. Sampling parameters are unsupported while reasoning is enabled."
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 1050000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs"]
+    supported_parameters: ["tools", "response_format", "reasoning", "reasoning_effort", "image_input", "max_tokens", "max_completion_tokens", "max_output_tokens", "tool_choice", "parallel_tool_calls", "text", "include", "truncation", "service_tier", "safety_identifier", "prompt_cache_options", "prompt_cache_retention", "max_tool_calls", "stream_options", "store"]
+    pricing:
+      input_micro_per_1m: 2000000
+      output_micro_per_1m: 10000000
+      cache_read_micro_per_1m: 100000
+      cache_write_5m_micro_per_1m: 2500000
+    endpoints: ["responses", "chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://developers.openai.com/api/docs/models/gpt-6.1-sol"
+      provider_model_id: "gpt-6.1-sol"
+  - name: "gpt-6-sol"
+    display_name: "GPT-6 Sol"
+    description: "Use Responses for tools with reasoning. Chat Completions tool calling requires reasoning_effort=none. Sampling parameters are unsupported while reasoning is enabled."
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 1050000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "reasoning_effort", "image_input", "max_tokens", "max_completion_tokens", "max_output_tokens", "top_p", "tool_choice", "parallel_tool_calls", "text", "logprobs", "top_logprobs", "include", "truncation", "service_tier", "safety_identifier", "prompt_cache_options", "prompt_cache_retention", "max_tool_calls", "stream_options", "store"]
+    pricing:
+      input_micro_per_1m: 2000000
+      output_micro_per_1m: 10000000
+      cache_read_micro_per_1m: 200000
+      cache_write_5m_micro_per_1m: 2500000
+    endpoints: ["responses", "chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://developers.openai.com/api/docs/models/gpt-6-sol"
+      provider_model_id: "gpt-6-sol"
+  - name: "gpt-6-luna"
+    display_name: "GPT-6 Luna"
+    description: "Use Responses for tools with reasoning. Chat Completions tool calling requires reasoning_effort=none. Sampling parameters are unsupported while reasoning is enabled."
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 1050000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "reasoning_effort", "image_input", "max_tokens", "max_completion_tokens", "max_output_tokens", "top_p", "tool_choice", "parallel_tool_calls", "text", "logprobs", "top_logprobs", "include", "truncation", "service_tier", "safety_identifier", "prompt_cache_options", "prompt_cache_retention", "max_tool_calls", "stream_options", "store"]
+    pricing:
+      input_micro_per_1m: 100000
+      output_micro_per_1m: 500000
+      cache_read_micro_per_1m: 10000
+      cache_write_5m_micro_per_1m: 125000
+    endpoints: ["responses", "chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://developers.openai.com/api/docs/models/gpt-6-luna"
+      provider_model_id: "gpt-6-luna"
+  - name: "claude-fable-5-1"
+    display_name: "Claude Fable 5.1"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "reasoning", "tools"]
+    pricing:
+      input_micro_per_1m: 10000000
+      output_micro_per_1m: 50000000
+      cache_read_micro_per_1m: 250000
+    endpoints: ["anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://platform.claude.com/docs/en/models/fable-5-1/overview"
+      provider_model_id: "claude-fable-5-1"
+  - name: "claude-opus-5-5"
+    display_name: "Claude Opus 5.5"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "reasoning", "tools"]
+    pricing:
+      input_micro_per_1m: 4000000
+      output_micro_per_1m: 20000000
+      cache_read_micro_per_1m: 200000
+    endpoints: ["anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://platform.claude.com/docs/en/models/opus-5-5/overview"
+      provider_model_id: "claude-opus-5-5"
+  - name: "claude-sonnet-5-5"
+    display_name: "Claude Sonnet 5.5"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "reasoning", "tools"]
+    pricing:
+      input_micro_per_1m: 2000000
+      output_micro_per_1m: 10000000
+      cache_read_micro_per_1m: 100000
+    endpoints: ["anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://platform.claude.com/docs/en/models/sonnet-5-5/overview"
+      provider_model_id: "claude-sonnet-5-5"
+  - name: "gemini-3.5-flash-lite"
+    display_name: "Gemini 3.5 Flash-Lite"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 65536
+    input_modalities: ["text", "image", "video", "audio", "pdf"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "pdf_input", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "video_input", "audio_input", "pdf_input", "reasoning", "tools"]
+    pricing:
+      input_micro_per_1m: 300000
+      output_micro_per_1m: 2500000
+      cache_read_micro_per_1m: 30000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite"
+      provider_model_id: "gemini-3.5-flash-lite"
+  - name: "glm-5.3-flash"
+    display_name: "GLM-5.3-Flash"
+    category: "glm"
+    family: "glm"
+    provider: "glm"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image", "video", "file"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "video_input", "reasoning", "tools", "temperature"]
+    pricing:
+      input_micro_per_1m: 150000
+      output_micro_per_1m: 500000
+      cache_read_micro_per_1m: 30000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://docs.z.ai/guides/vlm/glm-5.3-flash"
+      provider_model_id: "glm-5.3-flash"
+  - name: "glm-5.3-flashx"
+    display_name: "GLM-5.3-FlashX"
+    category: "glm"
+    family: "glm"
+    provider: "glm"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image", "video", "file"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "video_input", "reasoning", "tools", "temperature"]
+    pricing:
+      input_micro_per_1m: 370000
+      output_micro_per_1m: 1250000
+      cache_read_micro_per_1m: 75000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://docs.z.ai/guides/vlm/glm-5.3-flash"
+      provider_model_id: "glm-5.3-flashx"
+  - name: "step-5-preview"
+    display_name: "Step 5 Preview"
+    category: "stepfun"
+    family: "step"
+    provider: "stepfun"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 64000
+    input_modalities: ["text", "image", "video"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "video_input", "reasoning", "tools"]
+    pricing:
+      input_micro_per_1m: 1000000
+      output_micro_per_1m: 2700000
+      cache_read_micro_per_1m: 100000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://platform.stepfun.ai/docs/en/guides/models/step-5-preview"
+      provider_model_id: "step-5-preview"
+  - name: "mimo-v2.6-pro"
+    display_name: "MiMo V2.6 Pro"
+    category: "mimo"
+    family: "mimo"
+    provider: "mimo"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 131072
+    input_modalities: ["text", "image", "audio", "video"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "audio_input", "video_input", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "audio_input", "video_input", "reasoning", "tools"]
+    pricing:
+      input_micro_per_1m: 435000
+      output_micro_per_1m: 870000
+      cache_read_micro_per_1m: 3600
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://mimo.mi.com/docs/en-US/quick-start/model"
+      provider_model_id: "mimo-v2.6-pro"
+  - name: "mimo-v2.6-flash"
+    display_name: "MiMo V2.6 Flash"
+    category: "mimo"
+    family: "mimo"
+    provider: "mimo"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 131072
+    input_modalities: ["text", "image", "audio", "video"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "audio_input", "video_input", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "audio_input", "video_input", "reasoning", "tools"]
+    pricing:
+      input_micro_per_1m: 140000
+      output_micro_per_1m: 280000
+      cache_read_micro_per_1m: 2800
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://mimo.mi.com/docs/en-US/quick-start/model"
+      provider_model_id: "mimo-v2.6-flash"
+  - name: "mimo-v2.6-pro-ultraspeed"
+    display_name: "MiMo V2.6 Pro-Ultraspeed"
+    category: "mimo"
+    family: "mimo"
+    provider: "mimo"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 131072
+    input_modalities: ["text", "image", "audio", "video"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "audio_input", "video_input", "reasoning", "tools"]
+    supported_parameters: ["max_tokens", "image_input", "audio_input", "video_input", "reasoning", "tools"]
+    pricing:
+      input_micro_per_1m: 4350000
+      output_micro_per_1m: 8700000
+      cache_read_micro_per_1m: 36000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://mimo.mi.com/docs/en-US/quick-start/model"
+      provider_model_id: "mimo-v2.6-pro-ultraspeed"
+  - name: "gpt-6-astra"
+    display_name: "GPT-6 Astra"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 1050000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs"]
+    supported_parameters: ["max_tokens", "max_completion_tokens", "max_output_tokens", "tools", "response_format", "reasoning", "reasoning_effort", "image_input"]
+    pricing:
+      input_micro_per_1m: 10000000
+      output_micro_per_1m: 50000000
+      cache_read_micro_per_1m: 1000000
+      cache_write_5m_micro_per_1m: 12500000
+    endpoints: ["responses", "chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://developers.openai.com/api/docs/models/gpt-6-astra"
+      provider_model_id: "gpt-6-astra"
+  - name: "step-3.7-flash"
+    display_name: "Step 3.7 Flash"
+    description: "StepFun's flagship multimodal reasoning model for agents, coding, image understanding, and video understanding. It supports a 256K-token context window, tool calling, and low, medium, or high reasoning effort."
+    category: "stepfun"
+    family: "step"
+    provider: "stepfun"
+    modality: "chat"
+    context_window: 256000
+    max_output_tokens: 256000
+    input_modalities: ["text", "image", "video"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "reasoning", "tools"]
+    supported_parameters: ["temperature", "tools", "reasoning", "image_input", "video_input"]
+    pricing:
+      input_micro_per_1m: 185000
+      output_micro_per_1m: 1110000
+      cache_read_micro_per_1m: 37000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "stepfun-api"
+      provider_model_id: "step-3.7-flash"
+  - name: "step-3.5-flash-2603"
+    display_name: "Step 3.5 Flash 2603"
+    description: "StepFun's agent-optimized Step 3.5 Flash variant with improved token efficiency, faster reasoning, reliable tool calling, and low or high reasoning effort."
+    category: "stepfun"
+    family: "step"
+    provider: "stepfun"
+    modality: "chat"
+    context_window: 256000
+    max_output_tokens: 256000
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools"]
+    supported_parameters: ["temperature", "tools", "reasoning"]
+    pricing:
+      input_micro_per_1m: 100000
+      output_micro_per_1m: 300000
+      cache_read_micro_per_1m: 20000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "stepfun-api"
+      provider_model_id: "step-3.5-flash-2603"
+  - name: "step-3.5-flash"
+    display_name: "Step 3.5 Flash"
+    description: "StepFun's flagship language reasoning model for agents, software engineering, deep research, and reliable tool use with a 256K-token context window."
+    category: "stepfun"
+    family: "step"
+    provider: "stepfun"
+    modality: "chat"
+    context_window: 256000
+    max_output_tokens: 256000
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools"]
+    supported_parameters: ["temperature", "tools", "reasoning"]
+    pricing:
+      input_micro_per_1m: 100000
+      output_micro_per_1m: 300000
+      cache_read_micro_per_1m: 20000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "stepfun-api"
+      provider_model_id: "step-3.5-flash"
+  - name: "stepaudio-2.5-realtime"
+    display_name: "StepAudio 2.5 Realtime"
+    description: "StepFun's real-time speech-to-speech model with bidirectional audio over WebSocket and customizable voice personas."
+    category: "stepfun"
+    family: "step"
+    provider: "stepfun"
+    modality: "audio"
+    input_modalities: ["text", "audio"]
+    output_modalities: ["text", "audio"]
+    capabilities: ["audio", "realtime", "tools"]
+    supported_parameters: ["tools", "audio_input"]
+    pricing:
+      input_micro_per_1m: 1370000
+      output_micro_per_1m: 9590000
+      cache_read_micro_per_1m: 270000
+    endpoints: ["audio/speech"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "stepfun-api"
+      provider_model_id: "stepaudio-2.5-realtime"
+  - name: "stepaudio-2.5-chat"
+    display_name: "StepAudio 2.5 Chat"
+    description: "StepFun's turn-based conversational audio model with audio or text input and streaming text output through Chat Completions."
+    category: "stepfun"
+    family: "step"
+    provider: "stepfun"
+    modality: "audio"
+    input_modalities: ["text", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["audio", "chat"]
+    supported_parameters: ["temperature", "audio_input"]
+    pricing:
+      input_micro_per_1m: 1370000
+      output_micro_per_1m: 3420000
+      cache_read_micro_per_1m: 270000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "stepfun-api"
+      provider_model_id: "stepaudio-2.5-chat"
+  - name: "step-2-16k"
+    display_name: "Step 2 (16K)"
+    description: "StepFun's trillion-parameter general-purpose text model for planning, extraction, recommendations, and conversational applications."
+    category: "stepfun"
+    family: "step"
+    provider: "stepfun"
+    modality: "chat"
+    context_window: 16384
+    max_output_tokens: 8192
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "tools"]
+    supported_parameters: ["temperature", "tools"]
+    pricing:
+      input_micro_per_1m: 5210000
+      output_micro_per_1m: 16440000
+      cache_read_micro_per_1m: 1040000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "stepfun-api"
+      provider_model_id: "step-2-16k"
+  - name: "step-1-32k"
+    display_name: "Step 1 (32K)"
+    description: "StepFun's classic general-purpose text model for dialogue orchestration, customer support, rewriting, classification, and information extraction."
+    category: "stepfun"
+    family: "step"
+    provider: "stepfun"
+    modality: "chat"
+    context_window: 32768
+    max_output_tokens: 32768
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "tools"]
+    supported_parameters: ["temperature", "tools"]
+    pricing:
+      input_micro_per_1m: 2050000
+      output_micro_per_1m: 9590000
+      cache_read_micro_per_1m: 410000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "stepfun-api"
+      provider_model_id: "step-1-32k"
+  - name: "claude-opus-4-7"
+    display_name: "claude-opus-4-7"
+    description: "Most intelligent model for building agents and coding"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 47500000
+      output_micro_per_1m: 237500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-opus-4-7"
+  - name: "glm-5.3"
+    display_name: "GLM-5.3"
+    category: "glm"
+    family: "glm"
+    provider: "glm"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools", "structured_outputs"]
+    supported_parameters: ["max_tokens", "reasoning", "tools", "temperature", "response_format"]
+    pricing:
+      input_micro_per_1m: 1400000
+      output_micro_per_1m: 4400000
+      cache_read_micro_per_1m: 260000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "https://docs.z.ai/guides/llm/glm-5.3"
+      provider_model_id: "glm-5.3"
+  - name: "zai-org/glm-5.2"
+    display_name: "GLM 5.2"
+    description: "GLM-5.2 is Z.AI's latest flagship model, meticulously engineered for long-horizon autonomous tasks. Capable of working continuously on a single assignment for up to 8 hours, it autonomously manages the entire workflow—from initial planning and execution to iterative optimization and the delivery of production-grade results. With coding and agentic capabilities that rival leading proprietary frontier models, it excels particularly in sustained execution, complex engineering optimization, and real-world development scenarios. Its context window has been expanded from 200K to 1M tokens, making it an ideal foundational model for powering advanced autonomous agents and long-horizon coding assistants."
+    category: "glm"
+    family: "glm"
+    provider: "glm"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 163840
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
+    pricing:
+      input_micro_per_1m: 14000000
+      output_micro_per_1m: 44000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "zai-org/glm-5.2"
+  - name: "moonshotai/kimi-k2.7-code"
+    display_name: "Kimi K2.7 Code"
+    description: "Kimi K2.7 Code is Kimi's dedicated coding model. It improves long-context instruction following and long-horizon coding success rates, supports text, image, and video input, and provides 256K context with always-on thinking and multi-step tool calling."
+    category: "kimi"
+    family: "kimi"
+    provider: "kimi"
+    modality: "chat"
+    context_window: 262144
+    max_output_tokens: 262144
+    input_modalities: ["text", "image", "video"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "reasoning", "tools", "serverless", "structured_outputs"]
+    supported_parameters: ["tools", "response_format", "reasoning", "image_input", "video_input"]
+    pricing:
+      input_micro_per_1m: 950000
+      output_micro_per_1m: 4000000
+      cache_read_micro_per_1m: 190000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "kimi-api-platform"
+      provider_model_id: "kimi-k2.7-code"
+  - name: "minimax/minimax-m3"
+    display_name: "MiniMax M3"
+    description: "MiniMax-M3 is a multimodal foundation model from MiniMax. It supports text, image, and video inputs with text output, a 1M-token context window, and is suited for long-horizon agentic work, coding, and tool use. It is built on MiniMax Sparse Attention (MSA), which replaces full attention with KV-block selection to cut per-token compute at long context — roughly 1/20 the cost of the previous generation at 1M tokens, with substantially faster prefill and decode while retaining quality across most tasks.\nTrained as a native multimodal model on interleaved data and tuned for multi-turn, production-like collaboration via an interactive user-simulator framework, the model is oriented toward sustained, multi-step tasks rather than single-turn execution."
+    category: "minimax"
+    family: "minimax"
+    provider: "minimax"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 131072
+    input_modalities: ["text", "image", "video"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "reasoning", "tools", "serverless", "structured_outputs"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input"]
+    pricing:
+      input_micro_per_1m: 3000000
+      output_micro_per_1m: 12000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "minimax/minimax-m3"
+  - name: "claude-opus-4-8"
+    display_name: "claude-opus-4-8"
+    description: "Most intelligent model for building agents and coding"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 47500000
+      output_micro_per_1m: 237500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-opus-4-8"
+  - name: "gpt-4.1-nano"
+    display_name: "gpt-4.1-nano"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 1047576
+    max_output_tokens: 32768
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 950000
+      output_micro_per_1m: 3800000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-4.1-nano"
+  - name: "gemini-3.1-pro-preview"
+    display_name: "gemini-3.1-pro-preview"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 65536
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 19000000
+      output_micro_per_1m: 114000000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-3.1-pro-preview"
+  - name: "grok-4-fast-reasoning"
+    display_name: "grok-4-fast-reasoning"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 2000000
+    max_output_tokens: 2000000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 1900000
+      output_micro_per_1m: 4750000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-4-fast-reasoning"
+  - name: "deepseek/deepseek-v4-flash"
+    display_name: "Deepseek V4 Flash"
+    description: "DeepSeek-V4-Flash is a lightweight model meticulously designed by DeepSeek to deliver the ultimate combination of lightning-fast response times and unmatched cost-effectiveness. Engineered with fewer parameters and significantly lower activation overhead, V4-Flash provides an exceptionally fast and economical API service. At its core, V4-Flash demonstrates outstanding reasoning capabilities that closely rival the V4-Pro model. While featuring a slightly streamlined repository of world knowledge, it remains highly capable of satisfying the demands of most application scenarios. In Agentic applications, V4-Flash performs on par with the Pro version when handling standard and fundamental tasks. As the premier choice for developers prioritizing high concurrency, low latency, and cost efficiency, DeepSeek-V4-Flash serves as the optimal solution for deploying large-scale, high-frequency, and lightweight AI workloads."
+    category: "deepseek"
+    family: "deepseek"
+    provider: "deepseek"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 393216
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools", "serverless", "structured_outputs"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
+    pricing:
+      input_micro_per_1m: 1400000
+      output_micro_per_1m: 2800000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "deepseek/deepseek-v4-flash"
+  - name: "deepseek/deepseek-v4-pro"
+    display_name: "Deepseek V4 Pro"
+    description: "DeepSeek-V4-Pro is the next-generation flagship open-source large language model developed by DeepSeek, delivering comprehensive performance that rivals the world's premier closed-source models. Compared to its predecessor, V4-Pro achieves a breakthrough evolution in Agentic capabilities. It firmly holds the top position among open-source models in Agentic Coding, providing a high-quality, end-to-end code delivery experience that surpasses mainstream industry benchmarks (such as Sonnet 4.5). Furthermore, the model not only boasts an expansive repository of world knowledge that leads the open-source community, but it also demonstrates ultimate logical reasoning prowess in highly demanding evaluations—including mathematics, STEM, and competitive programming. In these rigorous domains, V4-Pro outperforms all publicly evaluated open-source models and matches the capabilities of global closed-source giants. As the ideal foundational model for building complex agentic workflows, professional-grade software developm"
+    category: "deepseek"
+    family: "deepseek"
+    provider: "deepseek"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 393216
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools", "serverless", "structured_outputs"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
+    pricing:
+      input_micro_per_1m: 4350000
+      output_micro_per_1m: 8700000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "deepseek/deepseek-v4-pro"
+  - name: "minimax/minimax-m2.7"
+    display_name: "MiniMax M2.7"
+    description: "MiniMax-M2.5 is a SOTA large language model designed for real-world productivity. Trained in a diverse range of complex real-world digital working environments, M2.5 builds upon the coding expertise of M2.1 to extend into general office work, reaching fluency in generating and operating Word, Excel, and Powerpoint files, context switching between diverse software environments, and working across different agent and human teams. Scoring 80.2% on SWE-Bench Verified, 51.3% on Multi-SWE-Bench, and 76.3% on BrowseComp, M2.5 is also more token efficient than previous generations, having been trained to optimize its actions and output through planning."
+    category: "minimax"
+    family: "minimax"
+    provider: "minimax"
+    modality: "chat"
+    context_window: 204800
+    max_output_tokens: 131100
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
+    pricing:
+      input_micro_per_1m: 3000000
+      output_micro_per_1m: 12000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "minimax/minimax-m2.7"
+  - name: "moonshotai/kimi-k2.5"
+    display_name: "Kimi K2.5"
+    description: "Kimi K2.5 is a multimodal Kimi model for agentic, coding, visual understanding, and general intelligence tasks. It supports text, image, and video input, thinking and non-thinking modes, dialogue and Agent tasks, and a 256K-token context window."
+    category: "kimi"
+    family: "kimi"
+    provider: "kimi"
+    modality: "chat"
+    context_window: 262144
+    max_output_tokens: 262144
+    input_modalities: ["text", "image", "video"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "reasoning", "tools", "serverless", "structured_outputs"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input"]
+    pricing:
+      input_micro_per_1m: 600000
+      output_micro_per_1m: 3000000
+      cache_read_micro_per_1m: 100000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "kimi-api-platform"
+      provider_model_id: "kimi-k2.5"
+  - name: "moonshotai/kimi-k2-instruct"
+    display_name: "Kimi K2 Instruct"
+    description: "Kimi K2 is a state-of-the-art mixture-of-experts (MoE) language model with 32 billion activated parameters and 1 trillion total parameters. Trained with the Muon optimizer, Kimi K2 achieves exceptional performance across frontier knowledge, reasoning, and coding tasks while being meticulously optimized for agentic capabilities.Specifically designed for tool use, reasoning, and autonomous problem-solving."
+    category: "kimi"
+    family: "kimi"
+    provider: "kimi"
+    modality: "chat"
+    context_window: 131072
+    max_output_tokens: 100352
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format"]
+    pricing:
+      input_micro_per_1m: 5700000
+      output_micro_per_1m: 23000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "moonshotai/kimi-k2-instruct"
+  - name: "zai-org/glm-5.1"
+    display_name: "GLM-5.1"
+    description: "GLM-5.1 is Z.AI's latest flagship model, meticulously engineered for long-horizon autonomous tasks. Capable of working continuously on a single assignment for up to 8 hours, it autonomously manages the entire workflow—from initial planning and execution to iterative optimization and the delivery of production-grade results. While its general capabilities and coding proficiency are on par with Claude Opus 4.6, GLM-5.1 excels particularly in sustained execution, complex engineering optimization, and real-world development scenarios. This makes it the ideal foundational model for powering advanced autonomous agents and long-horizon coding assistants."
+    category: "glm"
+    family: "glm"
+    provider: "glm"
+    modality: "chat"
+    context_window: 204800
+    max_output_tokens: 131072
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
+    pricing:
+      input_micro_per_1m: 13800000
+      output_micro_per_1m: 44000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "zai-org/glm-5.1"
+  - name: "zai-org/glm-5v-turbo"
+    display_name: "GLM-5V-Turbo"
+    description: "GLM-5V-Turbo is Z.AI’s first multimodal coding foundation model, built for vision-based coding tasks. It can natively process multimodal inputs such as images, video, and text, while also excelling at long-horizon planning, complex coding, and action execution. Deeply optimized for agent workflows, it works seamlessly with agents such as Claude Code and OpenClaw to complete the full loop of “understand the environment → plan actions → execute tasks”."
+    category: "glm"
+    family: "glm"
+    provider: "glm"
+    modality: "chat"
+    context_window: 204800
+    max_output_tokens: 131072
+    input_modalities: ["text", "image", "video"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input"]
+    pricing:
+      input_micro_per_1m: 12000000
+      output_micro_per_1m: 40000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "zai-org/glm-5v-turbo"
+  - name: "baidu/ernie-4.5-vl-424b-a47b"
+    display_name: "ERNIE 4.5 VL 424B A47B"
+    description: "The ERNIE 4.5 series of open-source models adopts a Mixture-of-Experts (MoE) architecture, representing an innovative multimodal heterogeneous model structure. It achieves cross-modal knowledge fusion through a parameter-sharing mechanism while retaining dedicated parameter spaces for individual modalities. This architecture is particularly well-suited for the continuous pre-training paradigm from large language models to multimodal models, significantly enhancing multimodal understanding capabilities while maintaining or even improving performance in text-based tasks. The models are efficiently trained, inferred, and deployed using the PaddlePaddle deep learning framework. During the pre-training of large language models, the Model FLOPs Utilization (MFU) reaches 47%. Experimental results demonstrate that this series of models achieves state-of-the-art (SOTA) performance across multiple text and multimodal benchmarks, with particularly outstanding results in instruction following, world knowledge memorizatio"
+    category: "ernie"
+    family: "ernie"
+    provider: "ernie"
+    modality: "chat"
+    context_window: 123000
+    max_output_tokens: 16000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "serverless"]
+    supported_parameters: ["temperature", "tools", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 4200000
+      output_micro_per_1m: 12500000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "baidu/ernie-4.5-vl-424b-a47b"
+  - name: "meta-llama/llama-3.1-8b-instruct"
+    display_name: "Llama 3.1 8B Instruct"
+    description: "Meta's latest class of models, Llama 3.1, launched with a variety of sizes and configurations. The 8B instruct-tuned version is particularly fast and efficient. It has demonstrated strong performance in human evaluations, outperforming several leading closed-source models."
+    category: "llama"
+    family: "llama"
+    provider: "llama"
+    modality: "chat"
+    context_window: 16384
+    max_output_tokens: 16384
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "serverless"]
+    supported_parameters: ["temperature"]
+    pricing:
+      input_micro_per_1m: 200000
+      output_micro_per_1m: 500000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "meta-llama/llama-3.1-8b-instruct"
+  - name: "qwen/qwen3-235b-a22b-instruct-2507"
+    display_name: "Qwen3 235B A22B Instruct 2507"
+    description: "Qwen3-235B-A22B-Instruct-2507 is a multilingual, instruction-tuned mixture-of-experts language model based on the Qwen3-235B architecture, with 22B active parameters per forward pass. It is optimized for general-purpose text generation, including instruction following, logical reasoning, math, code, and tool usage. The model supports a native 262K context length and does not implement \"thinking mode\" (<think> blocks). Compared to its base variant, this version delivers significant gains in knowledge coverage, long-context reasoning, coding benchmarks, and alignment with open-ended tasks. It is particularly strong on multilingual understanding, math reasoning (e.g., AIME, HMMT), and alignment evaluations like Arena-Hard and WritingBench."
+    category: "qwen"
+    family: "qwen3"
+    provider: "qwen"
+    modality: "chat"
+    context_window: 131072
+    max_output_tokens: 16384
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format"]
+    pricing:
+      input_micro_per_1m: 1500000
+      output_micro_per_1m: 8000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "qwen/qwen3-235b-a22b-instruct-2507"
+  - name: "mistralai/mistral-nemo"
+    display_name: "Mistral Nemo"
+    description: "A 12B parameter model with a 128k token context length built by Mistral in collaboration with NVIDIA. The model is multilingual, supporting English, French, German, Spanish, Italian, Portuguese, Chinese, Japanese, Korean, Arabic, and Hindi. It supports function calling and is released under the Apache 2.0 license."
+    category: "mistral"
+    family: "mistral"
+    provider: "mistral"
+    modality: "chat"
+    context_window: 60288
+    max_output_tokens: 32000
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "response_format"]
+    pricing:
+      input_micro_per_1m: 400000
+      output_micro_per_1m: 1700000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "mistralai/mistral-nemo"
+  - name: "claude-opus-4-8-r"
+    display_name: "claude-opus-4-8-r"
+    description: "Most intelligent model for building agents and coding"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 10000000
+      output_micro_per_1m: 50000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-opus-4-8-r"
+  - name: "claude-opus-4-7-r"
+    display_name: "claude-opus-4-7-r"
+    description: "Most intelligent model for building agents and coding"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 10000000
+      output_micro_per_1m: 50000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-opus-4-7-r"
+  - name: "claude-opus-4-6-dd"
+    display_name: "claude-opus-4-6-dd"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 27500000
+      output_micro_per_1m: 137500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-opus-4-6-dd"
+  - name: "claude-opus-4-6"
+    display_name: "claude-opus-4-6"
+    description: "Most intelligent model for building agents and coding"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 47500000
+      output_micro_per_1m: 237500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-opus-4-6"
+  - name: "claude-opus-4-6-r"
+    display_name: "claude-opus-4-6-r"
+    description: "Most intelligent model for building agents and coding"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 10000000
+      output_micro_per_1m: 50000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-opus-4-6-r"
+  - name: "claude-sonnet-4-6"
+    display_name: "claude-sonnet-4-6"
+    description: "Our smartest model. Best for complex agents, coding, and most advanced tasks"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 28500000
+      output_micro_per_1m: 142500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-sonnet-4-6"
+  - name: "claude-sonnet-4-6-dd"
+    display_name: "claude-sonnet-4-6-dd"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 16500000
+      output_micro_per_1m: 82500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-sonnet-4-6-dd"
+  - name: "claude-sonnet-4-6-r"
+    display_name: "claude-sonnet-4-6-r"
+    description: "Our smartest model. Best for complex agents, coding, and most advanced tasks"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 6000000
+      output_micro_per_1m: 30000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-sonnet-4-6-r"
+  - name: "claude-opus-4-5-20251101"
+    display_name: "claude-opus-4-5-20251101"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 200000
+    max_output_tokens: 65536
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 47500000
+      output_micro_per_1m: 237500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-opus-4-5-20251101"
+  - name: "claude-opus-4-5-20251101-dd"
+    display_name: "claude-opus-4-5-20251101-dd"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 200000
+    max_output_tokens: 65536
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 27500000
+      output_micro_per_1m: 137500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-opus-4-5-20251101-dd"
+  - name: "claude-sonnet-4-5-20250929"
+    display_name: "claude-sonnet-4-5-20250929"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 200000
+    max_output_tokens: 64000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 28500000
+      output_micro_per_1m: 142500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-sonnet-4-5-20250929"
+  - name: "claude-sonnet-4-5-20250929-dd"
+    display_name: "claude-sonnet-4-5-20250929-dd"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 200000
+    max_output_tokens: 64000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 16500000
+      output_micro_per_1m: 82500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-sonnet-4-5-20250929-dd"
+  - name: "claude-haiku-4-5-20251001"
+    display_name: "claude-haiku-4-5-20251001"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 20000
+    max_output_tokens: 20000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 10000000
+      output_micro_per_1m: 50000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-haiku-4-5-20251001"
+  - name: "claude-haiku-4-5-20251001-dd"
+    display_name: "claude-haiku-4-5-20251001-dd"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 200000
+    max_output_tokens: 64000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 5500000
+      output_micro_per_1m: 27500000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-haiku-4-5-20251001-dd"
+  - name: "claude-haiku-4-5-20251001-r"
+    display_name: "claude-haiku-4-5-20251001-r"
+    description: "Our fastest model with near-frontier intelligence"
+    category: "claude"
+    family: "claude"
+    provider: "claude"
+    modality: "chat"
+    context_window: 200000
+    max_output_tokens: 64000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 2000000
+      output_micro_per_1m: 10000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "claude-haiku-4-5-20251001-r"
+  - name: "gpt-5.5-pro"
+    display_name: "gpt-5.5-pro"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 1050000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "serverless"]
+    supported_parameters: ["temperature", "tools", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 300000000
+      output_micro_per_1m: 1800000000
+    endpoints: ["responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.5-pro"
+  - name: "gpt-5.5-light"
+    display_name: "gpt-5.5-light"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 1050000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 2500000
+      output_micro_per_1m: 15000000
+    endpoints: ["responses", "chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.5-light"
+  - name: "gpt-5.5-r"
+    display_name: "gpt-5.5-r"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 1050000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 5000000
+      output_micro_per_1m: 30000000
+    endpoints: ["responses", "chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.5-r"
+  - name: "gpt-5.4-pro"
+    display_name: "gpt-5.4-pro"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 1050000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "serverless"]
+    supported_parameters: ["temperature", "tools", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 285000000
+      output_micro_per_1m: 1710000000
+    endpoints: ["responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.4-pro"
+  - name: "gpt-5.3-chat-latest"
+    display_name: "gpt-5.3-chat-latest"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 128000
+    max_output_tokens: 16000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 16625000
+      output_micro_per_1m: 133000000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.3-chat-latest"
+  - name: "gpt-5.2-pro"
+    display_name: "gpt-5.2-pro"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 199500000
+      output_micro_per_1m: 1596000000
+    endpoints: ["responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.2-pro"
+  - name: "gpt-5.2-codex"
+    display_name: "gpt-5.2-codex"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 17500000
+      output_micro_per_1m: 140000000
+    endpoints: ["responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.2-codex"
+  - name: "gpt-5.2-chat-latest"
+    display_name: "gpt-5.2-chat-latest"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 128000
+    max_output_tokens: 16000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 16625000
+      output_micro_per_1m: 133000000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.2-chat-latest"
+  - name: "gpt-5.2"
+    display_name: "gpt-5.2"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 16625000
+      output_micro_per_1m: 133000000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.2"
+  - name: "gpt-5.1-codex-max"
+    display_name: "gpt-5.1-codex-max"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 11875000
+      output_micro_per_1m: 95000000
+    endpoints: ["responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.1-codex-max"
+  - name: "gpt-5.1-codex"
+    display_name: "gpt-5.1-codex"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 11875000
+      output_micro_per_1m: 95000000
+    endpoints: ["responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.1-codex"
+  - name: "gpt-5.1-codex-mini"
+    display_name: "gpt-5.1-codex-mini"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 2375000
+      output_micro_per_1m: 19000000
+    endpoints: ["responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.1-codex-mini"
+  - name: "gpt-5.1-chat-latest"
+    display_name: "gpt-5.1-chat-latest"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 128000
+    max_output_tokens: 16000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 11875000
+      output_micro_per_1m: 95000000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.1-chat-latest"
+  - name: "gpt-5.1"
+    display_name: "gpt-5.1"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 11875000
+      output_micro_per_1m: 95000000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5.1"
+  - name: "gpt-5-pro"
+    display_name: "gpt-5-pro"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 272000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 142500000
+      output_micro_per_1m: 1140000000
+    endpoints: ["responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5-pro"
+  - name: "gpt-5-codex"
+    display_name: "gpt-5-codex"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 11875000
+      output_micro_per_1m: 95000000
+    endpoints: ["responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5-codex"
+  - name: "gpt-5-chat-latest"
+    display_name: "gpt-5-chat-latest"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 11875000
+      output_micro_per_1m: 95000000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5-chat-latest"
+  - name: "gpt-5"
+    display_name: "gpt-5"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 11875000
+      output_micro_per_1m: 95000000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5"
+  - name: "gpt-5-mini"
+    display_name: "gpt-5-mini"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 2375000
+      output_micro_per_1m: 19000000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5-mini"
+  - name: "gpt-5-nano"
+    display_name: "gpt-5-nano"
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 400000
+    max_output_tokens: 128000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 475000
+      output_micro_per_1m: 3800000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gpt-5-nano"
+  - name: "openai/gpt-oss-20b"
+    display_name: "OpenAI: GPT OSS 20B"
+    description: "gpt-oss-20b is an open-weight 21B parameter model released by OpenAI under the Apache 2.0 license. It uses a Mixture-of-Experts (MoE) architecture with 3.6B active parameters per forward pass, optimized for lower-latency inference and deployability on consumer or single-GPU hardware. The model is trained in OpenAI’s Harmony response format and supports reasoning level configuration, fine-tuning, and agentic capabilities including function calling, tool use, and structured outputs."
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 131072
+    max_output_tokens: 32768
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 500000
+      output_micro_per_1m: 2000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "openai/gpt-oss-20b"
+  - name: "o1"
+    display_name: "o1"
+    description: "chatgpt-o1"
+    category: "openai"
+    family: "openai"
+    provider: "openai"
+    modality: "chat"
+    context_window: 200000
+    max_output_tokens: 100000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 142500000
+      output_micro_per_1m: 570000000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "o1"
+  - name: "o1-mini"
+    display_name: "o1-mini"
+    description: "chatgpt-o1-mini"
+    category: "openai"
+    family: "o1"
+    provider: "openai"
+    modality: "chat"
+    context_window: 128000
+    max_output_tokens: 65536
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 10450000
+      output_micro_per_1m: 41800000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "o1-mini"
+  - name: "o3-mini"
+    display_name: "o3-mini"
+    description: "chatgpt-o3-mini"
+    category: "openai"
+    family: "o3"
+    provider: "openai"
+    modality: "chat"
+    context_window: 200000
+    max_output_tokens: 100000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 10450000
+      output_micro_per_1m: 41800000
+    endpoints: ["chat/completions", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "o3-mini"
+  - name: "gemini-3.1-flash-lite-preview"
+    display_name: "gemini-3.1-flash-lite-preview"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 65536
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 2375000
+      output_micro_per_1m: 14250000
+    endpoints: ["chat/completions", "gemini", "responses"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-3.1-flash-lite-preview"
+  - name: "openai/gpt-oss-120b"
+    display_name: "OpenAI GPT OSS 120B"
+    description: "gpt-oss-120b is an open-weight, 117B-parameter Mixture-of-Experts (MoE) language model from OpenAI designed for high-reasoning, agentic, and general-purpose production use cases. It activates 5.1B parameters per forward pass and is optimized to run on a single H100 GPU with native MXFP4 quantization. The model supports configurable reasoning depth, full chain-of-thought access, and native tool use, including function calling, browsing, and structured output generation."
+    category: "openai"
+    family: "gpt"
+    provider: "openai"
+    modality: "chat"
+    context_window: 131072
+    max_output_tokens: 131072
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 1000000
+      output_micro_per_1m: 5000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "openai/gpt-oss-120b"
+  - name: "gemini-3-flash-preview"
+    display_name: "gemini-3-flash-preview"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 65536
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 4750000
+      output_micro_per_1m: 28500000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-3-flash-preview"
+  - name: "gemini-2.5-pro-preview-06-05"
+    display_name: "gemini-2.5-pro-preview-06-05"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 200000
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 11875000
+      output_micro_per_1m: 95000000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-2.5-pro-preview-06-05"
+  - name: "gemini-2.5-flash-preview-05-20"
+    display_name: "gemini-2.5-flash-preview-05-20"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 200000
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 1425000
+      output_micro_per_1m: 33250000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-2.5-flash-preview-05-20"
+  - name: "grok-4.20-multi-agent-0309"
+    display_name: "grok-4.20-multi-agent-0309"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 2000000
+    max_output_tokens: 2000000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 19000000
+      output_micro_per_1m: 57000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-4.20-multi-agent-0309"
+  - name: "gemini-2.5-flash"
+    display_name: "gemini-2.5-flash"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 65535
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 2850000
+      output_micro_per_1m: 23750000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-2.5-flash"
+  - name: "gemini-2.5-flash-lite-preview-06-17"
+    display_name: "gemini-2.5-flash-lite-preview-06-17"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 65535
+    input_modalities: ["text", "video", "image", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 950000
+      output_micro_per_1m: 3800000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-2.5-flash-lite-preview-06-17"
+  - name: "gemini-2.5-flash-lite-preview-09-2025"
+    display_name: "gemini-2.5-flash-lite-preview-09-2025"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 65536
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 950000
+      output_micro_per_1m: 3800000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-2.5-flash-lite-preview-09-2025"
+  - name: "gemini-2.5-flash-lite"
+    display_name: "gemini-2.5-flash-lite"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 65535
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 950000
+      output_micro_per_1m: 3800000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-2.5-flash-lite"
+  - name: "gemini-2.0-flash-20250609"
+    display_name: "gemini-2.0-flash-20250609"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 200000
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 1425000
+      output_micro_per_1m: 5700000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-2.0-flash-20250609"
+  - name: "gemini-2.0-flash-lite"
+    display_name: "gemini-2.0-flash-lite"
+    category: "gemini"
+    family: "gemini"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 1048576
+    max_output_tokens: 8192
+    input_modalities: ["text", "image", "video", "audio"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "video_input", "audio_input", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input", "video_input", "audio_input"]
+    pricing:
+      input_micro_per_1m: 712000
+      output_micro_per_1m: 2850000
+    endpoints: ["chat/completions", "gemini"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "gemini-2.0-flash-lite"
+  - name: "google/gemma-3-27b-it"
+    display_name: "Gemma 3 27B"
+    description: "Gemma 3 introduces multimodality, supporting vision-language input and text outputs. It handles context windows up to 32k tokens, understands over 140 languages, and offers improved math, reasoning, and chat capabilities, including structured outputs. Gemma 3 27B is Google's latest open source model, successor to Gemma."
+    category: "gemini"
+    family: "gemma"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 32768
+    max_output_tokens: 32768
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 1190000
+      output_micro_per_1m: 2000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "google/gemma-3-27b-it"
+  - name: "google/gemma-3-12b-it"
+    display_name: "Gemma3 12B"
+    category: "gemini"
+    family: "gemma"
+    provider: "gemini"
+    modality: "chat"
+    context_window: 131072
+    max_output_tokens: 8192
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 500000
+      output_micro_per_1m: 1000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "google/gemma-3-12b-it"
+  - name: "grok-4-0709"
+    display_name: "grok-4-0709"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 256000
+    max_output_tokens: 256000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 28500000
+      output_micro_per_1m: 142500000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-4-0709"
+  - name: "grok-4.20-0309-reasoning"
+    display_name: "grok-4.20-0309-reasoning"
+    description: "Grok 4.20 is our newest flagship model with industry-leading speed and agentic tool calling capabilities. It combines the lowest hallucination rate on the market with strict prompt adherance, delivering consistently precise and truthful responses."
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 2000000
+    max_output_tokens: 2000000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 19000000
+      output_micro_per_1m: 57000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-4.20-0309-reasoning"
+  - name: "grok-4.20-0309-non-reasoning"
+    display_name: "grok-4.20-0309-non-reasoning"
+    description: "Grok 4.20 is our newest flagship model with industry-leading speed and agentic tool calling capabilities. It combines the lowest hallucination rate on the market with strict prompt adherance, delivering consistently precise and truthful responses."
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 2000000
+    max_output_tokens: 2000000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 19000000
+      output_micro_per_1m: 57000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-4.20-0309-non-reasoning"
+  - name: "grok-4.3"
+    display_name: "grok-4.3"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 1000000
+    max_output_tokens: 1000000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 12500000
+      output_micro_per_1m: 25000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-4.3"
+  - name: "grok-4-1-fast-reasoning"
+    display_name: "grok-4-1-fast-reasoning"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 2000000
+    max_output_tokens: 2000000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 1900000
+      output_micro_per_1m: 4750000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-4-1-fast-reasoning"
+  - name: "grok-4-1-fast-non-reasoning"
+    display_name: "grok-4-1-fast-non-reasoning"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 2000000
+    max_output_tokens: 2000000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 1900000
+      output_micro_per_1m: 4750000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-4-1-fast-non-reasoning"
+  - name: "grok-4-fast-non-reasoning"
+    display_name: "grok-4-fast-non-reasoning"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 2000000
+    max_output_tokens: 2000000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 1900000
+      output_micro_per_1m: 4750000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-4-fast-non-reasoning"
+  - name: "grok-3"
+    display_name: "grok-3"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 131072
+    max_output_tokens: 32000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "image_input"]
+    pricing:
+      input_micro_per_1m: 28500000
+      output_micro_per_1m: 142500000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-3"
+  - name: "grok-3-mini"
+    display_name: "grok-3-mini"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 131072
+    max_output_tokens: 131072
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 2850000
+      output_micro_per_1m: 4750000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-3-mini"
+  - name: "grok-code-fast-1"
+    display_name: "grok-code-fast-1"
+    category: "grok"
+    family: "grok"
+    provider: "grok"
+    modality: "chat"
+    context_window: 256000
+    max_output_tokens: 256000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning", "image_input"]
+    pricing:
+      input_micro_per_1m: 1900000
+      output_micro_per_1m: 14250000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "grok-code-fast-1"
+  - name: "deepseek/deepseek-r1-0528"
+    display_name: "DeepSeek R1 0528"
+    description: "DeepSeek R1 0528 is the latest open-source model released by the DeepSeek team, featuring impressive reasoning capabilities, particularly achieving performance comparable to OpenAI's o1 model in mathematics, coding, and reasoning tasks."
+    category: "deepseek"
+    family: "deepseek"
+    provider: "deepseek"
+    modality: "chat"
+    context_window: 163840
+    max_output_tokens: 32768
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
+    pricing:
+      input_micro_per_1m: 7000000
+      output_micro_per_1m: 25000000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "deepseek/deepseek-r1-0528"
+  - name: "deepseek/deepseek-v3-0324"
+    display_name: "DeepSeek V3 0324"
+    description: "DeepSeek V3, a 685B-parameter, mixture-of-experts model, is the latest iteration of the flagship chat model family from the DeepSeek team."
+    category: "deepseek"
+    family: "deepseek"
+    provider: "deepseek"
+    modality: "chat"
+    context_window: 163840
+    max_output_tokens: 163840
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format"]
+    pricing:
+      input_micro_per_1m: 2800000
+      output_micro_per_1m: 11400000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "deepseek/deepseek-v3-0324"
+  - name: "deepseek/deepseek-v3.1"
+    display_name: "DeepSeek V3.1"
+    description: "DeepSeek-V3.1 is a hybrid model that supports both thinking mode and non-thinking mode.DeepSeek-V3.1 is post-trained on the top of DeepSeek-V3.1-Base, which is built upon the original V3 base checkpoint through a two-phase long context extension approach, following the methodology outlined in the original DeepSeek-V3 report. We have expanded our dataset by collecting additional long documents and substantially extending both training phases. The 32K extension phase has been increased 10-fold to 630B tokens, while the 128K extension phase has been extended by 3.3x to 209B tokens."
+    category: "deepseek"
+    family: "deepseek"
+    provider: "deepseek"
+    modality: "chat"
+    context_window: 163840
+    max_output_tokens: 32768
+    input_modalities: ["text"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "reasoning", "tools", "structured_outputs", "serverless"]
+    supported_parameters: ["temperature", "tools", "response_format", "reasoning"]
+    pricing:
+      input_micro_per_1m: 2700000
+      output_micro_per_1m: 10000000
+    endpoints: ["chat/completions", "anthropic"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "deepseek/deepseek-v3.1"
+  - name: "deepseek/deepseek-ocr-2"
+    display_name: "DeepSeek-OCR 2"
+    description: "DeepSeek-OCR 2 is a multimodal document recognition model released by DeepSeek AI, serving as an upgrade to DeepSeek-OCR. By introducing the DeepEncoder V2 architecture, it achieves a paradigm shift in visual encoding from \"fixed scanning\" to \"semantic reasoning.\" The model replaces the original CLIP encoder with a lightweight language model (Qwen2-0.5B) and incorporates a causal flow query mechanism, while retaining the DeepSeek-3B-MoE decoder. The model requires only 256 to 1120 visual tokens to cover complex document pages. On the OmniDocBench v1.5 benchmark, it achieves an overall score of 91.09%, a 3.73% improvement over its predecessor, with reading order recognition edit distance reduced from 0.085 to 0.057."
+    category: "deepseek"
+    family: "deepseek"
+    provider: "deepseek"
+    modality: "chat"
+    context_window: 8192
+    max_output_tokens: 8192
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "serverless"]
+    supported_parameters: ["temperature", "image_input"]
+    pricing:
+      input_micro_per_1m: 300000
+      output_micro_per_1m: 300000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "deepseek/deepseek-ocr-2"
+  - name: "doubao-1-5-pro-32k-250115"
+    display_name: "doubao-1-5-pro-32k-250115"
+    category: "doubao"
+    family: "doubao"
+    provider: "doubao"
+    modality: "chat"
+    context_window: 128000
+    max_output_tokens: 12000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "serverless"]
+    supported_parameters: ["temperature", "tools", "image_input"]
+    pricing:
+      input_micro_per_1m: 1100000
+      output_micro_per_1m: 2750000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "doubao-1-5-pro-32k-250115"
+  - name: "doubao-1.5-pro-32k-character-250715"
+    display_name: "doubao-1.5-pro-32k-character-250715"
+    category: "doubao"
+    family: "doubao"
+    provider: "doubao"
+    modality: "chat"
+    context_window: 200000
+    max_output_tokens: 64000
+    input_modalities: ["text", "image"]
+    output_modalities: ["text"]
+    capabilities: ["chat", "vision", "tools", "serverless"]
+    supported_parameters: ["temperature", "tools", "image_input"]
+    pricing:
+      input_micro_per_1m: 1100000
+      output_micro_per_1m: 2750000
+    endpoints: ["chat/completions"]
+    source: "tokenhub-public-provider-conf"
+    updated_at: "2026-10-16"
+    metadata:
+      upstream_source: "public-provider-conf"
+      provider_model_id: "doubao-1.5-pro-32k-character-250715"

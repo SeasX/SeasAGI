@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"encoding/json"
+	"io"
 	"strings"
 	"testing"
 )
@@ -264,4 +265,62 @@ func TestResponsesCompletedEvent(t *testing.T) {
 	if !strings.Contains(event, "completed") {
 		t.Errorf("expected status completed, got: %s", event)
 	}
+}
+
+// Responses 对象的 id 必须是 resp_ 前缀，不能复用上游 chatcmpl-*，否则无法用于本地续接绑定。
+func TestTranslateFromChatCompletionsForcesRespID(t *testing.T) {
+	resp, err := TranslateFromChatCompletions(map[string]any{
+		"id":      "chatcmpl-123",
+		"model":   "gpt-4o",
+		"choices": []any{map[string]any{"message": map[string]any{"content": "hi"}}},
+	}, "gpt-4o")
+	if err != nil {
+		t.Fatalf("TranslateFromChatCompletions: %v", err)
+	}
+	if !strings.HasPrefix(resp.ID, "resp_") {
+		t.Fatalf("expected resp_ id, got %q", resp.ID)
+	}
+}
+
+// 流式 Responses 的 created/completed 事件必须携带同一个 resp_ id，供续接绑定使用。
+func TestResponsesStreamEventsCarrySharedID(t *testing.T) {
+	sse := "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\ndata: [DONE]\n"
+	out, err := io.ReadAll(ConvertStreamToSource(strings.NewReader(sse), FormatOpenAIResponses, "gpt-4o"))
+	if err != nil {
+		t.Fatalf("read converted stream: %v", err)
+	}
+	text := string(out)
+	createdID := extractEventResponseID(t, text, "response.created")
+	completedID := extractEventResponseID(t, text, "response.completed")
+	if !strings.HasPrefix(createdID, "resp_") {
+		t.Fatalf("created event missing resp_ id: %q in %s", createdID, text)
+	}
+	if createdID != completedID {
+		t.Fatalf("created/completed ids differ: %q vs %q", createdID, completedID)
+	}
+}
+
+// extractEventResponseID 从指定类型的 SSE 事件中解析 response.id。
+func extractEventResponseID(t *testing.T, stream, eventType string) string {
+	t.Helper()
+	for _, line := range strings.Split(stream, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		var event map[string]any
+		if json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "data:"))), &event) != nil {
+			continue
+		}
+		if kind, _ := event["type"].(string); kind != eventType {
+			continue
+		}
+		if resp, ok := event["response"].(map[string]any); ok {
+			if id, _ := resp["id"].(string); id != "" {
+				return id
+			}
+		}
+	}
+	t.Fatalf("event %s has no response.id in stream: %s", eventType, stream)
+	return ""
 }

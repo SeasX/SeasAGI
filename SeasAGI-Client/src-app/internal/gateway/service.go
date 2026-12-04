@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +18,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
 	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
+	"github.com/SeasAGI/SeasAGI-Client/internal/responses"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 	"github.com/SeasAGI/SeasAGI-Client/internal/rtk"
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
@@ -82,6 +85,10 @@ type Service struct {
 	// Three-dimension cache-hit accounting (MAG-8): request +1, quota/cost 0,
 	// tokens retained for audit only.
 	cacheHitAccount CacheHitAccount
+	// P1-5 Responses 本地续接绑定与后台任务
+	responseBindings *responses.BindingStore
+	responseJobs     *responses.JobStore
+	responseJobOnce  sync.Once
 	// ENH-8 local batch jobs (concurrency wrapper + in-memory job state + result download)
 	batchMgr *batchManager
 	// ENH-9 T1: upstream MCP tool injection (returns OpenAI tool definitions).
@@ -203,6 +210,13 @@ func NewService(
 		svc.stopAutoSave = stateStore.StartAutoSave(penaltyMgr, cooldownMgr, 30*time.Second)
 	}
 
+	// P1-5：本地续接绑定与后台任务存储（0600），并启动后台 worker。
+	homeDir, _ := os.UserHomeDir()
+	baseDir := filepath.Join(homeDir, ".seasagi")
+	svc.responseBindings = responses.NewBindingStore(filepath.Join(baseDir, "response_bindings.json"))
+	svc.responseJobs = responses.NewJobStore(filepath.Join(baseDir, "response_jobs.json"))
+	svc.startResponseJobWorker()
+
 	// Initialize OAuth token refresher (P2-21)
 	svc.oauthRefresher = providers.NewOAuthTokenRefresher(60 * time.Second)
 	// After the provider rotates the refresh token, write it back to keychain so the latest token is used after restart (CL-11).
@@ -276,6 +290,7 @@ func (s *Service) Start(ctx context.Context) error {
 	mux.HandleFunc("/v1/chat/completions", s.handleChatCompletions)
 	mux.HandleFunc("/v1/messages", s.handleAnthropicMessages)
 	mux.HandleFunc("/v1/responses", s.handleResponses)
+	mux.HandleFunc("/v1/responses/", s.handleResponseByID)
 	mux.HandleFunc("/v1beta/", s.handleGemini)
 	mux.HandleFunc("/v1/embeddings", s.handleEmbeddings)
 	mux.HandleFunc("/v1/images/generations", s.handleImageGenerations)

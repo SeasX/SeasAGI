@@ -7,6 +7,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/i18n"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/usage"
 	"github.com/gin-gonic/gin"
 )
 
@@ -32,6 +33,8 @@ func GetOverview(c *gin.Context) {
 			"healthy":   healthyCount,
 			"unhealthy": unhealthyCount,
 		},
+		// P2-4：待回传平台的用量条数，持续增长说明平台不可达或鉴权配置异常。
+		"usage_outbox_pending": usage.PendingUsageCount(),
 	})
 }
 

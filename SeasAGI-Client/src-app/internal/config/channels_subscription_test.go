@@ -1,0 +1,110 @@
+package config
+
+import (
+	"strings"
+	"testing"
+)
+
+// P2-6：编辑订阅型通道时，前端不会回传 OAuth 敏感字段，保存后不能把它们清空。
+func TestSaveCustomChannelPreservesOAuthCredentialsOnEdit(t *testing.T) {
+	svc := newTestService(t)
+	store := newToggleCredentialStore()
+	svc.secrets = store
+
+	id, err := svc.SaveCustomChannel(Channel{
+		ProviderType:      "anthropic",
+		DisplayName:       "Claude 订阅",
+		BaseURL:           "https://api.anthropic.com",
+		OAuthRefreshToken: "rt-1",
+		OAuthClientID:     "cid",
+		OAuthClientSecret: "sec",
+		OAuthTokenURL:     "https://token.example.com/token",
+	})
+	if err != nil {
+		t.Fatalf("create subscription channel: %v", err)
+	}
+
+	// 模拟前端回传的脱敏对象：只改显示名，没有任何 OAuth 敏感字段。
+	if _, err := svc.SaveCustomChannel(Channel{
+		ChannelID:     id,
+		ProviderType:  "anthropic",
+		DisplayName:   "Claude 订阅（改）",
+		BaseURL:       "https://api.anthropic.com",
+		OAuthClientID: "cid",
+		OAuthTokenURL: "https://token.example.com/token",
+	}); err != nil {
+		t.Fatalf("edit subscription channel: %v", err)
+	}
+
+	ch, ok := svc.GetChannel(id)
+	if !ok {
+		t.Fatal("channel missing after edit")
+	}
+	if ch.OAuthRefreshToken != "rt-1" || ch.OAuthClientSecret != "sec" {
+		t.Fatalf("oauth credentials cleared on edit: %+v", ch)
+	}
+	if v, err := store.GetSecret(oauthRefreshKeyName(id)); err != nil || v != "rt-1" {
+		t.Fatalf("keychain refresh token = %q, %v", v, err)
+	}
+
+	// 公开列表仍然不暴露敏感字段。
+	public, err := svc.ListChannelsPublic()
+	if err != nil {
+		t.Fatalf("ListChannelsPublic: %v", err)
+	}
+	if len(public) != 1 || public[0].OAuthClientID != "cid" || public[0].AuthType != "oauth" {
+		t.Fatalf("unexpected public channel: %+v", public)
+	}
+}
+
+// P2-6：token endpoint 与 refresh token 必须成对配置。
+func TestSaveCustomChannelRejectsIncompleteOAuth(t *testing.T) {
+	cases := []struct {
+		name    string
+		channel Channel
+		want    string
+	}{
+		{
+			name: "endpoint without refresh token",
+			channel: Channel{
+				ProviderType:  "openai",
+				DisplayName:   "缺 refresh token",
+				BaseURL:       "https://api.openai.com",
+				OAuthTokenURL: "https://token.example.com/token",
+			},
+			want: "oauth_refresh_token",
+		},
+		{
+			name: "refresh token without endpoint",
+			channel: Channel{
+				ProviderType:      "openai",
+				DisplayName:       "缺 token endpoint",
+				BaseURL:           "https://api.openai.com",
+				OAuthRefreshToken: "rt-1",
+			},
+			want: "oauth_token_url",
+		},
+		{
+			name: "non-https token endpoint",
+			channel: Channel{
+				ProviderType:      "openai",
+				DisplayName:       "明文端点",
+				BaseURL:           "https://api.openai.com",
+				OAuthRefreshToken: "rt-1",
+				OAuthTokenURL:     "http://token.example.com/token",
+			},
+			want: "oauth_token_url",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := newTestService(t)
+			svc.secrets = newToggleCredentialStore()
+			_, err := svc.SaveCustomChannel(tc.channel)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want containing %q", err, tc.want)
+			}
+		})
+	}
+}

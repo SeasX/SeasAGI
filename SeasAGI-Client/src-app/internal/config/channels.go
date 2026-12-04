@@ -11,12 +11,17 @@ import (
 
 // Public extracts the externally visible fields from a full channel (all credentials are dropped).
 func (ch Channel) Public() ChannelPublic {
-	authType := "none"
-	switch {
-	case ch.OAuthRefreshToken != "" || ch.OAuthTokenURL != "":
-		authType = "oauth"
-	case ch.APIKey != "" || len(ch.APIKeys) > 0:
-		authType = "api_key"
+	// 优先使用持久化的显式模式；旧配置没有该字段时按凭据存在情况推断。
+	authType := ch.AuthType
+	if authType == "" {
+		switch {
+		case ch.OAuthRefreshToken != "" || ch.OAuthTokenURL != "":
+			authType = "oauth"
+		case ch.APIKey != "" || len(ch.APIKeys) > 0:
+			authType = "api_key"
+		default:
+			authType = "none"
+		}
 	}
 	return ChannelPublic{
 		ChannelID:              ch.ChannelID,
@@ -60,6 +65,7 @@ func (p ChannelPublic) toChannel() Channel {
 		MaxConcurrent:          p.MaxConcurrent,
 		OAuthClientID:          p.OAuthClientID,
 		OAuthTokenURL:          p.OAuthTokenURL,
+		AuthType:               p.AuthType,
 	}
 }
 
@@ -147,12 +153,12 @@ func (s *Service) listChannelsWithCredentialsLocked() []Channel {
 				resolved.APIKeys = keys
 			}
 		}
-		if resolved.OAuthRefreshToken == "" {
+		if resolved.OAuthRefreshToken == "" && !isAPIKeyAuth(ch) {
 			if v, err := store.GetSecret(oauthRefreshKeyName(ch.ChannelID)); err == nil {
 				resolved.OAuthRefreshToken = v
 			}
 		}
-		if resolved.OAuthClientSecret == "" {
+		if resolved.OAuthClientSecret == "" && !isAPIKeyAuth(ch) {
 			if v, err := store.GetSecret(oauthClientSecretKeyName(ch.ChannelID)); err == nil {
 				resolved.OAuthClientSecret = v
 			}
@@ -246,6 +252,26 @@ func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
 			if len(ch.APIKeys) == 0 {
 				ch.APIKeys = s.channels[i].APIKeys
 			}
+			// 订阅型账户凭据同理：前端永远拿不到 refresh token / client secret，编辑其他字段时不能把它们清空（P2-6）。
+			// 显式切换到 api_key 模式时则相反：保留会被视为「仍在使用订阅账户」，必须清空。
+			if !isAPIKeyAuth(ch) {
+				if ch.OAuthRefreshToken == "" {
+					ch.OAuthRefreshToken = s.channels[i].OAuthRefreshToken
+				}
+				if ch.OAuthClientSecret == "" {
+					ch.OAuthClientSecret = s.channels[i].OAuthClientSecret
+				}
+				if ch.OAuthClientID == "" {
+					ch.OAuthClientID = s.channels[i].OAuthClientID
+				}
+				if ch.OAuthTokenURL == "" {
+					ch.OAuthTokenURL = s.channels[i].OAuthTokenURL
+				}
+			}
+			normalizeChannelAuth(&ch)
+			if err := validateSubscriptionChannel(ch); err != nil {
+				return "", err
+			}
 			s.channels[i] = ch
 			return ch.ChannelID, s.saveLocked()
 		}
@@ -284,8 +310,56 @@ func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
 		}
 	}
 
+	normalizeChannelAuth(&ch)
+	if err := validateSubscriptionChannel(ch); err != nil {
+		return "", err
+	}
 	s.channels = append(s.channels, ch)
 	return ch.ChannelID, s.saveLocked()
+}
+
+// isAPIKeyAuth 判断调用方是否显式把通道切换为 API Key 模式（P2-6）。
+func isAPIKeyAuth(ch Channel) bool {
+	return strings.EqualFold(strings.TrimSpace(ch.AuthType), "api_key")
+}
+
+// normalizeChannelAuth 让 AuthType 与实际凭据保持一致：有 OAuth 凭据即为 oauth；
+// 显式 api_key 模式会清空残留的 OAuth 凭据，避免两套凭据并存。
+func normalizeChannelAuth(ch *Channel) {
+	ch.AuthType = strings.ToLower(strings.TrimSpace(ch.AuthType))
+	if ch.AuthType == "api_key" {
+		ch.OAuthRefreshToken = ""
+		ch.OAuthClientSecret = ""
+		ch.OAuthClientID = ""
+		ch.OAuthTokenURL = ""
+		return
+	}
+	if ch.OAuthRefreshToken != "" && ch.OAuthTokenURL != "" {
+		ch.AuthType = "oauth"
+		return
+	}
+	if ch.AuthType == "oauth" {
+		return // 交由 validateSubscriptionChannel 报出「订阅账户配置不完整」
+	}
+	if ch.APIKey != "" || len(ch.APIKeys) > 0 {
+		ch.AuthType = "api_key"
+	}
+}
+
+// validateSubscriptionChannel 校验订阅型账户（OAuth/refresh_token）配置是否成对完整（P2-6）。
+// 只配 token endpoint 而没有 refresh token（或反之）会在出站时必然失败，因此在保存阶段就拒绝。
+func validateSubscriptionChannel(ch Channel) error {
+	hasToken := strings.TrimSpace(ch.OAuthRefreshToken) != ""
+	hasURL := strings.TrimSpace(ch.OAuthTokenURL) != ""
+	if hasToken != hasURL || (strings.EqualFold(ch.AuthType, "oauth") && !hasToken) {
+		return fmt.Errorf("channel %s: 订阅型账户需同时配置 oauth_token_url 与 oauth_refresh_token", ch.ChannelID)
+	}
+	if hasURL {
+		if err := validateChannelBaseURL(ch.OAuthTokenURL); err != nil {
+			return fmt.Errorf("channel %s oauth_token_url: %w", ch.ChannelID, err)
+		}
+	}
+	return nil
 }
 
 func containsString(items []string, target string) bool {
@@ -583,21 +657,24 @@ func (s *Service) restoreChannelSecretsLocked() {
 		}
 
 		// OAuth refresh tokens and client secrets are also sensitive credentials; migrate them into the system secure storage.
-		if token := strings.TrimSpace(ch.OAuthRefreshToken); token != "" {
-			if err := store.SaveSecret(oauthRefreshKeyName(ch.ChannelID), token); err != nil {
-				migrationFailed = true
-				logging.Warningf("config: migrate oauth refresh token for %s failed: %v", ch.ChannelID, err)
+		// 显式 api_key 模式不再恢复旧订阅凭据（P2-6）。
+		if !isAPIKeyAuth(*ch) {
+			if token := strings.TrimSpace(ch.OAuthRefreshToken); token != "" {
+				if err := store.SaveSecret(oauthRefreshKeyName(ch.ChannelID), token); err != nil {
+					migrationFailed = true
+					logging.Warningf("config: migrate oauth refresh token for %s failed: %v", ch.ChannelID, err)
+				}
+			} else if token, err := store.GetSecret(oauthRefreshKeyName(ch.ChannelID)); err == nil {
+				ch.OAuthRefreshToken = token
 			}
-		} else if token, err := store.GetSecret(oauthRefreshKeyName(ch.ChannelID)); err == nil {
-			ch.OAuthRefreshToken = token
-		}
-		if secret := strings.TrimSpace(ch.OAuthClientSecret); secret != "" {
-			if err := store.SaveSecret(oauthClientSecretKeyName(ch.ChannelID), secret); err != nil {
-				migrationFailed = true
-				logging.Warningf("config: migrate oauth client secret for %s failed: %v", ch.ChannelID, err)
+			if secret := strings.TrimSpace(ch.OAuthClientSecret); secret != "" {
+				if err := store.SaveSecret(oauthClientSecretKeyName(ch.ChannelID), secret); err != nil {
+					migrationFailed = true
+					logging.Warningf("config: migrate oauth client secret for %s failed: %v", ch.ChannelID, err)
+				}
+			} else if secret, err := store.GetSecret(oauthClientSecretKeyName(ch.ChannelID)); err == nil {
+				ch.OAuthClientSecret = secret
 			}
-		} else if secret, err := store.GetSecret(oauthClientSecretKeyName(ch.ChannelID)); err == nil {
-			ch.OAuthClientSecret = secret
 		}
 		// Record the currently persisted signature to avoid repeated keychain writes in later saveLocked calls; do not record it when migration fails,
 		// so the next saveLocked keeps retrying.

@@ -361,7 +361,9 @@ func (s *anthropicStreamWriter) finish() {
 // --- OpenAI Responses API ---
 
 func writeResponsesStream(w io.Writer, r io.Reader, model string) {
-	_, _ = io.WriteString(w, CreateResponseCreatedEvent(model))
+	// 流式响应在 created/completed 事件中携带同一个 resp_ id，供本地续接绑定（P1-5）使用。
+	responseID := newResponseID()
+	_, _ = io.WriteString(w, CreateResponseCreatedEventWithID(model, responseID))
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 
@@ -380,7 +382,7 @@ func writeResponsesStream(w io.Writer, r io.Reader, model string) {
 		if !usageSeen && out > 0 {
 			estimated = true
 		}
-		_, _ = io.WriteString(w, CreateResponseCompletedEventEx(model, inputTokens, out, estimated))
+		_, _ = io.WriteString(w, CreateResponseCompletedEventExWithID(model, responseID, inputTokens, out, estimated))
 	}
 
 	for scanner.Scan() {

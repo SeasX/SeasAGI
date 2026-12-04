@@ -108,7 +108,8 @@ func TestMultipleRecordsAndQueryRecent(t *testing.T) {
 		testStore.Insert(rec)
 	}
 
-	results, err := testStore.QueryRecent(100)
+	// 共享测试库中已积累其它用例的记录；使用足够大的上限，避免被全局 LIMIT 100 截断。
+	results, err := testStore.QueryRecent(10000)
 	if err != nil {
 		t.Fatalf("expected no error: %v", err)
 	}

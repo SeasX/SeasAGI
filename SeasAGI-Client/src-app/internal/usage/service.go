@@ -2,6 +2,8 @@ package usage
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -94,6 +96,44 @@ type UsageRecord struct {
 	// ENH-9 T4: agent attribution (X-Agent-Id / X-Session-Id).
 	AgentID   string `json:"agent_id,omitempty"`
 	SessionID string `json:"session_id,omitempty"`
+
+	// PriceEvidence 是本次请求的价格证据（P0-2）：记录实际采用的价目快照，
+	// 以及可选的影子价对比。影子价只用于比较，不参与 CostMicro 结算。
+	PriceEvidence *PriceEvidence `json:"price_evidence,omitempty"`
+
+	// 本地项目/成本中心归属（P0-3）；由请求头或默认配置写入。
+	ProjectID  string `json:"project_id,omitempty"`
+	CostCenter string `json:"cost_center,omitempty"`
+}
+
+// PriceEvidence 是单次请求的可审计价格快照。
+// 所有金额均为 micro-USD；Price 的单价单位是 micro-USD / 1M tokens。
+type PriceEvidence struct {
+	Model     string       `json:"model"`
+	Source    string       `json:"source"`  // priced | fallback | skipped
+	Version   string       `json:"version"` // 目录版本 + 价目指纹，便于复现
+	Currency  string       `json:"currency"`
+	Unit      string       `json:"unit"` // micro_usd_per_1m
+	Price     ModelPricing `json:"price"`
+	CostMicro int64        `json:"cost_micro"`
+
+	// 影子价：仅比较，不影响 CostMicro。
+	ShadowPrice      *ModelPricing `json:"shadow_price,omitempty"`
+	ShadowCostMicro  *int64        `json:"shadow_cost_micro,omitempty"`
+	ShadowDeltaMicro *int64        `json:"shadow_delta_micro,omitempty"`
+}
+
+// pricingCatalogVersion 标识客户端内置价目表的版本；价目条目本身另有指纹。
+const pricingCatalogVersion = "client-pricing-v1"
+
+// pricingFingerprint 返回「目录版本 + 价目条目哈希」，用于复现某次计费依据。
+func pricingFingerprint(p ModelPricing) string {
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return pricingCatalogVersion
+	}
+	sum := sha256.Sum256(raw)
+	return pricingCatalogVersion + ":" + hex.EncodeToString(sum[:6])
 }
 
 type DailyUsage struct {
@@ -139,8 +179,10 @@ type Service struct {
 	mu      sync.RWMutex
 	records []UsageRecord
 	pricing []ModelPricing
-	policy  UnknownModelPolicy
-	path    string
+	// shadowPricing 是影子价目（P0-2）：只参与对比，不参与结算。
+	shadowPricing []ModelPricing
+	policy        UnknownModelPolicy
+	path          string
 	// warnedUnknown records unknown models already warned about, to avoid
 	// repeating the log line on every request.
 	warnedUnknown map[string]struct{}
@@ -168,9 +210,10 @@ func NewService() *Service {
 // persistLine is one line of the append-only usage log. Exactly one of the three
 // fields is set per line.
 type persistLine struct {
-	Record  *UsageRecord   `json:"record,omitempty"`
-	Pricing []ModelPricing `json:"pricing,omitempty"`
-	Policy  string         `json:"unknown_model_policy,omitempty"`
+	Record        *UsageRecord   `json:"record,omitempty"`
+	Pricing       []ModelPricing `json:"pricing,omitempty"`
+	ShadowPricing []ModelPricing `json:"shadow_pricing,omitempty"`
+	Policy        string         `json:"unknown_model_policy,omitempty"`
 }
 
 // load reads the usage log. New files are JSONL (one persistLine per line); a
@@ -187,11 +230,12 @@ func (s *Service) load() {
 	if len(data) == 0 {
 		return
 	}
-	if records, pricing, policy, ok := parseJSONL(data); ok {
+	if records, pricing, shadowPricing, policy, ok := parseJSONL(data); ok {
 		s.records = records
 		if len(pricing) > 0 {
 			s.pricing = pricing
 		}
+		s.shadowPricing = shadowPricing
 		if policy != "" {
 			s.policy = UnknownModelPolicy(policy)
 		}
@@ -215,9 +259,10 @@ func (s *Service) load() {
 // parseJSONL decodes the whole file as JSONL. It returns ok=false (without side
 // effects) as soon as any line is not a standalone JSON object, which signals a
 // legacy pretty-printed snapshot.
-func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, string, bool) {
+func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, []ModelPricing, string, bool) {
 	records := make([]UsageRecord, 0)
 	var pricing []ModelPricing
+	var shadowPricing []ModelPricing
 	policy := ""
 	sawLine := false
 	for _, raw := range bytes.Split(data, []byte("\n")) {
@@ -227,7 +272,7 @@ func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, string, bool) {
 		}
 		var pl persistLine
 		if err := json.Unmarshal(line, &pl); err != nil {
-			return nil, nil, "", false
+			return nil, nil, nil, "", false
 		}
 		sawLine = true
 		if pl.Record != nil {
@@ -236,11 +281,14 @@ func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, string, bool) {
 		if len(pl.Pricing) > 0 {
 			pricing = pl.Pricing
 		}
+		if len(pl.ShadowPricing) > 0 {
+			shadowPricing = pl.ShadowPricing
+		}
 		if pl.Policy != "" {
 			policy = pl.Policy
 		}
 	}
-	return records, pricing, policy, sawLine
+	return records, pricing, shadowPricing, policy, sawLine
 }
 
 // normalizeRecordCost backfills CostMicro for legacy records: old files only
@@ -299,6 +347,9 @@ func (s *Service) persist() {
 		buf.WriteByte('\n')
 	}
 	writeLine(persistLine{Pricing: s.pricing})
+	if len(s.shadowPricing) > 0 {
+		writeLine(persistLine{ShadowPricing: s.shadowPricing})
+	}
 	if s.policy != "" && s.policy != UnknownModelFallback {
 		writeLine(persistLine{Policy: string(s.policy)})
 	}
@@ -343,6 +394,56 @@ func (s *Service) GetUsageSummary() UsageSummary {
 		}
 	}
 	return summary
+}
+
+// ProjectUsage 是按项目/成本中心聚合的本地用量（P0-3）。
+type ProjectUsage struct {
+	ProjectID    string  `json:"project_id"`
+	CostCenter   string  `json:"cost_center"`
+	Requests     int     `json:"requests"`
+	InputTokens  int64   `json:"input_tokens"`
+	OutputTokens int64   `json:"output_tokens"`
+	CostMicro    int64   `json:"cost_micro"`
+	CostUSD      float64 `json:"cost_usd"`
+}
+
+// GetProjectUsage 聚合当前自然月的项目/成本中心用量，按成本降序；未归属记录保留为空键。
+func (s *Service) GetProjectUsage() []ProjectUsage {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	now := time.Now()
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	type key struct{ project, costCenter string }
+	agg := make(map[key]*ProjectUsage)
+	for _, r := range s.records {
+		recordTime, _ := time.Parse(time.RFC3339, r.Timestamp)
+		if !recordTime.After(monthStart) {
+			continue
+		}
+		k := key{r.ProjectID, r.CostCenter}
+		entry, ok := agg[k]
+		if !ok {
+			entry = &ProjectUsage{ProjectID: r.ProjectID, CostCenter: r.CostCenter}
+			agg[k] = entry
+		}
+		entry.Requests += r.RequestCount
+		entry.InputTokens += r.InputTokens
+		entry.OutputTokens += r.OutputTokens
+		entry.CostMicro += r.CostMicro
+	}
+	out := make([]ProjectUsage, 0, len(agg))
+	for _, entry := range agg {
+		entry.CostUSD = MicroToUSD(entry.CostMicro)
+		out = append(out, *entry)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CostMicro != out[j].CostMicro {
+			return out[i].CostMicro > out[j].CostMicro
+		}
+		return out[i].ProjectID < out[j].ProjectID
+	})
+	return out
 }
 
 func (s *Service) GetAllRecords() []UsageRecord {
@@ -476,6 +577,28 @@ func (s *Service) RecordUsage(channelID, channelName, model string, inputTokens,
 	})
 }
 
+// SetShadowPricing 设置影子价目：只用于对比，不参与结算；空列表表示关闭。
+func (s *Service) SetShadowPricing(pricing []ModelPricing) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.shadowPricing = append([]ModelPricing(nil), pricing...)
+	s.persist()
+}
+
+// GetShadowPricing 返回当前影子价目的副本。
+func (s *Service) GetShadowPricing() []ModelPricing {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return append([]ModelPricing(nil), s.shadowPricing...)
+}
+
+func (s *Service) lookupShadowPricingLocked(model string) (ModelPricing, bool) {
+	if len(s.shadowPricing) == 0 {
+		return ModelPricing{}, false
+	}
+	return lookupIn(s.shadowPricing, model)
+}
+
 // UsageDetail carries the full v2 token breakdown and metrics for a single request.
 type UsageDetail struct {
 	ChannelID    string
@@ -511,6 +634,10 @@ type UsageDetail struct {
 	// ENH-9 T4: agent attribution
 	AgentID   string
 	SessionID string
+
+	// P0-3 本地项目/成本中心归属
+	ProjectID  string
+	CostCenter string
 }
 
 // RecordUsageV2 records a request with full token v2 breakdown, TTFT, service tier,
@@ -541,6 +668,27 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 	costMicro := estimateCostMicro(detail, pricing)
 	if billingSkipped {
 		costMicro = 0
+	}
+
+	// P0-2 价格证据：记录本次实际采用的价目快照；影子价只比较、不影响结算。
+	evidence := &PriceEvidence{
+		Model:     detail.Model,
+		Source:    pricingStatus,
+		Version:   pricingFingerprint(pricing),
+		Currency:  "USD",
+		Unit:      "micro_usd_per_1m",
+		Price:     pricing,
+		CostMicro: costMicro,
+	}
+	if shadow, ok := s.lookupShadowPricingLocked(detail.Model); ok {
+		shadowCost := estimateCostMicro(detail, shadow)
+		if billingSkipped {
+			shadowCost = 0
+		}
+		delta := shadowCost - costMicro
+		evidence.ShadowPrice = &shadow
+		evidence.ShadowCostMicro = &shadowCost
+		evidence.ShadowDeltaMicro = &delta
 	}
 
 	// Determine token quality (P0-10)
@@ -597,6 +745,9 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 		RateLimitReset:      detail.RateLimitReset,
 		AgentID:             detail.AgentID,
 		SessionID:           detail.SessionID,
+		PriceEvidence:       evidence,
+		ProjectID:           detail.ProjectID,
+		CostCenter:          detail.CostCenter,
 	}
 
 	s.records = append(s.records, record)

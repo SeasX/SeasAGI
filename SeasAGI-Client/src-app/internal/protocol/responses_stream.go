@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // TranslateStream converts a Chat Completions SSE stream into a Responses API SSE event stream
@@ -49,11 +50,28 @@ func TranslateStream(chatSSELine string) (string, bool) {
 	return fmt.Sprintf("event: response.output_text.delta\ndata: %s\n\n", string(eventJSON)), true
 }
 
+// newResponseID generates a Responses-format id (resp_ prefix) used by local continuation bindings.
+func newResponseID() string {
+	return fmt.Sprintf("resp_%d", time.Now().UnixNano())
+}
+
 // CreateResponseCreatedEvent creates a response.created event
 func CreateResponseCreatedEvent(model string) string {
+	return CreateResponseCreatedEventWithID(model, newResponseID())
+}
+
+// CreateResponseCreatedEventWithID creates a response.created event carrying a fixed response id,
+// so streaming Responses requests can also be recorded for local continuation (P1-5).
+func CreateResponseCreatedEventWithID(model, id string) string {
 	event := map[string]any{
 		"type":  "response.created",
 		"model": model,
+		"response": map[string]any{
+			"id":     id,
+			"object": "response",
+			"model":  model,
+			"status": "in_progress",
+		},
 	}
 	eventJSON, _ := json.Marshal(event)
 	return fmt.Sprintf("event: response.created\ndata: %s\n\n", string(eventJSON))
@@ -84,6 +102,11 @@ func CreateResponseCompletedEvent(model string, inputTokens, outputTokens int) s
 
 // CreateResponseCompletedEventEx creates a response.completed event; estimated indicates that usage is locally estimated.
 func CreateResponseCompletedEventEx(model string, inputTokens, outputTokens int, estimated bool) string {
+	return CreateResponseCompletedEventExWithID(model, newResponseID(), inputTokens, outputTokens, estimated)
+}
+
+// CreateResponseCompletedEventExWithID creates a response.completed event carrying a fixed response id.
+func CreateResponseCompletedEventExWithID(model, id string, inputTokens, outputTokens int, estimated bool) string {
 	usage := map[string]any{
 		"input_tokens":  inputTokens,
 		"output_tokens": outputTokens,
@@ -95,6 +118,8 @@ func CreateResponseCompletedEventEx(model string, inputTokens, outputTokens int,
 	event := map[string]any{
 		"type": "response.completed",
 		"response": map[string]any{
+			"id":     id,
+			"object": "response",
 			"status": "completed",
 			"model":  model,
 			"usage":  usage,

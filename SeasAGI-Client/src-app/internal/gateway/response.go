@@ -45,6 +45,8 @@ func (s *Service) ServeGatewayRequest(path string, body []byte, token string) (i
 	switch path {
 	case "/v1/chat/completions":
 		s.handleChatCompletions(rec, req)
+	case "/v1/responses":
+		s.handleResponses(rec, req)
 	case "/v1/models":
 		s.handleListModels(rec, req)
 	case "/v1/rerank":

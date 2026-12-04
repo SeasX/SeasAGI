@@ -15,6 +15,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
+	"github.com/SeasAGI/SeasAGI-Client/internal/responses"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 	"github.com/SeasAGI/SeasAGI-Client/internal/rtk"
 )
@@ -187,6 +188,18 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	var rawBody map[string]any
 	_ = json.Unmarshal(bodyBytes, &rawBody)
 
+	// P1-5 Responses：提前解析续接 id；background 请求进入本地后台任务队列。
+	prevResponseID := ""
+	if forcedSourceFormat == protocol.FormatOpenAIResponses && rawBody != nil {
+		if prev, _ := rawBody["previous_response_id"].(string); strings.TrimSpace(prev) != "" {
+			prevResponseID = strings.TrimSpace(prev)
+		}
+		if background, _ := rawBody["background"].(bool); background {
+			s.handleBackgroundResponse(w, r, rawBody)
+			return
+		}
+	}
+
 	// Gemini native requests put the model in the URL path, and the body usually has no model:
 	// inject it and then go through the unified parsing chain, otherwise it will always be 400 (P0-10).
 	if info, ok := r.Context().Value(geminiPathCtxKey{}).(geminiPathInfo); ok && info.Model != "" {
@@ -305,6 +318,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 				Status:           "success",
 				HTTPStatus:       http.StatusOK,
 			})
+			projectID, costCenter := resolveAttribution(r, s.configSvc.GetAttribution())
 			capture.recordUsage(s.usageSvc, usageMeta{
 				ChannelID:   "cache",
 				ChannelName: "Response Cache",
@@ -312,6 +326,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 				Provider:    "cache",
 				Headers:     w.Header(),
 				Always:      true,
+				ProjectID:   projectID,
+				CostCenter:  costCenter,
 			})
 			return
 		}
@@ -355,6 +371,22 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		mitm = mitmDecision{Matched: true, GrantID: gid}
 	}
 
+	// P1-2 本地语义路由：仅当请求模型等于配置别名（默认 auto）时生效；
+	// 失败回退默认候选，不阻断主链路。MITM 显式规则优先级更高。
+	semanticApplied := false
+	if !mitm.Matched && prevResponseID == "" {
+		if policy := s.configSvc.GetSemanticRouting(); policy.Enabled {
+			if resolution, applied := s.resolveSemanticModel(r.Context(), &policy, req.Model, req.Messages); applied {
+				req.Model = resolution.Model
+				semanticApplied = true
+				if req.Extra == nil {
+					req.Extra = make(map[string]any)
+				}
+				req.Extra["_semantic_routing"] = resolution.Audit(policy.Alias)
+			}
+		}
+	}
+
 	if rawBody != nil {
 		rawBody = protocol.DedupToolsInRequest(rawBody)
 		if toolsRaw, ok := rawBody["tools"]; ok {
@@ -380,7 +412,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	// 组合优化场景（全局）：选中场景后，系统提示词注入所有请求与所有模型组合；
 	// 未指定模型 / auto 请求会路由到该场景绑定的模型组合。MITM 显式规则优先级更高。
 	if scenario, ok := config.ActiveOptimizationScenario(cfg.Optimizations); ok {
-		if !mitm.Matched && scenario.ComboName != "" &&
+		if !mitm.Matched && !semanticApplied && prevResponseID == "" && scenario.ComboName != "" &&
 			(requestedModel == "" || requestedModel == cfg.DefaultModel || strings.EqualFold(requestedModel, "auto")) {
 			if _, exists := s.configSvc.GetModelCombo(scenario.ComboName); exists {
 				req.Model = scenario.ComboName
@@ -467,10 +499,33 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
+	// P1-5 续接：存在本地绑定则固定原线路，不参与语义路由/默认 Combo。
+	var boundSteps []routing.PlanStep
+	if prevResponseID != "" && s.responseBindings != nil {
+		if binding, ok := s.responseBindings.Get(prevResponseID); ok {
+			if req.Model == "" {
+				req.Model = binding.Model
+			} else if binding.Model != "" && !strings.EqualFold(binding.Model, req.Model) {
+				writeJSONError(w, http.StatusConflict, "previous response model mismatch")
+				return
+			}
+			steps, routeErr := s.resolver.ResolveBoundPlan(binding.ChannelID, binding.UpstreamModel)
+			if routeErr != nil {
+				writeJSONError(w, http.StatusConflict, "previous response route unavailable")
+				return
+			}
+			boundSteps = steps
+		}
+	}
+
 	normalizedModel, plan, err := s.resolver.ResolveChatPlan(req.Model, taskType, intent)
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if len(boundSteps) > 0 {
+		plan = boundSteps
+		normalizedModel = req.Model
 	}
 	req.Model = normalizedModel
 
@@ -575,6 +630,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			MITMHeaderMismatch: mitm.HeaderMismatch,
 			RequestPayload:     requestPayload,
 		})
+		projectID, costCenter := resolveAttribution(r, s.configSvc.GetAttribution())
 		s.recordUsageAndTokens(capture, usageMeta{
 			ChannelID:   selectedChannelID,
 			ChannelName: selectedChannelName,
@@ -582,7 +638,23 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			Provider:    selectedProvider,
 			Headers:     w.Header(),
 			Always:      true,
+			ProjectID:   projectID,
+			CostCenter:  costCenter,
 		})
+
+		// P1-5 成功响应登记续接绑定；只保存路由元数据，不保存正文。
+		if forcedSourceFormat == protocol.FormatOpenAIResponses && s.responseBindings != nil {
+			if httpStatus, _, _, _ := capture.usageSnapshot(); httpStatus < 400 {
+				if responseID := capture.ResponseID(); responseID != "" && selectedChannelID != "" {
+					s.responseBindings.Put(responses.Binding{
+						ResponseID:    responseID,
+						ChannelID:     selectedChannelID,
+						UpstreamModel: selectedUpstreamModel,
+						Model:         req.Model,
+					})
+				}
+			}
+		}
 	}()
 
 	// Prompt injection handling: block rejects directly (HTTP 4xx, usage not recorded), warn only logs and allows.

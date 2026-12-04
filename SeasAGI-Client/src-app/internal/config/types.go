@@ -30,8 +30,12 @@ type AppConfig struct {
 	Security              *SecurityConfig      `json:"security,omitempty"`
 	ResponseCache         *ResponseCacheConfig `json:"response_cache,omitempty"`
 	MITMRouting           *MITMRoutingConfig   `json:"mitm_routing,omitempty"`
-	SelectedGrantID       string               `json:"selected_grant_id,omitempty"`
-	SelectedGrantRelayURL string               `json:"selected_grant_relay_url,omitempty"`
+	// SemanticRouting 是客户端本地语义路由（P1-2）；默认关闭，启用后仅在请求模型等于别名时触发。
+	SemanticRouting *SemanticRoutingConfig `json:"semantic_routing,omitempty"`
+	// Attribution 是本地项目/成本中心默认归属（P0-3）；请求头可覆盖。
+	Attribution           *AttributionConfig `json:"attribution,omitempty"`
+	SelectedGrantID       string             `json:"selected_grant_id,omitempty"`
+	SelectedGrantRelayURL string             `json:"selected_grant_relay_url,omitempty"`
 	// When GrantFallbackToBYOK is true, fall back to the user's own Key after an explicit subscription Grant forward fails;
 	// defaults to false (fail closed) so users don't think they're using subscription quota while actually consuming their own Key.
 	GrantFallbackToBYOK bool `json:"grant_fallback_to_byok,omitempty"`
@@ -76,6 +80,33 @@ const (
 	PromptInjectionBlock = "block" // block on hit
 )
 
+// AttributionConfig 是本地项目/成本中心默认归属（P0-3）。
+// 请求头 X-SeasAGI-Project / X-SeasAGI-Cost-Center 优先于这里的默认值。
+type AttributionConfig struct {
+	DefaultProjectID  string `json:"default_project_id,omitempty"`
+	DefaultCostCenter string `json:"default_cost_center,omitempty"`
+}
+
+// SemanticCandidate 是语义路由候选（P1-2）。
+type SemanticCandidate struct {
+	ID          string `json:"id"`
+	Model       string `json:"model"`
+	Description string `json:"description,omitempty"`
+}
+
+// SemanticRoutingConfig 是客户端本地语义路由配置；默认关闭。
+type SemanticRoutingConfig struct {
+	Enabled             bool                `json:"enabled"`
+	Alias               string              `json:"alias"` // 触发别名的对外模型名，默认 auto
+	Endpoint            string              `json:"endpoint"`
+	Model               string              `json:"model"`
+	ClassifierTimeoutMS int                 `json:"classifier_timeout_ms"`
+	MinConfidence       float64             `json:"min_confidence"`
+	DefaultCandidate    string              `json:"default_candidate"`
+	Candidates          []SemanticCandidate `json:"candidates"`
+	MaxInputBytes       int                 `json:"max_input_bytes"`
+}
+
 // SecurityConfig is the gateway content governance policy (non-destructive by default: warn only + error sanitization).
 type SecurityConfig struct {
 	PIIMaskingEnabled     bool   `json:"pii_masking_enabled"`     // apply PII/DLP masking to request messages (disabled by default)
@@ -83,6 +114,15 @@ type SecurityConfig struct {
 	ErrorSanitizeEnabled  bool   `json:"error_sanitize_enabled"`  // sanitize externally returned error messages (enabled by default)
 	// GuardrailOverrides overrides handling per rule: injection / pii_dlp / response_pii → off|warn|mask|block.
 	GuardrailOverrides map[string]string `json:"guardrail_overrides,omitempty"`
+
+	// 模型级内容检测（下沉自企业端 P1-4）；默认关闭，开启前不产生任何外呼。
+	ModelGuardrailEnabled       bool    `json:"model_guardrail_enabled"`
+	ModelGuardrailAction        string  `json:"model_guardrail_action"`         // warn | block（默认 block）
+	ModelGuardrailEndpoint      string  `json:"model_guardrail_endpoint"`       // OpenAI Chat 兼容完整 URL
+	ModelGuardrailModel         string  `json:"model_guardrail_model"`          // 分类器模型名
+	ModelGuardrailThreshold     float64 `json:"model_guardrail_threshold"`      // 0-1，默认 0.7
+	ModelGuardrailOnUnavailable string  `json:"model_guardrail_on_unavailable"` // fail_closed | allow_with_audit
+	ModelGuardrailTimeoutMs     int     `json:"model_guardrail_timeout_ms"`     // 默认 3000
 }
 
 // ResponseCacheConfig is the client response cache config (ENH-6).
@@ -264,6 +304,9 @@ type Channel struct {
 	OAuthClientID          string            `json:"oauth_client_id,omitempty"`
 	OAuthClientSecret      string            `json:"oauth_client_secret,omitempty"`
 	OAuthTokenURL          string            `json:"oauth_token_url,omitempty"`
+	// AuthType 显式记录凭据模式（api_key / oauth / none）。持久化它才能在关闭订阅账户后
+	// 不再从钥匙串恢复旧的 refresh token（P2-6）。
+	AuthType string `json:"auth_type,omitempty"`
 }
 
 // ChannelPublic is the channel's external whitelist DTO: it contains only the non-sensitive fields needed for display/routing,

@@ -12,6 +12,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/discovery"
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
+	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 	"github.com/SeasAGI/SeasAGI-Client/internal/urlguard"
 )
 
@@ -292,6 +293,25 @@ func (a *App) testConnectivity(ch config.Channel, useGateway bool) (map[string]a
 
 func (a *App) DiscoverModels(channelID string) ([]discovery.DiscoveredModel, error) {
 	return a.discoverySvc.DiscoverModels(channelID)
+}
+
+// GetChannelSubscriptionStatus 返回订阅型账户通道的令牌状态（P2-6）。返回值只含时间与错误摘要，
+// 绝不包含 access token / refresh token / client secret。
+func (a *App) GetChannelSubscriptionStatus(channelID string) (providers.OAuthTokenStatus, error) {
+	ch, ok := a.configSvc.GetChannel(channelID)
+	if !ok {
+		return providers.OAuthTokenStatus{}, fmt.Errorf("channel not found")
+	}
+	return a.gatewaySvc.SubscriptionStatus(ch), nil
+}
+
+// RefreshChannelSubscriptionToken 立即强制刷新订阅账户令牌（P2-6）。
+func (a *App) RefreshChannelSubscriptionToken(channelID string) (providers.OAuthTokenStatus, error) {
+	ch, ok := a.configSvc.GetChannel(channelID)
+	if !ok {
+		return providers.OAuthTokenStatus{}, fmt.Errorf("channel not found")
+	}
+	return a.gatewaySvc.RefreshSubscriptionToken(ch)
 }
 
 func (a *App) FetchModelsFromURL(modelsURL, apiKey string) (map[string]any, error) {

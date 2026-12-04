@@ -17,6 +17,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/configio"
 	"github.com/SeasAGI/SeasAGI-Client/internal/deeplink"
 	"github.com/SeasAGI/SeasAGI-Client/internal/discovery"
+	"github.com/SeasAGI/SeasAGI-Client/internal/entitlement"
 	"github.com/SeasAGI/SeasAGI-Client/internal/gateway"
 	"github.com/SeasAGI/SeasAGI-Client/internal/localtoken"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
@@ -50,6 +51,7 @@ func mustHomeDir() string {
 type App struct {
 	ctx             context.Context
 	authSvc         *auth.Service
+	entitlementSvc  *entitlement.Service
 	configSvc       *config.Service
 	gatewaySvc      *gateway.Service
 	logSvc          *logs.Service
@@ -144,6 +146,8 @@ func NewApp(
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	auth.SetPlatformAPIBaseURL(a.configSvc.GetPlatformAPIBaseURL())
+	// 先恢复已验签的授权缓存，保证离线启动时付费能力仍可用；随后由前端按需刷新。
+	a.initEntitlement()
 	a.restoreMarketNode()
 	// 应用持久化的 TLS 指纹档位（空 = Go 默认）。
 	_ = providers.SetTLSFingerprint(a.configSvc.GetConfig().TLSFingerprintProfile)

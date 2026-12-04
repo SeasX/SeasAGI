@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "../i18n";
 import { useAppStore } from "../stores/appStore";
-import { createCheckoutSession, getPlans, getCloudBilling, openInBrowser } from "../utils/commands";
+import {
+  createCheckoutSession,
+  getPlans,
+  getCloudBilling,
+  openInBrowser,
+  getEntitlement,
+  refreshEntitlement,
+  type EntitlementSnapshot,
+} from "../utils/commands";
 
 interface PlanInfo {
   plan_id: string;
@@ -32,6 +40,20 @@ const PLAN_VALUES: Record<string, string> = {
   enterprise: "subscription.enterpriseValue",
 };
 
+// 能力标识到展示文案的映射；未知能力直接显示原始标识，避免新增能力时前端漏配。
+const CAPABILITY_KEYS: Record<string, string> = {
+  chat: "subscription.cap.chat",
+  combo: "subscription.cap.combo",
+  playground: "subscription.cap.playground",
+  mitm: "subscription.cap.mitm",
+  market_browse: "subscription.cap.marketBrowse",
+  semantic_routing: "subscription.cap.semanticRouting",
+  guardrail_model: "subscription.cap.guardrailModel",
+  price_evidence: "subscription.cap.priceEvidence",
+  local_reconciliation: "subscription.cap.localReconciliation",
+  response_background: "subscription.cap.responseBackground",
+};
+
 export function SubscriptionPage() {
   const { t } = useTranslation();
   const auth = useAppStore((s) => s.auth);
@@ -42,6 +64,9 @@ export function SubscriptionPage() {
   const [subscribing, setSubscribing] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [messageType, setMessageType] = useState<"success" | "error">("success");
+  const [entitlement, setEntitlement] = useState<EntitlementSnapshot | null>(null);
+  const [entitlementLoading, setEntitlementLoading] = useState(false);
+  const [entitlementError, setEntitlementError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -82,6 +107,30 @@ export function SubscriptionPage() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [auth.is_logged_in, setCloudBilling]);
+
+  // 授权加载：登录后主动刷新并验签；刷新失败时回落到本地/缓存快照，保证页面不空白。
+  const loadEntitlement = async (refresh: boolean) => {
+    setEntitlementLoading(true);
+    setEntitlementError(null);
+    try {
+      const snap = refresh && auth.is_logged_in ? await refreshEntitlement() : await getEntitlement();
+      setEntitlement(snap);
+    } catch (e: any) {
+      try {
+        setEntitlement(await getEntitlement());
+      } catch {
+        /* keep previous snapshot */
+      }
+      if (refresh) setEntitlementError(e?.message || t("subscription.entitlementRefreshFailed"));
+    } finally {
+      setEntitlementLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadEntitlement(auth.is_logged_in);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.is_logged_in]);
 
   const handleSubscribe = async (planId: string, quantity?: number) => {
     if (!auth.is_logged_in) {
@@ -167,6 +216,40 @@ export function SubscriptionPage() {
       {message && (
         <div className="status-card" style={{ marginBottom: 16, padding: 12, borderColor: messageType === "error" ? "var(--red)" : "var(--green)" }}>
           {message}
+        </div>
+      )}
+
+      {entitlement && (
+        <div className="section section-card">
+          <div className="section-heading">
+            <h2>{t("subscription.entitlementTitle")}</h2>
+            <p className="hint">{t("subscription.entitlementHint")}</p>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginBottom: 12 }}>
+            <span className="badge badge-blue">{entitlement.plan_id}</span>
+            <span className={`badge ${entitlement.verified ? "badge-green" : ""}`}>
+              {entitlement.verified ? t("subscription.entitlementVerified") : t("subscription.entitlementUnverified")}
+            </span>
+            {entitlement.expires_at && (
+              <span className="hint">
+                {t("subscription.entitlementExpires", { date: new Date(entitlement.expires_at).toLocaleString() })}
+              </span>
+            )}
+            <button className="btn-outline btn-sm" onClick={() => loadEntitlement(true)} disabled={entitlementLoading}>
+              {entitlementLoading ? t("subscription.entitlementRefreshing") : t("subscription.entitlementRefresh")}
+            </button>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {entitlement.capabilities.map((cap) => (
+              <span key={cap} className="badge">{t(CAPABILITY_KEYS[cap] || cap)}</span>
+            ))}
+          </div>
+          {entitlementError && (
+            <p className="hint" style={{ color: "var(--red)", marginTop: 8 }}>{entitlementError}</p>
+          )}
+          {entitlement.plan_id === "free" && (
+            <p className="hint" style={{ marginTop: 8 }}>{t("subscription.entitlementUpgradeHint")}</p>
+          )}
         </div>
       )}
 

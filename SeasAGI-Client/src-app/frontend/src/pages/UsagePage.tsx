@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppStore } from "../stores/appStore";
-import { getCloudUsage, getCloudBilling, getUsageSummary, getOverageUsage, getInvoices, getResponseCacheStats } from "../utils/commands";
-import type { CloudUsage, CloudBilling, UsageSummary, OverageRecord, Invoice, ResponseCacheStats } from "../utils/types";
+import { getCloudUsage, getCloudBilling, getUsageSummary, getOverageUsage, getInvoices, getResponseCacheStats, getRecentUsageRecords, getShadowPricing, setShadowPricing, getProjectUsage, getAttribution, setAttribution, reconcileProviderBill } from "../utils/commands";
+import type { CloudUsage, CloudBilling, UsageSummary, OverageRecord, Invoice, ResponseCacheStats, UsageRecord, ProjectUsage, AttributionConfig, BillReconciliationReport } from "../utils/types";
 import { useTranslation } from "../i18n";
 
 export function UsagePage() {
@@ -19,6 +19,25 @@ export function UsagePage() {
   const [loading, setLoading] = useState(true);
   const [showOverageInfo, setShowOverageInfo] = useState(false);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<string[]>([]);
+  const [usageRecords, setUsageRecords] = useState<UsageRecord[]>([]);
+  const [showEvidence, setShowEvidence] = useState(false);
+  const [shadowText, setShadowText] = useState("[]");
+  const [shadowError, setShadowError] = useState("");
+  const [shadowNotice, setShadowNotice] = useState("");
+  const [shadowSaving, setShadowSaving] = useState(false);
+  const [projectUsage, setProjectUsage] = useState<ProjectUsage[]>([]);
+  const [attribution, setAttributionState] = useState<AttributionConfig>({});
+  const [attributionSaving, setAttributionSaving] = useState(false);
+  const [attributionError, setAttributionError] = useState("");
+  const [attributionNotice, setAttributionNotice] = useState("");
+  const [billCsv, setBillCsv] = useState("");
+  const [reconToleranceUSD, setReconToleranceUSD] = useState("0.01");
+  const [reconRatioPct, setReconRatioPct] = useState("0");
+  const [reconFrom, setReconFrom] = useState("");
+  const [reconTo, setReconTo] = useState("");
+  const [reconReport, setReconReport] = useState<BillReconciliationReport | null>(null);
+  const [reconError, setReconError] = useState("");
+  const [reconRunning, setReconRunning] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -34,6 +53,10 @@ export function UsagePage() {
         if (cb) setCloudBilling(cb);
         setLocalSummary(ls);
         getResponseCacheStats().then(setCacheStats).catch(() => undefined);
+        getRecentUsageRecords(50).then(setUsageRecords).catch(() => undefined);
+        getShadowPricing().then((p) => setShadowText(JSON.stringify(p || [], null, 2))).catch(() => undefined);
+        getProjectUsage().then(setProjectUsage).catch(() => undefined);
+        getAttribution().then((a) => setAttributionState(a || {})).catch(() => undefined);
 
         // Overage usage is proxied to the platform by the Go backend; the frontend never holds or sends platform tokens directly
         const ov = await getOverageUsage().catch(() => null);
@@ -66,6 +89,141 @@ export function UsagePage() {
   const localOverage = billing && billing.price > 0 ? Math.max(0, quotaUsed - quotaTotal) : 0;
   const hasOverage = localOverage > 0 || (overage && overage.overage_requests > 0);
   const overageCost = overage ? overage.overage_cost : 0;
+
+  const handleSaveShadow = async () => {
+    setShadowError("");
+    setShadowNotice("");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(shadowText || "[]");
+    } catch {
+      setShadowError(t("usage.shadowInvalid"));
+      return;
+    }
+    if (!Array.isArray(parsed)) {
+      setShadowError(t("usage.shadowInvalid"));
+      return;
+    }
+    setShadowSaving(true);
+    try {
+      await setShadowPricing(parsed);
+      setShadowNotice(t("usage.shadowSaved"));
+      setUsageRecords(await getRecentUsageRecords(50).catch(() => []));
+    } catch (e: any) {
+      setShadowError(e?.message || String(e));
+    } finally {
+      setShadowSaving(false);
+    }
+  };
+
+  const handleSaveAttribution = async () => {
+    setAttributionError("");
+    setAttributionNotice("");
+    setAttributionSaving(true);
+    try {
+      await setAttribution(attribution);
+      setAttributionNotice(t("usage.projectSaved"));
+      setProjectUsage(await getProjectUsage().catch(() => []));
+      setUsageRecords(await getRecentUsageRecords(50).catch(() => []));
+    } catch (e: any) {
+      setAttributionError(e?.message || String(e));
+    } finally {
+      setAttributionSaving(false);
+    }
+  };
+
+  const handleBillFile = async (file: File | null) => {
+    setReconError("");
+    if (!file) return;
+    try {
+      setBillCsv(await file.text());
+    } catch (e: any) {
+      setReconError(e?.message || String(e));
+    }
+  };
+
+  const handleReconcile = async () => {
+    setReconError("");
+    setReconReport(null);
+    if (!billCsv.trim()) {
+      setReconError(t("usage.reconEmpty"));
+      return;
+    }
+    setReconRunning(true);
+    try {
+      const report = await reconcileProviderBill({
+        csv: billCsv,
+        amount_tolerance_usd: Number(reconToleranceUSD) || 0,
+        ratio_tolerance: (Number(reconRatioPct) || 0) / 100,
+        date_from: reconFrom || undefined,
+        date_to: reconTo || undefined,
+      });
+      setReconReport(report);
+    } catch (e: any) {
+      setReconError(e?.message || String(e));
+    } finally {
+      setReconRunning(false);
+    }
+  };
+
+  const handleExportRecon = () => {
+    if (!reconReport) return;
+    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const header = ["date", "model", "status", "bill_input_tokens", "bill_output_tokens", "local_input_tokens", "local_output_tokens", "bill_cost_micro", "local_cost_micro", "diff_micro", "note"];
+    const lines = [header.join(",")];
+    for (const row of reconReport.entries) {
+      lines.push([
+        row.date, row.model, row.status,
+        row.bill_input_tokens, row.bill_output_tokens,
+        row.local_input_tokens, row.local_output_tokens,
+        row.bill_cost_micro, row.local_cost_micro, row.diff_micro, row.note || "",
+      ].map(esc).join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "reconciliation.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const reconStatusLabel = (status: string) => {
+    switch (status) {
+      case "matched":
+        return t("usage.reconStatusMatched");
+      case "provider_only":
+        return t("usage.reconStatusProviderOnly");
+      case "local_only":
+        return t("usage.reconStatusLocalOnly");
+      case "amount_mismatch":
+        return t("usage.reconStatusAmountMismatch");
+      default:
+        return status;
+    }
+  };
+
+  const reconNoteLabel = (note?: string) => {
+    if (!note) return "-";
+    if (note === "local_cost_unpriced") return t("usage.reconNoteUnpriced");
+    if (note === "token_mismatch") return t("usage.reconNoteTokenMismatch");
+    return note;
+  };
+
+  const sourceLabel = (source?: string) => {
+    switch (source) {
+      case "priced":
+        return t("usage.priceSourcePriced");
+      case "fallback":
+        return t("usage.priceSourceFallback");
+      case "skipped":
+        return t("usage.priceSourceSkipped");
+      default:
+        return source || "-";
+    }
+  };
+
+  const cellStyle = { padding: "6px 8px", borderBottom: "1px solid var(--border)", textAlign: "left" as const };
 
   const suggestions = useMemo(() => {
     const list: { id: string; type: "quota" | "collab" | "govern"; title: string; desc: string; action: string; severity: "info" | "warning" | "danger" }[] = [];
@@ -270,6 +428,271 @@ export function UsagePage() {
           </div>
         </div>
       )}
+
+      <div className="section section-card">
+        <div className="section-heading">
+          <h2>{t("usage.projectTitle")}</h2>
+          <p className="hint">{t("usage.projectHint")}</p>
+        </div>
+        <div className="routing-form-grid">
+          <div className="form-group">
+            <label>{t("usage.projectDefaultProject")}</label>
+            <input
+              value={attribution.default_project_id || ""}
+              placeholder="proj-a"
+              onChange={(e) => setAttributionState({ ...attribution, default_project_id: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label>{t("usage.projectDefaultCostCenter")}</label>
+            <input
+              value={attribution.default_cost_center || ""}
+              placeholder="cc-1"
+              onChange={(e) => setAttributionState({ ...attribution, default_cost_center: e.target.value })}
+            />
+          </div>
+        </div>
+        <p className="hint">{t("usage.projectHeadersHint")}</p>
+        {attributionError && <p className="hint" style={{ color: "var(--red)" }}>{attributionError}</p>}
+        {attributionNotice && <p className="hint" style={{ color: "var(--green)" }}>{attributionNotice}</p>}
+        <div className="settings-inline-actions">
+          <button className="btn-primary" onClick={handleSaveAttribution} disabled={attributionSaving}>
+            {attributionSaving ? t("usage.projectSaving") : t("usage.projectSave")}
+          </button>
+        </div>
+        {projectUsage.length === 0 ? (
+          <p className="hint">{t("usage.projectEmpty")}</p>
+        ) : (
+          <div style={{ overflowX: "auto", marginTop: 12 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <th style={cellStyle}>{t("usage.projectColumnProject")}</th>
+                  <th style={cellStyle}>{t("usage.projectColumnCostCenter")}</th>
+                  <th style={cellStyle}>{t("usage.projectColumnRequests")}</th>
+                  <th style={cellStyle}>{t("usage.projectColumnTokens")}</th>
+                  <th style={cellStyle}>{t("usage.projectColumnCost")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {projectUsage.map((row, idx) => (
+                  <tr key={`${row.project_id}-${row.cost_center}-${idx}`}>
+                    <td style={cellStyle}>{row.project_id || t("usage.projectUnattributed")}</td>
+                    <td style={cellStyle}>{row.cost_center || "-"}</td>
+                    <td style={cellStyle}>{row.requests.toLocaleString()}</td>
+                    <td style={cellStyle}>{(row.input_tokens + row.output_tokens).toLocaleString()}</td>
+                    <td style={cellStyle}>${row.cost_usd.toFixed(4)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="section section-card">
+        <div className="section-heading">
+          <h2>{t("usage.priceEvidenceTitle")}</h2>
+          <p className="hint">{t("usage.priceEvidenceHint")}</p>
+        </div>
+        <div className="settings-inline-actions">
+          <button className="btn-secondary" onClick={() => setShowEvidence((v) => !v)}>
+            {showEvidence ? t("usage.priceEvidenceHide") : t("usage.priceEvidenceShow")}
+          </button>
+        </div>
+        {showEvidence && (
+          usageRecords.length === 0 ? (
+            <p className="hint">{t("usage.noEvidence")}</p>
+          ) : (
+            <div style={{ overflowX: "auto", marginTop: 12 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead>
+                  <tr>
+                    <th style={cellStyle}>{t("usage.priceEvidenceTime")}</th>
+                    <th style={cellStyle}>{t("usage.priceEvidenceModel")}</th>
+                    <th style={cellStyle}>{t("usage.priceEvidenceTokens")}</th>
+                    <th style={cellStyle}>{t("usage.priceEvidenceCost")}</th>
+                    <th style={cellStyle}>{t("usage.priceEvidenceSource")}</th>
+                    <th style={cellStyle}>{t("usage.priceEvidenceVersion")}</th>
+                    <th style={cellStyle}>{t("usage.priceEvidenceShadow")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usageRecords.map((rec, idx) => {
+                    const ev = rec.price_evidence;
+                    const delta = ev?.shadow_delta_micro;
+                    return (
+                      <tr key={`${rec.timestamp}-${idx}`}>
+                        <td style={cellStyle}>{new Date(rec.timestamp).toLocaleString()}</td>
+                        <td style={cellStyle}>{rec.model}</td>
+                        <td style={cellStyle}>{(rec.input_tokens + rec.output_tokens).toLocaleString()}</td>
+                        <td style={cellStyle}>${(rec.cost_micro / 1_000_000).toFixed(4)}</td>
+                        <td style={cellStyle}>{sourceLabel(ev?.source || rec.pricing_status)}</td>
+                        <td style={{ ...cellStyle, fontFamily: "monospace" }}>{ev?.version || "-"}</td>
+                        <td style={cellStyle}>
+                          {delta != null
+                            ? `${delta >= 0 ? "+" : ""}$${(delta / 1_000_000).toFixed(4)}`
+                            : "-"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        )}
+      </div>
+
+      <div className="section section-card">
+        <div className="section-heading">
+          <h2>{t("usage.shadowTitle")}</h2>
+          <p className="hint">{t("usage.shadowHint")}</p>
+        </div>
+        <textarea
+          rows={6}
+          value={shadowText}
+          onChange={(e) => setShadowText(e.target.value)}
+          style={{ width: "100%", fontFamily: "monospace" }}
+          placeholder='[{"model":"gpt-4o","input_micro_per_1m":2000000,"output_micro_per_1m":8000000}]'
+        />
+        {shadowError && <p className="hint" style={{ color: "var(--red)" }}>{shadowError}</p>}
+        {shadowNotice && <p className="hint" style={{ color: "var(--green)" }}>{shadowNotice}</p>}
+        <div className="settings-inline-actions">
+          <button className="btn-primary" onClick={handleSaveShadow} disabled={shadowSaving}>
+            {shadowSaving ? t("usage.shadowSaving") : t("usage.shadowSave")}
+          </button>
+        </div>
+      </div>
+
+      <div className="section section-card">
+        <div className="section-heading">
+          <h2>{t("usage.reconTitle")}</h2>
+          <p className="hint">{t("usage.reconHint")}</p>
+        </div>
+        <div className="routing-form-grid">
+          <div className="form-group">
+            <label>{t("usage.reconAmountTolerance")}</label>
+            <input
+              type="number"
+              min="0"
+              step="0.001"
+              value={reconToleranceUSD}
+              onChange={(e) => setReconToleranceUSD(e.target.value)}
+            />
+          </div>
+          <div className="form-group">
+            <label>{t("usage.reconRatioTolerance")}</label>
+            <input
+              type="number"
+              min="0"
+              step="0.1"
+              value={reconRatioPct}
+              onChange={(e) => setReconRatioPct(e.target.value)}
+            />
+          </div>
+          <div className="form-group">
+            <label>{t("usage.reconFrom")}</label>
+            <input type="date" value={reconFrom} onChange={(e) => setReconFrom(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>{t("usage.reconTo")}</label>
+            <input type="date" value={reconTo} onChange={(e) => setReconTo(e.target.value)} />
+          </div>
+        </div>
+        <div className="form-group">
+          <label>{t("usage.reconCsvLabel")}</label>
+          <input type="file" accept=".csv,text/csv" onChange={(e) => handleBillFile(e.target.files?.[0] || null)} />
+        </div>
+        <textarea
+          rows={7}
+          value={billCsv}
+          onChange={(e) => setBillCsv(e.target.value)}
+          style={{ width: "100%", fontFamily: "monospace" }}
+          placeholder={t("usage.reconCsvPlaceholder")}
+        />
+        {reconError && <p className="hint" style={{ color: "var(--red)" }}>{reconError}</p>}
+        <div className="settings-inline-actions">
+          <button className="btn-primary" onClick={handleReconcile} disabled={reconRunning}>
+            {reconRunning ? t("usage.reconRunning") : t("usage.reconRun")}
+          </button>
+          {reconReport && (
+            <button className="btn-secondary" onClick={handleExportRecon}>
+              {t("usage.reconExport")}
+            </button>
+          )}
+        </div>
+        {reconReport && (
+          <>
+            <div className="stats-grid" style={{ marginTop: 12 }}>
+              <div className="stat-card">
+                <div className="stat-label">{t("usage.reconStatusMatched")}</div>
+                <div className="stat-value blue">{reconReport.summary.matched}</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">{t("usage.reconStatusProviderOnly")}</div>
+                <div className="stat-value">{reconReport.summary.provider_only}</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">{t("usage.reconStatusLocalOnly")}</div>
+                <div className="stat-value">{reconReport.summary.local_only}</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">{t("usage.reconStatusAmountMismatch")}</div>
+                <div className="stat-value">{reconReport.summary.amount_mismatch}</div>
+              </div>
+            </div>
+            <p className="hint" style={{ marginTop: 8 }}>
+              {t("usage.reconTotals", {
+                bill: (reconReport.bill_cost_micro / 1_000_000).toFixed(4),
+                local: (reconReport.local_cost_micro / 1_000_000).toFixed(4),
+                diff: (reconReport.diff_micro / 1_000_000).toFixed(4),
+              })}
+            </p>
+            {reconReport.entries.length === 0 ? (
+              <p className="hint">{t("usage.reconEmpty")}</p>
+            ) : (
+              <div style={{ overflowX: "auto", marginTop: 12 }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                  <thead>
+                    <tr>
+                      <th style={cellStyle}>{t("usage.reconColumnDate")}</th>
+                      <th style={cellStyle}>{t("usage.reconColumnModel")}</th>
+                      <th style={cellStyle}>{t("usage.reconColumnStatus")}</th>
+                      <th style={cellStyle}>{t("usage.reconColumnTokens")}</th>
+                      <th style={cellStyle}>{t("usage.reconColumnBill")}</th>
+                      <th style={cellStyle}>{t("usage.reconColumnLocal")}</th>
+                      <th style={cellStyle}>{t("usage.reconColumnDiff")}</th>
+                      <th style={cellStyle}>{t("usage.reconColumnNote")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reconReport.entries.map((row, idx) => (
+                      <tr key={`${row.date}-${row.model}-${idx}`}>
+                        <td style={cellStyle}>{row.date}</td>
+                        <td style={cellStyle}>{row.model}</td>
+                        <td style={cellStyle}>{reconStatusLabel(row.status)}</td>
+                        <td style={cellStyle}>
+                          {t("usage.reconTokenPair", {
+                            bill: (row.bill_input_tokens + row.bill_output_tokens).toLocaleString(),
+                            local: (row.local_input_tokens + row.local_output_tokens).toLocaleString(),
+                          })}
+                        </td>
+                        <td style={cellStyle}>${(row.bill_cost_micro / 1_000_000).toFixed(4)}</td>
+                        <td style={cellStyle}>${(row.local_cost_micro / 1_000_000).toFixed(4)}</td>
+                        <td style={{ ...cellStyle, color: row.diff_micro === 0 ? undefined : "var(--orange)" }}>
+                          ${(row.diff_micro / 1_000_000).toFixed(4)}
+                        </td>
+                        <td style={cellStyle}>{reconNoteLabel(row.note)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       {cacheStats && cacheStats.enabled && (
         <div className="section section-card">

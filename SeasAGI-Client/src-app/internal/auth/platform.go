@@ -591,6 +591,22 @@ func (s *Service) FetchRecommendedCombos() ([]CloudCombo, error) {
 	return parseCloudCombos(result.Data.AllowedModels), nil
 }
 
+// FetchClientLicense 拉取当前用户的客户端能力授权（/license/entitlement）。
+// 返回原始响应体；验签、缓存与降级由 internal/entitlement 负责。
+func (s *Service) FetchClientLicense(ctx context.Context) ([]byte, error) {
+	if !s.IsLoggedIn() {
+		return nil, fmt.Errorf("not logged in")
+	}
+	status, body, err := s.DoPlatformRequest(http.MethodGet, "/license/entitlement", nil)
+	if err != nil {
+		return nil, err
+	}
+	if status >= 400 {
+		return nil, fmt.Errorf("fetch client license failed: status %d", status)
+	}
+	return body, nil
+}
+
 type CloudUsage struct {
 	MonthRequests     int     `json:"month_requests"`
 	MonthInputTokens  int64   `json:"month_input_tokens"`

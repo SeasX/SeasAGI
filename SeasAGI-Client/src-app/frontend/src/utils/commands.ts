@@ -1,6 +1,34 @@
-import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, OptimizationScenariosState, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats } from "../utils/types";
+import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, OptimizationScenariosState, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats, SemanticRoutingConfig, UsageRecord, ModelPricing, ProjectUsage, AttributionConfig, BillReconciliationReport, ReconcileRequest } from "../utils/types";
 
 export type LocalTokenStatus = { present: boolean; masked: string };
+
+// ChannelSubscriptionStatus 是订阅型账户的令牌状态（P2-6）：只含时间与错误摘要，不含任何令牌/密钥。
+export interface ChannelSubscriptionStatus {
+  channel_id: string;
+  mode: "oauth" | "api_key" | "none";
+  cached: boolean;
+  expires_at?: string;
+  expires_in_sec: number;
+  needs_refresh: boolean;
+  last_refresh_at?: string;
+  last_attempt_at?: string;
+  last_error?: string;
+}
+
+// EntitlementSnapshot 是客户端当前生效的能力授权：
+// 服务端 /license/entitlement 下发的能力会与本地默认能力合并，verified=true 表示已通过 Ed25519 验签。
+export interface EntitlementSnapshot {
+  user_id?: string;
+  tenant_id?: string;
+  plan_id: string;
+  capabilities: string[];
+  models?: string[];
+  expires_at?: string;
+  signed: boolean;
+  verified: boolean;
+  source: string;
+  updated_at?: string;
+}
 
 // ActiveGrant 是 Token 市场订阅授权（R3-4：替换 Record<string, any>，字段拼写错误编译期可见）。
 // 索引签名保留，兼容既有按 Record<string, any> 消费的调用点。
@@ -44,6 +72,13 @@ type WailsAppApi = {
   GetRecommendedCombos(): Promise<CloudCombo[]>;
   GetOptimizationPlan(mode: string, taskType: string): Promise<OptimizationPlan>;
   GetUsageSummary(): Promise<UsageSummary>;
+  GetRecentUsageRecords(limit: number): Promise<UsageRecord[]>;
+  GetShadowPricing(): Promise<ModelPricing[]>;
+  SetShadowPricing(pricing: ModelPricing[]): Promise<void>;
+  GetProjectUsage(): Promise<ProjectUsage[]>;
+  GetAttribution(): Promise<AttributionConfig>;
+  SetAttribution(cfg: AttributionConfig): Promise<void>;
+  ReconcileProviderBill(req: ReconcileRequest): Promise<BillReconciliationReport>;
   GetOptimizationConfig(): Promise<OptimizationConfig>;
   SetOptimizationConfig(cfg: Record<string, any>): Promise<void>;
   GetOptimizationScenarios(): Promise<OptimizationScenariosState>;
@@ -64,11 +99,16 @@ type WailsAppApi = {
   FetchModelStats(): Promise<ModelStatsEntry[]>;
   FetchModelsFromURL(modelsURL: string, apiKey: string): Promise<{ models: string[]; total: number }>;
   GetAuthState(): Promise<AuthState>;
+  GetEntitlement(): Promise<EntitlementSnapshot>;
+  RefreshEntitlement(): Promise<EntitlementSnapshot>;
+  HasCapability(capability: string): Promise<boolean>;
   ListChannels(): Promise<Channel[]>;
   SaveCustomChannel(channel: Channel): Promise<string>;
   DeleteCustomChannel(channelId: string): Promise<void>;
   TestCustomChannel(channelId: string): Promise<Record<string, any>>;
   TestChannelDirect(channelId: string): Promise<Record<string, any>>;
+  GetChannelSubscriptionStatus(channelId: string): Promise<ChannelSubscriptionStatus>;
+  RefreshChannelSubscriptionToken(channelId: string): Promise<ChannelSubscriptionStatus>;
   DiscoverModels(channelId: string): Promise<DiscoveredModel[]>;
   ListLogs(limit: number, offset: number): Promise<RequestLog[]>;
   ListLogsFiltered(limit: number, offset: number, status: string, channelId: string, timeFrom: string, timeTo: string, keyword: string): Promise<RequestLog[]>;
@@ -180,6 +220,8 @@ type WailsAppApi = {
   DisableMarketNode(): Promise<void>;
   GetSecurityConfig(): Promise<SecurityConfig>;
   SetSecurityConfig(cfg: SecurityConfig): Promise<void>;
+  GetSemanticRouting(): Promise<SemanticRoutingConfig>;
+  SetSemanticRouting(cfg: SemanticRoutingConfig): Promise<void>;
   GetGuardrailHits(limit: number): Promise<GuardrailHit[]>;
   GetResponseCacheConfig(): Promise<ResponseCacheConfig>;
   SetResponseCacheConfig(cfg: ResponseCacheConfig): Promise<void>;
@@ -225,6 +267,18 @@ export async function getAuthState(): Promise<AuthState> {
   return getAppApi().GetAuthState();
 }
 
+export async function getEntitlement(): Promise<EntitlementSnapshot> {
+  return getAppApi().GetEntitlement();
+}
+
+export async function refreshEntitlement(): Promise<EntitlementSnapshot> {
+  return getAppApi().RefreshEntitlement();
+}
+
+export async function hasCapability(capability: string): Promise<boolean> {
+  return getAppApi().HasCapability(capability);
+}
+
 export async function listChannels(): Promise<Channel[]> {
   return getAppApi().ListChannels();
 }
@@ -243,6 +297,15 @@ export async function testCustomChannel(channelId: string): Promise<Record<strin
 
 export async function testChannelDirect(channelId: string): Promise<Record<string, any>> {
   return getAppApi().TestChannelDirect(channelId);
+}
+
+// P2-6：订阅型账户（OAuth）令牌状态与手动刷新。
+export async function getChannelSubscriptionStatus(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().GetChannelSubscriptionStatus(channelId);
+}
+
+export async function refreshChannelSubscriptionToken(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().RefreshChannelSubscriptionToken(channelId);
 }
 
 export async function syncPlatformChannels(): Promise<void> {
@@ -320,6 +383,34 @@ export async function videoGenerationForChannel(channelId: string, prompt: strin
 
 export async function getUsageSummary(): Promise<UsageSummary> {
   return getAppApi().GetUsageSummary();
+}
+
+export async function getRecentUsageRecords(limit: number): Promise<UsageRecord[]> {
+  return getAppApi().GetRecentUsageRecords(limit);
+}
+
+export async function getShadowPricing(): Promise<ModelPricing[]> {
+  return getAppApi().GetShadowPricing();
+}
+
+export async function setShadowPricing(pricing: ModelPricing[]): Promise<void> {
+  return getAppApi().SetShadowPricing(pricing);
+}
+
+export async function getProjectUsage(): Promise<ProjectUsage[]> {
+  return getAppApi().GetProjectUsage();
+}
+
+export async function getAttribution(): Promise<AttributionConfig> {
+  return getAppApi().GetAttribution();
+}
+
+export async function setAttribution(cfg: AttributionConfig): Promise<void> {
+  return getAppApi().SetAttribution(cfg);
+}
+
+export async function reconcileProviderBill(req: ReconcileRequest): Promise<BillReconciliationReport> {
+  return getAppApi().ReconcileProviderBill(req);
 }
 
 export async function syncLocalDataToCloud(): Promise<void> {
@@ -935,6 +1026,14 @@ export async function getSecurityConfig(): Promise<SecurityConfig> {
 
 export async function setSecurityConfig(cfg: SecurityConfig): Promise<void> {
   return getAppApi().SetSecurityConfig(cfg);
+}
+
+export async function getSemanticRouting(): Promise<SemanticRoutingConfig> {
+  return getAppApi().GetSemanticRouting();
+}
+
+export async function setSemanticRouting(cfg: SemanticRoutingConfig): Promise<void> {
+  return getAppApi().SetSemanticRouting(cfg);
 }
 
 export async function getGuardrailHits(limit: number): Promise<GuardrailHit[]> {

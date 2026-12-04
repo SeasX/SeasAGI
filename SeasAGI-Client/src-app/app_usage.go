@@ -101,6 +101,48 @@ func (a *App) GetUsageSummary() map[string]any {
 	}
 }
 
+// GetRecentUsageRecords 返回最近 N 条用量记录（含价格证据），最新的在前。
+func (a *App) GetRecentUsageRecords(limit int) []usage.UsageRecord {
+	records := a.usageSvc.GetAllRecords()
+	if limit <= 0 || limit > len(records) {
+		limit = len(records)
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	out := make([]usage.UsageRecord, 0, limit)
+	for i := len(records) - 1; i >= 0 && len(out) < limit; i-- {
+		out = append(out, records[i])
+	}
+	return out
+}
+
+// GetShadowPricing 返回影子价目；影子价只用于对比，不参与结算。
+func (a *App) GetShadowPricing() []usage.ModelPricing {
+	return a.usageSvc.GetShadowPricing()
+}
+
+// SetShadowPricing 保存影子价目；空列表表示关闭影子价对比。
+func (a *App) SetShadowPricing(pricing []usage.ModelPricing) error {
+	a.usageSvc.SetShadowPricing(pricing)
+	return nil
+}
+
+// GetProjectUsage 返回当前自然月按项目/成本中心聚合的本地用量。
+func (a *App) GetProjectUsage() []usage.ProjectUsage {
+	return a.usageSvc.GetProjectUsage()
+}
+
+// GetAttribution 返回本地默认项目/成本中心归属。
+func (a *App) GetAttribution() config.AttributionConfig {
+	return a.configSvc.GetAttribution()
+}
+
+// SetAttribution 保存本地默认归属；请求头仍可覆盖。
+func (a *App) SetAttribution(cfg config.AttributionConfig) error {
+	return a.configSvc.SetAttribution(cfg)
+}
+
 // GetRateLimitConfig returns the rate limit config.
 func (a *App) GetRateLimitConfig() map[string]any {
 	cfg := a.configSvc.GetRateLimitConfig()

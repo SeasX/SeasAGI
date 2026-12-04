@@ -36,6 +36,9 @@ type Finding struct {
 	Count    int    `json:"count"`
 	Sample   string `json:"sample,omitempty"`
 	At       int64  `json:"at"`
+	// ForceBlock 表示该命中必须按 block 处理，不受策略里的 warn/mask 降级。
+	// 用于 fail-closed 场景（例如模型检测器不可用、扫描工作预算超限）。
+	ForceBlock bool `json:"-"`
 }
 
 // Result is the execution result of a single guardrail.
@@ -161,16 +164,22 @@ func (e *Engine) Run(stage Stage, in *Input) Result {
 		if len(res.Findings) == 0 {
 			continue
 		}
+		ruleAction := ModeOff
 		for i := range res.Findings {
-			res.Findings[i].Mode = mode
+			effective := mode
+			if res.Findings[i].ForceBlock {
+				effective = ModeBlock
+			}
+			res.Findings[i].Mode = effective
 			res.Findings[i].Stage = stage
 			res.Findings[i].Hook = rule.Hook()
 			if res.Findings[i].At == 0 {
 				res.Findings[i].At = e.now().Unix()
 			}
+			ruleAction = stronger(ruleAction, effective)
 		}
 		out.Findings = append(out.Findings, res.Findings...)
-		out.Action = stronger(out.Action, mode)
+		out.Action = stronger(out.Action, ruleAction)
 		if out.Hook == "" {
 			out.Hook = rule.Hook()
 		}

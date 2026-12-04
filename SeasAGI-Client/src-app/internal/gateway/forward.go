@@ -329,23 +329,29 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 		}
 	}
 
-	// OAuth token refresh (P2-21): if channel has OAuth config, ensure valid token
+	// P2-6：订阅型账户优先用 OAuth 令牌，刷新失败时降级到 API Key；两者都不可用时明确报错，
+	// 不再静默发出无认证请求（否则上游只会返回一个难以定位的 401）。
 	if channel.OAuthRefreshToken != "" && channel.OAuthTokenURL != "" {
 		// Prefer the latest rotated refresh token in memory to avoid reusing a stale, invalidated token (CL-11).
 		refreshToken := channel.OAuthRefreshToken
 		if cached := s.oauthRefresher.GetToken(channel.ChannelID); cached != nil && cached.RefreshToken != "" {
 			refreshToken = cached.RefreshToken
 		}
-		token, err := s.oauthRefresher.EnsureValidToken(
-			channel.ChannelID,
-			refreshToken,
-			channel.OAuthClientID,
-			channel.OAuthClientSecret,
-			channel.OAuthTokenURL,
-		)
-		if err == nil && token != "" {
-			apiKey = token
+		credential, mode, err := s.oauthRefresher.ResolveCredentials(providers.SubscriptionCredentials{
+			ChannelID:      channel.ChannelID,
+			RefreshToken:   refreshToken,
+			ClientID:       channel.OAuthClientID,
+			ClientSecret:   channel.OAuthClientSecret,
+			TokenURL:       channel.OAuthTokenURL,
+			APIKeyFallback: apiKey,
+		})
+		if err != nil {
+			return nil, err
 		}
+		if mode == providers.CredentialModeAPIKey {
+			logging.Warningf("gateway: 订阅账户令牌刷新失败，已降级到 API Key（channel %s）", channel.ChannelID)
+		}
+		apiKey = credential
 	}
 
 	return &providers.ProviderConfig{

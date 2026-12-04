@@ -126,9 +126,14 @@ func (s *Service) ensureOptimizationConfig() {
 
 func defaultSecurityConfig() SecurityConfig {
 	return SecurityConfig{
-		PIIMaskingEnabled:     false,
-		PromptInjectionAction: PromptInjectionLog,
-		ErrorSanitizeEnabled:  true,
+		PIIMaskingEnabled:           false,
+		PromptInjectionAction:       PromptInjectionLog,
+		ErrorSanitizeEnabled:        true,
+		ModelGuardrailEnabled:       false,
+		ModelGuardrailAction:        "block",
+		ModelGuardrailThreshold:     0.7,
+		ModelGuardrailOnUnavailable: "fail_closed",
+		ModelGuardrailTimeoutMs:     3000,
 	}
 }
 
@@ -139,8 +144,29 @@ func (s *Service) ensureSecurityConfig() {
 		_ = s.saveLocked()
 		return
 	}
+	changed := false
 	if s.config.Security.PromptInjectionAction == "" {
 		s.config.Security.PromptInjectionAction = PromptInjectionLog
+		changed = true
+	}
+	sec := s.config.Security
+	if sec.ModelGuardrailAction == "" {
+		sec.ModelGuardrailAction = "block"
+		changed = true
+	}
+	if sec.ModelGuardrailThreshold <= 0 || sec.ModelGuardrailThreshold > 1 {
+		sec.ModelGuardrailThreshold = 0.7
+		changed = true
+	}
+	if sec.ModelGuardrailOnUnavailable == "" {
+		sec.ModelGuardrailOnUnavailable = "fail_closed"
+		changed = true
+	}
+	if sec.ModelGuardrailTimeoutMs <= 0 {
+		sec.ModelGuardrailTimeoutMs = 3000
+		changed = true
+	}
+	if changed {
 		_ = s.saveLocked()
 	}
 }

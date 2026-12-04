@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/hooks"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/telemetry"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/timeutil"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
@@ -192,6 +193,14 @@ func ChatCompletions(c *gin.Context) {
 	}
 	c.Set("request_model", req.Model)
 
+	// P2-2：目录声明的别名能力参与准入；未声明的模型保持原有行为。
+	if channelStore != nil {
+		if err := channelStore.CheckModelAdmission(req.Model, endpointForPath("/v1/chat/completions"), requestFeatures(bodyBytes)); err != nil {
+			rejectModelAdmission(c, err)
+			return
+		}
+	}
+
 	channelID := c.GetString("channel_id")
 	userID := c.GetString("user_id")
 	deviceID := c.GetString("device_id")
@@ -199,18 +208,26 @@ func ChatCompletions(c *gin.Context) {
 	traceID := c.GetString("trace_id")
 
 	var upstreamURL, apiKey string
-	upstreamModel := req.Model
+	// 对外别名先映射到主目标库存模型，再按目标候选选择线路。
+	upstreamModel := primaryRouteModel(req.Model)
 
 	if channelStore != nil {
 		if ch, ok := channelStore.GetChannel(channelID); ok && ch.Enabled && !ch.ReadOnly {
 			upstreamURL = strings.TrimRight(ch.BaseURL, "/") + "/v1/chat/completions"
 			apiKey = ch.APIKey
-		} else if ch, resolvedModel := channelStore.ResolveChannel(req.Model); ch != nil {
-			upstreamURL = strings.TrimRight(ch.BaseURL, "/") + "/v1/chat/completions"
-			apiKey = ch.APIKey
-			upstreamModel = resolvedModel
-			channelID = ch.ChannelID
-			c.Set("channel_id", channelID)
+		} else {
+			for _, targetModel := range routeTargetModels(req.Model) {
+				ch, resolvedModel := channelStore.ResolveChannel(targetModel)
+				if ch == nil {
+					continue
+				}
+				upstreamURL = strings.TrimRight(ch.BaseURL, "/") + "/v1/chat/completions"
+				apiKey = ch.APIKey
+				upstreamModel = resolvedModel
+				channelID = ch.ChannelID
+				c.Set("channel_id", channelID)
+				break
+			}
 		}
 	}
 
@@ -228,6 +245,13 @@ func ChatCompletions(c *gin.Context) {
 			}
 		}
 	}
+
+	// P2-1：转发前运行 privacy/cache/route/transform 阶段（默认总开关关闭）。
+	runRequestStages(c.Request.Context(), hooks.Data{
+		RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
+		ChannelID: channelID, Model: req.Model, UpstreamModel: upstreamModel,
+		Capability: "chat", Method: "POST", Path: "/v1/chat/completions", ClientIP: c.ClientIP(), CacheStatus: "bypass",
+	})
 
 	start := time.Now()
 
@@ -285,14 +309,24 @@ func ChatCompletions(c *gin.Context) {
 					ConsecFail: consecFail,
 				})
 			}
-			recordTrace(traceID, tenantID, userID, deviceID, channelID, req.Model, "POST", "/v1/chat/completions", http.StatusBadGateway, int(duration.Milliseconds()), c.ClientIP(), "chat")
+			dispatchTrace(hooks.Data{
+				RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
+				ChannelID: channelID, Model: req.Model, Capability: "chat", Method: "POST",
+				Path: "/v1/chat/completions", ClientIP: c.ClientIP(),
+				StatusCode: http.StatusBadGateway, LatencyMs: int(duration.Milliseconds()),
+			})
 			c.JSON(http.StatusBadGateway, gin.H{"error": "upstream stream ended before first content", "trace_id": traceID})
 			return
 		}
 		streamPrefix, bodyReader = prefix, reader
 	}
 
-	recordTrace(traceID, tenantID, userID, deviceID, channelID, req.Model, "POST", "/v1/chat/completions", resp.StatusCode, int(duration.Milliseconds()), c.ClientIP(), "chat")
+	dispatchTrace(hooks.Data{
+		RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
+		ChannelID: channelID, Model: req.Model, Capability: "chat", Method: "POST",
+		Path: "/v1/chat/completions", ClientIP: c.ClientIP(),
+		StatusCode: resp.StatusCode, LatencyMs: int(duration.Milliseconds()),
+	})
 
 	copyUpstreamHeaders(c.Writer.Header(), resp.Header)
 	c.Writer.WriteHeader(resp.StatusCode)
@@ -316,6 +350,7 @@ func ListModels(c *gin.Context) {
 	if channelStore != nil {
 		if ch, ok := channelStore.GetChannel(channelID); ok && ch.Enabled {
 			models := make([]map[string]interface{}, 0, len(ch.Models))
+			seen := make(map[string]bool, len(ch.Models))
 			for _, m := range ch.Models {
 				entry := map[string]interface{}{
 					"id":       m,
@@ -328,8 +363,9 @@ func ListModels(c *gin.Context) {
 					}
 				}
 				models = append(models, entry)
+				seen[m] = true
 			}
-			c.JSON(http.StatusOK, gin.H{"object": "list", "data": models})
+			c.JSON(http.StatusOK, gin.H{"object": "list", "data": appendRouteAliases(models, seen)})
 			return
 		}
 
@@ -353,7 +389,7 @@ func ListModels(c *gin.Context) {
 				}
 			}
 		}
-		c.JSON(http.StatusOK, gin.H{"object": "list", "data": allModels})
+		c.JSON(http.StatusOK, gin.H{"object": "list", "data": appendRouteAliases(allModels, seen)})
 		return
 	}
 
@@ -394,13 +430,23 @@ func relayJSON(c *gin.Context, upstreamPath, capability string) {
 	json.Unmarshal(bodyBytes, &req)
 	c.Set("request_model", req.Model)
 
+	// P2-2：非 Chat 端点同样执行别名能力准入。
+	if channelStore != nil {
+		if err := channelStore.CheckModelAdmission(req.Model, endpointForPath(upstreamPath), requestFeatures(bodyBytes)); err != nil {
+			rejectModelAdmission(c, err)
+			return
+		}
+	}
+	// 对外别名映射到主目标库存模型后再选择上游。
+	upstreamModel := primaryRouteModel(req.Model)
+
 	channelID := c.GetString("channel_id")
 	userID := c.GetString("user_id")
 	deviceID := c.GetString("device_id")
 	tenantID := c.GetString("tenant_id")
 	traceID := c.GetString("trace_id")
 
-	upstreamURL, apiKey, resolvedModel, resolvedChannelID := resolveUpstream(channelID, req.Model, upstreamPath)
+	upstreamURL, apiKey, resolvedModel, resolvedChannelID := resolveUpstream(channelID, upstreamModel, upstreamPath)
 	if upstreamURL == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": fmt.Sprintf("no available upstream channel for model: %s", req.Model),
@@ -409,6 +455,13 @@ func relayJSON(c *gin.Context, upstreamPath, capability string) {
 		return
 	}
 	c.Set("channel_id", resolvedChannelID)
+
+	// P2-1：转发前运行只读阶段（默认总开关关闭）。
+	runRequestStages(c.Request.Context(), hooks.Data{
+		RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
+		ChannelID: resolvedChannelID, Model: req.Model, UpstreamModel: resolvedModel,
+		Capability: capability, Method: "POST", Path: upstreamPath, ClientIP: c.ClientIP(), CacheStatus: "bypass",
+	})
 
 	if resolvedModel != req.Model {
 		var bodyMap map[string]interface{}
@@ -441,7 +494,11 @@ func relayJSON(c *gin.Context, upstreamPath, capability string) {
 	healthy := resp.StatusCode >= 200 && resp.StatusCode < 400
 	updateChannelHealthAfterRequest(resolvedChannelID, healthy, resp.StatusCode)
 
-	recordTrace(traceID, tenantID, userID, deviceID, resolvedChannelID, req.Model, "POST", upstreamPath, resp.StatusCode, int(duration.Milliseconds()), c.ClientIP(), capability)
+	dispatchTrace(hooks.Data{
+		RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
+		ChannelID: resolvedChannelID, Model: req.Model, Capability: capability, Method: "POST",
+		Path: upstreamPath, ClientIP: c.ClientIP(), StatusCode: resp.StatusCode, LatencyMs: int(duration.Milliseconds()),
+	})
 
 	copyUpstreamHeaders(c.Writer.Header(), resp.Header)
 	c.Writer.WriteHeader(resp.StatusCode)
@@ -465,12 +522,32 @@ func relayMultipart(c *gin.Context, upstreamPath, capability string) {
 	model := c.PostForm("model")
 	c.Set("request_model", model)
 
-	upstreamURL, apiKey, resolvedModel, resolvedChannelID := resolveUpstream(channelID, model, upstreamPath)
+	// P2-2：multipart 路径的别名能力准入（STT 按音频输入处理）。
+	if channelStore != nil {
+		features := channel.RequestFeatures{}
+		if capability == "stt" {
+			features.InputModalities = []string{"audio"}
+		}
+		if err := channelStore.CheckModelAdmission(model, endpointForPath(upstreamPath), features); err != nil {
+			rejectModelAdmission(c, err)
+			return
+		}
+	}
+	upstreamModel := primaryRouteModel(model)
+
+	upstreamURL, apiKey, resolvedModel, resolvedChannelID := resolveUpstream(channelID, upstreamModel, upstreamPath)
 	if upstreamURL == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("no available upstream channel for model: %s", model)})
 		return
 	}
 	c.Set("channel_id", resolvedChannelID)
+
+	// P2-1：multipart 路径在转发前运行只读阶段（默认总开关关闭）。
+	runRequestStages(c.Request.Context(), hooks.Data{
+		RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
+		ChannelID: resolvedChannelID, Model: model, UpstreamModel: resolvedModel,
+		Capability: capability, Method: "POST", Path: upstreamPath, ClientIP: c.ClientIP(), CacheStatus: "bypass",
+	})
 
 	var buf bytes.Buffer
 	writer := multipart.NewWriter(&buf)
@@ -522,7 +599,11 @@ func relayMultipart(c *gin.Context, upstreamPath, capability string) {
 	healthy := resp.StatusCode >= 200 && resp.StatusCode < 400
 	updateChannelHealthAfterRequest(resolvedChannelID, healthy, resp.StatusCode)
 
-	recordTrace(traceID, tenantID, userID, deviceID, resolvedChannelID, model, "POST", upstreamPath, resp.StatusCode, int(duration.Milliseconds()), c.ClientIP(), capability)
+	dispatchTrace(hooks.Data{
+		RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
+		ChannelID: resolvedChannelID, Model: model, Capability: capability, Method: "POST",
+		Path: upstreamPath, ClientIP: c.ClientIP(), StatusCode: resp.StatusCode, LatencyMs: int(duration.Milliseconds()),
+	})
 
 	copyUpstreamHeaders(c.Writer.Header(), resp.Header)
 	c.Writer.WriteHeader(resp.StatusCode)

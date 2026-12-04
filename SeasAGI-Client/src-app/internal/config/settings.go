@@ -251,6 +251,85 @@ func (s *Service) SetSecurityConfig(cfg SecurityConfig) error {
 	return s.saveLocked()
 }
 
+// GetSemanticRouting 返回语义路由配置；未配置时返回安全的默认值（关闭）。
+func (s *Service) GetSemanticRouting() SemanticRoutingConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.config.SemanticRouting == nil {
+		return defaultSemanticRoutingConfig()
+	}
+	return normalizeSemanticRouting(*s.config.SemanticRouting)
+}
+
+// SetSemanticRouting 保存语义路由配置；空字段按安全默认值归一化。
+func (s *Service) SetSemanticRouting(cfg SemanticRoutingConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normalized := normalizeSemanticRouting(cfg)
+	s.config.SemanticRouting = &normalized
+	return s.saveLocked()
+}
+
+func defaultSemanticRoutingConfig() SemanticRoutingConfig {
+	return SemanticRoutingConfig{
+		Alias:               "auto",
+		ClassifierTimeoutMS: 1000,
+		MinConfidence:       0.5,
+		MaxInputBytes:       8192,
+	}
+}
+
+func normalizeSemanticRouting(cfg SemanticRoutingConfig) SemanticRoutingConfig {
+	if cfg.Alias == "" {
+		cfg.Alias = "auto"
+	}
+	if cfg.ClassifierTimeoutMS <= 0 {
+		cfg.ClassifierTimeoutMS = 1000
+	}
+	if cfg.MinConfidence <= 0 || cfg.MinConfidence > 1 {
+		cfg.MinConfidence = 0.5
+	}
+	if cfg.MaxInputBytes <= 0 {
+		cfg.MaxInputBytes = 8192
+	}
+	candidates := make([]SemanticCandidate, 0, len(cfg.Candidates))
+	seen := make(map[string]bool, len(cfg.Candidates))
+	for _, c := range cfg.Candidates {
+		if c.ID == "" || c.Model == "" || seen[c.ID] {
+			continue
+		}
+		seen[c.ID] = true
+		candidates = append(candidates, c)
+	}
+	cfg.Candidates = candidates
+	// 默认候选缺失或非法时使用第一个候选，避免配置错误导致请求失败。
+	if cfg.DefaultCandidate == "" || !seen[cfg.DefaultCandidate] {
+		cfg.DefaultCandidate = ""
+		if len(candidates) > 0 {
+			cfg.DefaultCandidate = candidates[0].ID
+		}
+	}
+	return cfg
+}
+
+// GetAttribution 返回本地默认项目/成本中心归属；未配置时为空。
+func (s *Service) GetAttribution() AttributionConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.config.Attribution == nil {
+		return AttributionConfig{}
+	}
+	return *s.config.Attribution
+}
+
+// SetAttribution 保存默认归属；空值表示不设置默认。
+func (s *Service) SetAttribution(cfg AttributionConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.Attribution = &cfg
+	return s.saveLocked()
+}
+
 // GetResponseCacheConfig returns the response cache config; disabled by default.
 func (s *Service) GetResponseCacheConfig() ResponseCacheConfig {
 	s.mu.RLock()

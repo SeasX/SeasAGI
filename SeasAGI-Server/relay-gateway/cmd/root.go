@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -24,6 +25,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/relay"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/secpolicy"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/usage"
 	"github.com/gin-gonic/gin"
 )
 
@@ -51,6 +53,10 @@ func Execute() error {
 
 	trace.InitStore(store.DBPath())
 	policy.InitCache()
+
+	// P2-4：用量先落本地 outbox 再异步回传平台，平台短时不可用或进程重启都不丢用量。
+	usage.InitOutbox(filepath.Join(filepath.Dir(store.DBPath()), "usage-outbox.jsonl"))
+	defer usage.CloseOutbox()
 
 	// Graceful shutdown context: shared by trace retention cleanup and the HTTP server so both stop on process exit.
 	appCtx, stopApp := context.WithCancel(context.Background())

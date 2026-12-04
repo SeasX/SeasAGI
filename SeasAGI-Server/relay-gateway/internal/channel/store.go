@@ -96,6 +96,8 @@ type Store struct {
 	mu       sync.RWMutex
 	channels map[string]*Channel
 	mappings []ModelMapping
+	// routes 是 P2-2 的别名层：alias → 目标库存模型与能力声明，由目录加载时重建。
+	routes   map[string]ModelRoute
 	filePath string
 	dbPath   string
 	db       *sql.DB
@@ -124,6 +126,7 @@ func newStoreAt(baseDir string) *Store {
 	s := &Store{
 		channels:        make(map[string]*Channel),
 		mappings:        make([]ModelMapping, 0),
+		routes:          make(map[string]ModelRoute),
 		filePath:        filepath.Join(baseDir, "relay-channels.json"),
 		dbPath:          filepath.Join(baseDir, "relay-gateway.db"),
 		saveCh:          make(chan struct{}, 1),
@@ -657,6 +660,7 @@ func orEmptyStrings(v []string) []string {
 
 type catalogFile struct {
 	Version int            `yaml:"version"`
+	Routes  []catalogRoute `yaml:"routes"`
 	Models  []catalogModel `yaml:"models"`
 }
 
@@ -687,6 +691,8 @@ func (s *Store) LoadModelCatalog() error {
 	if err := yaml.Unmarshal(data, &cat); err != nil {
 		return fmt.Errorf("failed to parse model catalog: %w", err)
 	}
+	// P2-2：别名层不依赖数据库，先重建，保证路由/准入与库存读到同一份目录。
+	s.SetRoutes(normalizeCatalogRoutes(cat))
 
 	if s.db == nil {
 		return fmt.Errorf("database not initialized")
@@ -722,7 +728,7 @@ func (s *Store) LoadModelCatalog() error {
 			string(caps), string(inMods), string(outMods), string(params), string(meta))
 	}
 
-	logging.Infof("model catalog loaded: %d models from %s", len(cat.Models), catalogPath)
+	logging.Infof("model catalog loaded: %d models, %d routes from %s", len(cat.Models), len(cat.Routes), catalogPath)
 	return nil
 }
 
