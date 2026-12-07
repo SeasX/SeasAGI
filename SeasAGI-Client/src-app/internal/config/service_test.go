@@ -1078,8 +1078,8 @@ func TestSetAnalyticsEnabled(t *testing.T) {
 
 func TestPlatformAPIBaseURL(t *testing.T) {
 	svc := newTestService(t)
-	if got := svc.GetPlatformAPIBaseURL(); got != "https://seasagi.seasx.ai/api/v1" {
-		t.Errorf("default PlatformAPIBaseURL = %q, want %q", got, "https://seasagi.seasx.ai/api/v1")
+	if got := svc.GetPlatformAPIBaseURL(); got != "https://SeasAGI.ai/api/v1" {
+		t.Errorf("default PlatformAPIBaseURL = %q, want %q", got, "https://SeasAGI.ai/api/v1")
 	}
 	_ = svc.SetPlatformAPIBaseURL("https://api.example.com")
 	if got := svc.GetPlatformAPIBaseURL(); got != "https://api.example.com" {
@@ -1506,7 +1506,7 @@ func TestSetPlatformAPIBaseURLRejectsInsecure(t *testing.T) {
 			t.Fatalf("expected platform url %q to be rejected", rawURL)
 		}
 	}
-	if got := svc.GetPlatformAPIBaseURL(); got != "https://seasagi.seasx.ai/api/v1" {
+	if got := svc.GetPlatformAPIBaseURL(); got != "https://SeasAGI.ai/api/v1" {
 		t.Errorf("platform url changed after rejection: %q", got)
 	}
 }

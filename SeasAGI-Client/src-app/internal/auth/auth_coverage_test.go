@@ -235,7 +235,7 @@ func TestPlatformAPIBaseURL_Precedence(t *testing.T) {
 	t.Run("default when nothing configured", func(t *testing.T) {
 		t.Setenv("PLATFORM_API_BASE_URL", "")
 		resetConfiguredBaseURL(t)
-		if got := platformAPIBaseURL(); got != "https://seasagi.seasx.ai/api/v1" {
+		if got := platformAPIBaseURL(); got != "https://SeasAGI.ai/api/v1" {
 			t.Fatalf("got %q", got)
 		}
 	})

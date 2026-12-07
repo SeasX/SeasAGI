@@ -895,7 +895,7 @@
   "settings.cavemanStyleMinimal": "최소",
   "settings.cavemanStyleTerse": "간략",
   "settings.platformApiUrl": "클라우드 API 주소",
-  "settings.platformApiUrlHint": "SeasAGI 클라우드 서비스의 API 기본 URL입니다. 기본값은 프로덕션 서버(https://seasagi.seasx.ai/api/v1)이며, 필요 시 로컬 개발 서버로 변경할 수 있습니다.",
+  "settings.platformApiUrlHint": "SeasAGI 클라우드 서비스의 API 기본 URL입니다. 기본값은 프로덕션 서버(https://SeasAGI.ai/api/v1)이며, 필요 시 로컬 개발 서버로 변경할 수 있습니다.",
   "settings.platformApiUrlSave": "저장",
   "settings.gatewayPort": "로컬 게이트웨이 포트",
   "settings.gatewayPortHint": "로컬 게이트웨이가 수신하는 포트(1024-65535)입니다. 변경 사항은 다음 게이트웨이 시작 또는 앱 재시작 시 적용됩니다.",

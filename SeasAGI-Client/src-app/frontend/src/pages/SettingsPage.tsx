@@ -237,7 +237,7 @@ export function SettingsPage() {
                 <input
                   value={platformApiURL}
                   onChange={(e) => setPlatformApiURL(e.target.value)}
-                  placeholder="https://seasagi.seasx.ai/api/v1"
+                  placeholder="https://SeasAGI.ai/api/v1"
                 />
               </div>
               <button

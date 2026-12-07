@@ -180,7 +180,7 @@ func LoadOrDefault() (AppConfig, error) {
 		AutoUpdate:         true,
 		LogRetentionDays:   30,
 		AnalyticsEnabled:   false,
-		PlatformAPIBaseURL: "https://seasagi.seasx.ai/api/v1",
+		PlatformAPIBaseURL: "https://SeasAGI.ai/api/v1",
 		// The RTK/Caveman defaults must match the frontend fallbacks (SettingsPage: rtk_enabled ?? true,
 		// caveman_style ?? "concise"), otherwise on a fresh install the backend is off while the UI shows on,
 		// so the first toggle click has no effect. Existing config files are overridden by load() and are unaffected.

@@ -410,7 +410,7 @@ func platformAPIBaseURL() string {
 	if value := getConfiguredBaseURL(); value != "" {
 		return value
 	}
-	return "https://seasagi.seasx.ai/api/v1"
+	return "https://SeasAGI.ai/api/v1"
 }
 
 // enterpriseAPIBaseURL returns the enterprise server API base URL.

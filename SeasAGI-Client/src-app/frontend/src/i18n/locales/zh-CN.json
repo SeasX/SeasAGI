@@ -912,7 +912,7 @@
   "settings.cavemanStyleMinimal": "极简",
   "settings.cavemanStyleTerse": "扼要",
   "settings.platformApiUrl": "云端 API 地址",
-  "settings.platformApiUrlHint": "SeasAGI 云端服务的 API 基地址。默认指向生产地址（https://seasagi.seasx.ai/api/v1），如需对接本地开发服务器可在此修改。",
+  "settings.platformApiUrlHint": "SeasAGI 云端服务的 API 基地址。默认指向生产地址（https://SeasAGI.ai/api/v1），如需对接本地开发服务器可在此修改。",
   "settings.platformApiUrlSave": "保存",
   "settings.gatewayPort": "本地网关端口",
   "settings.gatewayPortHint": "本地网关监听的端口（1024-65535）。修改后将在下次启动网关或重启客户端时生效。",

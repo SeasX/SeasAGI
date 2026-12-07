@@ -9,7 +9,7 @@ Allow: /$
 Allow: /index.html
 
 # Sitemap
-Sitemap: https://SeasAGI.SeasX.ai/sitemap.xml
+Sitemap: https://SeasAGI.ai/sitemap.xml
 
 # Crawl delay for polite crawling
 Crawl-delay: 1

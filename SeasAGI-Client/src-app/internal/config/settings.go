@@ -512,7 +512,7 @@ func (s *Service) GetPlatformAPIBaseURL() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.config.PlatformAPIBaseURL == "" {
-		return "https://seasagi.seasx.ai/api/v1"
+		return "https://SeasAGI.ai/api/v1"
 	}
 	return s.config.PlatformAPIBaseURL
 }

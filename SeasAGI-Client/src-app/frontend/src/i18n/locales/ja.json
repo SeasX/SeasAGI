@@ -895,7 +895,7 @@
   "settings.cavemanStyleMinimal": "最小限",
   "settings.cavemanStyleTerse": "簡潔",
   "settings.platformApiUrl": "クラウド API アドレス",
-  "settings.platformApiUrlHint": "SeasAGI クラウドサービスの API ベース URL。デフォルトは本番サーバー (https://seasagi.seasx.ai/api/v1) です。必要に応じてローカル開発サーバーに変更できます。",
+  "settings.platformApiUrlHint": "SeasAGI クラウドサービスの API ベース URL。デフォルトは本番サーバー (https://SeasAGI.ai/api/v1) です。必要に応じてローカル開発サーバーに変更できます。",
   "settings.platformApiUrlSave": "保存",
   "settings.gatewayPort": "ローカルゲートウェイのポート",
   "settings.gatewayPortHint": "ローカルゲートウェイが待ち受けるポート（1024-65535）。変更は次回のゲートウェイ起動またはアプリ再起動時に反映されます。",

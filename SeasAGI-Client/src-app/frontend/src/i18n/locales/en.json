@@ -912,7 +912,7 @@
   "settings.cavemanStyleMinimal": "Minimal",
   "settings.cavemanStyleTerse": "Terse",
   "settings.platformApiUrl": "Cloud API URL",
-  "settings.platformApiUrlHint": "Base URL for the SeasAGI cloud API. Defaults to the production server (https://seasagi.seasx.ai/api/v1); change to your local dev server if needed.",
+  "settings.platformApiUrlHint": "Base URL for the SeasAGI cloud API. Defaults to the production server (https://SeasAGI.ai/api/v1); change to your local dev server if needed.",
   "settings.platformApiUrlSave": "Save",
   "settings.gatewayPort": "Local gateway port",
   "settings.gatewayPortHint": "Port used by the local gateway (1024-65535). Changes take effect the next time you start the gateway or restart the app.",
