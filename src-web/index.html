@@ -9,7 +9,7 @@
 <!-- Primary Meta -->
 <title>SeasAGI — 本地 LLM API 智能网关 | Open Source LLM Gateway</title>
 <meta name="title" content="SeasAGI — 本地 LLM API 智能网关 | Open Source LLM Gateway">
-<meta name="description" content="SeasAGI 是本地 LLM API 智能网关。统一管理 OpenAI、Anthropic、Gemini、DeepSeek、Ollama 等渠道，智能路由自动降级，成本看板实时可见。API Key 永不上传。">
+<meta name="description" content="SeasAGI 连接你的 Agent 与全球模型市场：一键接管多种 AI 工具，智能路由 OpenAI、Anthropic、Gemini、DeepSeek、Ollama 与大量免费通道。">
 <meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,智能路由,API Key 管理,成本优化,开源 AI 网关,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
 <meta name="author" content="SeasAGI">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
@@ -24,7 +24,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://SeasAGI.ai/">
 <meta property="og:title" content="SeasAGI — 本地 LLM API 智能网关">
-<meta property="og:description" content="SeasAGI 是本地 LLM API 智能网关。统一管理 OpenAI、Anthropic、Gemini、DeepSeek、Ollama 等渠道，智能路由自动降级，成本看板实时可见。API Key 永不上传。">
+<meta property="og:description" content="SeasAGI 连接你的 Agent 与全球模型市场：一键接管多种 AI 工具，智能路由多种付费与免费通道。">
 <meta property="og:image" content="https://SeasAGI.ai/assets/seasagi-icon.png">
 <meta property="og:image:alt" content="SeasAGI Logo">
 <meta property="og:site_name" content="SeasAGI">
@@ -36,7 +36,7 @@
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SeasAGI — 本地 LLM API 智能网关">
-<meta name="twitter:description" content="SeasAGI 是本地 LLM API 智能网关。统一管理 OpenAI、Anthropic、Gemini、DeepSeek、Ollama 等渠道，智能路由自动降级，成本看板实时可见。">
+<meta name="twitter:description" content="SeasAGI 连接你的 Agent 与全球模型市场：一键接管多种 AI 工具，智能路由多种付费与免费通道。">
 <meta name="twitter:image" content="https://SeasAGI.ai/assets/seasagi-icon.png">
 <meta name="twitter:image:alt" content="SeasAGI Logo">
 
@@ -175,6 +175,35 @@ body.lang-ko .lang-ko-i{display:inline;}
 .hero-ctas{margin-top:36px;display:flex;gap:16px;flex-wrap:wrap;}
 .hero-visual{width:560px;max-width:100%;flex-shrink:0;}
 .gateway-svg{width:100%;height:auto;}
+.architecture-visual{width:620px;min-height:420px;padding:26px;border:1px solid var(--border-subtle);border-radius:24px;background:linear-gradient(145deg,rgba(18,23,38,.96),rgba(10,15,26,.96));box-shadow:0 24px 80px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.04);}
+.architecture-grid{display:grid;grid-template-columns:1fr 24px 1.25fr 24px 1fr;align-items:center;gap:10px;min-height:340px;}
+.architecture-column{display:flex;flex-direction:column;gap:10px;}
+.architecture-column,.architecture-core,.architecture-route{min-width:0;}
+.architecture-kicker{font:10px var(--font-mono);letter-spacing:1.4px;color:var(--text-muted);margin-bottom:4px;}
+.architecture-node{padding:13px 12px;border:1px solid rgba(6,182,212,.34);border-radius:12px;background:rgba(26,33,54,.72);display:flex;flex-direction:column;gap:3px;}
+.architecture-node strong{font-size:12px;color:var(--text-primary);}
+.architecture-node span{font-size:10px;color:var(--text-muted);line-height:1.3;}
+.architecture-more{font:10px var(--font-mono);color:var(--text-muted);}
+.provider-node{border-color:rgba(34,197,94,.34);}
+.free-node{border-color:rgba(34,197,94,.72);background:rgba(34,197,94,.08);}
+.architecture-route{position:relative;height:190px;display:flex;flex-direction:column;justify-content:space-around;}
+.route-line{height:1px;background:linear-gradient(90deg,rgba(6,182,212,.2),var(--accent),rgba(34,197,94,.2));transform:rotate(18deg);}
+.route-line:last-of-type{transform:rotate(-18deg);}
+.route-packet{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--accent-cyan);box-shadow:0 0 10px var(--accent-cyan);animation:packet 2.8s linear infinite;}
+.packet-one{top:36px;left:0;}.packet-two{bottom:36px;left:0;animation-delay:1.2s;}.route-right .route-packet{left:auto;right:0;background:var(--accent);box-shadow:0 0 10px var(--accent);animation-direction:reverse;}.packet-three{top:36px;animation-delay:.6s;}.packet-four{bottom:36px;animation-delay:1.8s;}
+@keyframes packet{0%{transform:translateX(0);opacity:0;}15%,85%{opacity:1;}100%{transform:translateX(110px);opacity:0;}}
+.architecture-core{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;}
+.core-card{position:relative;z-index:1;width:170px;padding:20px 14px 16px;border:1px solid var(--accent);border-radius:18px;background:rgba(18,23,38,.96);box-shadow:0 0 34px rgba(34,197,94,.18);display:flex;flex-direction:column;align-items:center;gap:6px;}
+.core-label{font:9px var(--font-mono);letter-spacing:1px;color:var(--text-secondary);}.core-card strong{font-size:24px;color:var(--accent-light);}.core-card code{font:10px var(--font-mono);color:var(--text-muted);}
+.core-orbit{position:absolute;border:1px solid rgba(34,197,94,.2);border-radius:50%;width:220px;height:110px;transform:rotate(-20deg);}.orbit-two{width:200px;height:140px;transform:rotate(35deg);border-color:rgba(6,182,212,.18);}
+.core-services{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;}.core-services span{padding:5px 7px;border-radius:999px;background:rgba(34,197,94,.1);color:var(--accent-light);font:9px var(--font-mono);}
+.architecture-governance{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+.governance-card{padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:3px;}
+.governance-card strong{font-size:11px;color:var(--text-primary);}.governance-card span{font:9px var(--font-mono);color:var(--text-muted);}.governance-card.security{border-color:rgba(6,182,212,.42);}.governance-card.observe{border-color:rgba(245,158,11,.42);}
+.architecture-footer{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:14px;color:var(--text-secondary);font:10px var(--font-mono);}.architecture-footer i{width:3px;height:3px;border-radius:50%;background:var(--text-muted);}.status-pulse{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);}
+.hero-benefits{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:22px;}
+.hero-benefit{padding:7px 10px;border:1px solid #292c30;border-radius:999px;background:#101213;color:#b7bdc4;font:11px var(--font-mono);}
+.hero-benefit strong{color:#f3f4f5;font-weight:600;}
 .pnode{animation:floaty 6s ease-in-out infinite;}
 .pnode:nth-child(2){animation-delay:-1.2s;}
 .pnode:nth-child(3){animation-delay:-2.4s;}
@@ -234,13 +263,13 @@ body.lang-ko .lang-ko-i{display:inline;}
 .fv-local-text span{font-size:13px;color:var(--text-secondary);}
 
 /* bento */
-.bento-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;}
+.bento-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;}
 .bento-card{transition:transform .15s ease,border-color .2s ease;}
 .bento-card:hover{transform:translateY(-3px);border-color:rgba(34,197,94,.4);}
 /* feature grid */
 .feature-grid{display:grid;gap:24px;}
-.feature-grid.cols-3{grid-template-columns:repeat(3,1fr);}
-.feature-grid.cols-4{grid-template-columns:repeat(4,1fr);}
+.feature-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr));}
+.feature-grid.cols-4{grid-template-columns:repeat(4,minmax(0,1fr));}
 /* model cards */
 .model-card{display:flex;flex-direction:column;gap:6px;padding:20px;position:relative;}
 .model-tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;margin-bottom:4px;width:fit-content;}
@@ -251,7 +280,7 @@ body.lang-ko .lang-ko-i{display:inline;}
 .model-caps{font-size:12px;color:#6b7280;margin:0;}
 
 /* stats */
-.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;}
+.stats-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;}
 .stat-card{display:flex;flex-direction:column;gap:6px;padding:28px;}
 .stat-num{font-family:var(--font-mono);font-size:48px;font-weight:700;line-height:1;}
 .stat-label{font-size:14px;color:var(--text-secondary);}
@@ -260,7 +289,7 @@ body.lang-ko .lang-ko-i{display:inline;}
 .testimonial figcaption{margin-top:18px;font-size:14px;color:var(--text-secondary);}
 
 /* pricing */
-.pricing-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;align-items:start;}
+.pricing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start;}
 .price-card{display:flex;flex-direction:column;gap:12px;padding:32px;}
 .price-card-featured{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 12px 40px rgba(34,197,94,.15);}
 .plan-name{font-family:var(--font-mono);font-size:14px;color:var(--text-secondary);}
@@ -393,9 +422,9 @@ body.lang-ko .lang-ko-i{display:inline;}
 .form-row textarea{resize:vertical;}
 
 /* responsive */
-@media(max-width:1024px){.container{padding-left:48px;padding-right:48px;}.nav{gap:20px;}.hero-title{font-size:46px;}.feature-text{width:440px;}.pricing-grid{grid-template-columns:repeat(2,1fr)!important;}.cmp-grid{flex-wrap:wrap;}.cmp-grid>.cmp-card{flex:1 1 calc(50% - 12px);min-width:240px;}}
-@media(max-width:860px){.nav,.header-cta{display:none;}.hero-inner{flex-direction:column;gap:48px;}.hero-text{width:100%;}.hero-visual{width:100%;}.hero-title{font-size:40px;}.section{padding:72px 0;}.section-title{font-size:32px;}.pain-grid,.steps-row,.bento-grid,.stats-row,.pricing-grid,.ch-stats{grid-template-columns:1fr!important;}.cmp-grid>.cmp-card{flex:1 1 100%;}.feature-block,.feature-block-reverse{flex-direction:column;gap:28px;padding:28px;}.feature-text{width:100%;}.solution-banner{flex-direction:column;align-items:flex-start;gap:20px;}.container{padding-left:24px;padding-right:24px;}.footer-bottom{flex-direction:column;gap:12px;align-items:flex-start;}.footer-inner{gap:36px;}}
-@media(max-width:480px){.hero-title{font-size:32px;}.section-title{font-size:26px;}.cta-title{font-size:28px;}.solution-title{font-size:22px;}.pricing-grid{grid-template-columns:1fr!important;}}
+@media(max-width:1024px){.container{padding-left:48px;padding-right:48px;}.nav{gap:20px;}.hero-title{font-size:46px;}.feature-text{width:440px;}.architecture-visual{width:560px;}.pricing-grid{grid-template-columns:repeat(2,1fr)!important;}.cmp-grid{flex-wrap:wrap;}.cmp-grid>.cmp-card{flex:1 1 calc(50% - 12px);min-width:240px;}}
+@media(max-width:860px){.nav,.header-cta{display:none;}.hero-inner{flex-direction:column;gap:48px;}.hero-text{width:100%;}.hero-visual{width:100%;}.hero-title{font-size:40px;}.section{padding:72px 0;}.section-title{font-size:32px;}.pain-grid,.steps-row,.bento-grid,.stats-row,.pricing-grid,.ch-stats,.feature-grid.cols-3,.feature-grid.cols-4{grid-template-columns:minmax(0,1fr)!important;}.cmp-grid>.cmp-card{flex:1 1 100%;}.feature-block,.feature-block-reverse{flex-direction:column;gap:28px;padding:28px;}.feature-text{width:100%;}.solution-banner{flex-direction:column;align-items:flex-start;gap:20px;}.container{padding-left:24px;padding-right:24px;}.footer-bottom{flex-direction:column;gap:12px;align-items:flex-start;}.footer-inner{gap:36px;}}
+@media(max-width:480px){.hero-title{font-size:24px;}.section-title{font-size:26px;}.cta-title{font-size:28px;}.solution-title{font-size:22px;}.pricing-grid{grid-template-columns:1fr!important;}}
 
 body{background:#08090a;color:#f3f4f5;}
 .site-header{background:rgba(8,9,10,.82);border-bottom-color:rgba(255,255,255,.08);}
@@ -407,25 +436,28 @@ body{background:#08090a;color:#f3f4f5;}
 .nav a,.lang-btn{font-size:13px;color:#a4a8ad;}
 .nav a:hover{color:#fff;}
 .lang-btn{background:#111315;border-color:#2a2d31;border-radius:999px;padding:8px 14px;}
-.hero{min-height:760px;padding:132px 0 92px;background:#08090a;}
+.hero{min-height:0;padding:76px 0 54px;background:#08090a;}
 .hero-glow{top:-320px;right:12%;width:800px;height:800px;background:radial-gradient(circle,rgba(255,255,255,.11),transparent 64%);filter:blur(28px);}
-.hero-inner{display:block;max-width:980px;text-align:center;}
+.hero-inner{display:block;max-width:980px;text-align:center;position:relative;z-index:1;}
+.hero-sea{position:absolute;left:0;right:0;bottom:0;height:220px;pointer-events:none;z-index:0;}
+.hero-sea::before{content:"";position:absolute;left:50%;top:64px;width:1400px;height:1px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,rgba(34,211,238,.32),transparent);box-shadow:0 0 24px rgba(34,211,238,.22);}
+.hero-sea svg{position:absolute;inset:0;width:100%;height:100%;}
 .hero-text{width:auto;margin:0 auto;}
 .badge{background:transparent;border-color:#303338;color:#a4a8ad;border-radius:999px;margin-bottom:30px;}
 .badge-dot{background:#f3f4f5;box-shadow:0 0 10px rgba(255,255,255,.8);}
-.hero-title{font-size:clamp(48px,7.4vw,104px);line-height:.98;letter-spacing:-.075em;font-weight:600;}
-.hero-subtitle{max-width:650px;margin:30px auto 0;font-size:17px;color:#9da1a7;}
-.hero-ctas{justify-content:center;margin-top:34px;}
+.hero-title{font-size:clamp(34px,3.4vw,52px);line-height:1.15;letter-spacing:-.04em;font-weight:600;}
+.hero-subtitle{max-width:700px;margin:22px auto 0;font-size:16px;line-height:1.55;color:#9da1a7;}
+.hero-ctas{justify-content:center;margin-top:24px;gap:10px;}
 .btn{border-radius:999px;padding:13px 22px;}
 .btn-primary{background:#f3f4f5;color:#08090a;box-shadow:none;}
 .btn-primary:hover{background:#fff;box-shadow:none;}
 .btn-ghost{background:#151719;border-color:#303338;color:#f3f4f5;}
 .btn-ghost:hover{border-color:#777;color:#fff;}
-.hero-visual{width:min(860px,100%);margin:82px auto 0;}
+.hero-visual{width:min(860px,100%);margin:48px auto 0;}
 .gateway-svg{opacity:.86;filter:grayscale(1);}
-.section{padding:132px 0;background:#08090a;}
+.section{padding:88px 0;background:#08090a;}
 .section-surface{background:#0d0f10;}
-.section-head{max-width:760px;margin-bottom:64px;}
+.section-head{max-width:760px;margin-bottom:42px;}
 .eyebrow{color:#8d9399;letter-spacing:.18em;}
 .section-title{font-size:clamp(38px,5vw,68px);letter-spacing:-.06em;font-weight:600;line-height:1.02;}
 .section-desc,.card-desc,.feature-desc{color:#94999f;}
@@ -438,6 +470,8 @@ body{background:#08090a;color:#f3f4f5;}
 .dot.on{background:#c8ff5a;box-shadow:0 0 8px rgba(200,255,90,.6);}
 .platform-strip{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:0 auto 70px;color:#8f949a;font-size:12px;letter-spacing:.08em;text-transform:uppercase;}
 .platform-strip span{padding:9px 13px;border:1px solid #292c30;border-radius:999px;background:#101213;}
+.platform-strip span:nth-child(-n+3){border-color:rgba(6,182,212,.45);color:#67e8f9;}
+.platform-strip span:last-child{border-color:rgba(34,197,94,.55);color:#86efac;}
 .quick-input{position:fixed;z-index:60;left:50%;bottom:18px;transform:translateX(-50%);width:min(620px,calc(100% - 32px));display:flex;align-items:center;gap:10px;padding:8px 10px 8px 16px;background:rgba(22,24,26,.92);border:1px solid #3a3d42;border-radius:18px;box-shadow:0 18px 60px rgba(0,0,0,.45);backdrop-filter:blur(18px);}
 .quick-input input{min-width:0;flex:1;background:transparent;border:0;outline:0;color:#fff;font:14px var(--font-sans);}
 .quick-input button{width:34px;height:34px;border:0;border-radius:10px;background:#f3f4f5;color:#08090a;font-size:16px;}
@@ -450,7 +484,7 @@ body{background:#08090a;color:#f3f4f5;}
 .side-tabs button{border:1px solid #303338;background:#151719;color:#a4a8ad;border-radius:999px;padding:7px 12px;font-size:12px;}
 .side-tabs button.active{background:#f3f4f5;color:#08090a;border-color:#f3f4f5;}
 .side-empty{padding:26px 10px;text-align:center;border:1px dashed #35393e;border-radius:14px;color:#8d9399;font-size:13px;}
-@media(max-width:860px){.container{padding-left:24px;padding-right:24px;}.hero{padding-top:108px;min-height:700px;}.hero-visual{margin-top:56px;}.nav{display:none;}.platform-strip{margin-bottom:48px;}.quick-input{bottom:10px;}.quick-input .quick-label{display:none;}}
+@media(max-width:860px){.container{padding-left:24px;padding-right:24px;}.hero{padding-top:64px;padding-bottom:42px;}.hero-visual{margin-top:38px;}.architecture-visual{width:100%;padding:18px 12px;}.architecture-grid{grid-template-columns:minmax(0,1fr);gap:14px;}.architecture-route{display:none;}.architecture-core{order:2;}.agent-column{order:1;}.market-column{order:3;}.architecture-footer{flex-wrap:wrap;}.nav{display:none;}.platform-strip{margin-bottom:32px;}.section{padding:68px 0;}.section-head{margin-bottom:32px;}.quick-input{bottom:10px;}.quick-input .quick-label{display:none;}}
 </style>
 </head>
 <body>
@@ -491,11 +525,21 @@ body{background:#08090a;color:#f3f4f5;}
   <!-- Hero -->
   <section class="hero">
     <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-sea" aria-hidden="true">
+      <svg viewBox="0 0 1600 220" preserveAspectRatio="none" focusable="false">
+        <defs><linearGradient id="seaGlow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".08"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0,70 C220,26 420,110 800,66 C1180,24 1420,108 1600,66 L1600,220 L0,220 Z" fill="url(#seaGlow)"/>
+        <path d="M0,70 C220,26 420,110 800,66 C1180,24 1420,108 1600,66" fill="none" stroke="#22d3ee" stroke-opacity=".28" stroke-width="1.2"/>
+        <path d="M0,110 C240,68 430,150 800,112 C1170,74 1430,148 1600,108" fill="none" stroke="#22c55e" stroke-opacity=".16" stroke-width="1.2"/>
+        <path d="M0,150 C260,110 440,190 800,152 C1160,116 1440,188 1600,148" fill="none" stroke="#ffffff" stroke-opacity=".06" stroke-width="1"/>
+      </svg>
+    </div>
     <div class="container hero-inner">
       <div class="hero-text">
         <span class="badge"><span class="badge-dot"></span><span class="lang-zh-i">开源 · 本地优先 · 隐私安全</span><span class="lang-en-i">Open Source · Local-First · Privacy</span><span class="lang-ja-i">オープンソース · ローカル優先 · プライバシー保護</span><span class="lang-ko-i">오픈소스 · 로컬 우선 · 프라이버시 보호</span></span>
-        <h1 class="hero-title"><span class="lang-zh-i">一个端点，<br>调度所有 AI API</span><span class="lang-en-i">One endpoint,<br>all your AI APIs</span><span class="lang-ja-i">ひとつのエンドポイントで、<br>すべての AI API を統合</span><span class="lang-ko-i">하나의 엔드포인트로<br>모든 AI API를 통합</span></h1>
-        <p class="hero-subtitle"><span class="lang-zh-i">SeasAGI 是本地 LLM API 智能网关。统一管理 OpenAI、Anthropic、Gemini、DeepSeek、Ollama 等渠道，智能路由自动降级，成本看板实时可见。API Key 永不上传。</span><span class="lang-en-i">SeasAGI is a local LLM API smart gateway. Unify OpenAI, Anthropic, Gemini, DeepSeek, Ollama channels with intelligent routing, auto-failover, real-time cost dashboard. API Keys never leave your machine.</span><span class="lang-ja-i">SeasAGI はローカル LLM API スマートゲートウェイです。OpenAI、Anthropic、Gemini、DeepSeek、Ollama などのチャネルを統合管理し、インテリジェントルーティングと自動フェイルオーバー、リアルタイムのコストダッシュボードを提供します。API Key はアップロードされません。</span><span class="lang-ko-i">SeasAGI는 로컬 LLM API 스마트 게이트웨이입니다. OpenAI, Anthropic, Gemini, DeepSeek, Ollama 등 채널을 통합 관리하고, 지능형 라우팅과 자동 장애 조치, 실시간 비용 대시보드를 제공합니다. API Key는 업로드되지 않습니다.</span></p>
+        <h1 class="hero-title"><span class="lang-zh-i">本地停泊，全局航行。</span><span class="lang-en-i">Agents locally, route globally.</span><span class="lang-ja-i">ローカルに停泊、グローバルへ航行。</span><span class="lang-ko-i">로컬에 정박, 글로벌로 항해.</span></h1>
+        <p class="hero-subtitle"><span class="lang-zh-i">左侧是你的 Agent，右侧是全球模型与大量免费通道。SeasAGI 是中间的母港——一键接管、智能路由、自动降级，把 Token 交易市场变成每个开发者都能直接使用的模型基础设施。</span><span class="lang-en-i">Your agents dock on the left. Global models and free channels sail on the right. SeasAGI is the home port in between — one-click takeover, smart routing, failover, and a token marketplace built for every developer.</span><span class="lang-ja-i">左側はあなたの Agent、右側は世界中のモデルと豊富な無料チャネル。SeasAGI が中央でワンクリック接続、インテリジェントルーティング、自動フェイルオーバーを実現し、Token マーケットを誰でも使えるモデル基盤にします。</span><span class="lang-ko-i">왼쪽에는 나의 Agent, 오른쪽에는 글로벌 모델과 다양한 무료 채널이 있습니다. SeasAGI가 중앙에서 원클릭 연결, 지능형 라우팅, 자동 장애 조치를 제공해 Token 마켓을 모든 개발자가 사용할 수 있는 모델 인프라로 만듭니다.</span></p>
+        <div class="hero-benefits" aria-label="Developer benefits"><span class="hero-benefit"><strong>One API</strong> · 11+ tools</span><span class="hero-benefit"><strong>Free channels</strong> · lower cost</span><span class="hero-benefit"><strong>Failover</strong> · no 429 dead ends</span><span class="hero-benefit"><strong>Local keys</strong> · private by default</span></div>
         <div class="hero-ctas">
           <a class="btn btn-primary" href="#download"><span class="lang-zh-i">免费下载客户端</span><span class="lang-en-i">Download Free</span><span class="lang-ja-i">無料ダウンロード</span><span class="lang-ko-i">무료 다운로드</span></a>
           <a class="btn btn-ghost" href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener"><span class="lang-zh-i">查看 GitHub</span><span class="lang-en-i">View on GitHub</span><span class="lang-ja-i">GitHub で見る</span><span class="lang-ko-i">GitHub에서 보기</span></a>
@@ -503,33 +547,43 @@ body{background:#08090a;color:#f3f4f5;}
           <a href="https://www.producthunt.com/products/seasagi?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-seasagi" target="_blank" rel="noopener noreferrer"><img alt="SeasAGI - Open-source: Local LLM API Intelligent Gateway | Product Hunt" width="250" height="54" src="./assets/producthunt-badge.svg"></a>
         </div>
       </div>
-      <div class="hero-visual" aria-hidden="true">
-        <svg class="gateway-svg" viewBox="0 0 560 380" role="img">
-          <defs>
-            <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#22C55E" stop-opacity="0.35"></stop><stop offset="100%" stop-color="#22C55E" stop-opacity="0"></stop></radialGradient>
-            <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22C55E"></stop><stop offset="1" stop-color="#06B6D4"></stop></linearGradient>
-          </defs>
-          <circle cx="280" cy="190" r="150" fill="url(#centerGlow)"></circle>
-          <g stroke="url(#lineGrad)" stroke-width="2" opacity="0.7">
-            <line x1="120" y1="95" x2="280" y2="190"></line><line x1="440" y1="95" x2="280" y2="190"></line>
-            <line x1="80" y1="235" x2="280" y2="190"></line><line x1="480" y1="235" x2="280" y2="190"></line>
-            <line x1="280" y1="320" x2="280" y2="190"></line>
-          </g>
-          <g font-family="Geist, sans-serif" font-size="12" fill="#F7FAFC">
-            <g class="pnode"><circle cx="120" cy="95" r="26" fill="#1A2136" stroke="#22C55E" stroke-width="1.5"></circle><text x="120" y="99" text-anchor="middle">OpenAI</text></g>
-            <g class="pnode"><circle cx="440" cy="95" r="26" fill="#1A2136" stroke="#22C55E" stroke-width="1.5"></circle><text x="440" y="99" text-anchor="middle">Claude</text></g>
-            <g class="pnode"><circle cx="80" cy="235" r="26" fill="#1A2136" stroke="#22C55E" stroke-width="1.5"></circle><text x="80" y="239" text-anchor="middle">Gemini</text></g>
-            <g class="pnode"><circle cx="480" cy="235" r="26" fill="#1A2136" stroke="#22C55E" stroke-width="1.5"></circle><text x="480" y="239" text-anchor="middle">DeepSeek</text></g>
-            <g class="pnode"><circle cx="280" cy="320" r="26" fill="#1A2136" stroke="#22C55E" stroke-width="1.5"></circle><text x="280" y="324" text-anchor="middle">Ollama</text></g>
-          </g>
-          <g class="gateway-core">
-            <rect x="218" y="158" width="124" height="64" rx="14" fill="#121726" stroke="#22C55E" stroke-width="2"></rect>
-            <text x="280" y="185" text-anchor="middle" font-family="Geist Mono, monospace" font-size="14" fill="#22C55E">localhost</text>
-            <text x="280" y="205" text-anchor="middle" font-family="Geist Mono, monospace" font-size="13" fill="#94A3B8">:4318/v1</text>
-          </g>
-        </svg>
+      <div class="hero-visual architecture-visual" aria-label="SeasAGI architecture">
+        <div class="architecture-grid">
+          <div class="architecture-column agent-column">
+            <div class="architecture-kicker">YOUR AGENTS</div>
+            <div class="architecture-node"><strong>Claude Code</strong><span>Anthropic protocol</span></div>
+            <div class="architecture-node"><strong>Cursor</strong><span>IDE agent</span></div>
+            <div class="architecture-node"><strong>Codex</strong><span>OpenAI protocol</span></div>
+            <div class="architecture-more">+ 8 more tools</div>
+          </div>
+          <div class="architecture-route">
+            <span class="route-line"></span><span class="route-packet packet-one"></span>
+            <span class="route-line"></span><span class="route-packet packet-two"></span>
+          </div>
+          <div class="architecture-core">
+            <div class="core-orbit orbit-one"></div><div class="core-orbit orbit-two"></div>
+            <div class="core-card"><span class="core-label">ONE-CLICK PORT</span><strong>SeasAGI</strong><code>127.0.0.1:4318</code></div>
+            <div class="core-services"><span>Router</span><span>Combo</span><span>Fallback</span></div>
+          </div>
+          <div class="architecture-route route-right">
+            <span class="route-line"></span><span class="route-packet packet-three"></span>
+            <span class="route-line"></span><span class="route-packet packet-four"></span>
+          </div>
+          <div class="architecture-column market-column">
+            <div class="architecture-kicker">TOKEN MARKET</div>
+            <div class="architecture-node provider-node"><strong>Paid capacity</strong><span>OpenAI · Claude · Gemini</span></div>
+            <div class="architecture-node provider-node"><strong>Shared quota</strong><span>Price · slots · concurrency</span></div>
+            <div class="architecture-node free-node"><strong>Free channels</strong><span>Available capacity · 0 cost</span></div>
+            <div class="architecture-more">Usage metering · settlement · disputes</div>
+          </div>
+        </div>
+        <div class="architecture-governance">
+          <div class="governance-card security"><strong>SECURITY GOVERNANCE</strong><span>Keychain · auth · policy · audit</span></div>
+          <div class="governance-card observe"><strong>OBSERVABILITY</strong><span>Trace · health · cost · alerts</span></div>
+        </div>
+        <div class="architecture-footer"><span class="status-pulse"></span><span>One API surface</span><i></i><span>Local keys</span><i></i><span>Best available route</span></div>
       </div>
-      <div class="platform-strip" aria-label="Supported providers"><span>OpenAI</span><span>Anthropic</span><span>Gemini</span><span>DeepSeek</span><span>Ollama</span></div>
+      <div class="platform-strip" aria-label="Supported providers"><span>Claude Code</span><span>Cursor</span><span>Codex</span><span>OpenAI</span><span>Anthropic</span><span>Gemini</span><span>Free Channels</span></div>
     </div>
   </section>
 
