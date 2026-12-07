@@ -96,7 +96,7 @@ type Store struct {
 	mu       sync.RWMutex
 	channels map[string]*Channel
 	mappings []ModelMapping
-	// routes 是 P2-2 的别名层：alias → 目标库存模型与能力声明，由目录加载时重建。
+	// routes is the P2-2 alias layer: alias → target inventory model and capability declarations, rebuilt when the catalog loads.
 	routes   map[string]ModelRoute
 	filePath string
 	dbPath   string
@@ -482,8 +482,8 @@ func (s *Store) UpdateHealth(channelID string, health HealthStatus) {
 	if ch, ok := s.channels[channelID]; ok {
 		ch.Health = health
 		ch.LastCheck = time.Now()
-		// 连续失败只标记为不健康（选路自动跳过），不再永久禁用：
-		// 禁用后健康检查不再探测该通道，只能人工恢复，形成不可逆熔断。
+		// Consecutive failures only mark a channel unhealthy (routing skips it); they no longer disable it permanently:
+		// a disabled channel is never probed by health checks again and can only be recovered by hand, an irreversible circuit breaker.
 		if health.ConsecFail >= 3 {
 			ch.Health.Healthy = false
 		}
@@ -533,6 +533,21 @@ func (s *Store) UpdateChannel(ch Channel) {
 	}
 	s.mu.Unlock()
 	s.requestSave()
+}
+
+// SetChannelAPIKey stores the upstream credential for an existing channel (S7).
+// It reports whether the channel existed; the key is never read back through ops APIs.
+func (s *Store) SetChannelAPIKey(channelID, apiKey string) bool {
+	s.mu.Lock()
+	ch, ok := s.channels[channelID]
+	if ok {
+		ch.APIKey = apiKey
+	}
+	s.mu.Unlock()
+	if ok {
+		s.requestSave()
+	}
+	return ok
 }
 
 func (s *Store) AddMapping(m ModelMapping) {
@@ -691,7 +706,7 @@ func (s *Store) LoadModelCatalog() error {
 	if err := yaml.Unmarshal(data, &cat); err != nil {
 		return fmt.Errorf("failed to parse model catalog: %w", err)
 	}
-	// P2-2：别名层不依赖数据库，先重建，保证路由/准入与库存读到同一份目录。
+	// P2-2: the alias layer does not depend on the database, so rebuild it first to keep routing/admission and inventory on the same catalog.
 	s.SetRoutes(normalizeCatalogRoutes(cat))
 
 	if s.db == nil {

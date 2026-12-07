@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// P2-6：编辑订阅型通道时，前端不会回传 OAuth 敏感字段，保存后不能把它们清空。
+// P2-6: when editing a subscription-type channel, the frontend does not send OAuth sensitive fields back, so saving must not clear them.
 func TestSaveCustomChannelPreservesOAuthCredentialsOnEdit(t *testing.T) {
 	svc := newTestService(t)
 	store := newToggleCredentialStore()
@@ -24,7 +24,7 @@ func TestSaveCustomChannelPreservesOAuthCredentialsOnEdit(t *testing.T) {
 		t.Fatalf("create subscription channel: %v", err)
 	}
 
-	// 模拟前端回传的脱敏对象：只改显示名，没有任何 OAuth 敏感字段。
+	// Simulate the sanitized object sent back by the frontend: only the display name is changed, with no OAuth sensitive field.
 	if _, err := svc.SaveCustomChannel(Channel{
 		ChannelID:     id,
 		ProviderType:  "anthropic",
@@ -47,7 +47,7 @@ func TestSaveCustomChannelPreservesOAuthCredentialsOnEdit(t *testing.T) {
 		t.Fatalf("keychain refresh token = %q, %v", v, err)
 	}
 
-	// 公开列表仍然不暴露敏感字段。
+	// The public list still does not expose sensitive fields.
 	public, err := svc.ListChannelsPublic()
 	if err != nil {
 		t.Fatalf("ListChannelsPublic: %v", err)
@@ -57,7 +57,7 @@ func TestSaveCustomChannelPreservesOAuthCredentialsOnEdit(t *testing.T) {
 	}
 }
 
-// P2-6：token endpoint 与 refresh token 必须成对配置。
+// P2-6: the token endpoint and refresh token must be configured as a pair.
 func TestSaveCustomChannelRejectsIncompleteOAuth(t *testing.T) {
 	cases := []struct {
 		name    string

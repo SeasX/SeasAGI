@@ -97,36 +97,36 @@ type UsageRecord struct {
 	AgentID   string `json:"agent_id,omitempty"`
 	SessionID string `json:"session_id,omitempty"`
 
-	// PriceEvidence 是本次请求的价格证据（P0-2）：记录实际采用的价目快照，
-	// 以及可选的影子价对比。影子价只用于比较，不参与 CostMicro 结算。
+	// PriceEvidence is the price evidence for this request (P0-2): records the price snapshot actually used,
+	// plus the optional shadow price comparison. Shadow prices are only for comparison and do not participate in CostMicro settlement.
 	PriceEvidence *PriceEvidence `json:"price_evidence,omitempty"`
 
-	// 本地项目/成本中心归属（P0-3）；由请求头或默认配置写入。
+	// Local project/cost-center attribution (P0-3); written by request headers or the default config.
 	ProjectID  string `json:"project_id,omitempty"`
 	CostCenter string `json:"cost_center,omitempty"`
 }
 
-// PriceEvidence 是单次请求的可审计价格快照。
-// 所有金额均为 micro-USD；Price 的单价单位是 micro-USD / 1M tokens。
+// PriceEvidence is the auditable price snapshot of a single request.
+// All amounts are in micro-USD; the Price unit is micro-USD / 1M tokens.
 type PriceEvidence struct {
 	Model     string       `json:"model"`
 	Source    string       `json:"source"`  // priced | fallback | skipped
-	Version   string       `json:"version"` // 目录版本 + 价目指纹，便于复现
+	Version   string       `json:"version"` // catalog version + price fingerprint, for reproducibility
 	Currency  string       `json:"currency"`
 	Unit      string       `json:"unit"` // micro_usd_per_1m
 	Price     ModelPricing `json:"price"`
 	CostMicro int64        `json:"cost_micro"`
 
-	// 影子价：仅比较，不影响 CostMicro。
+	// Shadow price: comparison only, does not affect CostMicro.
 	ShadowPrice      *ModelPricing `json:"shadow_price,omitempty"`
 	ShadowCostMicro  *int64        `json:"shadow_cost_micro,omitempty"`
 	ShadowDeltaMicro *int64        `json:"shadow_delta_micro,omitempty"`
 }
 
-// pricingCatalogVersion 标识客户端内置价目表的版本；价目条目本身另有指纹。
+// pricingCatalogVersion identifies the version of the client's built-in price catalog; the price entries themselves also have a fingerprint.
 const pricingCatalogVersion = "client-pricing-v1"
 
-// pricingFingerprint 返回「目录版本 + 价目条目哈希」，用于复现某次计费依据。
+// pricingFingerprint returns "catalog version + price entry hash", used to reproduce the billing basis of a given run.
 func pricingFingerprint(p ModelPricing) string {
 	raw, err := json.Marshal(p)
 	if err != nil {
@@ -179,7 +179,7 @@ type Service struct {
 	mu      sync.RWMutex
 	records []UsageRecord
 	pricing []ModelPricing
-	// shadowPricing 是影子价目（P0-2）：只参与对比，不参与结算。
+	// shadowPricing is the shadow price list (P0-2): participates only in comparison, not settlement.
 	shadowPricing []ModelPricing
 	policy        UnknownModelPolicy
 	path          string
@@ -396,7 +396,7 @@ func (s *Service) GetUsageSummary() UsageSummary {
 	return summary
 }
 
-// ProjectUsage 是按项目/成本中心聚合的本地用量（P0-3）。
+// ProjectUsage is local usage aggregated by project/cost center (P0-3).
 type ProjectUsage struct {
 	ProjectID    string  `json:"project_id"`
 	CostCenter   string  `json:"cost_center"`
@@ -407,7 +407,7 @@ type ProjectUsage struct {
 	CostUSD      float64 `json:"cost_usd"`
 }
 
-// GetProjectUsage 聚合当前自然月的项目/成本中心用量，按成本降序；未归属记录保留为空键。
+// GetProjectUsage aggregates the current calendar month's project/cost-center usage in cost-descending order; unattributed records keep an empty key.
 func (s *Service) GetProjectUsage() []ProjectUsage {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -577,7 +577,7 @@ func (s *Service) RecordUsage(channelID, channelName, model string, inputTokens,
 	})
 }
 
-// SetShadowPricing 设置影子价目：只用于对比，不参与结算；空列表表示关闭。
+// SetShadowPricing sets the shadow price list: comparison only, does not participate in settlement; an empty list disables it.
 func (s *Service) SetShadowPricing(pricing []ModelPricing) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -585,7 +585,7 @@ func (s *Service) SetShadowPricing(pricing []ModelPricing) {
 	s.persist()
 }
 
-// GetShadowPricing 返回当前影子价目的副本。
+// GetShadowPricing returns a copy of the current shadow price list.
 func (s *Service) GetShadowPricing() []ModelPricing {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -635,7 +635,7 @@ type UsageDetail struct {
 	AgentID   string
 	SessionID string
 
-	// P0-3 本地项目/成本中心归属
+	// P0-3 local project/cost-center attribution
 	ProjectID  string
 	CostCenter string
 }
@@ -670,7 +670,7 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 		costMicro = 0
 	}
 
-	// P0-2 价格证据：记录本次实际采用的价目快照；影子价只比较、不影响结算。
+	// P0-2 price evidence: record the price snapshot actually used this time; shadow prices only compare and do not affect settlement.
 	evidence := &PriceEvidence{
 		Model:     detail.Model,
 		Source:    pricingStatus,

@@ -467,6 +467,7 @@ body{background:#08090a;color:#f3f4f5;}
       <a href="#architecture"><span class="lang-zh-i">架构</span><span class="lang-en-i">Architecture</span><span class="lang-ja-i">アーキテクチャ</span><span class="lang-ko-i">아키텍처</span></a>
       <a href="#compare"><span class="lang-zh-i">对比</span><span class="lang-en-i">Compare</span><span class="lang-ja-i">比較</span><span class="lang-ko-i">비교</span></a>
       <a href="#channels"><span class="lang-zh-i">通道</span><span class="lang-en-i">Channels</span><span class="lang-ja-i">チャネル</span><span class="lang-ko-i">채널</span></a>
+      <a href="#coding-tools"><span class="lang-zh-i">工具接入</span><span class="lang-en-i">Coding Tools</span><span class="lang-ja-i">ツール接続</span><span class="lang-ko-i">도구 연결</span></a>
       <a href="#model-index"><span class="lang-zh-i">指数</span><span class="lang-en-i">Index</span><span class="lang-ja-i">指数</span><span class="lang-ko-i">지수</span></a>
       <a href="#opensource"><span class="lang-zh-i">开源</span><span class="lang-en-i">Open Source</span><span class="lang-ja-i">オープンソース</span><span class="lang-ko-i">오픈소스</span></a>
       <a href="#pricing"><span class="lang-zh-i">定价</span><span class="lang-en-i">Pricing</span><span class="lang-ja-i">料金</span><span class="lang-ko-i">요금</span></a>
@@ -682,6 +683,68 @@ body{background:#08090a;color:#f3f4f5;}
           <h3 class="card-title"><span class="lang-zh-i">23+ 域名拦截</span><span class="lang-en-i">23+ Domain Interception</span><span class="lang-ja-i">23+ ドメイン傍受</span><span class="lang-ko-i">23+ 도메인 가로채기</span></h3>
           <p class="card-desc"><span class="lang-zh-i">覆盖 OpenAI / Anthropic / Google / DeepSeek / 智谱 / 月之暗面 / MiniMax / 小米 / 字节 / 腾讯 / 阿里 / 百度 等全部主流厂商 API 域名。</span><span class="lang-en-i">Covers OpenAI / Anthropic / Google / DeepSeek / Zhipu / Moonshot / MiniMax / Xiaomi / ByteDance / Tencent / Alibaba / Baidu and more.</span><span class="lang-ja-i">OpenAI / Anthropic / Google / DeepSeek / 智谱 / Moonshot / MiniMax / Xiaomi / ByteDance / Tencent / Alibaba / Baidu など主要 API ドメインをカバー。</span><span class="lang-ko-i">OpenAI / Anthropic / Google / DeepSeek / Zhipu / Moonshot / MiniMax / Xiaomi / ByteDance / Tencent / Alibaba / Baidu 등 주요 API 도메인 커버.</span></p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Coding Tools One-Click Setup -->
+  <section class="section section-surface" id="coding-tools">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">CODING TOOLS</span>
+        <h2 class="section-title"><span class="lang-zh-i">11 种编码工具一键接入</span><span class="lang-en-i">One-Click Setup for 11 Coding Tools</span><span class="lang-ja-i">11 種のコーディングツールをワンクリック接続</span><span class="lang-ko-i">11가지 코딩 도구 원클릭 연결</span></h2>
+        <p class="section-desc"><span class="lang-zh-i">写入型自动写配置、备份并可还原；引导型一键复制参数。覆盖 Claude Code、Codex、OpenCode、GitHub Copilot、Cursor、Trae、Cline、Qoder、Hermes Agent、OpenClaw、WorkBuddy。网关 <code>http://127.0.0.1:4318</code>，浏览器打开可查看端点速查与 <code>/health</code>。</span><span class="lang-en-i">Writable tools get an automatic config write with backup and revert; guided tools copy the exact parameters. Covers Claude Code, Codex, OpenCode, GitHub Copilot, Cursor, Trae, Cline, Qoder, Hermes Agent, OpenClaw, and WorkBuddy. Gateway: <code>http://127.0.0.1:4318</code>; open it for the endpoint cheat sheet and <code>/health</code>.</span><span class="lang-ja-i">書き込み型は設定を自動生成し、バックアップと復元に対応。ガイド型はパラメータをコピーするだけ。Claude Code・Codex・OpenCode・GitHub Copilot・Cursor・Trae・Cline・Qoder・Hermes Agent・OpenClaw・WorkBuddy に対応。ゲートウェイ <code>http://127.0.0.1:4318</code> をブラウザで開けば <code>/health</code> も確認できます。</span><span class="lang-ko-i">쓰기형은 설정을 자동으로 쓰고 백업/복원을 지원하며, 가이드형은 파라미터를 복사합니다. Claude Code, Codex, OpenCode, GitHub Copilot, Cursor, Trae, Cline, Qoder, Hermes Agent, OpenClaw, WorkBuddy를 지원합니다. 게이트웨이 <code>http://127.0.0.1:4318</code>을 브라우저에서 열면 <code>/health</code>도 확인할 수 있습니다.</span></p>
+      </div>
+      <div class="feature-grid cols-3">
+        <div class="card bento-card">
+          <h3 class="card-title">Claude Code</h3>
+          <p class="card-desc"><span class="lang-zh-i">写入 <code>~/.claude/settings.json</code>。<code>ANTHROPIC_BASE_URL</code> 必须是网关根地址（不带 <code>/v1</code>），Token 通过 <code>ANTHROPIC_AUTH_TOKEN</code> 提供。</span><span class="lang-en-i">Writes <code>~/.claude/settings.json</code>. <code>ANTHROPIC_BASE_URL</code> must be the gateway root (no <code>/v1</code>); the token goes in <code>ANTHROPIC_AUTH_TOKEN</code>.</span><span class="lang-ja-i"><code>~/.claude/settings.json</code> に書き込みます。<code>ANTHROPIC_BASE_URL</code> はゲートウェイのルート（<code>/v1</code> なし）で、Token は <code>ANTHROPIC_AUTH_TOKEN</code> で渡します。</span><span class="lang-ko-i"><code>~/.claude/settings.json</code>에 기록합니다. <code>ANTHROPIC_BASE_URL</code>은 게이트웨이 루트(<code>/v1</code> 없음)여야 하며 Token은 <code>ANTHROPIC_AUTH_TOKEN</code>으로 전달합니다.</span></p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">Codex CLI</h3>
+          <p class="card-desc"><span class="lang-zh-i">写入 <code>~/.codex/config.toml</code> 受管块，包含 <code>model_provider = "seasagi"</code> 与 <code>wire_api = "chat"</code>；Token 通过 <code>SEASAGI_API_KEY</code> 环境变量提供。</span><span class="lang-en-i">Writes a managed block in <code>~/.codex/config.toml</code> with <code>model_provider = "seasagi"</code> and <code>wire_api = "chat"</code>; the token comes from <code>SEASAGI_API_KEY</code>.</span><span class="lang-ja-i"><code>~/.codex/config.toml</code> の管理ブロックに <code>model_provider = "seasagi"</code> と <code>wire_api = "chat"</code> を書き込み、Token は <code>SEASAGI_API_KEY</code> で渡します。</span><span class="lang-ko-i"><code>~/.codex/config.toml</code> 관리 블록에 <code>model_provider = "seasagi"</code>와 <code>wire_api = "chat"</code>을 기록하며 Token은 <code>SEASAGI_API_KEY</code>로 전달합니다.</span></p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">OpenCode</h3>
+          <p class="card-desc"><span class="lang-zh-i">写入 <code>~/.config/opencode/opencode.json</code>，使用 <code>@ai-sdk/openai-compatible</code>，<code>baseURL</code> 带 <code>/v1</code>，协议为 OpenAI 兼容。</span><span class="lang-en-i">Writes <code>~/.config/opencode/opencode.json</code> using <code>@ai-sdk/openai-compatible</code>; <code>baseURL</code> ends with <code>/v1</code> and speaks the OpenAI-compatible protocol.</span><span class="lang-ja-i"><code>~/.config/opencode/opencode.json</code> に <code>@ai-sdk/openai-compatible</code> で書き込み、<code>baseURL</code> は <code>/v1</code> 付きの OpenAI 互換プロトコルです。</span><span class="lang-ko-i"><code>~/.config/opencode/opencode.json</code>에 <code>@ai-sdk/openai-compatible</code>로 기록하며 <code>baseURL</code>은 <code>/v1</code>을 포함한 OpenAI 호환 프로토콜입니다.</span></p>
+        </div>
+      </div>
+      <div class="feature-grid cols-3" style="margin-top:16px;">
+        <div class="card bento-card">
+          <h3 class="card-title">GitHub Copilot</h3>
+          <p class="card-desc"><span class="lang-zh-i">写入 VS Code <code>chatLanguageModels.json</code> 的 Custom Endpoint；CLI 使用 <code>COPILOT_PROVIDER_*</code> 环境变量。</span><span class="lang-en-i">Writes a Custom Endpoint to VS Code <code>chatLanguageModels.json</code>; the CLI uses <code>COPILOT_PROVIDER_*</code> environment variables.</span><span class="lang-ja-i">VS Code <code>chatLanguageModels.json</code> に Custom Endpoint を書き込み、CLI は <code>COPILOT_PROVIDER_*</code> 環境変数を使います。</span><span class="lang-ko-i">VS Code <code>chatLanguageModels.json</code>에 Custom Endpoint를 쓰고, CLI는 <code>COPILOT_PROVIDER_*</code> 환경 변수를 사용합니다.</span></p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">Cursor</h3>
+          <p class="card-desc"><span class="lang-zh-i">引导型：Settings → Models → Override OpenAI Base URL，粘贴统一 Base URL 与 Key。</span><span class="lang-en-i">Guided: Settings → Models → Override OpenAI Base URL, then paste the shared Base URL and key.</span><span class="lang-ja-i">ガイド型：Settings → Models → Override OpenAI Base URL に共通の Base URL と Key を貼り付けます。</span><span class="lang-ko-i">가이드형: Settings → Models → Override OpenAI Base URL에 공통 Base URL과 Key를 붙여넣습니다.</span></p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">Trae</h3>
+          <p class="card-desc"><span class="lang-zh-i">引导型：Settings → Models → Add Model → Custom，API 格式选 OpenAI Chat Completions。</span><span class="lang-en-i">Guided: Settings → Models → Add Model → Custom, API format OpenAI Chat Completions.</span><span class="lang-ja-i">ガイド型：Settings → Models → Add Model → Custom、API 形式は OpenAI Chat Completions。</span><span class="lang-ko-i">가이드형: Settings → Models → Add Model → Custom, API 형식은 OpenAI Chat Completions.</span></p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">Cline</h3>
+          <p class="card-desc"><span class="lang-zh-i">引导型：API Provider 选 OpenAI Compatible，填入 Base URL、Key 与模型 ID。</span><span class="lang-en-i">Guided: choose OpenAI Compatible as API Provider and fill Base URL, key, and model ID.</span><span class="lang-ja-i">ガイド型：API Provider で OpenAI Compatible を選び、Base URL・Key・モデル ID を入力。</span><span class="lang-ko-i">가이드형: API Provider에서 OpenAI Compatible을 선택하고 Base URL, Key, 모델 ID를 입력합니다.</span></p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">Qoder</h3>
+          <p class="card-desc"><span class="lang-zh-i">引导型：Settings → Models → Add model → Custom → OpenAI Compatible → Chat Completions API。</span><span class="lang-en-i">Guided: Settings → Models → Add model → Custom → OpenAI Compatible → Chat Completions API.</span><span class="lang-ja-i">ガイド型：Settings → Models → Add model → Custom → OpenAI Compatible → Chat Completions API。</span><span class="lang-ko-i">가이드형: Settings → Models → Add model → Custom → OpenAI Compatible → Chat Completions API.</span></p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">Hermes Agent</h3>
+          <p class="card-desc"><span class="lang-zh-i">写入 <code>~/.hermes/config.yaml</code> 的 <code>model</code> 块，<code>provider: openai-api</code>；复杂 YAML 会拒绝覆盖。</span><span class="lang-en-i">Writes the <code>model</code> block in <code>~/.hermes/config.yaml</code> with <code>provider: openai-api</code>; complex YAML is refused.</span><span class="lang-ja-i"><code>~/.hermes/config.yaml</code> の <code>model</code> ブロックに <code>provider: openai-api</code> を書き込み、複雑な YAML は拒否します。</span><span class="lang-ko-i"><code>~/.hermes/config.yaml</code>의 <code>model</code> 블록에 <code>provider: openai-api</code>를 쓰며 복잡한 YAML은 거부합니다.</span></p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">OpenClaw</h3>
+          <p class="card-desc"><span class="lang-zh-i">写入 <code>models.providers.seasagi</code>，并按需设置默认模型 <code>seasagi/&lt;model&gt;</code>。</span><span class="lang-en-i">Writes <code>models.providers.seasagi</code> and sets the default model ref <code>seasagi/&lt;model&gt;</code> when empty.</span><span class="lang-ja-i"><code>models.providers.seasagi</code> を書き込み、既定モデル <code>seasagi/&lt;model&gt;</code> を必要に応じて設定。</span><span class="lang-ko-i"><code>models.providers.seasagi</code>를 쓰고 필요 시 기본 모델 <code>seasagi/&lt;model&gt;</code>을 설정합니다.</span></p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">WorkBuddy</h3>
+          <p class="card-desc"><span class="lang-zh-i">写入 <code>~/.workbuddy-ai/models.json</code>，<code>url</code> 使用完整 <code>/v1/chat/completions</code>。</span><span class="lang-en-i">Writes <code>~/.workbuddy-ai/models.json</code>; <code>url</code> uses the full <code>/v1/chat/completions</code> path.</span><span class="lang-ja-i"><code>~/.workbuddy-ai/models.json</code> に書き込み、<code>url</code> は完全な <code>/v1/chat/completions</code>。</span><span class="lang-ko-i"><code>~/.workbuddy-ai/models.json</code>에 쓰며 <code>url</code>은 전체 <code>/v1/chat/completions</code>입니다.</span></p>
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:32px;">
+        <a class="btn btn-primary" href="#download"><span class="lang-zh-i">下载客户端，60 秒接入</span><span class="lang-en-i">Download and connect in 60 seconds</span><span class="lang-ja-i">ダウンロードして 60 秒で接続</span><span class="lang-ko-i">다운로드 후 60초 만에 연결</span></a>
       </div>
     </div>
   </section>

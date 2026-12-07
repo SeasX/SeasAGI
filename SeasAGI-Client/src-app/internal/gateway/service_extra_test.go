@@ -1,7 +1,7 @@
 package gateway
 
-// service.go 补测：覆盖构造分支、健康检查输入转换、插件/MCP 注入、熔断/健康快照、
-// 访问令牌与 key 配额状态，以及 Start/Stop 生命周期。全部使用临时目录与本地回环端口，不依赖外部服务。
+// service.go supplemental tests: covers construction branches, health check input conversion, plugin/MCP injection, breaker/health snapshots,
+// access tokens and key quota status, and the Start/Stop lifecycle. All use temporary directories and local loopback ports, with no external dependencies.
 
 import (
 	"context"
@@ -34,7 +34,7 @@ func writeGatewayState(t *testing.T, state map[string]any) string {
 	return path
 }
 
-// newServiceFromState 用预写配置文件构造真实 Service；HOME 指向临时目录以隔离状态库/日志。
+// newServiceFromState builds a real Service from a pre-written config file; HOME points to a temp dir to isolate the state store/logs.
 func newServiceFromState(t *testing.T, state map[string]any) (*Service, *config.Service) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
@@ -68,7 +68,7 @@ func waitUntil(t *testing.T, timeout time.Duration, cond func() bool) {
 	t.Fatal("condition not satisfied before timeout")
 }
 
-// TestNewServiceWithOverrides 覆盖 NewService 中非默认优化配置与通道并发上限的初始化分支。
+// TestNewServiceWithOverrides covers the initialization branches of NewService for non-default optimization config and the channel concurrency cap.
 func TestNewServiceWithOverrides(t *testing.T) {
 	state := map[string]any{
 		"config": map[string]any{
@@ -111,7 +111,7 @@ func TestNewServiceZeroHealthMaxFailures(t *testing.T) {
 	}
 }
 
-// TestNewServiceStateStoreInitFailure 覆盖状态库初始化失败时的降级路径（HOME 指向普通文件导致无法建目录）。
+// TestNewServiceStateStoreInitFailure covers the degraded path when state store initialization fails (HOME points to a regular file, so the directory cannot be created).
 func TestNewServiceStateStoreInitFailure(t *testing.T) {
 	homeFile := filepath.Join(t.TempDir(), "home-file")
 	if err := os.WriteFile(homeFile, []byte("x"), 0o644); err != nil {
@@ -229,13 +229,13 @@ func TestPluginRegistryAndMCPTools(t *testing.T) {
 
 func TestHealthChannelInfos(t *testing.T) {
 	channels := []config.Channel{
-		{ChannelID: "platform", ChannelType: "platform", APIKey: "k"},                                              // platform 跳过
-		{ChannelID: "byok-key", ChannelType: "byok", APIKey: "  key-1  "},                                          // 单 key，trim
-		{ChannelID: "multi", ChannelType: "byok", APIKeys: []string{"", "key-2"}},                                  // 多 key 取首个非空
-		{ChannelID: "noauth", ChannelType: "byok", ProviderSpecificConfig: map[string]string{"auth_type": "none"}}, // 无凭证也可探测
+		{ChannelID: "platform", ChannelType: "platform", APIKey: "k"},                                              // platform skips
+		{ChannelID: "byok-key", ChannelType: "byok", APIKey: "  key-1  "},                                          // single key, trimmed
+		{ChannelID: "multi", ChannelType: "byok", APIKeys: []string{"", "key-2"}},                                  // multiple keys, take first non-empty
+		{ChannelID: "noauth", ChannelType: "byok", ProviderSpecificConfig: map[string]string{"auth_type": "none"}}, // probe without credentials too
 		{ChannelID: "needs-key", ChannelType: "byok", ProviderSpecificConfig: map[string]string{"auth_type": "apikey"}},
 		{ChannelID: "oauth", ChannelType: "byok", OAuthRefreshToken: "r", OAuthTokenURL: "u"},
-		{ChannelID: "implicit", ChannelType: "byok"}, // 未声明凭证 → 允许
+		{ChannelID: "implicit", ChannelType: "byok"}, // no credential declared -> allowed
 	}
 	infos := healthChannelInfos(channels)
 	if len(infos) != 4 {
@@ -272,12 +272,12 @@ func TestServiceStartStopLifecycle(t *testing.T) {
 		t.Fatalf("listen port = %d, want %d", got, port)
 	}
 
-	// 已在运行：再次 Start 直接返回 nil，不会重复监听
+	// Already running: a second Start returns nil directly and does not listen again
 	if err := svc.Start(context.Background()); err != nil {
 		t.Fatalf("second Start while running: %v", err)
 	}
 
-	// 服务确实在监听（用回环请求确认），允许任意非 5xx 状态
+	// The service is indeed listening (confirmed with a loopback request); any non-5xx status is allowed
 	client := &http.Client{Timeout: 2 * time.Second}
 	url := fmt.Sprintf("http://127.0.0.1:%d/v1/models", port)
 	var status int
@@ -310,7 +310,7 @@ func TestServiceStartStopLifecycle(t *testing.T) {
 	}
 }
 
-// TestServiceStartListenError 覆盖监听端口被占用时 Start 的失败回滚分支。
+// TestServiceStartListenError covers Start's failure rollback path when the listen port is already in use.
 func TestServiceStartListenError(t *testing.T) {
 	port := freeTCPPort(t)
 	occupied, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
@@ -334,8 +334,65 @@ func TestServiceStartListenError(t *testing.T) {
 
 func TestServiceStopWithoutStart(t *testing.T) {
 	s := &Service{}
-	s.Stop() // 空服务的 Stop 必须安全（server/stateStore 等均为 nil）
+	s.Stop() // Stop on an empty service must be safe (server/stateStore etc. are all nil)
 	if s.IsRunning() {
 		t.Fatal("service must not be running")
+	}
+}
+
+// TestServiceStartAsyncListenError covers C9: an async start must return a port-in-use error synchronously rather than swallowing it in the background.
+func TestServiceStartAsyncListenError(t *testing.T) {
+	port := freeTCPPort(t)
+	occupied, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatalf("occupy port: %v", err)
+	}
+	defer occupied.Close()
+
+	svc, _ := newServiceFromState(t, map[string]any{"config": map[string]any{}})
+	svc.listenPort = port
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := svc.StartAsync(ctx); err == nil {
+		t.Fatal("StartAsync must return an error when the port is in use")
+	}
+	if svc.IsRunning() {
+		t.Fatal("service must not be running after a bind failure")
+	}
+}
+
+// TestServiceStartAsyncLifecycle and C11: when StartAsync returns nil it is already bound and running, and the port can be changed via SetListenPort on stop.
+func TestServiceStartAsyncLifecycle(t *testing.T) {
+	port := freeTCPPort(t)
+	svc, _ := newServiceFromState(t, map[string]any{"config": map[string]any{}})
+	svc.listenPort = port
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := svc.StartAsync(ctx); err != nil {
+		t.Fatalf("StartAsync: %v", err)
+	}
+	if !svc.IsRunning() {
+		t.Fatal("service must be running immediately after StartAsync returns nil")
+	}
+	// Repeated start stays idempotent
+	if err := svc.StartAsync(ctx); err != nil {
+		t.Fatalf("second StartAsync: %v", err)
+	}
+
+	// Changing the port while running does not take effect, avoiding a mismatch between reported and actual listen ports
+	svc.SetListenPort(port + 1)
+	if got := svc.GetListenPort(); got != port {
+		t.Fatalf("listen port changed while running: got %d, want %d", got, port)
+	}
+
+	svc.Stop()
+	if svc.IsRunning() {
+		t.Fatal("Stop must clear running state")
+	}
+	svc.SetListenPort(port + 1)
+	if got := svc.GetListenPort(); got != port+1 {
+		t.Fatalf("listen port after stop = %d, want %d", got, port+1)
 	}
 }

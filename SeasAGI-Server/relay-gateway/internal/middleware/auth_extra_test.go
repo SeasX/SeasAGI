@@ -9,7 +9,37 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AuthRequired 的三种结局：缺少凭证、凭证无效、凭证有效。
+// S5: a configured RELAY_API_KEY is a long-lived credential that bypasses JWT expiry.
+func TestAuthRequiredAcceptsRelayAPIKey(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("JWT_SECRET", "middleware-test-secret")
+	t.Setenv("RELAY_API_KEY", "long-lived-relay-key")
+
+	r := gin.New()
+	r.GET("/probe", AuthRequired(), func(c *gin.Context) {
+		if c.GetString("user_id") != "api-key" {
+			t.Errorf("user_id = %q", c.GetString("user_id"))
+		}
+		c.Status(http.StatusOK)
+	})
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/probe", nil)
+	req.Header.Set("x-api-key", "long-lived-relay-key")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 for RELAY_API_KEY, got %d", w.Code)
+	}
+
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/probe", nil)
+	req.Header.Set("Authorization", "Bearer wrong-key")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for a wrong key, got %d", w.Code)
+	}
+}
+
 func TestAuthRequiredOutcomes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("JWT_SECRET", "middleware-test-secret")
@@ -65,8 +95,8 @@ func TestAuthRequiredOutcomes(t *testing.T) {
 	})
 }
 
-// Logger 需要覆盖两个分支：沿用请求头中的 trace id，以及自行生成 trace id；
-// 同时覆盖 request_model 取自 context 与 query 两种情况。
+// Logger must cover two branches: reusing the trace id from the request header, and generating its own trace id;
+// it also covers request_model taken from the context and from the query string.
 func TestLoggerTraceAndModel(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -98,7 +128,7 @@ func TestLoggerTraceAndModel(t *testing.T) {
 	})
 }
 
-// Recovery 必须把 panic 转成 500，而不是让进程崩溃。
+// Recovery must turn a panic into a 500 instead of crashing the process.
 func TestRecoveryReturns500(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()

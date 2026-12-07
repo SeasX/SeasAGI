@@ -48,7 +48,7 @@ if ! npx tsc --noEmit 2>&1; then
 fi
 echo "✅ TypeScript type check passed"
 
-# ── E2E: 客户端无头网关黑盒用例（真实编译并拉起客户端进程）──
+# ── E2E: client headless gateway black-box cases (compile and launch the real client process) ──
 echo ""
 echo "[5/5] E2E — client cases ..."
 if [ -d "$E2E_DIR" ]; then

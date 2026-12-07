@@ -11,7 +11,7 @@ import (
 
 // Public extracts the externally visible fields from a full channel (all credentials are dropped).
 func (ch Channel) Public() ChannelPublic {
-	// 优先使用持久化的显式模式；旧配置没有该字段时按凭据存在情况推断。
+	// Prefer the persisted explicit mode; when legacy config lacks the field, infer from credential presence.
 	authType := ch.AuthType
 	if authType == "" {
 		switch {
@@ -69,8 +69,8 @@ func (p ChannelPublic) toChannel() Channel {
 	}
 }
 
-// keychainCredentialStore 的委托调用抽成包级函数变量：默认值仍指向真实 keychain 实现，
-// 生产行为完全不变；测试可临时替换为内存假对象，从而在不触碰真实系统钥匙串的前提下覆盖封装方法。
+// keychainCredentialStore's delegation calls are extracted into package-level function variables: the defaults still point to the real keychain implementation,
+// so production behavior is unchanged; tests can temporarily swap in an in-memory fake to cover the wrapper methods without touching the real system keychain.
 var (
 	keychainSaveChannelKey  = keychain.SaveChannelKey
 	keychainGetChannelKey   = keychain.GetChannelKey
@@ -213,7 +213,7 @@ func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
 	if err := validateChannelBaseURL(ch.BaseURL); err != nil {
 		return "", err
 	}
-	// 统一去掉末尾斜杠，避免同一端点因 / 差异被判为两个通道，也避免拼接出 //v1。
+	// Strip trailing slashes uniformly, so the same endpoint is not judged as two channels due to a "/" difference, and so //v1 is not produced by concatenation.
 	ch.BaseURL = strings.TrimRight(strings.TrimSpace(ch.BaseURL), "/")
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -252,8 +252,8 @@ func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
 			if len(ch.APIKeys) == 0 {
 				ch.APIKeys = s.channels[i].APIKeys
 			}
-			// 订阅型账户凭据同理：前端永远拿不到 refresh token / client secret，编辑其他字段时不能把它们清空（P2-6）。
-			// 显式切换到 api_key 模式时则相反：保留会被视为「仍在使用订阅账户」，必须清空。
+			// Same for subscription-account credentials: the frontend never receives the refresh token / client secret, so editing other fields must not clear them (P2-6).
+			// Explicitly switching to api_key mode is the opposite: keeping them would be treated as "still using a subscription account", so they must be cleared.
 			if !isAPIKeyAuth(ch) {
 				if ch.OAuthRefreshToken == "" {
 					ch.OAuthRefreshToken = s.channels[i].OAuthRefreshToken
@@ -277,8 +277,8 @@ func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
 		}
 	}
 
-	// 免费通道重复导入：同一 provider_type + base_url 视为同一通道，
-	// 复用已有通道并合并模型（平台更新模型列表后再次导入能生效），而不是新建重复通道。
+	// Duplicate import of a free channel: the same provider_type + base_url is treated as the same channel,
+	// reusing the existing channel and merging models (re-importing after the platform updates the model list takes effect) rather than creating a duplicate channel.
 	if isNew {
 		for i := range s.channels {
 			existing := &s.channels[i]
@@ -318,13 +318,13 @@ func (s *Service) SaveCustomChannel(ch Channel) (string, error) {
 	return ch.ChannelID, s.saveLocked()
 }
 
-// isAPIKeyAuth 判断调用方是否显式把通道切换为 API Key 模式（P2-6）。
+// isAPIKeyAuth reports whether the caller explicitly switched the channel to API Key mode (P2-6).
 func isAPIKeyAuth(ch Channel) bool {
 	return strings.EqualFold(strings.TrimSpace(ch.AuthType), "api_key")
 }
 
-// normalizeChannelAuth 让 AuthType 与实际凭据保持一致：有 OAuth 凭据即为 oauth；
-// 显式 api_key 模式会清空残留的 OAuth 凭据，避免两套凭据并存。
+// normalizeChannelAuth keeps AuthType consistent with the actual credentials: having OAuth credentials means oauth;
+// explicit api_key mode clears any leftover OAuth credentials, avoiding two credential sets coexisting.
 func normalizeChannelAuth(ch *Channel) {
 	ch.AuthType = strings.ToLower(strings.TrimSpace(ch.AuthType))
 	if ch.AuthType == "api_key" {
@@ -339,15 +339,15 @@ func normalizeChannelAuth(ch *Channel) {
 		return
 	}
 	if ch.AuthType == "oauth" {
-		return // 交由 validateSubscriptionChannel 报出「订阅账户配置不完整」
+		return // Left to validateSubscriptionChannel, which reports "incomplete subscription account config"
 	}
 	if ch.APIKey != "" || len(ch.APIKeys) > 0 {
 		ch.AuthType = "api_key"
 	}
 }
 
-// validateSubscriptionChannel 校验订阅型账户（OAuth/refresh_token）配置是否成对完整（P2-6）。
-// 只配 token endpoint 而没有 refresh token（或反之）会在出站时必然失败，因此在保存阶段就拒绝。
+// validateSubscriptionChannel validates whether the subscription account (OAuth/refresh_token) config is complete as a pair (P2-6).
+// Configuring only the token endpoint without a refresh token (or vice versa) would fail inevitably at outbound time, so it is rejected at save time.
 func validateSubscriptionChannel(ch Channel) error {
 	hasToken := strings.TrimSpace(ch.OAuthRefreshToken) != ""
 	hasURL := strings.TrimSpace(ch.OAuthTokenURL) != ""
@@ -657,7 +657,7 @@ func (s *Service) restoreChannelSecretsLocked() {
 		}
 
 		// OAuth refresh tokens and client secrets are also sensitive credentials; migrate them into the system secure storage.
-		// 显式 api_key 模式不再恢复旧订阅凭据（P2-6）。
+		// Explicit api_key mode no longer restores old subscription credentials (P2-6).
 		if !isAPIKeyAuth(*ch) {
 			if token := strings.TrimSpace(ch.OAuthRefreshToken); token != "" {
 				if err := store.SaveSecret(oauthRefreshKeyName(ch.ChannelID), token); err != nil {

@@ -8,15 +8,15 @@ import (
 )
 
 const (
-	// HeaderProjectID / HeaderCostCenter 是本地项目与成本中心的请求头（P0-3）。
+	// HeaderProjectID / HeaderCostCenter are the request headers for local project and cost center (P0-3).
 	HeaderProjectID  = "X-SeasAGI-Project"
 	HeaderCostCenter = "X-SeasAGI-Cost-Center"
 
 	maxAttributionLen = 64
 )
 
-// resolveAttribution 解析本地归属：请求头优先于默认配置。
-// 仅用于本地统计与展示，不作为服务端安全边界。
+// resolveAttribution resolves local attribution: request headers take precedence over default config.
+// Used only for local statistics and display, not as a server-side security boundary.
 func resolveAttribution(r *http.Request, defaults config.AttributionConfig) (string, string) {
 	projectID := sanitizeAttribution(r.Header.Get(HeaderProjectID))
 	if projectID == "" {
@@ -29,7 +29,7 @@ func resolveAttribution(r *http.Request, defaults config.AttributionConfig) (str
 	return projectID, costCenter
 }
 
-// sanitizeAttribution 去除空白与控制字符，并限制长度，避免日志注入或超长标签。
+// sanitizeAttribution trims whitespace and control characters and caps the length, to avoid log injection or overly long labels.
 func sanitizeAttribution(value string) string {
 	value = strings.TrimSpace(value)
 	var b strings.Builder

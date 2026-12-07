@@ -1216,9 +1216,9 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
   const stepGrant = grantId ? grants.find((g) => String(g.grant_id) === grantId) : undefined;
   const grantMissing = !!grantId && !stepGrant;
   const grantWarn = grantMissing || (stepGrant ? grantStateOf(stepGrant) !== "active" : false);
-  // R2-1：订阅已声明模型清单时，编辑器把 model 从手填改为下拉，避免拼错模型名。
+  // R2-1: when a subscription declares its model list, the editor switches model from free text to a dropdown to avoid typos.
   const grantModels = (stepGrant?.models || []).map((m) => String(m.model_id || "")).filter(Boolean);
-  // R2-4：所选模型不在订阅清单内时给出交集预警。
+  // R2-4: warn about the intersection when the selected model isn't in the subscription list.
   const grantModelMissing = grantModels.length > 0 && !!step.model && !grantModels.includes(step.model);
 
   return (

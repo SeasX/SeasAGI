@@ -2,12 +2,12 @@ package security
 
 import "testing"
 
-// RegisterBuiltinGuardrails 传入 nil engine 应安全返回。
+// RegisterBuiltinGuardrails should return safely when passed a nil engine.
 func TestRegisterBuiltinGuardrailsNilSafe(t *testing.T) {
-	RegisterBuiltinGuardrails(nil) // 不得 panic
+	RegisterBuiltinGuardrails(nil) // must not panic
 }
 
-// injectionGuardrail.Run 的 nil / 空消息 / 无命中 / 命中分支。
+// injectionGuardrail.Run branches: nil / empty messages / no hit / hit.
 func TestInjectionGuardrailRunBranches(t *testing.T) {
 	g := &injectionGuardrail{detector: NewPromptInjectionDetector()}
 
@@ -26,8 +26,8 @@ func TestInjectionGuardrailRunBranches(t *testing.T) {
 	}
 }
 
-// dlpGuardrail.Run 的各分支：空输入、非字符串/空 content、空 tool call、
-// 消息命中、tool call 命中、mask 模式重写。
+// dlpGuardrail.Run branches: empty input, non-string/empty content, empty tool call,
+// message hit, tool call hit, and mask-mode rewriting.
 func TestDLPGuardrailRunBranches(t *testing.T) {
 	g := &dlpGuardrail{matcher: NewDLPMatcher()}
 
@@ -63,7 +63,7 @@ func TestDLPGuardrailRunBranches(t *testing.T) {
 	}
 }
 
-// responseGuardrail.Run 的 nil / 空响应 / 无命中 / 命中分支。
+// responseGuardrail.Run branches: nil / empty response / no hit / hit.
 func TestResponseGuardrailRunBranches(t *testing.T) {
 	g := &responseGuardrail{matcher: NewDLPMatcher()}
 

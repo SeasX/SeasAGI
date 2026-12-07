@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// stubOsExecutable 替换 osExecutable 实现。
+// stubOsExecutable replaces the osExecutable implementation.
 func stubOsExecutable(t *testing.T, fn func() (string, error)) {
 	t.Helper()
 	orig := osExecutable
@@ -22,7 +22,7 @@ func stubOsExecutable(t *testing.T, fn func() (string, error)) {
 }
 
 func TestIsSystemAwake(t *testing.T) {
-	// 命令失败视为唤醒
+	// A failed command is treated as wake
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {
 		return nil, errors.New("pmset missing")
 	})
@@ -30,7 +30,7 @@ func TestIsSystemAwake(t *testing.T) {
 		t.Fatal("命令失败时应视为唤醒")
 	}
 
-	// "0" 表示睡眠
+	// "0" means sleep
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {
 		return []byte("0\n"), nil
 	})
@@ -38,7 +38,7 @@ func TestIsSystemAwake(t *testing.T) {
 		t.Fatal("powerstate 为 0 时应视为睡眠")
 	}
 
-	// 非 "0" 视为唤醒
+	// Non-"0" is treated as wake
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {
 		return []byte("1\n"), nil
 	})
@@ -48,7 +48,7 @@ func TestIsSystemAwake(t *testing.T) {
 }
 
 func TestCaptureNetworkID(t *testing.T) {
-	// 命令失败返回空
+	// Return empty when the command fails
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {
 		return nil, errors.New("networksetup missing")
 	})
@@ -56,7 +56,7 @@ func TestCaptureNetworkID(t *testing.T) {
 		t.Fatalf("命令失败时应返回空，实际 %q", id)
 	}
 
-	// 成功时返回输出长度的十六进制
+	// On success, return the hex of the output length
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {
 		return []byte("abcd"), nil
 	})
@@ -109,7 +109,7 @@ func TestWatchSleepWakeTriggersOnWake(t *testing.T) {
 	sleepWakeInterval = 5 * time.Millisecond
 	t.Cleanup(func() { sleepWakeInterval = orig })
 
-	// 首次返回睡眠(0)，随后返回唤醒(1)，触发 onWake 回调
+	// First return sleep(0), then wake(1), triggering the onWake callback
 	var calls int32
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {
 		if name == "pmset" {
@@ -147,7 +147,7 @@ func TestWatchNetworkChangeTriggersOnChange(t *testing.T) {
 	networkChangeInterval = 5 * time.Millisecond
 	t.Cleanup(func() { networkChangeInterval = orig })
 
-	// captureNetworkID 返回输出长度的十六进制，故用不同长度模拟网络变化（"x"→"xx"）
+	// captureNetworkID returns the hex of the output length, so different lengths simulate network changes ("x"->"xx")
 	var calls int32
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {
 		if name == "networksetup" {
@@ -189,6 +189,6 @@ func TestWatchSystemEventsExitsOnCancel(t *testing.T) {
 	cancel()
 	WatchSystemEvents(ctx)
 
-	// 给已启动的 goroutine 一点时间观察到取消并退出，避免其在 stub 还原后触发真实命令。
+	// Give the started goroutine a little time to observe cancellation and exit, avoiding it triggering real commands after the stub is restored.
 	time.Sleep(20 * time.Millisecond)
 }

@@ -2,7 +2,7 @@ package providers
 
 import "testing"
 
-// TestSetTLSFingerprintSwitch 验证档位切换可热更新共享 Transport，未知档位被拒绝且不改变现有配置。
+// TestSetTLSFingerprintSwitch verifies that profile switching hot-updates the shared Transport, and that unknown profiles are rejected without changing the existing configuration.
 func TestSetTLSFingerprintSwitch(t *testing.T) {
 	t.Cleanup(func() { _ = SetTLSFingerprint("") })
 

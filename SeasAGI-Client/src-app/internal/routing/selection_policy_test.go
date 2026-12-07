@@ -6,8 +6,8 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 )
 
-// 回归：cost 选择策略原先只看渠道类型且比较方向反了，会把更贵的渠道排在前面。
-// 现在必须按真实模型单价升序（最便宜优先）。
+// Regression: the cost selection strategy previously only looked at channel type and had the comparison reversed, ranking more expensive channels first.
+// It must now sort by real model unit price ascending (cheapest first).
 func TestSortCandidatesByPolicyCostPrefersCheaperModel(t *testing.T) {
 	r := &Resolver{}
 	candidates := []expandedCandidate{
@@ -23,7 +23,7 @@ func TestSortCandidatesByPolicyCostPrefersCheaperModel(t *testing.T) {
 	}
 }
 
-// 回归：latency 选择策略原先比较方向反了，会把低延迟渠道排到后面。
+// Regression: the latency selection strategy previously had the comparison reversed, ranking low-latency channels behind.
 func TestSortCandidatesByPolicyLatencyPrefersFaster(t *testing.T) {
 	r := &Resolver{}
 	RecordLatency("policy-fast-chan", 120)

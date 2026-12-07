@@ -2,7 +2,9 @@ package ratelimit
 
 import (
 	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -65,10 +67,16 @@ func (l *Limiter) Middleware() gin.HandlerFunc {
 		}
 
 		for _, key := range keys {
-			if !l.allow(key) {
+			ok, retryAfter := l.allowWithRetry(key)
+			if !ok {
+				// Retry-After lets SDKs back off instead of hot-looping on 429 (S4).
+				if retryAfter > 0 {
+					c.Header("Retry-After", strconv.Itoa(retryAfter))
+				}
 				c.JSON(http.StatusTooManyRequests, gin.H{
 					"error":       "rate limit exceeded",
 					"type":        "rate_limit_error",
+					"code":        "rate_limited",
 					"limited_key": key,
 				})
 				c.Abort()
@@ -79,7 +87,14 @@ func (l *Limiter) Middleware() gin.HandlerFunc {
 	}
 }
 
+// allow keeps the historical boolean contract for callers that only need a yes/no decision.
 func (l *Limiter) allow(key string) bool {
+	ok, _ := l.allowWithRetry(key)
+	return ok
+}
+
+// allowWithRetry returns whether the request is permitted and, when rejected, the seconds until one token refills.
+func (l *Limiter) allowWithRetry(key string) (bool, int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -98,7 +113,7 @@ func (l *Limiter) allow(key string) bool {
 			lastTime: now,
 		}
 		l.buckets[key] = b
-		return true
+		return true, 0
 	}
 
 	if fmt.Sprintf("%.6f", b.maxToken) != fmt.Sprintf("%.6f", rate) {
@@ -118,9 +133,16 @@ func (l *Limiter) allow(key string) bool {
 
 	if b.tokens >= 1 {
 		b.tokens--
-		return true
+		return true, 0
 	}
-	return false
+	retryAfter := 1
+	if b.rate > 0 {
+		retryAfter = int(math.Ceil((1 - b.tokens) / b.rate))
+		if retryAfter < 1 {
+			retryAfter = 1
+		}
+	}
+	return false, retryAfter
 }
 
 func (l *Limiter) CleanupLoop(interval time.Duration) {

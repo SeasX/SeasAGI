@@ -9,7 +9,7 @@ import (
 
 func TestBuildSerializeError(t *testing.T) {
 	builder := NewBundleBuilder()
-	// channel 无法被 json.Marshal 序列化，触发 Build 的错误分支
+	// channel cannot be serialized by json.Marshal, triggering the Build error branch
 	settings := map[string]interface{}{"bad": make(chan int)}
 	if _, err := builder.Build(settings, nil, nil, nil, nil, nil); err == nil {
 		t.Fatal("不可序列化内容应导致 Build 失败")

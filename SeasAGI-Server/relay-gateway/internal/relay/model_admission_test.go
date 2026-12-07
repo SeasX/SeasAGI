@@ -36,7 +36,7 @@ models:
     updated_at: "2026-11-18"
 `
 
-// aliasTestStore 构造一个带别名层、只服务目标模型 gpt-4o-mini 的渠道。
+// aliasTestStore builds a channel with an alias layer that only serves the target model gpt-4o-mini.
 func aliasTestStore(t *testing.T, upstreamURL string) *channel.Store {
 	t.Helper()
 	store := newTestStore(t)
@@ -56,7 +56,7 @@ func aliasTestStore(t *testing.T, upstreamURL string) *channel.Store {
 	return store
 }
 
-// P2-2：客户端调用对外别名时，上游收到的必须是目标库存模型名。
+// P2-2: when a client calls an outward alias, the upstream must receive the target inventory model name.
 func TestChatCompletionsAliasRewritesToTargetModel(t *testing.T) {
 	var gotModel atomic.Value
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +85,7 @@ func TestChatCompletionsAliasRewritesToTargetModel(t *testing.T) {
 	}
 }
 
-// P2-2：别名声明只接受文本输入，带图片的请求在转发前被拒绝。
+// P2-2: the alias declares text-only input, so a request carrying an image is rejected before forwarding.
 func TestChatCompletionsAliasAdmissionRejectsImage(t *testing.T) {
 	var calls int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +119,7 @@ func TestChatCompletionsAliasAdmissionRejectsImage(t *testing.T) {
 	}
 }
 
-// P2-2：/v1/models 把可路由的显式别名展示给客户端。
+// P2-2: /v1/models exposes routable explicit aliases to clients.
 func TestListModelsIncludesRouteAliases(t *testing.T) {
 	store := newTestStore(t)
 	store.AddChannel(channel.Channel{

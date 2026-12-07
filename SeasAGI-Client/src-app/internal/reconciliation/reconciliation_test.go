@@ -66,7 +66,7 @@ func TestParseCSVBadDate(t *testing.T) {
 	}
 }
 
-// localRecords 构造本地用量记录，便于覆盖四类结果。
+// localRecords builds local usage records, convenient for covering the four result types.
 func localRecords(rows ...usage.UsageRecord) []usage.UsageRecord {
 	return rows
 }
@@ -90,13 +90,13 @@ func TestReconcileFourStatuses(t *testing.T) {
 		{Date: "2026-12-05", Model: "gpt-4o", InputTokens: 10, OutputTokens: 5, AmountMicro: 300},
 	}
 	records := localRecords(
-		// 12-01 金额一致 → matched
+		// 12-01 amount matches -> matched
 		localRecord("2026-12-01", "gpt-4o", 100, 50, 900, usage.PricingStatusPriced),
-		// 12-02 金额差 500 → amount_mismatch
+		// 12-02 amount differs by 500 -> amount_mismatch
 		localRecord("2026-12-02", "gpt-4o", 100, 50, 1000, usage.PricingStatusPriced),
-		// 12-03 只有本地 → local_only
+		// 12-03 only local -> local_only
 		localRecord("2026-12-03", "gpt-4o", 10, 10, 200, usage.PricingStatusPriced),
-		// 12-05 金额一致 → matched
+		// 12-05 amount matches -> matched
 		localRecord("2026-12-05", "gpt-4o", 10, 5, 300, usage.PricingStatusPriced),
 	)
 
@@ -116,17 +116,17 @@ func TestReconcileToleranceBoundaries(t *testing.T) {
 	bills := []BillRow{{Date: "2026-12-01", Model: "m", AmountMicro: 1000}}
 	records := localRecords(localRecord("2026-12-01", "m", 0, 0, 1005, usage.PricingStatusPriced))
 
-	// 金额容差覆盖 5 micro 差额。
+	// Amount tolerance covers a 5 micro difference.
 	report := Reconcile(bills, records, Rule{AmountToleranceMicro: 5})
 	if report.Summary.Matched != 1 {
 		t.Fatalf("expected matched within amount tolerance, got %+v", report.Summary)
 	}
-	// 容差不足且没有比例容差 → 金额不符。
+	// Insufficient tolerance and no ratio tolerance -> amount mismatch.
 	report = Reconcile(bills, records, Rule{AmountToleranceMicro: 4})
 	if report.Summary.AmountMismatch != 1 {
 		t.Fatalf("expected amount mismatch, got %+v", report.Summary)
 	}
-	// 比例容差覆盖：0.5% ≥ 5/1000。
+	// Ratio tolerance covers it: 0.5% >= 5/1000.
 	report = Reconcile(bills, records, Rule{RatioTolerance: 0.005})
 	if report.Summary.Matched != 1 {
 		t.Fatalf("expected matched within ratio tolerance, got %+v", report.Summary)

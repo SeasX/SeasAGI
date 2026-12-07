@@ -1,12 +1,12 @@
-// Package harness 提供 SeasAGI 客户端与社区服务端的 E2E 黑盒编排：
-// 编译并拉起真实的 platform-api / relay-gateway / 客户端网关进程，
-// 仅通过公开 HTTP 契约驱动与断言。
+// Package harness provides black-box E2E orchestration for the SeasAGI client and community server:
+// build and launch the real platform-api / relay-gateway / client gateway processes,
+// then drive and assert only through public HTTP contracts.
 //
-// 本包不 import 任何 SeasAGI 仓库代码——跨仓库进程内复用受 Go internal
-// 包规则限制不可行，两端只能以真实进程 + HTTP 黑盒方式联测。
+// This package imports no SeasAGI repository code — cross-repository in-process reuse is impossible
+// under Go's internal package rules, so both sides can only be tested as real processes over HTTP.
 //
-// 企业版（Token 市场、快照加密、SSRF 防护等）的 E2E 用例位于闭源的
-// SeasAGI-Server-Enterprise 仓库，不随本开源包发布。
+// E2E cases for the enterprise edition (token marketplace, snapshot encryption, SSRF protection, etc.) live in the closed-source
+// SeasAGI-Server-Enterprise repository and are not published with this open-source package.
 package harness
 
 import (
@@ -19,7 +19,7 @@ import (
 	"testing"
 )
 
-// Env 是一次 E2E 运行的环境矩阵：临时目录、端口、密钥与两个进程的环境变量。
+// Env is the environment matrix for one E2E run: temp directory, ports, secrets, and the env vars of both processes.
 type Env struct {
 	Root          string
 	ServerDir     string
@@ -32,10 +32,10 @@ type Env struct {
 	RelayEnv      []string
 }
 
-// NewCommunityEnv 生成社区版隔离运行环境。
-// 社区版没有 Token 市场、快照加密与 SSRF 回环开关；
-// relay 的通道来自本地 HOME 下的 relay-channels.json（见 SeedCommunityRelayChannel），
-// 而非平台快照下发——这正是社区版的控制面/数据面真实契约。
+// NewCommunityEnv builds an isolated community-edition run environment.
+// The community edition has no token marketplace, snapshot encryption, or SSRF loopback switch;
+// the relay's channels come from relay-channels.json under the local HOME (see SeedCommunityRelayChannel),
+// not from a platform snapshot — that is exactly the community edition's real control-plane/data-plane contract.
 func NewCommunityEnv(t *testing.T) *Env {
 	t.Helper()
 	root := t.TempDir()
@@ -71,21 +71,21 @@ func NewCommunityEnv(t *testing.T) *Env {
 			"ADMIN_SECRET=" + admin,
 			"INTERNAL_API_TOKEN=" + internal,
 			"PLATFORM_API_URL=" + platformURL,
-			// 策略缓存加速到 2s：用例可观察控制面→数据面的快照拉取行为。
+			// Speed the policy cache up to 2s so cases can observe control-plane → data-plane snapshot pulls.
 			"POLICY_CACHE_SEC=2",
 			"HEALTH_CHECK_INTERVAL_SEC=30",
-			// 放宽限流，避免用例批量的转发请求被 60rpm 默认值挡住。
+			// Relax rate limiting so batches of forwarded requests in cases are not blocked by the default 60rpm.
 			"RATE_LIMIT_RPM=100000",
 		},
 	}
 }
 
-// SetRelayEnv 覆盖/追加 relay 进程的环境变量（用于按用例调整限流等参数）。
+// SetRelayEnv overrides/appends the relay process env vars (e.g. to tune rate limiting per case).
 func (e *Env) SetRelayEnv(key, value string) {
 	e.RelayEnv = setEnvKV(e.RelayEnv, key, value)
 }
 
-// SetPlatformEnv 覆盖/追加 platform 进程的环境变量。
+// SetPlatformEnv overrides/appends the platform process env vars.
 func (e *Env) SetPlatformEnv(key, value string) {
 	e.PlatformEnv = setEnvKV(e.PlatformEnv, key, value)
 }
@@ -101,7 +101,7 @@ func setEnvKV(env []string, key, value string) []string {
 	return append(env, prefix+value)
 }
 
-// randomHex 返回 64 位十六进制随机密钥（32 字节熵）。
+// randomHex returns a 64-character hex random secret (32 bytes of entropy).
 func randomHex() string {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
@@ -110,7 +110,7 @@ func randomHex() string {
 	return hex.EncodeToString(b)
 }
 
-// freePort 探测一个空闲 TCP 端口供子进程监听（探测后立即释放，存在极小竞态窗口）。
+// freePort finds a free TCP port for a child process to listen on (released right after probing; a tiny race window remains).
 func freePort(t *testing.T) string {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")

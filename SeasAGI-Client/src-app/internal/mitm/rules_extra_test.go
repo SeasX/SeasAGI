@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestRulesAddRemoveEmpty 覆盖 Add/Remove 对空字符串的早返回分支。
+// TestRulesAddRemoveEmpty covers the early-return branches of Add/Remove for empty strings.
 func TestRulesAddRemoveEmpty(t *testing.T) {
 	r := NewRules()
 	r.Add("")
@@ -16,7 +16,7 @@ func TestRulesAddRemoveEmpty(t *testing.T) {
 	}
 }
 
-// TestRulesLoadEmptyStorePath 覆盖 Load 在未设置存储路径时的空操作分支。
+// TestRulesLoadEmptyStorePath covers Load's no-op branch when the store path is unset.
 func TestRulesLoadEmptyStorePath(t *testing.T) {
 	r := NewRulesWithBase([]string{"api.base.com"})
 	if err := r.Load(); err != nil {
@@ -24,17 +24,17 @@ func TestRulesLoadEmptyStorePath(t *testing.T) {
 	}
 }
 
-// TestRulesLoadDirPathError 覆盖 Load 读取非 IsNotExist 错误的分支。
+// TestRulesLoadDirPathError covers Load's branch for a non-IsNotExist read error.
 func TestRulesLoadDirPathError(t *testing.T) {
 	dir := t.TempDir()
 	r := NewRulesWithBase([]string{"api.base.com"})
-	r.SetStorePath(dir) // 指向目录，读取会报非 NotExist 错误
+	r.SetStorePath(dir) // points to a directory, so the read returns a non-NotExist error
 	if err := r.Load(); err == nil {
 		t.Fatal("读取目录应返回错误")
 	}
 }
 
-// TestRulesLoadParseError 覆盖 Load 解析失败分支。
+// TestRulesLoadParseError covers Load's parse failure branch.
 func TestRulesLoadParseError(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "rules.json")
@@ -48,7 +48,7 @@ func TestRulesLoadParseError(t *testing.T) {
 	}
 }
 
-// TestRulesLoadWithEmptyEntries 覆盖 Load 中含空字符串条目（appendUnique 的 v=="" 分支）。
+// TestRulesLoadWithEmptyEntries covers Load with empty-string entries (the v=="" branch of appendUnique).
 func TestRulesLoadWithEmptyEntries(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "rules.json")
@@ -69,7 +69,7 @@ func TestRulesLoadWithEmptyEntries(t *testing.T) {
 	}
 }
 
-// TestRulesSaveMkdirError 覆盖 Save 创建目录失败分支。
+// TestRulesSaveMkdirError covers Save's directory creation failure branch.
 func TestRulesSaveMkdirError(t *testing.T) {
 	dir := t.TempDir()
 	blocker := filepath.Join(dir, "blocker")
@@ -83,10 +83,10 @@ func TestRulesSaveMkdirError(t *testing.T) {
 	}
 }
 
-// TestRulesSaveWriteError 覆盖 Save 写文件失败分支。
+// TestRulesSaveWriteError covers Save's file write failure branch.
 func TestRulesSaveWriteError(t *testing.T) {
 	dir := t.TempDir()
-	// 路径本身是目录：MkdirAll(父目录) 成功，WriteFile 失败
+	// The path itself is a directory: MkdirAll(parent) succeeds, but WriteFile fails
 	r := NewRules()
 	r.SetStorePath(dir)
 	if err := r.Save(); err == nil {

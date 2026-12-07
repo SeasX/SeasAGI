@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestTranslateGeminiResponseToolCalls 验证 Gemini functionCall 能转换为 OpenAI tool_calls，而不是丢掉。
+// TestTranslateGeminiResponseToolCalls verifies that Gemini functionCall is converted to OpenAI tool_calls instead of being dropped.
 func TestTranslateGeminiResponseToolCalls(t *testing.T) {
 	upstream := `{"candidates":[{"content":{"parts":[` +
 		`{"text":"let me check"},` +

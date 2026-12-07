@@ -143,8 +143,8 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 	})
 }
 
-// writeJSONErrorCode 写出带结构化错误码的 JSON 错误（如 grant_exhausted / grant_expired），
-// 前端据此区分「额度耗尽」「订阅到期」等场景并给出续费引导（R1-1）。
+// writeJSONErrorCode writes a JSON error with a structured error code (e.g. grant_exhausted / grant_expired),
+// so the front end can tell "quota exhausted" / "subscription expired" apart and offer renewal guidance (R1-1).
 func writeJSONErrorCode(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -157,8 +157,8 @@ func writeJSONErrorCode(w http.ResponseWriter, status int, code, message string)
 	})
 }
 
-// writeGrantRelayFailure 把 relay 失败写回客户端，并返回写入的 code/message 供日志记录。
-// relay 的 grant_exhausted / grant_expired 等结构化错误码会原样透传（R1-1）。
+// writeGrantRelayFailure writes a relay failure back to the client and returns the written code/message for logging.
+// Structured error codes from the relay such as grant_exhausted / grant_expired are passed through as-is (R1-1).
 func writeGrantRelayFailure(w http.ResponseWriter, gerr error, prefix string) (*string, *string) {
 	code := "grant_relay_error"
 	status := http.StatusBadGateway
@@ -169,7 +169,7 @@ func writeGrantRelayFailure(w http.ResponseWriter, gerr error, prefix string) (*
 	var relErr *grantRelayError
 	if errors.As(gerr, &relErr) {
 		code = relErr.Code
-		// 4xx（额度耗尽/到期等）原样透传；relay 自身 5xx 统一回 502（上游故障，非调用方错误）。
+		// 4xx (quota exhausted/expired, etc.) is passed through as-is; the relay's own 5xx is uniformly returned as 502 (upstream fault, not a caller error).
 		if relErr.StatusCode >= 400 && relErr.StatusCode < 500 {
 			status = relErr.StatusCode
 		}

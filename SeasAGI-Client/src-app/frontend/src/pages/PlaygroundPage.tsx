@@ -12,10 +12,10 @@ import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type PlaygroundMode = "text" | "image";
 
-// 与后端 config.MarketGrantChannelPrefix 一致：grant://{grant_id}
+// Matches backend config.MarketGrantChannelPrefix: grant://{grant_id}
 const GRANT_CHANNEL_PREFIX = "grant://";
 
-// 文本会话持久化：只保留最近若干条，避免 localStorage 无限增长
+// Text session persistence: keep only the most recent messages to avoid unbounded localStorage growth
 const SESSION_KEY = "seasagi-playground-session";
 const MAX_PERSISTED = 60;
 
@@ -24,17 +24,17 @@ interface ChatMessage {
   content: string;
   id?: string;
   ts?: string;
-  // failed 标记请求失败的占位消息：只用于展示，不进入下一次请求的上下文
+  // failed marks placeholder messages for failed requests: display only, excluded from the next request context
   failed?: boolean;
-  // streaming 标记仍在接收增量内容
+  // streaming indicates incremental content is still being received
   streaming?: boolean;
-  // requestId 用于匹配后端 playground:stream 事件
+  // requestId matches backend playground:stream events
   requestId?: string;
   model?: string;
   channel?: string;
-  // code 为网关结构化错误码（如 grant_exhausted），用于展示续费引导入口
+  // code is the gateway's structured error code (e.g. grant_exhausted), used to show the renewal entry point
   code?: string;
-  // curl 为 done 事件下发的复现命令（凭证为环境变量占位符）
+  // curl is the reproduction command from the done event (credentials replaced with env placeholders)
   curl?: string;
 }
 
@@ -99,7 +99,7 @@ export function PlaygroundPage() {
   // Shared state
   const [channels, setChannels] = useState<Channel[]>([]);
   const [combos, setCombos] = useState<ModelCombo[]>([]);
-  // R2-3：Playground 直选 Token 市场订阅（grant:// 虚拟通道）
+  // R2-3: pick a Token Market subscription directly in Playground (grant:// virtual channel)
   const [grants, setGrants] = useState<ActiveGrant[]>([]);
   const [gatewayRunning, setGatewayRunning] = useState(false);
   const [selectedChannel, setSelectedChannel] = useState("auto");
@@ -115,9 +115,9 @@ export function PlaygroundPage() {
   const [maxTokens, setMaxTokens] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  // sessionRef 递增用于识别「清空会话」：清空后返回的旧请求结果不再写回，避免消息复活
+  // sessionRef is incremented to detect "clear session": stale results are not written back after clearing, preventing messages from reappearing
   const sessionRef = useRef(0);
-  // requestIdRef 保存当前流式请求 id，供停止按钮使用
+  // requestIdRef stores the current streaming request id for the stop button
   const requestIdRef = useRef<string | null>(null);
 
   // Image mode state
@@ -129,7 +129,7 @@ export function PlaygroundPage() {
   const [imageError, setImageError] = useState("");
   const imagePromptRef = useRef<HTMLTextAreaElement>(null);
 
-  // 图片模式优先只列出声明的 image 模态通道模型；若没有任何通道声明，则回退到全部模型
+  // In image mode prefer channels that declare the image modality; fall back to all models if none declare it
   const modelSet = (() => {
     const need = mode === "image" ? "image" : "";
     const all: string[] = [];
@@ -152,8 +152,8 @@ export function PlaygroundPage() {
   useEffect(() => {
     (async () => {
       try {
-        // 用运行时状态判断网关是否真的在监听；GetLocalAccessTokenStatus 在 token 缺失时会自动创建，
-        // 导致“已运行”几乎恒为 true，警告条形同虚设。
+        // Use runtime state to check whether the gateway is actually listening; GetLocalAccessTokenStatus auto-creates a token when missing,
+        // making "running" almost always true and the warning banner meaningless.
         const status = await getRuntimeStatus();
         setGatewayRunning(status.gateway_running);
       } catch {}
@@ -171,7 +171,7 @@ export function PlaygroundPage() {
       } catch {}
     })();
     (async () => {
-      // 未登录或网络失败时静默失败：订阅下拉仅在有数据时展示。
+      // Fail silently when signed out or the network fails: the subscription dropdown only appears when data is available.
       try {
         const grantList = await fetchActiveGrants();
         setGrants(grantList || []);
@@ -179,7 +179,7 @@ export function PlaygroundPage() {
     })();
   }, []);
 
-  // 订阅类错误码映射为可读文案；未知 code 回退到后端原文（R1-1）。
+  // Map subscription error codes to readable text; fall back to the backend message for unknown codes (R1-1).
   const localizeStreamError = (code: string | undefined, fallback?: string) => {
     if (code) {
       const key = `playground.error.${code}`;
@@ -189,7 +189,7 @@ export function PlaygroundPage() {
     return fallback || t("playground.requestFailed");
   };
 
-  // 订阅后端流式事件：按 requestId 增量写回对应消息
+  // Subscribe to backend streaming events: append incremental content to the matching message by requestId
   useEffect(() => {
     let off: (() => void) | undefined;
     try {
@@ -209,12 +209,12 @@ export function PlaygroundPage() {
         }
       });
     } catch {
-      // 非 Wails 环境（例如浏览器预览）没有事件通道，忽略即可
+      // Non-Wails environments (e.g. browser preview) have no event channel; just ignore.
     }
     return () => { if (off) off(); };
   }, []);
 
-  // 持久化文本会话（流式中的消息等结束后再写）
+  // Persist text sessions (streaming messages are written after completion)
   useEffect(() => {
     try {
       const persistable = messages.filter((m) => !m.streaming).slice(-MAX_PERSISTED)
@@ -227,7 +227,7 @@ export function PlaygroundPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // R2-3：选中的是否为 Token 市场订阅虚拟通道
+  // R2-3: whether the selected channel is a Token Market subscription virtual channel
   const selectedGrant = selectedChannel.startsWith(GRANT_CHANNEL_PREFIX)
     ? grants.find((g) => GRANT_CHANNEL_PREFIX + g.grant_id === selectedChannel)
     : undefined;
@@ -239,7 +239,7 @@ export function PlaygroundPage() {
       ? modelSet
       : (() => {
           const ch = channels.find(c => c.channel_id === selectedChannel);
-          // 复制后再排序：sort() 会原地修改 channels 里的模型数组
+          // Copy before sorting: sort() mutates the model arrays inside channels in place
           return ch?.models ? [...ch.models].sort() : [];
         })();
 
@@ -259,11 +259,11 @@ export function PlaygroundPage() {
     setLoading(true);
 
     try {
-      // 失败占位消息只用于展示，不参与下一次请求的上下文
+      // Failed placeholder messages are display-only and excluded from the next request context
       const payload = [...messages, userMsg].filter((m) => !m.failed).map((m) => ({ role: m.role, content: m.content }));
       const useCombo = selectedCombo !== "" ? combos.find(c => c.name === selectedCombo) : null;
       const model = useCombo ? (useCombo.steps?.[0]?.model || "gpt-4o") : (selectedModel === "auto" ? (grantChannelModels[0] || "gpt-4o") : selectedModel);
-      // Combo 名直接作为 model 交给本地网关解析
+      // Pass the Combo name as model directly to the local gateway for resolution
       const requestModel = useCombo ? useCombo.name : model;
       const useChannel = selectedChannel !== "auto" ? selectedChannel : null;
       const channelLabel = useChannel
@@ -278,7 +278,7 @@ export function PlaygroundPage() {
         max_tokens: maxTokens.trim() ? Number(maxTokens) : undefined,
       });
 
-      // 请求返回前会话已被清空：直接取消，避免结果写回旧会话
+      // Session was cleared before the request returned: cancel to avoid writing results into the old session
       if (sessionRef.current !== session) {
         await cancelChatCompletion(reqId);
         return;
@@ -321,7 +321,7 @@ export function PlaygroundPage() {
     setImageError("");
     try {
       const params: Record<string, any> = { size: imageSize, n: imageCount };
-      // 订阅通道仅支持对话，图片生成回退到网关默认路由。
+      // Subscription channels support chat only; image generation falls back to the gateway's default route.
       const useChannel = selectedChannel !== "auto" && !selectedChannel.startsWith(GRANT_CHANNEL_PREFIX) ? selectedChannel : null;
       const model = selectedModel === "auto" ? "dall-e-3" : selectedModel;
       const result = useChannel
@@ -351,7 +351,7 @@ export function PlaygroundPage() {
     setImageResults(prev => prev.filter((_, i) => i !== index));
   };
 
-  // 视频生成在本地网关没有端点，页签显式禁用（如需测试请直连支持视频的通道）
+  // Video generation has no endpoint on the local gateway, so the tab is explicitly disabled (connect a video-capable channel directly to test)
   const modeTabs: { key: PlaygroundMode | "video"; label: string; icon: string; disabled?: boolean }[] = [
     { key: "text", label: t("playground.mode.text"), icon: "💬" },
     { key: "image", label: t("playground.mode.image"), icon: "🖼" },
@@ -433,7 +433,7 @@ export function PlaygroundPage() {
               const next = e.target.value;
               setSelectedChannel(next);
               setSelectedCombo("");
-              // 直选订阅时自动选中该订阅的第一个模型，减少一次手动操作。
+              // Auto-select the subscription's first model when picking a subscription directly, saving one manual step.
               if (next.startsWith(GRANT_CHANNEL_PREFIX)) {
                 const g = grants.find((x) => GRANT_CHANNEL_PREFIX + x.grant_id === next);
                 const first = (g?.models || []).map((m) => m.model_id).filter(Boolean)[0];

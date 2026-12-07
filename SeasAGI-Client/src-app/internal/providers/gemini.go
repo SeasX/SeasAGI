@@ -184,7 +184,7 @@ func translateGeminiResponse(body io.ReadCloser, model string) (io.ReadCloser, h
 			if len(part.FunctionCall.Args) > 0 && string(part.FunctionCall.Args) != "null" {
 				args = string(part.FunctionCall.Args)
 			}
-			// Gemini 不返回调用 ID，这里按 name+序号生成稳定 ID，供 OpenAI 客户端回传工具结果。
+			// Gemini does not return a call ID; generate a stable ID from name+index so OpenAI clients can send back tool results.
 			toolCalls = append(toolCalls, map[string]any{
 				"id":   fmt.Sprintf("call_%s_%d", part.FunctionCall.Name, i),
 				"type": "function",
@@ -348,7 +348,7 @@ func translateGeminiStream(body io.ReadCloser, model string) (io.ReadCloser, htt
 					if part.FunctionCall == nil || part.FunctionCall.Name == "" {
 						continue
 					}
-					// Gemini stream 通常把完整 functionCall 放在一个 chunk 里，这里直接转换为 tool_calls delta。
+					// Gemini stream usually puts the complete functionCall in a single chunk; convert it directly to a tool_calls delta.
 					args := "{}"
 					if len(part.FunctionCall.Args) > 0 && string(part.FunctionCall.Args) != "null" {
 						args = string(part.FunctionCall.Args)

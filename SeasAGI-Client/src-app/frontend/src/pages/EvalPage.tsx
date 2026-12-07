@@ -80,7 +80,7 @@ export function EvalPage() {
           match: c.match,
         })),
       });
-      // 后端以 {error} 返回失败（例如 suite ID 非法），不能当作创建成功。
+      // The backend returns failures as {error} (e.g. invalid suite ID), which must not be treated as a successful creation.
       if (created && (created as Record<string, any>).error) {
         alert((created as Record<string, any>).error);
         return;
@@ -96,7 +96,7 @@ export function EvalPage() {
     setRunningSuite(suiteID);
     try {
       const result = await runEvalSuite(suiteID);
-      // 真实执行可能失败（未配置目标模型、网关不可用、全部用例超时等），需直接提示而不是渲染空结果。
+      // Real execution can fail (target model not configured, gateway unavailable, all cases timed out, etc.); surface the error directly instead of rendering empty results.
       if (result && (result as Record<string, any>).error) {
         alert((result as Record<string, any>).error);
         return;

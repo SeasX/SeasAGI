@@ -1,7 +1,7 @@
 package gateway
 
-// ENH-8 批处理补测：覆盖 batch.go 中 handler / create / run / ID / JSON 辅助函数的未覆盖分支。
-// 通过替换包级 batchServeItem 注入进程内假实现，避免依赖真实上游网络。
+// ENH-8 batch supplemental tests: covers the uncovered branches of the handler / create / run / ID / JSON helper functions in batch.go.
+// It injects an in-process fake by replacing the package-level batchServeItem, avoiding dependence on the real upstream network.
 
 import (
 	"encoding/json"
@@ -19,7 +19,7 @@ func newBatchTestService() *Service {
 	return &Service{accessToken: "batch-token", batchMgr: newBatchManager()}
 }
 
-// withBatchServeItem 用假的单条执行函数替换 batchServeItem，并在测试结束后还原。
+// withBatchServeItem replaces batchServeItem with a fake single-item executor and restores it after the test.
 func withBatchServeItem(t *testing.T, fn func(path string, body []byte, token string) (int, []byte)) {
 	t.Helper()
 	orig := batchServeItem
@@ -99,7 +99,7 @@ func TestBatchRootListEmpty(t *testing.T) {
 	}
 }
 
-// TestCreateBatchRunsToCompletion 覆盖 createBatch + runBatch 的成功/失败汇总、默认 URL 与 token 透传。
+// TestCreateBatchRunsToCompletion covers createBatch + runBatch success/failure aggregation, the default URL, and token pass-through.
 func TestCreateBatchRunsToCompletion(t *testing.T) {
 	svc := newBatchTestService()
 
@@ -160,7 +160,7 @@ func TestCreateBatchRunsToCompletion(t *testing.T) {
 		t.Fatalf("token not propagated to batch item: %q", gotToken)
 	}
 
-	// 列表接口现在应能看到该 job
+	// The job should now be visible via the list endpoint
 	listRec := httptest.NewRecorder()
 	svc.handleBatchRoot(listRec, batchRequest(http.MethodGet, "/v1/batches", "", "batch-token"))
 	var listed struct {
@@ -253,7 +253,7 @@ func TestBatchSubGetDeleteAndOutput(t *testing.T) {
 	}
 	svc.batchMgr.put(job)
 
-	// GET 单个 job
+	// GET a single job
 	rec := httptest.NewRecorder()
 	svc.handleBatchSub(rec, batchRequest(http.MethodGet, "/v1/batches/b-sub", "", "batch-token"))
 	if rec.Code != http.StatusOK {
@@ -267,7 +267,7 @@ func TestBatchSubGetDeleteAndOutput(t *testing.T) {
 		t.Fatalf("unexpected job: id=%s results=%d", got.ID, len(got.Results))
 	}
 
-	// output：NDJSON 下载
+	// output: NDJSON download
 	rec = httptest.NewRecorder()
 	svc.handleBatchSub(rec, batchRequest(http.MethodGet, "/v1/batches/b-sub/output", "", "batch-token"))
 	if rec.Code != http.StatusOK {
@@ -290,7 +290,7 @@ func TestBatchSubGetDeleteAndOutput(t *testing.T) {
 		}
 	}
 
-	// 不合法的 action/method 组合
+	// Invalid action/method combination
 	rec = httptest.NewRecorder()
 	svc.handleBatchSub(rec, batchRequest(http.MethodPost, "/v1/batches/b-sub", "", "batch-token"))
 	if rec.Code != http.StatusMethodNotAllowed {
@@ -302,7 +302,7 @@ func TestBatchSubGetDeleteAndOutput(t *testing.T) {
 		t.Fatalf("unknown action status = %d, want 405", rec.Code)
 	}
 
-	// DELETE 删除后不可再查
+	// After DELETE it can no longer be queried
 	rec = httptest.NewRecorder()
 	svc.handleBatchSub(rec, batchRequest(http.MethodDelete, "/v1/batches/b-sub", "", "batch-token"))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"deleted":true`) {
@@ -401,12 +401,12 @@ func TestCreateBatchReadBodyFailure(t *testing.T) {
 	}
 }
 
-// errReader 始终返回读取错误，用于覆盖请求体读取失败分支。
+// errReader always returns a read error, used to cover the request-body read failure branch.
 type errReader struct{}
 
 func (errReader) Read([]byte) (int, error) { return 0, errors.New("read failed") }
 
-// TestBatchServeItemDefault 覆盖 batchServeItem 的默认实现（不支持的路径直接 404）。
+// TestBatchServeItemDefault covers the default implementation of batchServeItem (unsupported paths return 404 directly).
 func TestBatchServeItemDefault(t *testing.T) {
 	status, body := batchServeItem(&Service{}, "/v1/unsupported", []byte(`{}`), "tok")
 	if status != http.StatusNotFound {
@@ -424,19 +424,19 @@ func TestParseBatchItemsEdgeCases(t *testing.T) {
 		t.Fatalf("empty payload must yield nil items: items=%v err=%v", items, err)
 	}
 
-	// 空行与空白行被跳过
+	// Empty and blank lines are skipped
 	body := []byte(`{"input":"  \n{\"custom_id\":\"a\",\"body\":{\"model\":\"m\"}}\n\n"}`)
 	items, err = parseBatchItems(body)
 	if err != nil || len(items) != 1 || items[0].CustomID != "a" {
 		t.Fatalf("unexpected JSONL parse: items=%+v err=%v", items, err)
 	}
 
-	// 非法 JSONL 行
+	// Invalid JSONL line
 	if _, err := parseBatchItems([]byte(`{"input":"not-json"}`)); err == nil {
 		t.Fatal("invalid input line must return an error")
 	}
 
-	// requests 优先于 input
+	// requests takes precedence over input
 	both := []byte(`{"requests":[{"custom_id":"req"}],"input":"{\"custom_id\":\"line\"}"}`)
 	items, err = parseBatchItems(both)
 	if err != nil || len(items) != 1 || items[0].CustomID != "req" {

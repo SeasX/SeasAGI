@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// stubCommandOutput 替换 commandOutput 实现，测试结束后由 t.Cleanup 还原。
+// stubCommandOutput replaces the commandOutput implementation, restored by t.Cleanup after the test.
 func stubCommandOutput(t *testing.T, fn func(name string, args ...string) ([]byte, error)) {
 	t.Helper()
 	orig := commandOutput
@@ -16,7 +16,7 @@ func stubCommandOutput(t *testing.T, fn func(name string, args ...string) ([]byt
 	t.Cleanup(func() { commandOutput = orig })
 }
 
-// stubCommandCombinedOutput 替换 commandCombinedOutput 实现。
+// stubCommandCombinedOutput replaces the commandCombinedOutput implementation.
 func stubCommandCombinedOutput(t *testing.T, fn func(name string, args ...string) ([]byte, error)) {
 	t.Helper()
 	orig := commandCombinedOutput
@@ -24,7 +24,7 @@ func stubCommandCombinedOutput(t *testing.T, fn func(name string, args ...string
 	t.Cleanup(func() { commandCombinedOutput = orig })
 }
 
-// stubCommandRun 替换 commandRun 实现。
+// stubCommandRun replaces the commandRun implementation.
 func stubCommandRun(t *testing.T, fn func(name string, args ...string) error) {
 	t.Helper()
 	orig := commandRun
@@ -49,7 +49,7 @@ func TestDarwinDetectNetworkServicePrefersWiFi(t *testing.T) {
 		t.Fatalf("应优先选择 Wi-Fi，实际 %q", svc)
 	}
 
-	// 再次调用应命中缓存：即使命令改为报错也应返回缓存值
+	// A second call should hit the cache: even if the command is changed to error, the cached value should still be returned
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {
 		return nil, errors.New("boom")
 	})
@@ -267,7 +267,7 @@ func TestDarwinProxyCurrentAddr(t *testing.T) {
 }
 
 func TestDarwinProxyCurrentAddrErrors(t *testing.T) {
-	// 命令失败 → ("", nil)
+	// Command fails -> ("", nil)
 	stubCommandOutputAt(t, "Wi-Fi", "", errors.New("boom"))
 	d := &darwinProxySetter{networkService: "Wi-Fi"}
 	got, err := d.CurrentAddr()
@@ -275,7 +275,7 @@ func TestDarwinProxyCurrentAddrErrors(t *testing.T) {
 		t.Fatalf("命令失败时应为 (\"\", nil)，实际 (%q, %v)", got, err)
 	}
 
-	// 检测服务失败 → 返回错误
+	// Detection service fails -> return an error
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {
 		return nil, errors.New("boom")
 	})
@@ -302,7 +302,7 @@ func TestNewSystemProxySetterDarwin(t *testing.T) {
 	}
 }
 
-// stubCommandOutputAt 针对 networksetup -getwebproxy 返回指定输出，其他命令返回空。
+// stubCommandOutputAt returns the specified output for networksetup -getwebproxy and empty for other commands.
 func stubCommandOutputAt(t *testing.T, service, out string, err error) {
 	t.Helper()
 	stubCommandOutput(t, func(name string, args ...string) ([]byte, error) {

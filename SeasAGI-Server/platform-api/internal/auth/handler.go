@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -352,6 +353,19 @@ func getJWTRefreshSecret() string {
 	return secret
 }
 
+// jwtTTL reads an hours-based TTL env var, falling back to defaultHours when unset/invalid (S5).
+func jwtTTL(envName string, defaultHours int) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(envName))
+	if raw == "" {
+		return time.Duration(defaultHours) * time.Hour
+	}
+	hours, err := strconv.Atoi(raw)
+	if err != nil || hours <= 0 {
+		return time.Duration(defaultHours) * time.Hour
+	}
+	return time.Duration(hours) * time.Hour
+}
+
 func generateAccessToken(userID, email string) (string, error) {
 	secret := getJWTSecret()
 	claims := Claims{
@@ -360,7 +374,7 @@ func generateAccessToken(userID, email string) (string, error) {
 		TenantID:     lookupTenantID(userID),
 		TokenVersion: lookupTokenVersion(userID),
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(jwtTTL("JWT_ACCESS_TTL_HOURS", 24))),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}
@@ -375,7 +389,7 @@ func generateRefreshToken(userID string) (string, error) {
 		TenantID:     lookupTenantID(userID),
 		TokenVersion: lookupTokenVersion(userID),
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(7 * 24 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(jwtTTL("JWT_REFRESH_TTL_HOURS", 7*24))),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}

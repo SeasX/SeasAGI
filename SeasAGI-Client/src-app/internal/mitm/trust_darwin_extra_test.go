@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// stubSecurityRun 替换 securityRun 实现，测试结束自动还原。
+// stubSecurityRun replaces the securityRun implementation and restores it automatically when the test ends.
 func stubSecurityRun(t *testing.T, fn func(args ...string) error) {
 	t.Helper()
 	orig := securityRun
@@ -18,7 +18,7 @@ func stubSecurityRun(t *testing.T, fn func(args ...string) error) {
 	t.Cleanup(func() { securityRun = orig })
 }
 
-// stubSecurityCombinedOutput 替换 securityCombinedOutput 实现。
+// stubSecurityCombinedOutput replaces the securityCombinedOutput implementation.
 func stubSecurityCombinedOutput(t *testing.T, fn func(args ...string) ([]byte, error)) {
 	t.Helper()
 	orig := securityCombinedOutput
@@ -26,7 +26,7 @@ func stubSecurityCombinedOutput(t *testing.T, fn func(args ...string) ([]byte, e
 	t.Cleanup(func() { securityCombinedOutput = orig })
 }
 
-// testCAPEM 生成一个真实的 CA PEM，供指纹相关用例使用。
+// testCAPEM generates a real CA PEM for fingerprint-related test cases.
 func testCAPEM(t *testing.T) []byte {
 	t.Helper()
 	ca, err := NewCA(t.TempDir())
@@ -89,7 +89,7 @@ func TestDarwinTrustIsInstalled(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	d := &darwinTrustInstaller{certLabel: darwinCertLabel}
 
-	// 首个钥匙串命中即返回 true
+	// Return true as soon as the first keychain hits
 	var n int
 	stubSecurityRun(t, func(args ...string) error {
 		n++
@@ -103,7 +103,7 @@ func TestDarwinTrustIsInstalled(t *testing.T) {
 		t.Fatalf("got (%v, %v), want (true, nil)", ok, err)
 	}
 
-	// 全部未命中返回 false
+	// Return false when none hit
 	stubSecurityRun(t, func(args ...string) error { return errors.New("not found") })
 	ok, err = d.IsInstalled()
 	if err != nil || ok {
@@ -198,13 +198,13 @@ func TestDarwinTrustUninstall(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	d := &darwinTrustInstaller{certLabel: darwinCertLabel}
 
-	// 两个钥匙串删除均成功
+	// Both keychain deletions succeed
 	stubSecurityCombinedOutput(t, func(args ...string) ([]byte, error) { return nil, nil })
 	if err := d.Uninstall(); err != nil {
 		t.Fatalf("Uninstall: %v", err)
 	}
 
-	// 用户钥匙串未找到 → 成功；系统钥匙串权限错误 → 忽略
+	// User keychain not found -> success; system keychain permission error -> ignored
 	var n int
 	stubSecurityCombinedOutput(t, func(args ...string) ([]byte, error) {
 		n++
@@ -217,7 +217,7 @@ func TestDarwinTrustUninstall(t *testing.T) {
 		t.Fatalf("系统钥匙串权限错误应被忽略，实际 %v", err)
 	}
 
-	// 用户钥匙串普通错误 → 返回错误
+	// A generic user keychain error -> return the error
 	stubSecurityCombinedOutput(t, func(args ...string) ([]byte, error) {
 		return []byte("boom"), errors.New("exit status 1")
 	})
@@ -226,7 +226,7 @@ func TestDarwinTrustUninstall(t *testing.T) {
 	}
 }
 
-// TestDarwinIsInstalledFingerprintError 覆盖 isInstalledFingerprint 遇命令错误时的错误分支。
+// TestDarwinIsInstalledFingerprintError covers isInstalledFingerprint's error branch when the command errors.
 func TestDarwinIsInstalledFingerprintError(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	d := &darwinTrustInstaller{certLabel: darwinCertLabel}
@@ -280,10 +280,10 @@ func TestDarwinTrustInstallFresh(t *testing.T) {
 		switch args[0] {
 		case "find-certificate":
 			findCalls++
-			if findCalls <= 2 { // 安装前的首次校验：无指纹
+			if findCalls <= 2 { // first check before install: no fingerprint
 				return []byte("no cert"), nil
 			}
-			return []byte(fp), nil // 安装后的校验：命中
+			return []byte(fp), nil // check after install: hit
 		case "delete-certificate":
 			return []byte("could not be found"), errors.New("exit status 44")
 		default: // add-trusted-cert

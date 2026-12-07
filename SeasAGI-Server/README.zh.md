@@ -198,6 +198,49 @@ export $(grep -v '^#' deploy/.env.example | xargs)
 | `RELAY_MAX_REQUEST_BODY_BYTES` | 单请求正文大小上限（字节，中继网关） | `67108864`（64MB） |
 | `TRACE_RETENTION_DAYS` | Trace 保留天数（`<=0` 表示禁用清理；platform-api 与 relay-gateway 共用） | `30` |
 | `TRACE_PURGE_INTERVAL_HOURS` | Trace 清理间隔小时数（`<1` 按 `1` 处理） | `6` |
+| `JWT_TTL_HOURS` | relay-gateway 签发 JWT 的有效期（小时） | `24` |
+| `JWT_ACCESS_TTL_HOURS` / `JWT_REFRESH_TTL_HOURS` | platform-api 访问令牌 / 刷新令牌有效期（小时） | `24` / `168` |
+| `RELAY_API_KEY` | 可选长期凭据，供无法刷新 JWT 的编码工具使用；以 `Authorization: Bearer <key>` 或 `x-api-key: <key>` 发送 | 空（仅 JWT） |
+
+运行时数据位于 `~/.seasagi/`：`relay-gateway.db`（通道/Trace/任务缓存）、`relay-channels.json`（上游通道定义，含 API Key）与 `usage-outbox.jsonl`（用量持久队列）。
+
+### 上游通道凭证（`relay-channels.json`）
+
+中继网关按 `~/.seasagi/relay-channels.json` 中的通道向真实上游转发（首次启动时写入 SQLite）。
+平台同步下来的通道快照**有意不包含 `api_key`**，因此新建通道会一直不健康，直到你补齐凭证。两种方式：
+
+1. **运维 API（推荐）**——需要 `ADMIN_SECRET`：
+
+   ```bash
+   curl -X PUT http://127.0.0.1:8318/ops/channels/<channel_id>/credential \
+     -H "Authorization: Bearer $ADMIN_SECRET" \
+     -H "Content-Type: application/json" \
+     -d '{"api_key":"sk-upstream-..."}'
+   ```
+
+   `GET /ops/channels` 会返回每个通道的 `has_api_key`，凭证永不下发。
+
+2. **直接编辑文件**——先停止中继，再修改对应条目：
+
+   ```json
+   {
+     "channels": [
+       {
+         "channel_id": "openai-main",
+         "provider_type": "openai",
+         "display_name": "OpenAI",
+         "base_url": "https://api.openai.com",
+         "api_key": "sk-upstream-...",
+         "enabled": true,
+         "models": ["gpt-4o-mini"]
+       }
+     ],
+     "mappings": []
+   }
+   ```
+
+   文件包含上游密钥，请保持 `0600` 权限。
+
 
 ## API 端点
 
@@ -219,8 +262,10 @@ export $(grep -v '^#' deploy/.env.example | xargs)
 ### 中继网关
 
 - 公开：`GET /healthz` · `GET /metrics`（Prometheus，需令牌） · `GET /ops/channels`
-- 运维（`/ops`）：`GET /ops/overview` · `GET /ops/channels/health` · `GET /ops/traces[/:trace_id]` · `POST /ops/channels/:id/drain` · `POST /ops/channels/:id/restore` · `PUT /ops/channels/:id/read-only` · `PUT /ops/channels/:id/weight` · `PUT /ops/channels/:id/gray` · `GET /ops/alerts`
-- 中继（`/relay`，JWT 保护 + 限流）：`POST /relay/chat/completions` · `POST /relay/embeddings` · `POST /relay/images/generations` · `POST /relay/audio/speech` · `POST /relay/audio/transcriptions` · `GET /relay/models`
+- 运维（`/ops`）：`GET /ops/overview` · `GET /ops/channels/health` · `GET /ops/traces[/:trace_id]` · `POST /ops/channels/:id/drain` · `POST /ops/channels/:id/restore` · `PUT /ops/channels/:id/read-only` · `PUT /ops/channels/:id/weight` · `PUT /ops/channels/:id/gray` · `PUT /ops/channels/:id/credential` · `GET /ops/alerts`
+- 中继（`/relay` 与 `/v1`，JWT 或 `RELAY_API_KEY` + 限流）：`POST /chat/completions` · `POST /messages`（Anthropic） · `POST /embeddings` · `POST /images/generations` · `POST /audio/speech` · `POST /audio/transcriptions` · `GET /models`
+  - 两个前缀等价：编码工具可把 Base URL 指向 `https://<host>/v1` 或 `https://<host>/relay`；`Authorization: Bearer <token>` 与 `x-api-key: <token>` 均被接受。
+  - `429` 响应带 `Retry-After`；错误统一为 `{"error","type","code"}`。
 
 ## 许可
 

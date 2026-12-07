@@ -237,8 +237,8 @@ func ToAnthropicMessages(messages []map[string]any) []map[string]any {
 		role, _ := message["role"].(string)
 		switch role {
 		case "system":
-			// Anthropic 的 system 是顶层参数，由调用方（AnthropicExecutor）通过 extractSystemPrompt
-			// 单独写入 body["system"]；这里必须跳过，否则会出现「顶层 system + 首条 user 消息」重复注入。
+			// Anthropic's system is a top-level parameter, written separately to body["system"] by the caller (AnthropicExecutor)
+			// via extractSystemPrompt; it must be skipped here, otherwise "top-level system + first user message" would be injected twice.
 			continue
 		case "tool":
 			// OpenAI tool result → Anthropic tool_result; consecutive tool results are merged into the same user message.

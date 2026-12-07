@@ -7,7 +7,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/policy"
 )
 
-// newTestStore 在隔离 HOME 下创建通道存储，避免污染真实 ~/.seasagi。
+// newTestStore creates a channel store under an isolated HOME so the real ~/.seasagi is not touched.
 func newTestStore(t *testing.T) *channel.Store {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
@@ -16,7 +16,7 @@ func newTestStore(t *testing.T) *channel.Store {
 	return s
 }
 
-// 空快照不产生任何改动。
+// An empty snapshot changes nothing.
 func TestMergeOnceEmptySnapshot(t *testing.T) {
 	s := newTestStore(t)
 	if got := MergeOnce(s, nil); got != 0 {
@@ -27,7 +27,7 @@ func TestMergeOnceEmptySnapshot(t *testing.T) {
 	}
 }
 
-// 控制面新通道被补入本地 store，且不带凭证、初始不健康。
+// New channels from the control plane are added to the local store without credentials and initially unhealthy.
 func TestMergeOnceAddsControlPlaneChannel(t *testing.T) {
 	s := newTestStore(t)
 	snaps := []policy.ChannelSnapshot{{
@@ -55,13 +55,13 @@ func TestMergeOnceAddsControlPlaneChannel(t *testing.T) {
 		t.Fatalf("合并通道模型 = %v，期望 [gpt-4o-mini]", ch.Models)
 	}
 
-	// 幂等：再次合并不应重复新增。
+	// Idempotent: merging again must not add duplicates.
 	if got := MergeOnce(s, snaps); got != 0 {
 		t.Fatalf("重复合并新增 %d 个通道，期望 0", got)
 	}
 }
 
-// 本地已有通道（含凭证与运维状态）不得被控制面快照覆盖。
+// Channels that already exist locally (with credentials and operational state) must not be overwritten by the control-plane snapshot.
 func TestMergeOnceDoesNotOverwriteLocalChannel(t *testing.T) {
 	s := newTestStore(t)
 	s.AddChannel(channel.Channel{
@@ -99,7 +99,7 @@ func TestMergeOnceDoesNotOverwriteLocalChannel(t *testing.T) {
 	}
 }
 
-// 缺少 channel_id 或 base_url 的快照项被安全跳过。
+// Snapshot entries missing channel_id or base_url are skipped safely.
 func TestMergeOnceSkipsIncompleteSnapshot(t *testing.T) {
 	s := newTestStore(t)
 	snaps := []policy.ChannelSnapshot{

@@ -12,11 +12,11 @@ import (
 
 const responseJobBatch = 4
 
-// responseJobWorkerInterval 是 worker 轮询间隔；测试可调大以避免与显式执行竞争。
+// responseJobWorkerInterval is the worker polling interval; tests can increase it to avoid racing with explicit execution.
 var responseJobWorkerInterval = time.Second
 
-// handleBackgroundResponse 把 background=true 的 Responses 请求入队，并立即返回 202。
-// 请求体只保存在本地 0600 文件中，任务完成后立即清除。
+// handleBackgroundResponse enqueues a Responses request with background=true and returns 202 immediately.
+// The request body is stored only in a local 0600 file and cleared as soon as the job completes.
 func (s *Service) handleBackgroundResponse(w http.ResponseWriter, r *http.Request, rawBody map[string]any) {
 	if s.responseJobs == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, "background responses are unavailable")
@@ -47,7 +47,7 @@ func (s *Service) handleBackgroundResponse(w http.ResponseWriter, r *http.Reques
 	})
 }
 
-// startResponseJobWorker 启动本地后台任务 worker（只启动一次）。
+// startResponseJobWorker starts the local background task worker (once only).
 func (s *Service) startResponseJobWorker() {
 	if s.responseJobs == nil {
 		return
@@ -63,7 +63,7 @@ func (s *Service) startResponseJobWorker() {
 	})
 }
 
-// runResponseJobsOnce 处理一批排队任务；返回实际处理数量（测试可直接调用）。
+// runResponseJobsOnce processes one batch of queued jobs; returns the number actually processed (tests can call it directly).
 func (s *Service) runResponseJobsOnce() int {
 	if s.responseJobs == nil {
 		return 0
@@ -82,7 +82,7 @@ func (s *Service) runResponseJobsOnce() int {
 	return done
 }
 
-// executeResponseJob 复用主链路执行一次非流式 Responses 请求。
+// executeResponseJob reuses the main path to run one non-streaming Responses request.
 func (s *Service) executeResponseJob(job responses.Job) (string, []byte, string) {
 	token := s.localAccessToken()
 	if token == "" {
@@ -105,7 +105,7 @@ func (s *Service) localAccessToken() string {
 	return s.accessToken
 }
 
-// handleResponseByID 处理 GET /v1/responses/{id} 与 POST /v1/responses/{id}/cancel。
+// handleResponseByID handles GET /v1/responses/{id} and POST /v1/responses/{id}/cancel.
 func (s *Service) handleResponseByID(w http.ResponseWriter, r *http.Request) {
 	if !s.validateToken(r) {
 		writeJSONError(w, http.StatusUnauthorized, "Invalid access token")

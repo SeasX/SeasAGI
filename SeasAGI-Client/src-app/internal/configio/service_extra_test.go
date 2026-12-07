@@ -11,13 +11,13 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 )
 
-// newConfigService 构造一个落盘到临时目录的配置服务，避免污染真实 HOME。
+// newConfigService builds a config service that persists to a temp directory, avoiding polluting the real HOME.
 func newConfigService(t *testing.T, home string) *config.Service {
 	t.Helper()
 	return config.NewServiceWithPath(config.AppConfig{}, filepath.Join(home, "config.json"))
 }
 
-// TestNewServiceFallsBackToTmpWhenHomeUnresolved 覆盖 os.UserHomeDir 返回空串时的兜底分支。
+// TestNewServiceFallsBackToTmpWhenHomeUnresolved covers the fallback branch when os.UserHomeDir returns an empty string.
 func TestNewServiceFallsBackToTmpWhenHomeUnresolved(t *testing.T) {
 	orig := userHomeDir
 	userHomeDir = func() (string, error) { return "", errors.New("home unavailable") }
@@ -32,7 +32,7 @@ func TestNewServiceFallsBackToTmpWhenHomeUnresolved(t *testing.T) {
 	}
 }
 
-// TestRedactURLSecretsEdgeCases 覆盖空值、解析失败与无需脱敏的分支。
+// TestRedactURLSecretsEdgeCases covers empty values, parse failures, and branches that need no redaction.
 func TestRedactURLSecretsEdgeCases(t *testing.T) {
 	cases := []struct {
 		name string
@@ -53,7 +53,7 @@ func TestRedactURLSecretsEdgeCases(t *testing.T) {
 	}
 }
 
-// TestExportIncludesPromptPresets 覆盖导出时读取 prompt_presets.json 的分支。
+// TestExportIncludesPromptPresets covers the branch that reads prompt_presets.json during export.
 func TestExportIncludesPromptPresets(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -88,7 +88,7 @@ func TestExportIncludesPromptPresets(t *testing.T) {
 	}
 }
 
-// TestImportSavesChannelsAndDefaultModel 覆盖通道保存、空 ChannelID 跳过与默认模型写入分支。
+// TestImportSavesChannelsAndDefaultModel covers channel saving, skipping empty ChannelID, and the default model write branch.
 func TestImportSavesChannelsAndDefaultModel(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -103,7 +103,7 @@ func TestImportSavesChannelsAndDefaultModel(t *testing.T) {
 			StickyChannelUse: 3,
 		},
 		Channels: []config.Channel{
-			{ChannelID: ""}, // 缺少 ChannelID 应被跳过
+			{ChannelID: ""}, // a missing ChannelID should be skipped
 			{ChannelID: "ch_valid", BaseURL: "https://api.example.com", DisplayName: "valid"},
 		},
 		PromptPresets: []PromptExport{{Name: "p1", Content: "x", TargetApp: "claude"}},
@@ -137,7 +137,7 @@ func TestImportSavesChannelsAndDefaultModel(t *testing.T) {
 	}
 }
 
-// TestImportChannelSaveError 覆盖通道校验失败导致 Import 返回错误的分支。
+// TestImportChannelSaveError covers the branch where channel validation failure makes Import return an error.
 func TestImportChannelSaveError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -160,12 +160,12 @@ func TestImportChannelSaveError(t *testing.T) {
 	}
 }
 
-// TestImportMCPWriteErrorWhenSeasagiPathIsFile 覆盖 writePrivateFileAtomic 中 MkdirAll 失败的分支。
+// TestImportMCPWriteErrorWhenSeasagiPathIsFile covers the branch where MkdirAll fails inside writePrivateFileAtomic.
 func TestImportMCPWriteErrorWhenSeasagiPathIsFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 
-	// 把 .seasagi 建成普通文件，MkdirAll 将因路径已被文件占用而失败。
+	// Make .seasagi a regular file so MkdirAll fails because the path is already occupied by a file.
 	if err := os.WriteFile(filepath.Join(home, ".seasagi"), []byte("x"), 0o644); err != nil {
 		t.Fatalf("write .seasagi: %v", err)
 	}
@@ -188,12 +188,12 @@ func TestImportMCPWriteErrorWhenSeasagiPathIsFile(t *testing.T) {
 	}
 }
 
-// TestImportPromptWriteErrorWhenTargetIsDirectory 覆盖 prompt_presets.json 重命名失败的分支。
+// TestImportPromptWriteErrorWhenTargetIsDirectory covers the branch where renaming prompt_presets.json fails.
 func TestImportPromptWriteErrorWhenTargetIsDirectory(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 
-	// 目标路径已是非空目录时 rename 会失败。
+	// rename fails when the target path is already a non-empty directory.
 	if err := os.MkdirAll(filepath.Join(home, ".seasagi", "prompt_presets.json"), 0o755); err != nil {
 		t.Fatalf("mkdir prompt target: %v", err)
 	}
@@ -216,7 +216,7 @@ func TestImportPromptWriteErrorWhenTargetIsDirectory(t *testing.T) {
 	}
 }
 
-// TestWritePrivateFileAtomicCreateTempError 覆盖临时文件创建失败的分支。
+// TestWritePrivateFileAtomicCreateTempError covers the branch where creating the temp file fails.
 func TestWritePrivateFileAtomicCreateTempError(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root 会绕过目录写权限限制")

@@ -39,7 +39,7 @@ func serveDevice(router *gin.Engine, method, path, body string) *httptest.Respon
 	return recorder
 }
 
-// 删除自己绑定的设备应成功并移除记录。
+// Deleting a device bound to the caller should succeed and remove the record.
 func TestRemoveDevice(t *testing.T) {
 	initDeviceTestDB(t)
 
@@ -64,7 +64,7 @@ func TestRemoveDevice(t *testing.T) {
 	}
 }
 
-// 删除不存在的设备返回 404。
+// Deleting a non-existent device returns 404.
 func TestRemoveDeviceNotFound(t *testing.T) {
 	initDeviceTestDB(t)
 
@@ -77,7 +77,7 @@ func TestRemoveDeviceNotFound(t *testing.T) {
 	}
 }
 
-// 数据库删除失败时处理器不写响应体。
+// The handler writes no response body when the database delete fails.
 func TestRemoveDeviceDatabaseError(t *testing.T) {
 	initDeviceTestDB(t)
 	if _, err := database.DB.Exec(`DROP TABLE devices`); err != nil {
@@ -93,7 +93,7 @@ func TestRemoveDeviceDatabaseError(t *testing.T) {
 	}
 }
 
-// 绑定设备的非法请求体与数据库错误分别返回 400/500。
+// An invalid binding request body and a database error return 400/500 respectively.
 func TestBindDeviceErrorPaths(t *testing.T) {
 	initDeviceTestDB(t)
 
@@ -115,7 +115,7 @@ func TestBindDeviceErrorPaths(t *testing.T) {
 	}
 }
 
-// 列表在无数据和数据库错误时分别返回空数组与 500。
+// The list returns an empty array when there is no data and 500 on a database error.
 func TestListDevicesEmptyAndDatabaseError(t *testing.T) {
 	initDeviceTestDB(t)
 

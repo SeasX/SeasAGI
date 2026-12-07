@@ -26,7 +26,7 @@ func (s *Store) ensureDir() error {
 	return os.MkdirAll(s.dataDir, 0755)
 }
 
-// validID 校验 suiteID/runID：ID 来自前端，含路径分隔符时 filepath.Join 会写出数据目录之外。
+// validID validates suiteID/runID: the ID comes from the frontend, and when it contains a path separator, filepath.Join would write outside the data directory.
 func validID(id string) bool {
 	return id != "" && id != "." && id != ".." && !strings.ContainsAny(id, `/\`)
 }

@@ -37,8 +37,8 @@ const normalizeFreeType = (v: unknown): FreeFilterTab | "all" => {
 
 const normalizeBaseURL = (v: unknown): string => String(v || "").trim().replace(/\/+$/, "");
 
-// 清洗免费通道数据：剔除缺少 provider/base_url 的脏数据，补默认值，并对
-// provider_id + base_url 去重，避免 React key 冲突与重复卡片。
+// Normalize free channel data: drop dirty entries missing provider/base_url, fill in defaults, and
+// dedupe by provider_id + base_url to avoid React key collisions and duplicate cards.
 const normalizeFreeChannels = (data: unknown): FreeChannel[] => {
   if (!Array.isArray(data)) return [];
   const seen = new Set<string>();
@@ -192,7 +192,7 @@ export function TokenMarketPage() {
     }
   };
 
-  // loadFreeChannels 拉取免费通道，并区分"未登录 / 请求失败 / 空列表"，便于前端展示对应空态。
+  // loadFreeChannels fetches free channels and distinguishes "not signed in / request failed / empty list" so the UI can render the matching empty state.
   const loadFreeChannels = async (force = false) => {
     setFreeLoading(true);
     setFreeError(null);
@@ -233,7 +233,7 @@ export function TokenMarketPage() {
     fetchNotice();
     loadFreeChannels();
     if (isLoggedIn) {
-      // 同步本地通道，用于标记"已导入"并支持再次导入时更新模型。
+      // Sync local channels to mark "imported" and allow model updates on re-import.
       listChannels().then((list) => setChannels(list)).catch(() => undefined);
     }
   }, [filterKey, isLoggedIn]);
@@ -269,7 +269,7 @@ export function TokenMarketPage() {
     const keyless = freeChannels.filter((ch) => ch.free_type === "keyless").length;
     const recurring = freeChannels.filter((ch) => ch.free_type === "recurring-monthly").length;
     const oneTime = freeChannels.filter((ch) => ch.free_type === "one-time-initial").length;
-    // 同一模型可能出现在多个通道，按 model_id 去重后再统计"免费模型"数量。
+    // The same model may appear in multiple channels; dedupe by model_id before counting "free models".
     const uniqueModels = new Set<string>();
     for (const ch of freeChannels) {
       for (const m of ch.models) uniqueModels.add(m.model_id);
@@ -277,7 +277,7 @@ export function TokenMarketPage() {
     return { keyless, recurring, oneTime, totalModels: uniqueModels.size };
   }, [freeChannels]);
 
-  // 已导入标记：按 provider_type + 规范化 base_url 与本地通道比对。
+  // Imported marker: compare against local channels by provider_type + normalized base_url.
   const importedKeys = useMemo(() => {
     const keys = new Set<string>();
     for (const c of channels) {
@@ -290,9 +290,9 @@ export function TokenMarketPage() {
   const isImported = (ch: FreeChannel) =>
     importedKeys.has(`${ch.provider_id.toLowerCase()}|${ch.base_url.toLowerCase()}`);
 
-  // 免费通道导入：创建本地 custom 通道；noauth 通道导入即启用，
-  // 需要凭证的通道保持禁用，用户在「通道管理」补充 Key 后可手动启用。
-  // 重复导入不会新建通道：后端按 provider_type + base_url 复用并合并模型。
+  // Free channel import: create a local custom channel; noauth channels are enabled on import,
+  // channels requiring credentials stay disabled until the user adds a Key in Channel Management,
+  // Duplicate imports don't create a new channel: the backend reuses by provider_type + base_url and merges models.
   const handleImportFreeChannel = async (ch: FreeChannel) => {
     if (importingId) return;
     setImportMsg(null);

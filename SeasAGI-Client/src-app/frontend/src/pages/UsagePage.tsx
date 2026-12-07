@@ -72,7 +72,7 @@ export function UsagePage() {
     })();
   }, []);
 
-  // 页面常驻时也能看到最新用量：窗口重新可见时刷新云端用量与账单。
+  // Keep usage fresh while the page stays open: refresh cloud usage and billing when the window becomes visible again.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;

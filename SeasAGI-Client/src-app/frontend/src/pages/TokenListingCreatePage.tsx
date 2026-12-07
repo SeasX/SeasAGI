@@ -55,8 +55,8 @@ export function TokenListingCreatePage() {
   const [discountRate, setDiscountRate] = useState("");
   const [capacity, setCapacity] = useState("1");
   const [quotaPerSlot, setQuotaPerSlot] = useState("");
-  // 订阅可售额度池（总）：每期续费都会从该池按「份数 × 每份额度」扣减，
-  // 因此必须覆盖期望的续费周期数，否则池耗尽后买家会被转为欠费停服。
+  // Total sellable quota pool for the subscription: each renewal deducts "units × quota per unit" from this pool,
+  // so it must cover the expected number of renewal cycles; otherwise buyers are suspended for arrears once the pool is exhausted.
   const [totalQuota, setTotalQuota] = useState("");
   const [autoApprove, setAutoApprove] = useState(true);
   const [models, setModels] = useState<ModelRow[]>([]);
@@ -167,7 +167,7 @@ export function TokenListingCreatePage() {
         body.price = priceNum;
         body.capacity = slots;
         body.quota_per_slot_usd = quota;
-        // 总可售额度池：留空时默认按 4 个周期（约一个月）估算，保证自动续费不会在首期后就耗尽。
+        // Total sellable quota pool: when left empty, defaults to 4 cycles (~one month) so auto-renewal doesn't drain it after the first period.
         const minPool = slots * quota;
         const poolNum = totalQuota.trim()
           ? parseMoneyInput(totalQuota, { min: 0.01, precision: 2 })

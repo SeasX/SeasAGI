@@ -147,7 +147,7 @@ func TestModelGuardrailDisabledNoCall(t *testing.T) {
 	}
 }
 
-// 引擎必须让 ForceBlock 覆盖 warn 策略，保证 fail-closed 不被降级。
+// The engine must let ForceBlock override the warn policy, ensuring fail-closed cannot be downgraded.
 func TestEngineForceBlockOverridesWarn(t *testing.T) {
 	engine := NewEngine()
 	engine.Register(&forceBlockGuardrail{})

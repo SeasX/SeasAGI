@@ -1,45 +1,45 @@
-# === 构建产物 ===
+# === Build artifacts ===
 
-# 根目录构建输出（DMG 安装包、Go 编译产物）
+# Root build output (DMG installers, Go build artifacts)
 /build/
 
-# 社区版服务器编译产物
+# Community server build artifacts
 /SeasAGI-Server/build/
 
-# 企业版服务器编译产物
+# Enterprise server build artifacts
 /SeasAGI-Server-Enterprise/build/
 
-# 客户端编译产物
+# Client build artifacts
 /SeasAGI-Client/build/
 
-# Wails 客户端构建输出
+# Wails client build output
 /SeasAGI-Client/src-app/build/
 
-# 前端构建输出
+# Frontend build output
 SeasAGI-Server/src-admin/dist/
 
-# Go 编译产物
+# Go build artifacts
 *.exe
 
-# macOS 磁盘映像
+# macOS disk images
 *.dmg
 
-# === 依赖 ===
+# === Dependencies ===
 
 # Node.js
 node_modules/
 
-# === 环境变量 ===
+# === Environment variables ===
 
 .env
 .env.local
 
-# === 操作系统 ===
+# === Operating systems ===
 
 .DS_Store
 Thumbs.db
 
-# === IDE / 编辑器 ===
+# === IDE / editors ===
 
 .idea/
 .vscode/

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestGeminiToCanonicalKeepsToolCalls 验证 Gemini 原生 functionCall/functionResponse 不再被解析层丢弃。
+// TestGeminiToCanonicalKeepsToolCalls verifies that Gemini-native functionCall/functionResponse are no longer dropped by the parsing layer.
 func TestGeminiToCanonicalKeepsToolCalls(t *testing.T) {
 	body := map[string]any{
 		"model": "gemini-2.0-flash",
@@ -75,7 +75,7 @@ func TestGeminiToCanonicalKeepsToolCalls(t *testing.T) {
 	}
 }
 
-// TestCanonicalToGeminiEmitsFunctionParts 验证 OpenAI tool_calls / role=tool 能转换回 Gemini parts。
+// TestCanonicalToGeminiEmitsFunctionParts verifies that OpenAI tool_calls / role=tool can be converted back to Gemini parts.
 func TestCanonicalToGeminiEmitsFunctionParts(t *testing.T) {
 	req := &CanonicalRequest{
 		Model: "gemini-2.0-flash",

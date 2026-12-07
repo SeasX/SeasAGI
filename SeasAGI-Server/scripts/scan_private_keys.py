@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""扫描 git 跟踪的文本文件，阻断私钥材料入库。
+"""Scan git-tracked text files and block private key material from entering the repo.
 
-覆盖两类形态：
-  1. 带 PEM 头的私钥（-----BEGIN ... PRIVATE KEY-----）
-  2. 无 PEM 头的裸 PKCS#8 / DER base64 私钥（长 MII... 串）
+Covers two shapes:
+  1. Private keys with a PEM header (-----BEGIN ... PRIVATE KEY-----)
+  2. Bare PKCS#8 / DER base64 private keys without a PEM header (long MII... strings)
 
-第 2 类是 waffo.md 事故的实际形态：没有 PEM 头，常见的
-「grep BEGIN PRIVATE KEY」式检查会漏报，因此这里按长度特征单独检出。
-只扫描 git 跟踪的文件；未跟踪的本地凭据由 .gitignore 与部署规范约束。
+Shape 2 is the actual form of the waffo.md incident: with no PEM header, the usual
+"grep BEGIN PRIVATE KEY" style check misses it, so this script detects it separately by length.
+Only git-tracked files are scanned; untracked local credentials are handled by .gitignore and deployment rules.
 
-默认扫描脚本所在仓库（SeasAGI-Server）；根仓库 CI 可用
-`--root .` 覆盖为整个 SeasAGI 仓库。
+By default the script scans its own repository (SeasAGI-Server); root-repo CI can use
+`--root .` to cover the whole SeasAGI repository.
 """
 
 import argparse
@@ -27,11 +27,11 @@ SKIP_SUFFIXES = (
     ".ttf", ".zip", ".gz", ".db", ".sqlite", ".lock", ".sum",
 )
 
-# 拼接是为了避免脚本自身的规则字符串被自己判为命中。
+# Concatenated to avoid the script's own rule string being flagged as a hit.
 PEM_PATTERN = re.compile("-----" + "BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
-# PKCS#8 / PKCS#1 DER 的 base64 以 MII 开头；真实私钥通常远超 200 字符。
+# PKCS#8 / PKCS#1 DER base64 starts with MII; real private keys are usually far longer than 200 chars.
 BARE_PATTERN = re.compile(r"\bMII[A-Za-z0-9+/]{200,}={0,2}\b")
-# PEM 私钥的密钥体首行（标准 PEM 为 64 字符一行）。
+# First line of the key body in a PEM private key (standard PEM wraps at 64 chars per line).
 PEM_BODY_PATTERN = re.compile(r"^[A-Za-z0-9+/=]{64,}$")
 
 
@@ -73,12 +73,12 @@ def main():
 
         for idx, line in enumerate(lines):
             if BARE_PATTERN.search(line):
-                # 只报位置与形态，绝不回显命中内容。
+                # Report only the location and shape, never echo the matched content.
                 findings.append((rel, idx + 1, "bare DER base64"))
                 continue
             if PEM_PATTERN.search(line):
-                # 代码里常有 "-----BEGIN ... PRIVATE KEY-----\n" + raw 之类的格式化
-                # 字符串，它不是密钥材料。只有头后面跟着真实 base64 密钥体才定罪。
+                # Code often contains formatted strings like "-----BEGIN ... PRIVATE KEY-----\n" + raw,
+                # which are not key material. Only incriminate when a real base64 key body follows the header.
                 following = lines[idx + 1 : idx + 4]
                 if any(PEM_BODY_PATTERN.match(next_line.strip()) for next_line in following):
                     findings.append((rel, idx + 1, "PEM private key block"))

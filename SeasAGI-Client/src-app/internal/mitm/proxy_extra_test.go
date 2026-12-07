@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// TestProxyNotifyNewIntercept 覆盖 SetInterceptNotifier 与 notifyNewIntercept 的各分支。
+// TestProxyNotifyNewIntercept covers the various branches of SetInterceptNotifier and notifyNewIntercept.
 func TestProxyNotifyNewIntercept(t *testing.T) {
 	p := NewProxy("127.0.0.1:0", nil, nil, "http://127.0.0.1:1", nil)
 
-	// notifier 为 nil 时应安全返回
+	// Return safely when the notifier is nil
 	p.notifyNewIntercept("api.zed.dev")
 
 	var calls []string
@@ -20,11 +20,11 @@ func TestProxyNotifyNewIntercept(t *testing.T) {
 		calls = append(calls, target+"|"+host)
 	})
 
-	// 已知目标：key 使用 target.ID
+	// Known target: the key uses target.ID
 	p.notifyNewIntercept("api.zed.dev")
-	// 重复：不应再次回调
+	// Duplicate: must not call back again
 	p.notifyNewIntercept("api.zed.dev")
-	// 未知主机：key 使用 host 本身
+	// Unknown host: the key uses the host itself
 	p.notifyNewIntercept("unknown.example.com")
 	p.notifyNewIntercept("unknown.example.com")
 
@@ -39,7 +39,7 @@ func TestProxyNotifyNewIntercept(t *testing.T) {
 	}
 }
 
-// TestProxyInterceptRequest 覆盖 interceptRequest 的转发成功路径。
+// TestProxyInterceptRequest covers interceptRequest's forwarding success path.
 func TestProxyInterceptRequest(t *testing.T) {
 	var gotSource, gotHost, gotEndpoint, gotTarget string
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -83,7 +83,7 @@ func TestProxyInterceptRequest(t *testing.T) {
 	}
 }
 
-// TestProxyInterceptRequestGatewayError 覆盖 gateway 不可达时的 502 分支。
+// TestProxyInterceptRequestGatewayError covers the 502 branch when the gateway is unreachable.
 func TestProxyInterceptRequestGatewayError(t *testing.T) {
 	closedPort := freePort(t)
 	logger := NewInterceptLogger(10)
@@ -101,7 +101,7 @@ func TestProxyInterceptRequestGatewayError(t *testing.T) {
 	}
 }
 
-// TestProxyHandleHTTPIntercept 覆盖 handleHTTP 命中规则走拦截的分支。
+// TestProxyHandleHTTPIntercept covers the branch where handleHTTP matches a rule and takes the intercept path.
 func TestProxyHandleHTTPIntercept(t *testing.T) {
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

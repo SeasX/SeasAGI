@@ -11,19 +11,19 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 )
 
-// P2-4 持久化用量 outbox。
+// P2-4 persistent usage outbox.
 //
-// 背景：社区 relay 原先在请求结束后异步上报平台，失败只记日志，进程重启或
-// 平台短时不可用都会让平台账本少记。这里把待上报事件先落到本地 JSONL
-// （整文件原子重写），再由后台 worker 指数退避重投；平台侧以 request_id 幂等，
-// 重复投递不会重复计费。
+// Background: the community relay used to report to the platform asynchronously after each request and only logged failures, so a process
+// restart or a brief platform outage made the platform ledger under-count. Pending events are now persisted locally as JSONL first
+// (whole-file atomic rewrite), then re-delivered by a background worker with exponential backoff; the platform deduplicates by request_id,
+// so repeated delivery is never billed twice.
 const (
 	outboxFlushInterval = 5 * time.Second
 	outboxMaxAttempts   = 20
 	outboxMaxBackoff    = 10 * time.Minute
 )
 
-// outboxRecord 是一条待上报的用量事件。
+// outboxRecord is a single pending usage event.
 type outboxRecord struct {
 	Key       string    `json:"key"`
 	Event     Event     `json:"event"`
@@ -32,7 +32,7 @@ type outboxRecord struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// Outbox 是持久化上报队列；deliver 返回 true 表示平台已接收或明确拒绝（可移除）。
+// Outbox is a persistent report queue; deliver returns true when the platform accepted or explicitly rejected the event (it can then be removed).
 type Outbox struct {
 	mu          sync.Mutex
 	path        string
@@ -47,7 +47,7 @@ type Outbox struct {
 
 var globalOutbox *Outbox
 
-// InitOutbox 初始化全局 outbox 并启动后台重投；path 为空时退化为内存队列。
+// InitOutbox initializes the global outbox and starts background re-delivery; an empty path degrades to an in-memory queue.
 func InitOutbox(path string) {
 	globalOutbox = NewOutbox(path, deliverEvent)
 	if path != "" {
@@ -61,12 +61,12 @@ func InitOutbox(path string) {
 	}
 }
 
-// GetOutbox 返回全局 outbox（未初始化时为 nil）。
+// GetOutbox returns the global outbox (nil when not initialized).
 func GetOutbox() *Outbox {
 	return globalOutbox
 }
 
-// PendingUsageCount 返回待回传平台的事件条数，供运维面板采集。
+// PendingUsageCount returns the number of events waiting to be reported to the platform, for ops dashboards.
 func PendingUsageCount() int {
 	if globalOutbox == nil {
 		return 0
@@ -74,7 +74,7 @@ func PendingUsageCount() int {
 	return globalOutbox.Pending()
 }
 
-// CloseOutbox 停止后台协程并落盘未投递记录，供优雅停机与测试收尾使用。
+// CloseOutbox stops the background goroutine and flushes undelivered records, for graceful shutdown and test teardown.
 func CloseOutbox() {
 	if globalOutbox != nil {
 		globalOutbox.Stop()
@@ -82,7 +82,7 @@ func CloseOutbox() {
 	}
 }
 
-// NewOutbox 构造一个 outbox。
+// NewOutbox constructs an outbox.
 func NewOutbox(path string, deliver func(Event) bool) *Outbox {
 	return &Outbox{
 		path:        path,
@@ -93,7 +93,7 @@ func NewOutbox(path string, deliver func(Event) bool) *Outbox {
 	}
 }
 
-// Start 启动后台重投协程。
+// Start launches the background re-delivery goroutine.
 func (o *Outbox) Start() {
 	if o == nil || o.deliver == nil {
 		return
@@ -108,7 +108,7 @@ func (o *Outbox) Start() {
 	go o.loop()
 }
 
-// Stop 停止后台协程并落盘未投递记录。
+// Stop stops the background goroutine and flushes undelivered records.
 func (o *Outbox) Stop() {
 	if o == nil {
 		return
@@ -119,7 +119,7 @@ func (o *Outbox) Stop() {
 	o.mu.Unlock()
 }
 
-// Enqueue 把一条事件写入队列并立即落盘。必填字段不全或同一 request_id 已存在时忽略。
+// Enqueue writes an event to the queue and flushes immediately. Events with missing required fields or a duplicate request_id are ignored.
 func (o *Outbox) Enqueue(ev Event) {
 	if o == nil || !validEvent(ev) {
 		return
@@ -143,7 +143,7 @@ func (o *Outbox) Enqueue(ev Event) {
 	o.wakeWorker()
 }
 
-// Pending 返回待投递条数。
+// Pending returns the number of undelivered entries.
 func (o *Outbox) Pending() int {
 	if o == nil {
 		return 0
@@ -153,7 +153,7 @@ func (o *Outbox) Pending() int {
 	return len(o.records)
 }
 
-// DrainOnce 执行一轮投递；供测试与优雅停机调用。
+// DrainOnce runs one delivery round; used by tests and graceful shutdown.
 func (o *Outbox) DrainOnce(now time.Time) int {
 	if o == nil || o.deliver == nil {
 		return 0
@@ -206,7 +206,7 @@ func (o *Outbox) wakeWorker() {
 	}
 }
 
-// load 从磁盘恢复未投递记录。
+// load restores undelivered records from disk.
 func (o *Outbox) load() error {
 	if o.path == "" {
 		return nil
@@ -244,7 +244,7 @@ func (o *Outbox) load() error {
 	return nil
 }
 
-// flushLocked 原子重写 outbox 文件（先写临时文件再 rename）。
+// flushLocked atomically rewrites the outbox file (write a temp file, then rename).
 func (o *Outbox) flushLocked() error {
 	if o.path == "" {
 		return nil
@@ -288,7 +288,7 @@ func (o *Outbox) flushLocked() error {
 	return os.Rename(tmpName, o.path)
 }
 
-// outboxBackoff 返回第 attempts 次失败后的退避时长（上限 10 分钟）。
+// outboxBackoff returns the backoff after the attempts-th failure (capped at 10 minutes).
 func outboxBackoff(attempts int) time.Duration {
 	if attempts < 1 {
 		attempts = 1
@@ -303,13 +303,13 @@ func outboxBackoff(attempts int) time.Duration {
 	return d
 }
 
-// validEvent 校验上报必填字段，避免不可投递事件占满队列。
+// validEvent checks the required reporting fields so undeliverable events cannot clog the queue.
 func validEvent(ev Event) bool {
 	return ev.RequestID != "" && ev.UserID != "" && ev.ChannelID != "" && ev.Model != ""
 }
 
-// deliverEvent 把一条事件投递到平台并返回是否可移除：
-// 2xx 成功；401/403/429/5xx 视为可重试；其它 4xx 视为永久拒绝直接丢弃。
+// deliverEvent delivers one event to the platform and reports whether it can be removed:
+// 2xx success; 401/403/429/5xx are retryable; any other 4xx is a permanent rejection and is dropped.
 func deliverEvent(ev Event) bool {
 	token := internalToken()
 	if token == "" {

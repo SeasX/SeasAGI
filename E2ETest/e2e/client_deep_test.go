@@ -9,14 +9,14 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// TestClientChannelConcurrency 渠道级并发：channels[].max_concurrent=1 时，
-// 唯一候选被占满后第二个请求返回 502（channel ... at concurrency limit）。
+// TestClientChannelConcurrency channel-level concurrency: with channels[].max_concurrent=1,
+// once the only candidate is occupied the second request returns 502 (channel ... at concurrency limit).
 func TestClientChannelConcurrency(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
 	}
 	up := harness.NewFakeUpstream(t)
-	// 拉长上游响应，稳定占住唯一渠道槽位。
+	// Stretch the upstream response so it holds the only channel slot steadily.
 	up.SetDelay(600 * time.Millisecond)
 
 	ch := harness.ClientChannel("e2e_client_upstream", up.URL(), "gpt-4o-mini")
@@ -41,7 +41,7 @@ func TestClientChannelConcurrency(t *testing.T) {
 		ch1 <- result{status: status, raw: raw}
 	}()
 
-	// 等上游收到业务请求，确认首个请求已占住渠道槽位。
+	// Wait until the upstream receives a business request, confirming the first request already holds the channel slot.
 	deadline := time.Now().Add(5 * time.Second)
 	for up.ChatCount() == 0 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
@@ -63,15 +63,15 @@ func TestClientChannelConcurrency(t *testing.T) {
 		t.Fatalf("首个长请求: 期望 200 实际 %d: %s", first.status, first.raw)
 	}
 
-	// 槽位释放后恢复。
+	// Recovered once the slot is released.
 	third := gw.DoJSON(t, http.MethodPost, "/v1/chat/completions", body, env.Token)
 	if third.Status != http.StatusOK {
 		t.Fatalf("渠道槽位释放后请求: 期望 200 实际 %d: %s", third.Status, third.Raw)
 	}
 }
 
-// TestClientMinInterval 最小请求间隔：min_interval_ms 生效时连续请求返回 429，
-// 且带 Retry-After 头（对齐客户端 writeRateLimitError 契约）。
+// TestClientMinInterval minimum request interval: when min_interval_ms is in effect consecutive requests return 429,
+// with a Retry-After header (matching the client's writeRateLimitError contract).
 func TestClientMinInterval(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -112,8 +112,8 @@ func TestClientMinInterval(t *testing.T) {
 	}
 }
 
-// TestClientComboAllFailPassesUpstreamError 组合内所有步骤都失败时，
-// 客户端把最后一个候选的上游错误码透传给调用方（而非统一 502）。
+// TestClientComboAllFailPassesUpstreamError when every step in a combo fails,
+// the client passes the last candidate's upstream error code through to the caller (instead of a uniform 502).
 func TestClientComboAllFailPassesUpstreamError(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -147,7 +147,7 @@ func TestClientComboAllFailPassesUpstreamError(t *testing.T) {
 	if resp.Status != http.StatusServiceUnavailable {
 		t.Fatalf("全部候选失败: 期望透传 503 实际 %d: %s", resp.Status, resp.Raw)
 	}
-	// 两个候选都应被尝试过。
+	// Both candidates should have been tried.
 	if upA.ChatCount() == 0 || upB.ChatCount() == 0 {
 		t.Fatalf("回退未覆盖全部候选：A=%d B=%d", upA.ChatCount(), upB.ChatCount())
 	}

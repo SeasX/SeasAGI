@@ -72,7 +72,7 @@ export function OptimizationWorkbenchPage() {
     setSearchParams({ tab }, { replace: true });
   };
 
-  // 选择优化场景 = 全局启用：持久化到配置后，网关对所有请求注入提示词并应用场景组合。
+  // Selecting an optimization scenario = global enable: once persisted to config, the gateway injects the prompt into every request and applies the scenario combo.
   const switchTaskType = async (taskType: TaskType) => {
     setActiveTaskType(taskType);
     setActiveScenario(taskType);
@@ -81,7 +81,7 @@ export function OptimizationWorkbenchPage() {
       const state = await cmd.setActiveOptimizationScenario(taskType);
       setActiveScenario(state.active || "");
     } catch {
-      // 持久化失败时保留本地选择，用户可在配置区重新保存。
+      // Keep the local selection if persistence fails; the user can save again in the config section.
     } finally {
       setScenarioBusy(false);
     }
@@ -93,7 +93,7 @@ export function OptimizationWorkbenchPage() {
       const state = await cmd.setActiveOptimizationScenario("");
       setActiveScenario(state.active || "");
     } catch {
-      // 忽略：下一次操作会重试
+      // Ignore: the next action retries
     } finally {
       setScenarioBusy(false);
     }

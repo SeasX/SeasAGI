@@ -119,7 +119,7 @@ func TestNotionGetDatabaseError(t *testing.T) {
 	}
 }
 
-// newNotionInvalidJSONServer 返回 200 但响应体不是合法 JSON，用于覆盖各方法的反序列化失败分支。
+// newNotionInvalidJSONServer returns 200 but with a body that is not valid JSON, used to cover each method's deserialization failure branch.
 func newNotionInvalidJSONServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -165,7 +165,7 @@ func TestNotionDoRequestMarshalError(t *testing.T) {
 	client := NewNotionClient("k")
 	client.apiBase = "http://127.0.0.1:1"
 	client.maxRetries = 0
-	// channel 无法被 json.Marshal 序列化
+	// channel cannot be serialized by json.Marshal
 	if _, err := client.doRequest("POST", "/x", make(chan int)); err == nil {
 		t.Fatal("不可序列化的请求体应返回错误")
 	}
@@ -182,7 +182,7 @@ func TestNotionDoRequestRequestError(t *testing.T) {
 
 func TestNotionDoRequestTransportError(t *testing.T) {
 	client := NewNotionClient("k")
-	// 指向无监听端口，触发传输层错误（timeout 分支）
+	// Point to a port with no listener to trigger a transport-layer error (timeout branch)
 	client.apiBase = "http://127.0.0.1:1"
 	client.maxRetries = 0
 	if _, err := client.doRequest("GET", "/x", nil); err == nil {
@@ -417,7 +417,7 @@ func TestObsidianSimpleSearchNoContext(t *testing.T) {
 	}
 }
 
-// newObsidianInvalidJSONServer 返回 200 但响应体不是合法 JSON。
+// newObsidianInvalidJSONServer returns 200 but with a body that is not valid JSON.
 func newObsidianInvalidJSONServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

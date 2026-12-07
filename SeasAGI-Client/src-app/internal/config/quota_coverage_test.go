@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// TestDefaultQuotaPathUsesHome 覆盖默认配额文件路径。
+// TestDefaultQuotaPathUsesHome covers the default quota file path.
 func TestDefaultQuotaPathUsesHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -17,7 +17,7 @@ func TestDefaultQuotaPathUsesHome(t *testing.T) {
 	}
 }
 
-// TestQuotaLoadSkipsNilEntries 覆盖加载过程中跳过 nil 条目的分支。
+// TestQuotaLoadSkipsNilEntries covers the branch that skips nil entries during loading.
 func TestQuotaLoadSkipsNilEntries(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "key_quotas.json")
 	if err := os.WriteFile(path, []byte(`{"key-null": null, "key-ok": {"monthly_limit_usd": 5, "used_usd": 0}}`), 0o600); err != nil {
@@ -32,22 +32,22 @@ func TestQuotaLoadSkipsNilEntries(t *testing.T) {
 	}
 }
 
-// TestQuotaPersistMkdirError 覆盖持久化目录创建失败的分支。
+// TestQuotaPersistMkdirError covers the branch where creating the persistence directory fails.
 func TestQuotaPersistMkdirError(t *testing.T) {
 	base := filepath.Join(t.TempDir(), "not-a-dir")
 	if err := os.WriteFile(base, []byte("x"), 0o600); err != nil {
 		t.Fatalf("准备文件: %v", err)
 	}
-	// 指定路径的父目录是一个普通文件，MkdirAll 必然失败。
+	// The parent directory of the specified path is a regular file, so MkdirAll fails.
 	q := NewPersistentKeyQuota(filepath.Join(base, "sub", "key_quotas.json"))
 	q.SetQuota("key-1", 10)
-	// 逻辑上内存状态仍应可用。
+	// The in-memory state should still be usable logically.
 	if limit, _, ok := q.GetQuota("key-1"); !ok || limit != 10 {
 		t.Fatalf("内存状态应可用, ok=%v limit=%v", ok, limit)
 	}
 }
 
-// TestQuotaPersistRenameError 覆盖 Rename 失败的分支（目标路径已存在为目录）。
+// TestQuotaPersistRenameError covers the branch where Rename fails (the target path already exists as a directory).
 func TestQuotaPersistRenameError(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "key_quotas.json")
 	if err := os.MkdirAll(path, 0o700); err != nil {
@@ -60,7 +60,7 @@ func TestQuotaPersistRenameError(t *testing.T) {
 	}
 }
 
-// TestQuotaCheckResetExpired 覆盖配额过期重置分支。
+// TestQuotaCheckResetExpired covers the quota expiry reset branch.
 func TestQuotaCheckResetExpired(t *testing.T) {
 	q := NewKeyQuota()
 	q.SetQuota("key-1", 5)
@@ -70,12 +70,12 @@ func TestQuotaCheckResetExpired(t *testing.T) {
 	q.quotas["key-1"].ResetAt = time.Now().Add(-time.Hour)
 	q.mu.Unlock()
 
-	// GetQuota 触发重置：已用量归零。
+	// GetQuota triggers the reset: used amount returns to zero.
 	if _, used, ok := q.GetQuota("key-1"); !ok || used != 0 {
 		t.Fatalf("过期后应重置已用量, used=%v", used)
 	}
 
-	// 重置后再次扣费：超额时返回 false（覆盖 defer persistLocked 分支）。
+	// Charge again after reset: returns false when over quota (covers the defer persistLocked branch).
 	q.mu.Lock()
 	q.quotas["key-1"].ResetAt = time.Now().Add(-time.Hour)
 	q.mu.Unlock()
@@ -84,7 +84,7 @@ func TestQuotaCheckResetExpired(t *testing.T) {
 	}
 }
 
-// TestNextMonthStartDecember 覆盖跨年（12 月）分支。
+// TestNextMonthStartDecember covers the year-crossing (December) branch.
 func TestNextMonthStartDecember(t *testing.T) {
 	got := nextMonthStart(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC))
 	want := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)

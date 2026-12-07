@@ -40,7 +40,7 @@ const PLAN_VALUES: Record<string, string> = {
   enterprise: "subscription.enterpriseValue",
 };
 
-// 能力标识到展示文案的映射；未知能力直接显示原始标识，避免新增能力时前端漏配。
+// Mapping from capability identifiers to display text; unknown capabilities show their raw identifier so new ones aren't missed in the UI.
 const CAPABILITY_KEYS: Record<string, string> = {
   chat: "subscription.cap.chat",
   combo: "subscription.cap.combo",
@@ -108,7 +108,7 @@ export function SubscriptionPage() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [auth.is_logged_in, setCloudBilling]);
 
-  // 授权加载：登录后主动刷新并验签；刷新失败时回落到本地/缓存快照，保证页面不空白。
+  // Entitlement loading: refresh and verify signature after login; fall back to local/cached snapshots on failure so the page never renders blank.
   const loadEntitlement = async (refresh: boolean) => {
     setEntitlementLoading(true);
     setEntitlementError(null);
@@ -147,8 +147,8 @@ export function SubscriptionPage() {
         setMessageType("success");
         setMessage(t("subscription.openingPayment"));
         await openInBrowser(url);
-        // visibilitychange 之外再加有限轮询兜底：webhook 可能延迟，
-        // 或支付在同窗口完成导致窗口从未失焦（A-P2-1）。
+        // Add bounded polling as a fallback beyond visibilitychange: webhooks may be delayed,
+        // or payment may complete in the same window so it never loses focus (A-P2-1).
         let attempts = 0;
         const timer = window.setInterval(async () => {
           attempts += 1;
@@ -266,8 +266,8 @@ export function SubscriptionPage() {
           const isEnterprise = plan.plan_id === "enterprise";
           const isFree = plan.plan_id === "free";
           const isTeams = plan.plan_id === "teams";
-          // 只有服务端配置了 Waffo 产品 ID 的付费套餐才能自助下单；
-          // 未配置的套餐（如 Teams 尚未开通支付通道）应引导联系销售，避免点击必然报错。
+          // Only paid plans with a Waffo product ID configured server-side can self-checkout;
+          // unconfigured plans (e.g. Teams without a payment channel) should direct users to sales instead of failing on click.
           const purchasable = !isFree && !isEnterprise && !!plan.waffo_product_id;
 
           return (

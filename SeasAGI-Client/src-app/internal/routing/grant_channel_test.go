@@ -2,7 +2,7 @@ package routing
 
 import "testing"
 
-// R2-2：grant:// 虚拟通道的健康度必须跟随平台快照状态，而非恒为 healthy。
+// R2-2: the health of the grant:// virtual channel must follow the platform snapshot status rather than always being healthy.
 func TestMarketGrantHealthMapping(t *testing.T) {
 	cases := []struct {
 		status string

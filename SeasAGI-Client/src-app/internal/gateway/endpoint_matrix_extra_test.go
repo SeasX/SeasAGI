@@ -1,6 +1,6 @@
 package gateway
 
-// endpoint_matrix.go 补测：覆盖路径归一化、子资源前缀解析与非推理路径放行。
+// endpoint_matrix.go supplemental tests: covers path normalization, sub-resource prefix parsing, and pass-through for non-inference paths.
 
 import (
 	"net/http"

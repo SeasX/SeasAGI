@@ -12,6 +12,125 @@
 
 데스크톱 클라이언트 하위 프로젝트로, 데스크톱 메인라인 소스 코드와 클라이언트 빌드 스크립트를 보관합니다.
 
+## 코딩 도구 원클릭 연결 (11종)
+
+> **코딩 도구에서 SeasAGI를 사용하는 가장 빠른 방법입니다.** 클라이언트를 실행하고 왼쪽 메뉴의 "클라이언트 연결"에서 쓰기형은 "원클릭 쓰기", 가이드형은 "파라미터 복사"를 누르면 됩니다. SeasAGI가 올바른 설정을 쓰고 원본 파일을 백업하며, "설정 되돌리기"로 언제든 복원할 수 있습니다. 프록시도, 환경 변수 수정도 필요 없습니다.
+
+### 60초 시작
+
+1. SeasAGI를 실행하고 채널을 하나 이상 활성화합니다.
+2. 로컬 게이트웨이를 실행 상태로 둡니다(기본 `http://127.0.0.1:4318`). 브라우저에서 열면 엔드포인트 목록과 `/health`를 볼 수 있습니다.
+3. "클라이언트 연결"을 열고, 도구가 Token을 요구하면 "액세스 토큰"에서 복사합니다.
+4. 도구를 선택한 뒤 "원클릭 쓰기" 또는 "파라미터 복사"를 실행합니다.
+
+| 도구 | 모드 | 설정 파일 / 진입점 | 핵심 |
+|---|---|---|---|
+| Claude Code | 쓰기 | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL`은 게이트웨이 **루트**(`/v1` 없음) |
+| Codex CLI | 쓰기 | `~/.codex/config.toml` | 관리 블록 + `model_provider = "seasagi"` + `wire_api = "chat"` |
+| OpenCode | 쓰기 | `~/.config/opencode/opencode.json` | `@ai-sdk/openai-compatible`; `baseURL`은 `/v1` 포함 |
+| GitHub Copilot | 쓰기 | VS Code `User/chatLanguageModels.json` + CLI 환경 변수 | Custom Endpoint / `COPILOT_PROVIDER_*` |
+| Hermes Agent | 쓰기 | `~/.hermes/config.yaml` | 단순 `model:` 블록, `provider: openai-api` |
+| OpenClaw | 쓰기 | `~/.openclaw/openclaw.json` | `models.providers.seasagi` + 기본 모델 ref |
+| WorkBuddy | 쓰기 | `~/.workbuddy-ai/models.json` | 전체 `/v1/chat/completions` URL |
+| Cursor | 가이드 | Settings → Models → Override OpenAI Base URL | GUI에 값 붙여넣기 |
+| Trae | 가이드 | Settings → Models → Add Model → Custom | OpenAI Chat Completions 선택 |
+| Cline | 가이드 | Cline 설정 → API Provider → OpenAI Compatible | Base URL + Key 복사 |
+| Qoder | 가이드 | Settings → Models → Add model → Custom | OpenAI Compatible → Chat Completions API |
+
+가이드형은 각 앱의 GUI/암호화 저장소에서 관리되므로 SeasAGI는 파일을 수정하지 않고 Base URL, Key, 모델명만 복사해 줍니다.
+
+### 쓰기 규칙
+
+- **덮어쓰지 않고 병합**: 기존 JSON 필드와 다른 provider를 보존합니다. Codex는 `# >>> SeasAGI >>>` / `# <<< SeasAGI <<<` 관리 블록을, Hermes는 단순한 최상위 `model:` 블록만 교체하며 복잡한 YAML은 거부합니다.
+- **자동 백업**: 쓰기 전에 원본 파일을 `<file>.seasagi.bak`으로 복사합니다.
+- **안전한 복원**: 쓰기 후 파일을 수정했다면 "설정 되돌리기"는 덮어쓰기를 거부합니다.
+- **자격 증명**: Token이 포함된 파일은 `0600`으로 쓰며, Token은 화면으로 반환되지 않습니다.
+
+### 수동 설정
+
+Claude Code(`~/.claude/settings.json`):
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:4318",
+    "ANTHROPIC_AUTH_TOKEN": "<gateway-token>"
+  }
+}
+```
+
+Codex CLI(`~/.codex/config.toml`), 이후 `export SEASAGI_API_KEY=<gateway-token>` 실행:
+
+```toml
+model = "gpt-4o-mini"
+model_provider = "seasagi"
+
+[model_providers.seasagi]
+name = "SeasAGI"
+base_url = "http://127.0.0.1:4318/v1"
+env_key = "SEASAGI_API_KEY"
+wire_api = "chat"
+```
+
+OpenCode(`~/.config/opencode/opencode.json`):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "seasagi": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "SeasAGI",
+      "options": { "baseURL": "http://127.0.0.1:4318/v1", "apiKey": "<gateway-token>" },
+      "models": { "gpt-4o-mini": { "name": "gpt-4o-mini" } }
+    }
+  }
+}
+```
+
+### 기타 쓰기형 도구
+
+GitHub Copilot CLI:
+
+```bash
+export COPILOT_PROVIDER_TYPE=openai
+export COPILOT_PROVIDER_BASE_URL=http://127.0.0.1:4318/v1
+export COPILOT_PROVIDER_API_KEY=<gateway-token>
+export COPILOT_MODEL=gpt-4o-mini
+export COPILOT_PROVIDER_WIRE_API=completions
+```
+
+Hermes Agent(`~/.hermes/config.yaml`):
+
+```yaml
+model:
+  provider: "openai-api"
+  default: "gpt-4o-mini"
+  base_url: "http://127.0.0.1:4318/v1"
+  api_mode: "chat_completions"
+  api_key: "<gateway-token>"
+```
+
+OpenClaw(`~/.openclaw/openclaw.json`):
+
+```json
+{ "models": { "providers": { "seasagi": {
+    "baseUrl": "http://127.0.0.1:4318/v1", "apiKey": "<gateway-token>",
+    "api": "openai-completions",
+    "models": [{ "id": "gpt-4o-mini", "name": "gpt-4o-mini" }] } } },
+  "agents": { "defaults": { "model": { "primary": "seasagi/gpt-4o-mini" } } } }
+```
+
+WorkBuddy(`~/.workbuddy-ai/models.json`):
+
+```json
+{ "models": [{ "id": "seasagi-gpt-4o-mini", "name": "SeasAGI · gpt-4o-mini",
+  "vendor": "local", "provider": "openai",
+  "url": "http://127.0.0.1:4318/v1/chat/completions",
+  "apiKey": "<gateway-token>", "supportsToolCall": true,
+  "maxInputTokens": 128000, "maxOutputTokens": 16000 }] }
+```
+
 ## 디렉토리 구조
 
 ```text
@@ -163,7 +282,7 @@ SeasAGI-Client/
 [`scripts/version.txt`](file:///Users/Neeke/data/www/SeasAGI/SeasAGI/SeasAGI-Client/scripts/version.txt) 가 유일한 버전 번호 정의 파일입니다:
 
 ```
-0.2.6
+0.2.7
 ```
 
 - 버전 번호 업데이트는 이 파일만 수정하면 됩니다.
@@ -182,7 +301,7 @@ SeasAGI-Client/
 클라이언트 인터페이스左上단 Logo 오른쪽에 버전 번호 배지가 표시됩니다:
 
 ```
-[icon] SeasAGI  v0.2.6
+[icon] SeasAGI  v0.2.7
 ```
 
 구현 위치: [`Layout.tsx`](file:///Users/Neeke/data/www/SeasAGI/SeasAGI/SeasAGI-Client/src-app/frontend/src/components/Layout.tsx) 에서 `import.meta.env.VITE_APP_VERSION`을 사용하여 렌더링.

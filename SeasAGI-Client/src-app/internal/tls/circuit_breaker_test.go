@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// TestCircuitBreakerStateTransitions 覆盖 State() 的 closed/open/half-open 三种描述分支。
+// TestCircuitBreakerStateTransitions covers the closed/open/half-open description branches of State().
 func TestCircuitBreakerStateTransitions(t *testing.T) {
 	cb := NewCircuitBreaker(2, 10*time.Millisecond, 100*time.Millisecond)
 
@@ -13,7 +13,7 @@ func TestCircuitBreakerStateTransitions(t *testing.T) {
 		t.Fatalf("初始状态应为 closed，实际 %q", got)
 	}
 
-	// 两次失败后断路器打开
+	// The breaker opens after two failures
 	cb.RecordFailure()
 	cb.RecordFailure()
 	if got := cb.State(); got == "closed" || got == "half-open" {
@@ -23,7 +23,7 @@ func TestCircuitBreakerStateTransitions(t *testing.T) {
 		t.Fatal("冷却期内不应放行")
 	}
 
-	// 冷却结束后首次 Allow 进入 half-open
+	// After cooldown ends, the first Allow enters half-open
 	time.Sleep(15 * time.Millisecond)
 	if !cb.Allow() {
 		t.Fatal("冷却结束后应进入 half-open 并放行")
@@ -33,9 +33,9 @@ func TestCircuitBreakerStateTransitions(t *testing.T) {
 	}
 }
 
-// TestCircuitBreakerCooldownCap 覆盖 trip() 中 currentCooldown 翻倍后超过 maxCooldown 被封顶的分支。
+// TestCircuitBreakerCooldownCap covers the branch where currentCooldown doubles past maxCooldown and is capped in trip().
 func TestCircuitBreakerCooldownCap(t *testing.T) {
-	// 50ms * 2 = 100ms > 80ms，应被封顶为 80ms
+	// 50ms * 2 = 100ms > 80ms, should be capped to 80ms
 	cb := NewCircuitBreaker(1, 50*time.Millisecond, 80*time.Millisecond)
 	cb.RecordFailure()
 	if got := cb.CurrentCooldown(); got != 80*time.Millisecond {

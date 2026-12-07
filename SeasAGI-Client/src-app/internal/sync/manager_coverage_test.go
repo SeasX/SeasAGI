@@ -131,7 +131,7 @@ func TestManagerICloudPullMissingDir(t *testing.T) {
 	}
 }
 
-// newWebDAVStoreServer 启动一个内存 WebDAV 假服务，支持 PUT/GET。
+// newWebDAVStoreServer starts an in-memory fake WebDAV service supporting PUT/GET.
 func newWebDAVStoreServer(t *testing.T) (*httptest.Server, map[string][]byte) {
 	t.Helper()
 	store := map[string][]byte{}
@@ -192,11 +192,11 @@ func TestManagerWebDAVPushPull(t *testing.T) {
 
 func TestManagerWebDAVValidation(t *testing.T) {
 	cases := []string{
-		"",                        // 空 URL
-		"http://example.com",      // 非回环的明文 http
-		"ftp://127.0.0.1",         // 不支持的 scheme
-		"http://169.254.169.254",  // link-local 明文
-		"https://169.254.169.254", // link-local（通过 scheme 校验但被链接本地校验拒绝）
+		"",                        // empty URL
+		"http://example.com",      // non-loopback plaintext http
+		"ftp://127.0.0.1",         // unsupported scheme
+		"http://169.254.169.254",  // link-local plaintext
+		"https://169.254.169.254", // link-local (passes scheme validation but is rejected by link-local validation)
 	}
 	for _, raw := range cases {
 		mgr := NewManager(SyncConfig{Provider: ProviderWebDAV, WebDAVURL: raw})
@@ -279,7 +279,7 @@ func TestManagerWebDAVPullWriteError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	// 本地目标路径的父级是普通文件，writeSyncFile 会失败
+	// The parent of the local target path is a regular file, so writeSyncFile fails
 	blocker := filepath.Join(t.TempDir(), "blocker")
 	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
@@ -294,7 +294,7 @@ func TestManagerWebDAVPullWriteError(t *testing.T) {
 
 func TestManagerWebDAVPushSealError(t *testing.T) {
 	t.Setenv(syncHMACEnv, "")
-	// 密钥库读取失败且随机源失败 → 签名密钥生成失败，Push 在签名阶段报错
+	// Keychain read fails and the random source fails -> signing key generation fails, and Push errors at the signing stage
 	withFakeSyncKeychain(t, map[string]string{}, errors.New("missing"), nil)
 	withFailingRand(t)
 
@@ -314,7 +314,7 @@ func TestManagerWebDAVPushSealError(t *testing.T) {
 	}
 }
 
-// --- sealSyncFile / openSyncFile 错误分支 ---
+// --- sealSyncFile / openSyncFile error branches ---
 
 func TestSealSyncFileKeyError(t *testing.T) {
 	t.Setenv(syncHMACEnv, "")
@@ -335,7 +335,7 @@ func TestOpenSyncFileKeyError(t *testing.T) {
 	}
 }
 
-// --- syncDirs 写入错误分支 ---
+// --- syncDirs write error branches ---
 
 func TestSyncDirsWriteError(t *testing.T) {
 	src := t.TempDir()
@@ -343,7 +343,7 @@ func TestSyncDirsWriteError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 目标目录的父路径是普通文件，writeSyncFile 的 MkdirAll 会失败
+	// The parent path of the target directory is a regular file, so writeSyncFile's MkdirAll fails
 	blocker := filepath.Join(t.TempDir(), "blocker")
 	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
@@ -356,14 +356,14 @@ func TestSyncDirsWriteError(t *testing.T) {
 	}
 }
 
-// --- writeSyncFile 错误分支 ---
+// --- writeSyncFile error branches ---
 
 func TestWriteSyncFileMkdirError(t *testing.T) {
 	blocker := filepath.Join(t.TempDir(), "blocker")
 	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// 父路径是普通文件，MkdirAll 失败
+	// The parent path is a regular file, so MkdirAll fails
 	if err := writeSyncFile(filepath.Join(blocker, "child", "a.json"), []byte("d")); err == nil {
 		t.Fatal("父路径为文件时 MkdirAll 应失败")
 	}
@@ -384,7 +384,7 @@ func TestWriteSyncFileCreateTempError(t *testing.T) {
 func TestWriteSyncFileRenameError(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "a.json")
-	// 目标是一个非空目录，重命名覆盖会失败
+	// The target is a non-empty directory, so renaming to overwrite fails
 	if err := os.MkdirAll(filepath.Join(target, "inner"), 0o700); err != nil {
 		t.Fatal(err)
 	}

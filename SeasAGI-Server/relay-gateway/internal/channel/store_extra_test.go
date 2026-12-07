@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// 便于构造具备基础健康状态的可选路通道。
+// Makes it easy to build a routable channel with basic health state.
 func healthyChannel(id string, weight, priority int, models ...string) Channel {
 	return Channel{
 		ChannelID:    id,
@@ -53,7 +53,7 @@ func TestStoreStatsListAndRemoval(t *testing.T) {
 	disabled := healthyChannel("ch_d", 10, 0, "m3")
 	disabled.Enabled = false
 	store.AddChannel(disabled)
-	// Weight<=0 时默认重置为 100。
+	// When Weight<=0 reset it to the default 100.
 	store.AddChannel(Channel{ChannelID: "ch_zero", Enabled: false})
 
 	chZero, ok := store.GetChannel("ch_zero")
@@ -66,7 +66,7 @@ func TestStoreStatsListAndRemoval(t *testing.T) {
 		t.Fatalf("unexpected stats: %+v", stats)
 	}
 
-	// 同优先级按 ChannelID 升序，不同优先级按优先值升序。
+	// Same priority sorts by ascending ChannelID; different priorities sort by ascending priority.
 	list := store.ListChannels()
 	if len(list) != 5 {
 		t.Fatalf("ListChannels len = %d, want 5", len(list))
@@ -82,7 +82,7 @@ func TestStoreStatsListAndRemoval(t *testing.T) {
 	if len(enabled) != 3 {
 		t.Fatalf("ListEnabledChannels len = %d, want 3", len(enabled))
 	}
-	// 同优先级按权重降序：ch_b(100) 在 ch_a(50) 之前。
+	// Same priority sorts by descending weight: ch_b(100) before ch_a(50).
 	if enabled[1].ChannelID != "ch_b" || enabled[2].ChannelID != "ch_a" {
 		t.Fatalf("unexpected weight ordering: %q, %q", enabled[1].ChannelID, enabled[2].ChannelID)
 	}
@@ -91,7 +91,7 @@ func TestStoreStatsListAndRemoval(t *testing.T) {
 	if _, ok := store.GetChannel("ch_b"); ok {
 		t.Fatal("channel not removed")
 	}
-	// 删除不存在的通道不应 panic。
+	// Deleting a non-existent channel must not panic.
 	store.RemoveChannel("missing")
 }
 
@@ -123,13 +123,13 @@ func TestRestoreAndPolicyUpdates(t *testing.T) {
 		t.Fatalf("policy not applied: %+v", ch)
 	}
 
-	// nil 指针表示保持不变。
+	// A nil pointer means keep it unchanged.
 	store.UpdateChannelPolicy("ch_1", 42, -1, -1, nil, nil)
 	ch, _ = store.GetChannel("ch_1")
 	if ch.Weight != 42 || ch.Enabled != true || !ch.ReadOnly {
 		t.Fatalf("policy with nil pointers changed state incorrectly: %+v", ch)
 	}
-	// 不存在的通道是空操作。
+	// A non-existent channel is a no-op.
 	store.UpdateChannelPolicy("missing", 1, 1, 1, &enabled, &readOnly)
 
 	updated := *ch
@@ -139,7 +139,7 @@ func TestRestoreAndPolicyUpdates(t *testing.T) {
 	if ch.DisplayName != "updated" {
 		t.Fatalf("UpdateChannel did not apply: %+v", ch)
 	}
-	// 不存在的通道不会被新增。
+	// A non-existent channel is not added.
 	store.UpdateChannel(Channel{ChannelID: "missing", DisplayName: "x"})
 	if _, ok := store.GetChannel("missing"); ok {
 		t.Fatal("UpdateChannel should not create channels")
@@ -174,20 +174,20 @@ func TestResolveChannel(t *testing.T) {
 	store.AddChannel(Channel{ChannelID: "ch_readonly", Enabled: true, ReadOnly: true, Models: []string{"m1"}, Health: HealthStatus{Healthy: true}})
 	store.AddChannel(Channel{ChannelID: "ch_unhealthy", Enabled: true, Models: []string{"m1"}, Health: HealthStatus{Healthy: false}})
 
-	// 无映射时按优先级、权重挑选：ch_c 优先级最高。
+	// Without a mapping, pick by priority then weight: ch_c has the highest priority.
 	ch, upstream := store.ResolveChannel("m1")
 	if ch == nil || ch.ChannelID != "ch_c" || upstream != "m1" {
 		t.Fatalf("unexpected candidate resolution: %+v, %q", ch, upstream)
 	}
 
-	// 映射优先，但目标通道不可用时回退到候选通道。
+	// A mapping wins, but falls back to candidate channels when the target channel is unavailable.
 	store.AddMapping(ModelMapping{LogicalModel: "alias", ChannelID: "ch_a", UpstreamModel: "upstream-a"})
 	ch, upstream = store.ResolveChannel("alias")
 	if ch == nil || ch.ChannelID != "ch_a" || upstream != "upstream-a" {
 		t.Fatalf("mapping not resolved: %+v, %q", ch, upstream)
 	}
 
-	// 隐藏 ch_c 后同级按权重挑选 ch_b。
+	// After hiding ch_c, pick ch_b by weight within the same priority.
 	store.UpdateChannelPolicy("ch_c", 0, 0, 0, boolPtr(false), nil)
 	ch, upstream = store.ResolveChannel("m1")
 	if ch == nil || ch.ChannelID != "ch_b" || upstream != "m1" {
@@ -244,7 +244,7 @@ func TestLoadFromDiskIgnoresCorruptFile(t *testing.T) {
 }
 
 func TestSaveToDBNilAndClosedDatabase(t *testing.T) {
-	// 未初始化数据库时直接返回，不 panic。
+	// Returns immediately when the database is not initialized, without panicking.
 	(&Store{}).saveToDB()
 
 	store := newStoreAt(t.TempDir())
@@ -252,7 +252,7 @@ func TestSaveToDBNilAndClosedDatabase(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatalf("close failed: %v", err)
 	}
-	// 数据库已关闭，Begin 失败后安全返回。
+	// Returns safely after Begin fails because the database is closed.
 	store.saveToDB()
 }
 

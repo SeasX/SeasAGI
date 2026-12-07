@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// initVersionDB 为需要数据库的用例准备独立的临时 SQLite 库。
+// initVersionDB prepares an isolated temporary SQLite database for cases that need one.
 func initVersionDB(t *testing.T) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -21,7 +21,7 @@ func initVersionDB(t *testing.T) {
 	t.Cleanup(database.Close)
 }
 
-// callVersion 直接调用处理器，避免依赖真实路由。
+// callVersion invokes the handler directly, avoiding real routes.
 func callVersion(handler gin.HandlerFunc) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
@@ -30,7 +30,7 @@ func callVersion(handler gin.HandlerFunc) *httptest.ResponseRecorder {
 	return w
 }
 
-// 版本检查接口必须返回当前版本、最低版本与强制升级标记。
+// The version check endpoint must return the current version, the minimum version, and the force-upgrade flag.
 func TestCheck(t *testing.T) {
 	w := callVersion(Check)
 	if w.Code != http.StatusOK {
@@ -40,8 +40,8 @@ func TestCheck(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response failed: %v", err)
 	}
-	if payload["version"] != "0.2.6" {
-		t.Fatalf("version = %v, want 0.2.6", payload["version"])
+	if payload["version"] != "0.2.7" {
+		t.Fatalf("version = %v, want 0.2.7", payload["version"])
 	}
 	if payload["minimum_version"] != "0.1.0" {
 		t.Fatalf("minimum_version = %v, want 0.1.0", payload["minimum_version"])
@@ -51,7 +51,7 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-// 迁移列表在数据库正常时返回已应用的迁移记录。
+// The migration list returns applied migration records when the database is healthy.
 func TestMigrationsSuccess(t *testing.T) {
 	initVersionDB(t)
 
@@ -77,7 +77,7 @@ func TestMigrationsSuccess(t *testing.T) {
 	}
 }
 
-// 查询迁移表失败时必须返回 500 与错误信息。
+// A failing migration table query must return 500 with an error message.
 func TestMigrationsDatabaseError(t *testing.T) {
 	initVersionDB(t)
 	if _, err := database.DB.Exec(`DROP TABLE schema_migrations`); err != nil {

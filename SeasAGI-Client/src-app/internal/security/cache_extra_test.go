@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// nil 接收者的 Put/Get/Stats 应安全返回。
+// Put/Get/Stats on a nil receiver should return safely.
 func TestDetectionCacheNilReceiver(t *testing.T) {
 	var c *DetectionCache
 	c.Put("x", nil)
@@ -17,14 +17,14 @@ func TestDetectionCacheNilReceiver(t *testing.T) {
 	}
 }
 
-// 容量已满时覆盖已存在的 key 不应触发淘汰。
+// Overwriting an existing key when the cache is full should not trigger eviction.
 func TestDetectionCachePutExistingKeyAtCapacity(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	cache := NewDetectionCache(EntityRulesVersion, 0, 1)
 	cache.now = func() time.Time { return now }
 
 	cache.Put("one", []Entity{{Label: LabelPhoneCN, Start: 0, End: 3}})
-	cache.Put("one", []Entity{{Label: LabelPhoneCN, Start: 0, End: 3}}) // 同 key，容量已满
+	cache.Put("one", []Entity{{Label: LabelPhoneCN, Start: 0, End: 3}}) // same key, cache already full
 
 	stats := cache.Stats()
 	if stats.Size != 1 {

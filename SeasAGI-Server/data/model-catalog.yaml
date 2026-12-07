@@ -2,11 +2,11 @@
 # Contains model metadata for routing, cost optimization, and Combo intelligence.
 # Synced into the model_catalog table on platform-api startup.
 #
-# P2-2：目录三层化
-#   routes  对外别名层：客户端只看到 alias，目标按 weight 从高到低尝试；
-#           未声明的能力/模态/参数/上下文从主目标库存条目继承。
-#   models  上游库存层：provider 真实模型名、价格与能力声明。
-#   派生    未显式声明的模型名与模型级 aliases 会自动生成派生路由，旧目录可平滑升级。
+# P2-2: three-tier catalog
+#   routes  Public alias layer: clients only see aliases; targets are tried by weight from high to low;
+#           undeclared capabilities/modalities/params/context are inherited from the primary target's inventory entry.
+#   models  Upstream inventory layer: the provider's real model names, pricing, and capability declarations.
+#   derived Model names and model-level aliases not declared explicitly generate derived routes automatically, so old catalogs upgrade smoothly.
 
 version: 2
 routes:
@@ -20,7 +20,7 @@ routes:
     targets:
       - model: "claude-sonnet-4-5"
         weight: 100
-  # 多目标别名：主目标继承的能力之外，显式收窄为纯文本以演示能力准入。
+  # Multi-target alias: beyond the capabilities inherited from the primary target, explicitly narrow to text-only to demonstrate capability admission.
   - alias: "chat-fast"
     display_name: "Fast chat (multi-provider)"
     input_modalities: ["text"]

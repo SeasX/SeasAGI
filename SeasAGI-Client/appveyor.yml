@@ -14,7 +14,7 @@ init:
   - cmd: cd C:\projects\seasagi-client
 
 environment:
-  SEASAGI_VERSION: 0.2.6
+  SEASAGI_VERSION: 0.2.7
   GOPATH: $(HOME)/go
   GOROOT: /usr/local/go
   # Wails platform override (auto-detected per OS below)

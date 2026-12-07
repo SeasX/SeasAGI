@@ -99,8 +99,6 @@ export function FetchModelStats():Promise<Array<Record<string, any>>>;
 
 export function FetchModelsFromURL(arg1:string,arg2:string):Promise<Record<string, any>>;
 
-export function GetAgentOnboardingConfigs():Promise<Record<string, any>>;
-
 export function GetAgentUsage():Promise<Array<usage.AgentUsage>>;
 
 export function GetAppConfig():Promise<config.AppConfig>;
@@ -346,6 +344,8 @@ export function SetAutoLaunch(arg1:boolean):Promise<void>;
 export function SetByokPolicy(arg1:Record<string, any>):Promise<Record<string, any>>;
 
 export function SetDefaultComboName(arg1:string):Promise<void>;
+
+export function SetGatewayPort(arg1:number):Promise<void>;
 
 export function SetGrantFallbackToBYOK(arg1:boolean):Promise<void>;
 

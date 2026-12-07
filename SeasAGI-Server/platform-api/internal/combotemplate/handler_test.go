@@ -14,8 +14,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// zhCNLocale 提供测试所需的自定义语言包：
-// Tags 值使用带引号的模型列表，便于验证 splitTags 的 JSON 解析分支。
+// zhCNLocale provides the custom locale bundle the tests need:
+// the Tags value uses a quoted model list to exercise splitTags' JSON parsing branch.
 const zhCNLocale = `{
   "combotemplate.defaultFallback": "官方推荐：优先主力模型。",
   "combotemplate.defaultFallbackTags": "\"官方推荐\",\"稳定\"",
@@ -25,8 +25,8 @@ const zhCNLocale = `{
   "combotemplate.defaultPollingTags": "\"官方推荐\",\"并发\""
 }`
 
-// TestMain 在临时目录中准备 locales/zh-CN.json 并切换工作目录，
-// 让 i18n.T 在本包内确定性地加载测试语言包，而不是依赖开发机上的 locale 文件。
+// TestMain prepares locales/zh-CN.json in a temp dir and switches the working directory
+// so i18n.T loads the test locale bundle deterministically inside this package instead of relying on the developer machine's locale files.
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "combotemplate-locales")
 	if err != nil {
@@ -105,7 +105,7 @@ func decodeTemplates(t *testing.T, w *httptest.ResponseRecorder) (string, []Offi
 	return resp.Object, resp.Data
 }
 
-// 当 model_combos 中存在平台级模板时，应优先返回数据库数据。
+// When a platform-level template exists in model_combos, the database data should be preferred.
 func TestListOfficialTemplatesFromDB(t *testing.T) {
 	initTemplateDB(t)
 	insertPlatformCombo(t, "c1", "official-a", "desc a", `["官方推荐","稳定"]`, `[{"model":"m1"},{"model":"m2"}]`, "active")
@@ -132,13 +132,13 @@ func TestListOfficialTemplatesFromDB(t *testing.T) {
 	if len(data[0].Models) != 2 || data[0].Models[1] != "m2" {
 		t.Fatalf("models not derived from steps: %+v", data[0].Models)
 	}
-	// 非法 tags 退化为 nil；空 model 的步骤不进入 models。
+	// Invalid tags degrade to nil; steps with an empty model are not included in models.
 	if data[1].Tags != nil || len(data[1].Models) != 1 || data[1].Models[0] != "m3" {
 		t.Fatalf("unexpected second template: %+v", data[1])
 	}
 }
 
-// 没有平台级模板时回退到内置模板，并使用默认模型与语言包文案。
+// Without a platform-level template it falls back to the built-in templates, using the default model and locale strings.
 func TestListOfficialTemplatesFallback(t *testing.T) {
 	initTemplateDB(t)
 
@@ -172,7 +172,7 @@ func TestListOfficialTemplatesFallback(t *testing.T) {
 	}
 }
 
-// 数据库不可用时应回退到内置模板，而不是返回错误。
+// When the database is unavailable it should fall back to the built-in templates rather than return an error.
 func TestListOfficialTemplatesDatabaseError(t *testing.T) {
 	initTemplateDB(t)
 	_ = database.DB.Close()
@@ -213,7 +213,7 @@ func TestQueryPlatformCombosEmpty(t *testing.T) {
 }
 
 func TestBuildOfficialTemplatesModelSelection(t *testing.T) {
-	// 无可用模型时使用默认模型，且去重与跳过空字符串。
+	// When no models are available it uses the default model, deduplicating and skipping empty strings.
 	templates := buildOfficialTemplates([]string{"", "a", "a", "b"}, "zh-CN")
 	if len(templates) != 3 {
 		t.Fatalf("expected 3 templates, got %d", len(templates))
@@ -228,12 +228,12 @@ func TestBuildOfficialTemplatesModelSelection(t *testing.T) {
 		t.Fatalf("unexpected polling steps: %+v", templates[2].Steps)
 	}
 
-	// 空模型列表回退到默认模型。
+	// An empty model list falls back to the default model.
 	defaultTemplates := buildOfficialTemplates(nil, "en")
 	if defaultTemplates[0].Steps[0].Model != "gpt-4o-mini" {
 		t.Fatalf("default model = %q, want gpt-4o-mini", defaultTemplates[0].Steps[0].Model)
 	}
-	// 英文语言包缺失时回退到 zh-CN。
+	// Falls back to zh-CN when the English locale bundle is missing.
 	if defaultTemplates[0].Description != "官方推荐：优先主力模型。" {
 		t.Fatalf("description fallback = %q", defaultTemplates[0].Description)
 	}

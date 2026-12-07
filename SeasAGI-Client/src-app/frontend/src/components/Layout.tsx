@@ -8,7 +8,7 @@ import { useMarketStore } from "../stores/marketStore";
 import seasagiIcon from "../assets/seasagi-icon.png";
 
 // Injected at build time from scripts/version.txt via VITE_APP_VERSION; falls back to the source default when not injected.
-const appVersion = import.meta.env.VITE_APP_VERSION || "0.2.6";
+const appVersion = import.meta.env.VITE_APP_VERSION || "0.2.7";
 
 type AppIconName =
   | "home"
@@ -16,6 +16,7 @@ type AppIconName =
   | "combo"
   | "optimization"
   | "playground"
+  | "terminal"
   | "usage"
   | "key"
   | "subscription"
@@ -39,10 +40,12 @@ const navEntries: NavEntry[] = [
   { kind: "item", to: "/channels", label: "nav.channels", icon: "channels" },
   { kind: "item", to: "/combo-workbench", label: "nav.comboWorkbench", icon: "layers" },
   { kind: "item", to: "/playground", label: "nav.playground", icon: "playground" },
+  { kind: "item", to: "/coding-tools", label: "nav.codingTools", icon: "terminal" },
+  { kind: "item", to: "/logs", label: "nav.logs", icon: "logs" },
+  { kind: "item", to: "/diagnostics", label: "nav.diagnostics", icon: "diagnostics" },
   { kind: "item", to: "/model-index", label: "nav.modelIndex", icon: "trophy" },
   { kind: "group", id: "data-security", label: "nav.dataSecurity", icon: "key", children: [
     { to: "/access-token", label: "nav.accessToken", icon: "key" },
-    { to: "/diagnostics", label: "nav.diagnostics", icon: "diagnostics" },
   ]},
   { kind: "group", id: "data-compliance", label: "nav.dataCompliance", icon: "combo", children: [
     { to: "/enterprise", label: "nav.enterprise", icon: "combo", paidOnly: true },
@@ -53,7 +56,6 @@ const navEntries: NavEntry[] = [
     { to: "/token-market", label: "nav.tokenMarket", icon: "store", cloudOnly: true, paidOnly: true },
   ]},
   { kind: "group", id: "audit-governance", label: "nav.auditGovernance", icon: "logs", children: [
-    { to: "/logs", label: "nav.logs", icon: "logs" },
     { to: "/plugins", label: "nav.plugins", icon: "plugin" },
   ]},
   { kind: "item", to: "/settings", label: "nav.settings", icon: "settings" },
@@ -95,6 +97,8 @@ function AppIcon({ name, className = "" }: { name: AppIconName; className?: stri
       return <svg {...props}><path d="M13 2L6 13h5l-1 9 8-12h-5l0-8z" /></svg>;
     case "playground":
       return <svg {...props}><path d="M7 6.5h10" /><path d="M7 12h10" /><path d="M7 17.5h6" /><rect x="3.5" y="3.5" width="17" height="17" rx="4" /></svg>;
+    case "terminal":
+      return <svg {...props}><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><path d="M7.5 9.5l2.5 2.5-2.5 2.5" /><path d="M12.5 14.5h4" /></svg>;
     case "usage":
       return <svg {...props}><path d="M5 19V10" /><path d="M12 19V5" /><path d="M19 19v-7" /></svg>;
     case "key":
@@ -211,8 +215,8 @@ export function Layout({ children }: { children: ReactNode }) {
     })();
   }, [auth.is_logged_in, setCloudBilling]);
 
-  // 登录后探测服务端是否具备付费能力：社区版没有 /plans，返回 404。
-  // 探测失败（网络异常等）保持 null，不隐藏入口，避免误伤企业版。
+  // Probe whether the server has paid features after login: the community edition has no /plans and returns 404.
+  // Keep null when probing fails (network errors, etc.) instead of hiding the entry, to avoid breaking the enterprise edition.
   useEffect(() => {
     if (!auth.is_logged_in) {
       setPaidCapabilities(null);
@@ -382,7 +386,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   </div>
                   <div className="user-info-text">
                     <div className="user-name">{auth.email?.split("@")[0] || t("layout.loggedIn")}</div>
-                    <div className="user-status-text">在线</div>
+                    <div className="user-status-text">{t("layout.online")}</div>
                   </div>
                 </div>
               ) : (
@@ -392,13 +396,13 @@ export function Layout({ children }: { children: ReactNode }) {
                     <div className="status-indicator offline" />
                   </div>
                   <div className="user-info-text">
-                    <div className="user-name">未登录</div>
-                    <div className="user-status-text">点击登录云端</div>
+                    <div className="user-name">{t("layout.loggedOut")}</div>
+                    <div className="user-status-text">{t("layout.loginCloud")}</div>
                   </div>
                 </NavLink>
               )}
               <div className="user-control-icons">
-                <NavLink to="/settings" className="user-control-btn" title="设置"><AppIcon name="settings" /></NavLink>
+                <NavLink to="/settings" className="user-control-btn" title={t("layout.settings")}><AppIcon name="settings" /></NavLink>
               </div>
             </div>
           </div>

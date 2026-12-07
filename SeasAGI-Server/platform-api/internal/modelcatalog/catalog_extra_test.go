@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// 价格换算：负值与零统一归零，正数按四舍五入换算为微单位。
+// Price conversion: negatives and zero clamp to zero, positives are rounded to micro-units.
 func TestUSDToMicro(t *testing.T) {
 	cases := []struct {
 		name string
@@ -27,14 +27,14 @@ func TestUSDToMicro(t *testing.T) {
 	}
 }
 
-// YAML 结构与 Catalog 不匹配时应直接返回解析错误。
+// A YAML shape that does not match Catalog should return a parse error directly.
 func TestParseCatalogRejectsMalformedYAML(t *testing.T) {
 	if _, err := ParseCatalog([]byte("models: 42")); err == nil {
 		t.Fatal("expected yaml type mismatch error")
 	}
 }
 
-// nil catalog 必须被校验拒绝并返回聚合错误类型。
+// A nil catalog must be rejected by validation with an aggregated error type.
 func TestValidateCatalogNil(t *testing.T) {
 	err := ValidateCatalog(nil)
 	if err == nil {
@@ -49,7 +49,7 @@ func TestValidateCatalogNil(t *testing.T) {
 	}
 }
 
-// 各类校验失败分支应聚合输出，而不是只报第一个问题。
+// All validation failure branches should be aggregated rather than reporting only the first problem.
 func TestValidateCatalogProblemBranches(t *testing.T) {
 	cases := []struct {
 		name string
@@ -95,7 +95,7 @@ func TestValidateCatalogProblemBranches(t *testing.T) {
 	}
 }
 
-// 根目录场景：找不到 data/model-catalog.yaml 时返回错误（覆盖向上查找的终止分支）。
+// Root-directory scenario: returns an error when data/model-catalog.yaml cannot be found (covers the upward-search termination branch).
 func TestFindCatalogFileNotFoundAtRoot(t *testing.T) {
 	t.Chdir("/")
 	if _, err := findCatalogFile(); err == nil {

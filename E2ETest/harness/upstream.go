@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// UpstreamCapture 是假上游收到的一次请求快照，便于断言转发路径、鉴权头与请求体。
+// UpstreamCapture is a snapshot of one request received by the fake upstream, making the forwarding path, auth headers, and body assertable.
 type UpstreamCapture struct {
 	Method        string
 	Path          string
@@ -20,9 +20,9 @@ type UpstreamCapture struct {
 	Body          string
 }
 
-// FakeUpstream 是 E2E 内置的假上游：模拟 OpenAI 兼容服务。
-// 支持三种响应形态——普通 JSON、SSE 流式、指定状态码失败——并记录每次请求。
-// 客户端与社区 relay 都把它当作真实供应商端点。
+// FakeUpstream is the fake upstream built into E2E: it emulates an OpenAI-compatible service.
+// It supports three response shapes — plain JSON, SSE streaming, and failure with a given status code — and records every request.
+// Both the client and the community relay treat it as a real provider endpoint.
 type FakeUpstream struct {
 	Server *httptest.Server
 
@@ -34,7 +34,7 @@ type FakeUpstream struct {
 	abortStream bool
 }
 
-// NewFakeUpstream 启动假上游并注册测试清理。
+// NewFakeUpstream starts the fake upstream and registers test cleanup.
 func NewFakeUpstream(t *testing.T) *FakeUpstream {
 	t.Helper()
 	u := &FakeUpstream{content: "pong-e2e"}
@@ -43,39 +43,39 @@ func NewFakeUpstream(t *testing.T) *FakeUpstream {
 	return u
 }
 
-// URL 返回假上游根地址（不含路径）。
+// URL returns the fake upstream root address (no path).
 func (u *FakeUpstream) URL() string { return u.Server.URL }
 
-// SetContent 设置普通响应与流式响应里的内容标记。
+// SetContent sets the content marker used in plain and streaming responses.
 func (u *FakeUpstream) SetContent(content string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.content = content
 }
 
-// SetFailStatus 让后续请求一律返回指定状态码（0 表示恢复正常）。
+// SetFailStatus makes subsequent requests return the given status code (0 restores normal behavior).
 func (u *FakeUpstream) SetFailStatus(code int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.failStatus = code
 }
 
-// SetDelay 为后续请求增加固定延迟，用于验证限流/并发语义。
+// SetDelay adds a fixed delay to subsequent requests, to verify rate limiting/concurrency semantics.
 func (u *FakeUpstream) SetDelay(d time.Duration) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.delay = d
 }
 
-// SetStreamAbort 让流式请求在写入任何内容前直接断开连接，模拟上游流中断。
+// SetStreamAbort makes streaming requests drop the connection before writing anything, simulating an upstream stream interruption.
 func (u *FakeUpstream) SetStreamAbort(abort bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.abortStream = abort
 }
 
-// ChatCaptures 返回所有 POST 请求（排除健康检查等 GET 探测），
-// 便于断言「业务请求是否真的被转发」而不受后台 health check 干扰。
+// ChatCaptures returns all POST requests (excluding GET probes such as health checks),
+// so it can assert "was the business request actually forwarded" without interference from background health checks.
 func (u *FakeUpstream) ChatCaptures() []UpstreamCapture {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -88,7 +88,7 @@ func (u *FakeUpstream) ChatCaptures() []UpstreamCapture {
 	return out
 }
 
-// ChatCount 返回 POST 业务请求数。
+// ChatCount returns the number of POST business requests.
 func (u *FakeUpstream) ChatCount() int {
 	return len(u.ChatCaptures())
 }
@@ -131,9 +131,9 @@ func (u *FakeUpstream) handle(w http.ResponseWriter, r *http.Request) {
 
 	if stream {
 		if abortStream {
-			// 模拟「上游返回 200 后立即关闭、未写任何字节」：
-			// 这是客户端 errStreamEndedBeforeContent 的真实触发条件（首个 Read 得到 n==0）。
-			// 不能直接断开连接，否则会被当成网络错误而非「流在首包前结束」。
+			// Simulates "the upstream returns 200 and closes immediately without writing a single byte":
+			// this is the real trigger condition for the client's errStreamEndedBeforeContent (the first Read yields n==0).
+			// The connection must not simply be dropped, or it would be treated as a network error rather than "stream ended before the first packet".
 			w.Header().Set("Content-Type", "text/event-stream")
 			w.WriteHeader(http.StatusOK)
 			return

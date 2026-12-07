@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// newCoverageService 构造一个隔离的 Service（临时目录 + 内存凭证库），避免触碰真实钥匙串与用户配置。
+// newCoverageService builds an isolated Service (temp directory + in-memory credential store), avoiding touching the real keychain and user config.
 func newCoverageService(t *testing.T, cfg AppConfig) *Service {
 	t.Helper()
 	return &Service{
@@ -48,7 +48,7 @@ func TestResponseCacheConfigRoundTrip(t *testing.T) {
 		t.Fatalf("默认响应缓存配置不符: %+v", def)
 	}
 
-	// 零值应被归一化为默认 TTL / 上限。
+	// Zero values should be normalized to the default TTL / caps.
 	if err := svc.SetResponseCacheConfig(ResponseCacheConfig{Enabled: true}); err != nil {
 		t.Fatalf("SetResponseCacheConfig: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestResponseCacheConfigRoundTrip(t *testing.T) {
 		t.Fatalf("零值缓存配置未归一化: %+v", got)
 	}
 
-	// 显式值应持久化。
+	// Explicit values should be persisted.
 	if err := svc.SetResponseCacheConfig(ResponseCacheConfig{Enabled: true, TTLSeconds: 60, MaxEntries: 10}); err != nil {
 		t.Fatalf("SetResponseCacheConfig: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestActiveOptimizationScenarioBranches(t *testing.T) {
 
 func TestSetActiveOptimizationScenarioNilConfig(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
-	// 未启用优化配置时应自动补齐默认场景。
+	// Automatically fill in the default scenarios when the optimization config is not enabled.
 	if err := svc.SetActiveOptimizationScenario("vision"); err != nil {
 		t.Fatalf("SetActiveOptimizationScenario: %v", err)
 	}
@@ -176,7 +176,7 @@ func TestSetActiveOptimizationScenarioAppendsKnownDefault(t *testing.T) {
 }
 
 func TestUpdateOptimizationScenarioBranches(t *testing.T) {
-	// 未启用优化配置时应先创建默认配置，再更新其中的默认场景。
+	// When the optimization config is not enabled, create the default config first, then update the default scenario in it.
 	svc := newCoverageService(t, AppConfig{})
 	got, err := svc.UpdateOptimizationScenario(OptimizationScenario{TaskType: "general", ComboName: "c1", SystemPrompt: "hi"})
 	if err != nil {
@@ -213,7 +213,7 @@ func TestResetOptimizationScenarioBranches(t *testing.T) {
 		t.Fatal("未知场景应报错")
 	}
 
-	// nil 配置分支。
+	// nil config branch.
 	svc2 := newCoverageService(t, AppConfig{})
 	def, err := svc2.ResetOptimizationScenario("vision")
 	if err != nil {
@@ -223,7 +223,7 @@ func TestResetOptimizationScenarioBranches(t *testing.T) {
 		t.Fatalf("got %+v", def)
 	}
 
-	// 场景列表存在但缺少目标场景 -> 追加分支。
+	// The scenario list exists but lacks the target scenario -> append branch.
 	svc3 := newCoverageService(t, AppConfig{Optimizations: &OptimizationConfig{
 		Scenarios: []OptimizationScenario{{TaskType: "general_chat"}},
 	}})

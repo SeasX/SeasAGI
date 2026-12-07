@@ -91,7 +91,7 @@ func (GeminiTranslator) ToCanonical(body map[string]any) (*CanonicalRequest, err
 					})
 				}
 			case partMap["functionCall"] != nil:
-				// Gemini functionCall → OpenAI assistant.tool_calls，否则工具调用请求在网关内会被丢弃。
+				// Gemini functionCall -> OpenAI assistant.tool_calls, otherwise the tool call request would be dropped inside the gateway.
 				fc, ok := partMap["functionCall"].(map[string]any)
 				if !ok {
 					continue
@@ -115,7 +115,7 @@ func (GeminiTranslator) ToCanonical(body map[string]any) (*CanonicalRequest, err
 					},
 				})
 			case partMap["functionResponse"] != nil:
-				// Gemini functionResponse → OpenAI role=tool 消息。
+				// Gemini functionResponse -> OpenAI role=tool message.
 				fr, ok := partMap["functionResponse"].(map[string]any)
 				if !ok {
 					continue
@@ -144,7 +144,7 @@ func (GeminiTranslator) ToCanonical(body map[string]any) (*CanonicalRequest, err
 			continue
 		}
 
-		// 纯文本保持字符串形态，避免无谓改变上游契约。
+		// Keep plain text as a string form, avoiding unnecessarily changing the upstream contract.
 		if len(toolCalls) == 0 && len(contentParts) == 1 {
 			if t, _ := contentParts[0]["type"].(string); t == "text" {
 				messages = append(messages, map[string]any{
@@ -214,7 +214,7 @@ func geminiRoleToOpenAI(role string) string {
 func CanonicalToGemini(req *CanonicalRequest) map[string]any {
 	contents := make([]map[string]any, 0)
 	var systemParts []map[string]any
-	// tool_call_id → 工具名：OpenAI role=tool 只带 id，Gemini functionResponse 需要 name。
+	// tool_call_id -> tool name: OpenAI role=tool carries only the id, while Gemini functionResponse needs name.
 	toolNames := make(map[string]string)
 
 	for _, msg := range req.Messages {
@@ -255,7 +255,7 @@ func CanonicalToGemini(req *CanonicalRequest) map[string]any {
 					"response": geminiFunctionResponsePayload(msg["content"]),
 				},
 			}
-			// 连续的工具结果合并进同一个 user content（Gemini 要求 functionResponse 位于 user 角色下）。
+			// Consecutive tool results are merged into the same user content (Gemini requires functionResponse under the user role).
 			if n := len(contents); n > 0 && contents[n-1]["role"] == "user" && onlyFunctionResponses(contents[n-1]) {
 				existing, _ := contents[n-1]["parts"].([]map[string]any)
 				contents[n-1]["parts"] = append(existing, part)
@@ -324,7 +324,7 @@ func CanonicalToGemini(req *CanonicalRequest) map[string]any {
 	return result
 }
 
-// geminiFunctionResponsePayload 把工具返回内容包装成 Gemini 期望的对象结构。
+// geminiFunctionResponsePayload wraps the tool return content into the object structure Gemini expects.
 func geminiFunctionResponsePayload(content any) map[string]any {
 	switch c := content.(type) {
 	case string:
@@ -338,8 +338,8 @@ func geminiFunctionResponsePayload(content any) map[string]any {
 	}
 }
 
-// parseToolArguments 解析 OpenAI function.arguments（JSON 字符串）为对象。
-// 非法 JSON 时包成 {"raw": ...}，避免把不可解析的字符串直接塞给上游。
+// parseToolArguments parses OpenAI function.arguments (a JSON string) into an object.
+// On invalid JSON it wraps it as {"raw": ...}, avoiding feeding an unparseable string directly to the upstream.
 func parseToolArguments(v any) map[string]any {
 	switch a := v.(type) {
 	case map[string]any:
@@ -359,7 +359,7 @@ func parseToolArguments(v any) map[string]any {
 	}
 }
 
-// onlyFunctionResponses 判断一个 content 是否只包含 functionResponse parts。
+// onlyFunctionResponses reports whether a content contains only functionResponse parts.
 func onlyFunctionResponses(content map[string]any) bool {
 	parts, _ := content["parts"].([]map[string]any)
 	if len(parts) == 0 {

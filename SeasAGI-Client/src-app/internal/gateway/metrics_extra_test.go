@@ -1,6 +1,6 @@
 package gateway
 
-// metrics.go 补测：覆盖组合路由指标聚合/读取/重置、通道并发上限同步与 in-flight 读取。
+// metrics.go supplemental tests: covers combo routing metric aggregation/read/reset, channel concurrency cap sync, and in-flight reads.
 
 import (
 	"testing"
@@ -11,15 +11,15 @@ import (
 func TestRecordComboMetricsAggregation(t *testing.T) {
 	s := &Service{comboMetrics: make(map[string]*ComboRouteMetrics)}
 
-	// 空组合名必须被忽略
+	// An empty combo name must be ignored
 	s.recordComboMetrics("", 1, true)
 	if len(s.comboMetrics) != 0 {
 		t.Fatalf("empty combo name must be ignored, got %+v", s.comboMetrics)
 	}
 
-	s.recordComboMetrics("combo-a", 1, true)  // 首步命中
-	s.recordComboMetrics("combo-a", 3, true)  // 末步命中
-	s.recordComboMetrics("combo-a", 2, false) // 失败
+	s.recordComboMetrics("combo-a", 1, true)  // hit on first step
+	s.recordComboMetrics("combo-a", 3, true)  // hit on last step
+	s.recordComboMetrics("combo-a", 2, false) // failure
 
 	s.metricsMu.RLock()
 	m := s.comboMetrics["combo-a"]
@@ -49,7 +49,7 @@ func TestGetComboRouteMetricsReturnsCopies(t *testing.T) {
 	if len(got) != 1 || got[0].ComboName != "combo-b" {
 		t.Fatalf("unexpected metrics: %+v", got)
 	}
-	// 返回值是副本，修改不应影响内部状态
+	// The return value is a copy; modifying it must not affect internal state
 	got[0].TotalRequests = 99
 	if again := s.GetComboRouteMetrics(); again[0].TotalRequests != 1 {
 		t.Fatalf("GetComboRouteMetrics must return copies, got %+v", again)

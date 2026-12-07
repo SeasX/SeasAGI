@@ -13,13 +13,13 @@ import (
 	"time"
 )
 
-// errReadCloser 模拟 echo 响应体在读取阶段失败。
+// errReadCloser simulates an echo response body failing during the read phase.
 type errReadCloser struct{}
 
 func (errReadCloser) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
 func (errReadCloser) Close() error             { return nil }
 
-// fakeRoundTripper 直接返回预设响应，用于构造罕见分支。
+// fakeRoundTripper returns preset responses directly, used to construct rare branches.
 type fakeRoundTripper struct {
 	resp *http.Response
 	err  error
@@ -27,7 +27,7 @@ type fakeRoundTripper struct {
 
 func (f fakeRoundTripper) RoundTrip(*http.Request) (*http.Response, error) { return f.resp, f.err }
 
-// ipEchoServer 返回一个固定 IP 的假 echo 服务。
+// ipEchoServer returns a fake echo service with a fixed IP.
 func ipEchoServer(t *testing.T, ip string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +52,7 @@ func TestEgressDetectSuccessAndCache(t *testing.T) {
 		t.Fatalf("CacheStats = %d, want 1", got)
 	}
 
-	// 第二次应直接命中缓存（不再访问 echo 服务）。
+	// The second call should hit the cache directly (no longer contacting the echo service).
 	ip, err = mgr.DetectEgressIP("")
 	if err != nil || ip != "203.0.113.7" {
 		t.Fatalf("cached detect = %q err=%v", ip, err)
@@ -130,7 +130,7 @@ func TestOutboundTLSConfigPreservesPreviousVerify(t *testing.T) {
 	}
 }
 
-// startTCPEchoListener 启动一个只接受连接并立即关闭的监听器。
+// startTCPEchoListener starts a listener that only accepts a connection and closes immediately.
 func startTCPEchoListener(t *testing.T) string {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -157,7 +157,7 @@ func TestHealthCheckerReachableCaches(t *testing.T) {
 	if !h.IsReachable(addr) {
 		t.Fatal("listening port should be reachable")
 	}
-	// 第二次命中缓存（healthy TTL 内）。
+	// The second call hits the cache (within the healthy TTL).
 	if !h.IsReachable(addr) {
 		t.Fatal("cached healthy status should report reachable")
 	}
@@ -180,25 +180,25 @@ func TestHealthCheckerUnhealthyCacheHit(t *testing.T) {
 	if h.IsReachable(addr) {
 		t.Fatal("closed port should be unreachable")
 	}
-	// 第二次在 unhealthyTTL 内命中缓存（Reachable=false 分支）。
+	// The second call hits the cache within unhealthyTTL (the Reachable=false branch).
 	if h.IsReachable(addr) {
 		t.Fatal("cached unhealthy status should report unreachable")
 	}
 }
 
 func TestDNSDetectorNilAndEmptyHost(t *testing.T) {
-	// nil lookup 回退到系统解析器。
+	// A nil lookup falls back to the system resolver.
 	d := NewDNSDetector(nil)
 	if d == nil || d.lookup == nil {
 		t.Fatal("nil lookup should fall back to the system resolver")
 	}
 
-	// 未配置的 detector。
+	// An unconfigured detector.
 	if _, class, err := (*DNSDetector)(nil).Check("example.com", time.Second); err == nil || class != NetworkErrorOther {
 		t.Fatalf("nil detector: class=%q err=%v", class, err)
 	}
 
-	// 空主机名。
+	// An empty hostname.
 	if _, class, err := d.Check("", time.Second); err == nil || class != NetworkErrorDNS {
 		t.Fatalf("empty host: class=%q err=%v", class, err)
 	}
@@ -210,7 +210,7 @@ func TestVerifyUpstreamTLSIntermediatesLoop(t *testing.T) {
 	state := tls.ConnectionState{
 		PeerCertificates: []*x509.Certificate{leaf, extra},
 	}
-	// 无 VerifiedChains 时需走系统根验证，自签名链必然被拒。
+	// Without VerifiedChains, system root verification is required; a self-signed chain is rejected inevitably.
 	if err := VerifyUpstreamTLS("a.example.com", state, ""); err == nil {
 		t.Fatal("self-signed chain without verified chain must be rejected")
 	}

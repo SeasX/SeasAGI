@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// withCollector 临时替换全局 collector，测试结束后还原，避免影响其它用例。
+// withCollector temporarily replaces the global collector and restores it after the test so other cases are unaffected.
 func withCollector(t *testing.T, c *MetricsCollector) {
 	t.Helper()
 	orig := globalCollector

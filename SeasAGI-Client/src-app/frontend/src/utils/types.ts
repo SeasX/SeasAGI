@@ -15,7 +15,7 @@ export interface Channel {
   retry_config?: RetryConfig;
   last_error?: string;
   extra?: Record<string, string>;
-  // P2-6 订阅型账户：client_id 与 token 端点是可展示的元数据，refresh token / client secret 永远不会回显。
+  // P2-6 subscription accounts: client_id and token endpoint are displayable metadata; refresh token / client secret are never echoed.
   auth_type?: "api_key" | "oauth" | "none";
   oauth_client_id?: string;
   oauth_token_url?: string;
@@ -128,7 +128,7 @@ export interface ModelCombo {
   version?: number;
   // P3-21 market priority: true/default = try grant:// market assets first and fall back to own Key when exhausted; false = ignore market assets.
   market_priority?: boolean;
-  // Fusion 策略（strategy=fusion）：并发调用各步骤模型，再由评审模型合成最终回答。
+  // Fusion strategy (strategy=fusion): call each step's model concurrently, then let a reviewer model synthesize the final answer.
   fusion_judge_model?: string;
   fusion_max_parallel?: number;
   fusion_synthesis_prompt?: string;
@@ -276,7 +276,7 @@ export interface AttributionConfig {
   default_cost_center?: string;
 }
 
-// BillReconciliationEntry 是账单对账的一条差异明细（P0-1）。
+// BillReconciliationEntry is one discrepancy entry in bill reconciliation (P0-1).
 export interface BillReconciliationEntry {
   date: string;
   model: string;
@@ -298,7 +298,7 @@ export interface BillReconciliationSummary {
   amount_mismatch: number;
 }
 
-// BillReconciliationReport 是本地账单对账结果。
+// BillReconciliationReport is the local bill reconciliation result.
 export interface BillReconciliationReport {
   generated_at: string;
   rule: {
@@ -315,7 +315,7 @@ export interface BillReconciliationReport {
   warnings?: string[];
 }
 
-// ReconcileRequest 是提交给本地对账引擎的参数。
+// ReconcileRequest is the input passed to the local reconciliation engine.
 export interface ReconcileRequest {
   csv: string;
   amount_tolerance_usd: number;
@@ -331,7 +331,7 @@ export interface SecurityConfig {
   prompt_injection_action: "off" | "log" | "block" | string;
   error_sanitize_enabled: boolean;
   guardrail_overrides?: Record<string, string>;
-  // 模型级内容检测：默认关闭；开启后调用 OpenAI Chat 兼容分类端点。
+  // Model-level content moderation: off by default; when enabled, calls an OpenAI Chat-compatible classification endpoint.
   model_guardrail_enabled?: boolean;
   model_guardrail_action?: "warn" | "block" | string;
   model_guardrail_endpoint?: string;

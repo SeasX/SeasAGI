@@ -48,7 +48,7 @@ func (hc *HealthChecker) Start(ctx context.Context) {
 	hc.runOnce()
 
 	for {
-		// 每轮重新读取检查间隔，使 SetCheckInterval 在运行期真正生效（原先 ticker 只在启动时创建一次）。
+		// Re-read the check interval each round so SetCheckInterval takes effect at runtime (previously the ticker was created only once at startup).
 		timer := time.NewTimer(hc.currentInterval())
 		select {
 		case <-timer.C:
@@ -63,7 +63,7 @@ func (hc *HealthChecker) Start(ctx context.Context) {
 	}
 }
 
-// currentInterval 返回当前检查间隔（读锁保护，避免与 SetCheckInterval 竞争）。
+// currentInterval returns the current check interval (guarded by a lock to avoid racing with SetCheckInterval).
 func (hc *HealthChecker) currentInterval() time.Duration {
 	hc.mu.Lock()
 	defer hc.mu.Unlock()
@@ -79,8 +79,8 @@ func (hc *HealthChecker) Stop() {
 	})
 }
 
-// runOnce 并发探测所有启用通道。
-// 串行探测时，通道一多单轮耗时就会超过检查间隔；这里用 4 个并发 worker 控制单轮时长。
+// runOnce probes all enabled channels concurrently.
+// When probing serially, a single round can exceed the check interval once there are many channels; 4 concurrent workers bound the round duration.
 func (hc *HealthChecker) runOnce() {
 	channels := hc.listFn()
 	if len(channels) == 0 {
@@ -104,8 +104,8 @@ func (hc *HealthChecker) runOnce() {
 	wg.Wait()
 }
 
-// checkAndRecord 探测单个通道并更新状态。
-// updateFn 会在释放锁之后调用：配置写盘较慢，持锁调用会阻塞 GetChannelState 等读操作。
+// checkAndRecord probes a single channel and updates its state.
+// updateFn is called after releasing the lock: persisting config is slow, and holding the lock during it would block reads such as GetChannelState.
 func (hc *HealthChecker) checkAndRecord(ch HealthChannelInfo) {
 	healthy := hc.checkChannel(ch)
 
@@ -178,7 +178,7 @@ func (hc *HealthChecker) GetAllStates() map[string]int {
 	return states
 }
 
-// HealthStateSnapshot 是健康检查器持有的单通道状态快照（供诊断页展示）。
+// HealthStateSnapshot is a snapshot of a single channel's state held by the health checker (for the diagnostics page).
 type HealthStateSnapshot struct {
 	ChannelID           string    `json:"channel_id"`
 	ConsecutiveFailures int       `json:"consecutive_failures"`
@@ -186,7 +186,7 @@ type HealthStateSnapshot struct {
 	LastCheck           time.Time `json:"last_check"`
 }
 
-// Snapshot 返回所有通道的健康检查状态快照。
+// Snapshot returns health check state snapshots for all channels.
 func (hc *HealthChecker) Snapshot() []HealthStateSnapshot {
 	hc.mu.Lock()
 	defer hc.mu.Unlock()

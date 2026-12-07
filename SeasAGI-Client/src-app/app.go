@@ -73,12 +73,12 @@ type App struct {
 	mcpServer       *mcp.GatewayServer
 	mcpUpstream     *mcp.Manager
 	perfAuditor     *perf.Auditor
-	// pluginRegistry 是进程级插件注册表：插件页的列表与启停必须操作同一实例，
-	// 否则每次调用新建注册表会导致页面恒为空、开关"假成功"。
+	// pluginRegistry is the process-level plugin registry: the plugin page's listing and enable/disable operations must use the same instance,
+	// otherwise creating a new registry on each call leaves the page permanently empty and toggles falsely "succeed".
 	pluginRegistry *plugin.Registry
-	// grantNotifier 由托盘注入，用于订阅到期/耗尽提醒（R1-2）。
+	// grantNotifier is injected by the tray and used for subscription expiry/exhaustion reminders (R1-2).
 	grantNotifier func(title, body string)
-	// grantWatcherRunning 保证订阅状态轮询只有一个协程。
+	// grantWatcherRunning ensures only one goroutine polls the subscription status.
 	grantWatcherRunning int32
 }
 
@@ -129,7 +129,7 @@ func NewApp(
 			app.mcpUpstream.SetServers(app.mcpSvc.ListServers())
 			return app.mcpUpstream.AggregatedTools(context.Background())
 		})
-		// 插件 Hook 与插件管理页共用同一注册表实例，启用/禁用立即影响网关转发。
+		// The plugin hooks and the plugin management page share the same registry instance, so enabling/disabling takes effect on gateway forwarding immediately.
 		gatewaySvc.SetPluginRegistry(app.pluginRegistry)
 	}
 	// MAG-11: MCP tool calls are recorded in the unified usage stream so tool
@@ -146,10 +146,10 @@ func NewApp(
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	auth.SetPlatformAPIBaseURL(a.configSvc.GetPlatformAPIBaseURL())
-	// 先恢复已验签的授权缓存，保证离线启动时付费能力仍可用；随后由前端按需刷新。
+	// Restore the already signature-verified entitlement cache first, so paid capabilities remain usable on offline startup; the frontend then refreshes on demand.
 	a.initEntitlement()
 	a.restoreMarketNode()
-	// 应用持久化的 TLS 指纹档位（空 = Go 默认）。
+	// Apply the persisted TLS fingerprint profile (empty = Go default).
 	_ = providers.SetTLSFingerprint(a.configSvc.GetConfig().TLSFingerprintProfile)
 }
 

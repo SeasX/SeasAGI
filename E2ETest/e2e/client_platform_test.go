@@ -8,8 +8,8 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// TestClientPlatformLinkage 客户端 ↔ 社区平台联动：
-// 无头控制接口用隔离令牌代理平台登录/资料/用量/免费通道，验证跨进程真实契约。
+// TestClientPlatformLinkage client ↔ community platform linkage:
+// the headless control endpoint proxies platform login/profile/usage/free channels with an isolated token, verifying the real cross-process contract.
 func TestClientPlatformLinkage(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -31,12 +31,12 @@ func TestClientPlatformLinkage(t *testing.T) {
 	harness.StartClient(t, clientEnv)
 	ctrl := harness.NewClient(clientEnv.ControlURL)
 
-	// 控制接口必须鉴权：无令牌一律 401。
+	// The control endpoint must authenticate: no token is always 401.
 	if resp := ctrl.DoJSON(t, http.MethodGet, "/platform/profile", nil, ""); resp.Status != http.StatusUnauthorized {
 		t.Fatalf("无令牌访问控制接口: 期望 401 实际 %d: %s", resp.Status, resp.Raw)
 	}
 
-	// 登录（错误密码 → 401；正确密码 → 200）。
+	// Login (wrong password → 401; correct password → 200).
 	if bad := ctrl.DoJSON(t, http.MethodPost, "/platform/login", map[string]string{
 		"email": email, "password": "wrong-password-123",
 	}, clientEnv.Token); bad.Status != http.StatusUnauthorized {
@@ -49,7 +49,7 @@ func TestClientPlatformLinkage(t *testing.T) {
 		t.Fatalf("平台登录: 期望 200 实际 %d: %s", login.Status, login.Raw)
 	}
 
-	// 资料代理：平台签发的令牌可用，且邮箱一致。
+	// Profile proxy: the platform-issued token works and the email matches.
 	profile := ctrl.DoJSON(t, http.MethodGet, "/platform/profile", nil, clientEnv.Token)
 	if profile.Status != http.StatusOK {
 		t.Fatalf("平台资料: 期望 200 实际 %d: %s", profile.Status, profile.Raw)
@@ -58,13 +58,13 @@ func TestClientPlatformLinkage(t *testing.T) {
 		t.Fatalf("资料邮箱不匹配: 期望 %s 实际 %q", email, profile.String("email"))
 	}
 
-	// 用量代理：登录后可读取平台用量（新用户为 0）。
+	// Usage proxy: after login the platform usage can be read (0 for a new user).
 	usage := ctrl.DoJSON(t, http.MethodGet, "/platform/usage", nil, clientEnv.Token)
 	if usage.Status != http.StatusOK {
 		t.Fatalf("平台用量: 期望 200 实际 %d: %s", usage.Status, usage.Raw)
 	}
 
-	// 免费通道代理：返回社区平台内置种子列表。
+	// Free channel proxy: returns the community platform's built-in seed list.
 	free := ctrl.DoJSON(t, http.MethodGet, "/platform/free-channels", nil, clientEnv.Token)
 	if free.Status != http.StatusOK {
 		t.Fatalf("免费通道: 期望 200 实际 %d: %s", free.Status, free.Raw)
@@ -73,7 +73,7 @@ func TestClientPlatformLinkage(t *testing.T) {
 		t.Fatalf("免费通道列表未包含内置种子: %s", free.Raw)
 	}
 
-	// 网关转发仍然正常：平台登录不影响本地数据面。
+	// Gateway forwarding still works: a platform login does not affect the local data plane.
 	gw := harness.NewClient(clientEnv.GatewayURL)
 	if resp := gw.DoJSON(t, http.MethodPost, "/v1/chat/completions", map[string]any{
 		"model":    "gpt-4o-mini",

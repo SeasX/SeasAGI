@@ -1,6 +1,6 @@
 package gateway
 
-// cache_key.go 补测：覆盖 tools 归一化/空值判断/指纹计算的异常分支。
+// cache_key.go supplemental tests: covers the exceptional branches of tools normalization / empty-value checks / fingerprint computation.
 
 import (
 	"encoding/json"
@@ -9,7 +9,7 @@ import (
 )
 
 func TestNormalizeToolsValueEdgeCases(t *testing.T) {
-	// 空白 RawMessage / []byte 归一化为 nil
+	// Blank RawMessage / []byte normalize to nil
 	for _, in := range []any{json.RawMessage("   "), []byte(""), json.RawMessage("")} {
 		v, err := normalizeToolsValue(in)
 		if err != nil || v != nil {
@@ -17,19 +17,19 @@ func TestNormalizeToolsValueEdgeCases(t *testing.T) {
 		}
 	}
 
-	// 非法 JSON 返回错误
+	// Invalid JSON returns an error
 	for _, in := range []any{json.RawMessage("{"), []byte("not-json")} {
 		if _, err := normalizeToolsValue(in); err == nil {
 			t.Fatalf("%T: invalid JSON must return an error", in)
 		}
 	}
 
-	// 不可 JSON 序列化的值返回错误
+	// A value that cannot be JSON-serialized returns an error
 	if _, err := normalizeToolsValue(func() {}); err == nil {
 		t.Fatal("func value must fail to marshal")
 	}
 
-	// 合法 RawMessage 解析为通用结构
+	// A valid RawMessage is parsed into a generic structure
 	v, err := normalizeToolsValue(json.RawMessage(`[{"type":"function"}]`))
 	if err != nil {
 		t.Fatalf("valid raw message: %v", err)

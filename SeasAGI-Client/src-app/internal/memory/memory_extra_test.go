@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// errStore 是一个所有操作都失败的 MemoryStore，用于覆盖内存实现中
-// 永远触发不到的 error 分支。
+// errStore is a MemoryStore whose every operation fails, used to cover the error branches in the in-memory implementation
+// that are never triggered otherwise.
 type errStore struct{ err error }
 
 func (e *errStore) Store(*MemoryEntry) error                    { return e.err }
@@ -17,7 +17,7 @@ func (e *errStore) List() ([]MemoryEntry, error)                { return nil, e.
 func (e *errStore) Delete(string) error                         { return e.err }
 func (e *errStore) Cleanup(time.Duration) error                 { return e.err }
 
-// captureStore 记录 Cleanup 收到的 TTL，用于断言 Manager.Cleanup 的换算。
+// captureStore records the TTL received by Cleanup, used to assert Manager.Cleanup's conversion.
 type captureStore struct {
 	entries []MemoryEntry
 	ttl     time.Duration
@@ -39,7 +39,7 @@ func (c *captureStore) Cleanup(ttl time.Duration) error {
 
 // --- Manager ---
 
-// 提取到 preference 后写入失败应向上返回错误。
+// After a preference is extracted, a write failure should be returned upward.
 func TestManagerExtractStoreErrorPreference(t *testing.T) {
 	mgr := NewManager(&errStore{err: errors.New("store failed")}, MemoryConfig{Enabled: true})
 	messages := []map[string]any{
@@ -50,7 +50,7 @@ func TestManagerExtractStoreErrorPreference(t *testing.T) {
 	}
 }
 
-// 提取到 instruction 后写入失败应向上返回错误。
+// After an instruction is extracted, a write failure should be returned upward.
 func TestManagerExtractStoreErrorInstruction(t *testing.T) {
 	mgr := NewManager(&errStore{err: errors.New("store failed")}, MemoryConfig{Enabled: true})
 	messages := []map[string]any{
@@ -61,10 +61,10 @@ func TestManagerExtractStoreErrorInstruction(t *testing.T) {
 	}
 }
 
-// 提取到 fact 后写入失败应向上返回错误。
+// After a fact is extracted, a write failure should be returned upward.
 func TestManagerExtractStoreErrorFact(t *testing.T) {
 	mgr := NewManager(&errStore{err: errors.New("store failed")}, MemoryConfig{Enabled: true})
-	long := strings.Repeat("This is a sentence. ", 10) // >100 字符且包含 "is"
+	long := strings.Repeat("This is a sentence. ", 10) // >100 characters and contains "is"
 	messages := []map[string]any{
 		{"role": "assistant", "content": long},
 	}
@@ -73,15 +73,15 @@ func TestManagerExtractStoreErrorFact(t *testing.T) {
 	}
 }
 
-// 无法提取任何内容的会话不应产生记忆。
+// A session from which nothing can be extracted should not produce any memory.
 func TestManagerExtractSkipsIrrelevantMessages(t *testing.T) {
 	mgr := NewManager(NewInMemoryStore(), MemoryConfig{Enabled: true})
 	messages := []map[string]any{
-		{"role": "user", "content": ""},              // 空内容，跳过
-		{"role": "user", "content": "just chatting"}, // 无可提取模式
-		{"role": "system", "content": "system note"}, // 非 user/assistant
-		{"role": "assistant", "content": 12345},      // 非字符串内容，按空处理
-		{"role": "tool", "content": "tool output"},   // 非 user/assistant
+		{"role": "user", "content": ""},              // empty content, skipped
+		{"role": "user", "content": "just chatting"}, // no extractable pattern
+		{"role": "system", "content": "system note"}, // not user/assistant
+		{"role": "assistant", "content": 12345},      // non-string content, treated as empty
+		{"role": "tool", "content": "tool output"},   // not user/assistant
 	}
 	if err := mgr.ExtractAndStore(messages, "session-1"); err != nil {
 		t.Fatalf("ExtractAndStore: %v", err)
@@ -92,7 +92,7 @@ func TestManagerExtractSkipsIrrelevantMessages(t *testing.T) {
 	}
 }
 
-// RetrieveAndInject 在底层检索出错时应原样返回消息。
+// RetrieveAndInject should return the messages as-is when the underlying retrieval errors.
 func TestManagerRetrieveAndInjectStoreError(t *testing.T) {
 	mgr := NewManager(&errStore{err: errors.New("retrieve failed")}, MemoryConfig{Enabled: true})
 	messages := []map[string]any{{"role": "system", "content": "hi"}}
@@ -106,7 +106,7 @@ func TestManagerRetrieveAndInjectStoreError(t *testing.T) {
 	}
 }
 
-// 禁用时 RetrieveAndInject 应原样返回消息。
+// RetrieveAndInject should return the messages as-is when disabled.
 func TestManagerRetrieveAndInjectDisabled(t *testing.T) {
 	mgr := NewManager(NewInMemoryStore(), MemoryConfig{Enabled: false})
 	messages := []map[string]any{{"role": "user", "content": "hi"}}
@@ -120,7 +120,7 @@ func TestManagerRetrieveAndInjectDisabled(t *testing.T) {
 	}
 }
 
-// 已有 system 消息且 content 不是字符串时，不应新增 system 消息。
+// When a system message already exists and its content is not a string, no system message should be added.
 func TestManagerRetrieveAndInjectNonStringSystemContent(t *testing.T) {
 	store := NewInMemoryStore()
 	store.Store(&MemoryEntry{Content: "memory about mem", Relevance: 1})
@@ -138,7 +138,7 @@ func TestManagerRetrieveAndInjectNonStringSystemContent(t *testing.T) {
 	}
 }
 
-// 禁用时 AddMemory 不应写库。
+// AddMemory should not write to the store when disabled.
 func TestManagerAddMemoryDisabled(t *testing.T) {
 	mgr := NewManager(NewInMemoryStore(), MemoryConfig{Enabled: false})
 	if err := mgr.AddMemory("should not persist", "fact"); err != nil {
@@ -150,7 +150,7 @@ func TestManagerAddMemoryDisabled(t *testing.T) {
 	}
 }
 
-// Cleanup 应把 TTLHours 换算为 time.Duration 传给 store。
+// Cleanup should convert TTLHours to time.Duration and pass it to the store.
 func TestManagerCleanup(t *testing.T) {
 	store := &captureStore{}
 	mgr := NewManager(store, MemoryConfig{Enabled: true, TTLHours: 3})
@@ -162,7 +162,7 @@ func TestManagerCleanup(t *testing.T) {
 	}
 }
 
-// extractFact 的各分支。
+// The various branches of extractFact.
 func TestExtractFact(t *testing.T) {
 	if e := extractFact("too short"); e != nil {
 		t.Errorf("short content should not be a fact, got %#v", e)
@@ -173,13 +173,13 @@ func TestExtractFact(t *testing.T) {
 		t.Errorf("long content without a be-verb should not be a fact, got %#v", e)
 	}
 
-	longish := "This is " + strings.Repeat("y", 150) // >100 且 <200
+	longish := "This is " + strings.Repeat("y", 150) // >100 and <200
 	e := extractFact(longish)
 	if e == nil || e.Category != "fact" || e.Content != longish {
 		t.Errorf("expected fact for %d-char content, got %#v", len(longish), e)
 	}
 
-	long := "It is " + strings.Repeat("z", 300) // >200，应被截断
+	long := "It is " + strings.Repeat("z", 300) // >200, should be truncated
 	e2 := extractFact(long)
 	if e2 == nil {
 		t.Fatal("expected fact for long content")
@@ -191,7 +191,7 @@ func TestExtractFact(t *testing.T) {
 
 // --- InMemoryStore ---
 
-// query 包含 content 时也应命中（Contains 的反向匹配）。
+// It should also hit when query contains content (reverse matching of Contains).
 func TestInMemoryStoreRetrieveQueryContainsContent(t *testing.T) {
 	store := NewInMemoryStore()
 	store.Store(&MemoryEntry{Content: "Go", Relevance: 0.5})
@@ -205,7 +205,7 @@ func TestInMemoryStoreRetrieveQueryContainsContent(t *testing.T) {
 	}
 }
 
-// limit 应截断结果并按 relevance 降序排列。
+// limit should truncate the results and sort by relevance descending.
 func TestInMemoryStoreRetrieveLimitAndSort(t *testing.T) {
 	store := NewInMemoryStore()
 	store.Store(&MemoryEntry{Content: "match one", Relevance: 0.9})
@@ -224,7 +224,7 @@ func TestInMemoryStoreRetrieveLimitAndSort(t *testing.T) {
 	}
 }
 
-// Cleanup 应删除过期条目、保留未过期条目。
+// Cleanup should remove expired entries and keep unexpired ones.
 func TestInMemoryStoreCleanup(t *testing.T) {
 	store := NewInMemoryStore()
 	old := &MemoryEntry{Content: "old"}
@@ -245,7 +245,7 @@ func TestInMemoryStoreCleanup(t *testing.T) {
 	}
 }
 
-// intToStr 覆盖 0 与非 0 两条分支。
+// intToStr covers both the 0 and non-0 branches.
 func TestIntToStr(t *testing.T) {
 	cases := map[int]string{0: "0", 1: "1", 123: "123", 1000000: "1000000"}
 	for n, want := range cases {
@@ -257,7 +257,7 @@ func TestIntToStr(t *testing.T) {
 
 // --- ScopedStore ---
 
-// Store 默认写入当前 agent scope，List 返回全部条目。
+// Store writes to the current agent scope by default; List returns all entries.
 func TestScopedStoreStoreAndList(t *testing.T) {
 	store := NewScopedStore("agent-1", "proj-1")
 	if err := store.Store(&MemoryEntry{Content: "a", Relevance: 0.1}); err != nil {
@@ -276,7 +276,7 @@ func TestScopedStoreStoreAndList(t *testing.T) {
 	}
 }
 
-// Cleanup 删除过期条目。
+// Cleanup removes expired entries.
 func TestScopedStoreCleanup(t *testing.T) {
 	store := NewScopedStore("agent-1", "proj-1")
 	old := &MemoryEntry{Content: "old"}
@@ -297,7 +297,7 @@ func TestScopedStoreCleanup(t *testing.T) {
 	}
 }
 
-// StoreInScope 传入 nil entry 应返回错误。
+// StoreInScope should return an error when passed a nil entry.
 func TestScopedStoreStoreNilEntry(t *testing.T) {
 	store := NewScopedStore("agent-1", "proj-1")
 	if err := store.StoreInScope(ScopeAgent, nil); err == nil {
@@ -305,7 +305,7 @@ func TestScopedStoreStoreNilEntry(t *testing.T) {
 	}
 }
 
-// StoreInScope 传入非法 scope 应返回错误。
+// StoreInScope should return an error when passed an invalid scope.
 func TestScopedStoreStoreInvalidScope(t *testing.T) {
 	store := NewScopedStore("agent-1", "proj-1")
 	if err := store.StoreInScope("bogus", &MemoryEntry{Content: "x"}); !errors.Is(err, ErrInvalidScope) {
@@ -313,14 +313,14 @@ func TestScopedStoreStoreInvalidScope(t *testing.T) {
 	}
 }
 
-// SearchByKeyword 的 limit 截断、category 匹配与排序。
+// SearchByKeyword's limit truncation, category matching, and sorting.
 func TestScopedStoreSearchLimitCategorySort(t *testing.T) {
 	store := NewScopedStore("agent-1", "proj-1")
 	store.StoreInScope(ScopeAgent, &MemoryEntry{Content: "alpha", Category: "preference", Relevance: 0.5})
 	store.StoreInScope(ScopeAgent, &MemoryEntry{Content: "beta", Category: "fact", Relevance: 0.9})
 	store.StoreInScope(ScopeAgent, &MemoryEntry{Content: "gamma", Category: "fact", Relevance: 0.7})
 
-	// category 命中（content 不含 "fact"）。
+	// category hit (content does not contain "fact").
 	byCategory, err := store.SearchByKeyword(ScopeAgent, "fact", 0)
 	if err != nil {
 		t.Fatalf("SearchByKeyword: %v", err)
@@ -329,7 +329,7 @@ func TestScopedStoreSearchLimitCategorySort(t *testing.T) {
 		t.Fatalf("expected 2 category matches, got %d", len(byCategory))
 	}
 
-	// limit 截断 + relevance 降序。
+	// limit truncation + relevance descending.
 	limited, err := store.SearchByKeyword(ScopeAgent, "", 2)
 	if err != nil {
 		t.Fatalf("SearchByKeyword: %v", err)
@@ -342,7 +342,7 @@ func TestScopedStoreSearchLimitCategorySort(t *testing.T) {
 	}
 }
 
-// sortScoped 在 relevance 相同时按 CreatedAt 降序。
+// sortScoped sorts by CreatedAt descending when relevance is equal.
 func TestSortScopedTieBreaksByCreatedAt(t *testing.T) {
 	store := NewScopedStore("agent-1", "proj-1")
 	older := &MemoryEntry{Content: "older", Relevance: 0.5}
@@ -364,7 +364,7 @@ func TestSortScopedTieBreaksByCreatedAt(t *testing.T) {
 	}
 }
 
-// ExportSanitized 传入非法 scope 应返回错误。
+// ExportSanitized should return an error when passed an invalid scope.
 func TestScopedStoreExportSanitizedInvalidScope(t *testing.T) {
 	store := NewScopedStore("agent-1", "proj-1")
 	if _, err := store.ExportSanitized("bogus"); !errors.Is(err, ErrInvalidScope) {
@@ -372,7 +372,7 @@ func TestScopedStoreExportSanitizedInvalidScope(t *testing.T) {
 	}
 }
 
-// normalizeRemote 的边界输入。
+// Boundary inputs of normalizeRemote.
 func TestNormalizeRemote(t *testing.T) {
 	cases := []struct {
 		in   string
@@ -396,7 +396,7 @@ func TestNormalizeRemote(t *testing.T) {
 	}
 }
 
-// NormalizeProjectID 在仅有主机名的 remote 上也能得到稳定 ID。
+// NormalizeProjectID can also produce a stable ID for a remote with only a hostname.
 func TestNormalizeProjectIDHostOnly(t *testing.T) {
 	if got := NormalizeProjectID("github.com", "/tmp/whatever"); got != "github.com" {
 		t.Errorf("NormalizeProjectID(host-only) = %q, want %q", got, "github.com")

@@ -16,8 +16,8 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/network"
 )
 
-// normalizeMITMDomainInput 只接受纯主机名，拒绝 URL/路径/空白等输入。
-// 只保留主机名（去掉端口），因为拦截匹配以 host 为准；带端口的输入会永远匹配不上规则。
+// normalizeMITMDomainInput accepts only a bare hostname, rejecting URLs/paths/whitespace and other input.
+// Keep only the hostname (strip the port), because interception matching is by host; input with a port would never match a rule.
 func normalizeMITMDomainInput(raw string) (string, error) {
 	d := strings.ToLower(strings.TrimSpace(raw))
 	if d == "" {
@@ -78,8 +78,8 @@ func (a *App) TestMITMDomain(domain string) map[string]any {
 	result["intercepted"] = isIntercepted
 
 	// Send an HTTPS request through the local proxy to test connectivity.
-	// 根证书池必须是「系统根证书 + MITM CA」：非拦截域名由代理直接隧道转发，证书链由真实上游签发，
-	// 只用 MITM CA 覆盖 RootCAs 会让这类域名必然校验证书失败。
+	// The root cert pool must be "system roots + MITM CA": non-intercepted domains are tunneled directly by the proxy and their cert chains are issued by the real upstream,
+	// so overriding RootCAs with only the MITM CA would make such domains fail certificate verification.
 	pool, err := x509.SystemCertPool()
 	if err != nil || pool == nil {
 		pool = x509.NewCertPool()

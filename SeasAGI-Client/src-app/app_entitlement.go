@@ -8,12 +8,12 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/entitlement"
 )
 
-// entitlementCachePath 返回授权缓存位置；与配置/日志同置于用户目录下的隐藏目录。
+// entitlementCachePath returns the entitlement cache location; placed in a hidden directory under the user's home, alongside config/logs.
 func entitlementCachePath() string {
 	return filepath.Join(mustHomeDir(), ".seasagi", "entitlement.json")
 }
 
-// initEntitlement 初始化授权服务：加载已验签缓存，并把平台请求接到 auth 服务。
+// initEntitlement initializes the entitlement service: loads the signature-verified cache and wires platform requests to the auth service.
 func (a *App) initEntitlement() {
 	svc := entitlement.NewService(entitlementCachePath())
 	svc.SetFetcher(func(ctx context.Context) ([]byte, error) {
@@ -26,7 +26,7 @@ func (a *App) initEntitlement() {
 	a.entitlementSvc = svc
 }
 
-// GetEntitlement 返回当前授权快照（含能力、套餐、到期时间与是否已验签）。
+// GetEntitlement returns the current entitlement snapshot (capabilities, plan, expiry, and whether it is signature-verified).
 func (a *App) GetEntitlement() entitlement.Snapshot {
 	if a.entitlementSvc == nil {
 		return entitlement.LocalSnapshot()
@@ -34,7 +34,7 @@ func (a *App) GetEntitlement() entitlement.Snapshot {
 	return a.entitlementSvc.Snapshot()
 }
 
-// RefreshEntitlement 主动拉取最新授权；未登录或网络失败时返回当前快照与错误。
+// RefreshEntitlement actively fetches the latest entitlement; returns the current snapshot and an error when not logged in or on network failure.
 func (a *App) RefreshEntitlement() (entitlement.Snapshot, error) {
 	if a.entitlementSvc == nil {
 		return entitlement.LocalSnapshot(), entitlement.ErrNoFetcher
@@ -44,7 +44,7 @@ func (a *App) RefreshEntitlement() (entitlement.Snapshot, error) {
 	return a.entitlementSvc.Refresh(ctx)
 }
 
-// HasCapability 供前端查询单个能力是否已授权。
+// HasCapability lets the frontend query whether a single capability is authorized.
 func (a *App) HasCapability(capability string) bool {
 	if a.entitlementSvc == nil {
 		return false

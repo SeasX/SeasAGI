@@ -2,7 +2,7 @@ package security
 
 import "testing"
 
-// ErrorSanitizer.IsEnabled / SetEnabled 覆盖。
+// ErrorSanitizer.IsEnabled / SetEnabled coverage.
 func TestErrorSanitizerIsEnabled(t *testing.T) {
 	if !NewErrorSanitizer(true).IsEnabled() {
 		t.Fatal("启用状态应为 true")
@@ -17,7 +17,7 @@ func TestErrorSanitizerIsEnabled(t *testing.T) {
 	}
 }
 
-// IPFilter 的非法 CIDR、计数、黑白名单优先级与追加分支。
+// IPFilter: invalid CIDR, counts, whitelist/blacklist priority, and append branches.
 func TestIPFilterExtraBranches(t *testing.T) {
 	if _, err := NewIPFilter([]string{"not-a-cidr"}, nil); err == nil {
 		t.Fatal("非法白名单 CIDR 应报错")
@@ -70,7 +70,7 @@ func TestIPFilterExtraBranches(t *testing.T) {
 	}
 }
 
-// PIIMasker 的 IsEnabled / SetEnabled / AddPattern / MaskMessages 分支。
+// PIIMasker: IsEnabled / SetEnabled / AddPattern / MaskMessages branches.
 func TestPIIMaskerExtraBranches(t *testing.T) {
 	m := NewPIIMasker(false)
 	if m.IsEnabled() {
@@ -103,7 +103,7 @@ func TestPIIMaskerExtraBranches(t *testing.T) {
 	}
 }
 
-// PromptInjectionDetector 的 AddPattern 与 CheckMessages 分支。
+// PromptInjectionDetector: AddPattern and CheckMessages branches.
 func TestPromptInjectionAddPatternAndMessages(t *testing.T) {
 	d := NewPromptInjectionDetector()
 	if err := d.AddPattern("("); err == nil {
@@ -124,7 +124,7 @@ func TestPromptInjectionAddPatternAndMessages(t *testing.T) {
 	}
 }
 
-// SSRFFilter 的 IsAllowed、GetBlockedReason 各分支与非法 CIDR。
+// SSRFFilter: IsAllowed, GetBlockedReason branches, and invalid CIDR.
 func TestSSRFFilterExtraBranches(t *testing.T) {
 	f := NewSSRFFilter()
 

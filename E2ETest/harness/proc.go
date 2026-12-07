@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Proc 是一个被编排的服务子进程：名称、健康探针地址与进程句柄。
+// Proc is an orchestrated service child process: name, health probe URL, and process handle.
 type Proc struct {
 	Name    string
 	URL     string
@@ -21,9 +21,9 @@ type Proc struct {
 	logPath string
 }
 
-// Start 编译并拉起 platform-api 与 relay-gateway 两个真实进程，等待 /healthz 就绪后返回。
-// relay 依赖 platform（guardrail/节点拉取），因此 platform 必须先就绪；
-// t.Cleanup 以 LIFO 顺序挂接，天然实现「下游 relay 先停、上游 platform 后停」。
+// Start builds and launches the real platform-api and relay-gateway processes, returning once /healthz is ready.
+// relay depends on platform (guardrail/node fetching), so platform must be ready first;
+// t.Cleanup runs in LIFO order, which naturally gives "stop the downstream relay first, the upstream platform last".
 func Start(t *testing.T, env *Env) (platform, relay *Proc) {
 	t.Helper()
 	pb, rb := buildBinaries(t, env)
@@ -32,9 +32,9 @@ func Start(t *testing.T, env *Env) (platform, relay *Proc) {
 	return platform, relay
 }
 
-// communityServerDir 定位社区版服务端仓库根目录。
-// 优先读 SEASAGI_E2E_SERVER_DIR 显式覆盖，否则按兄弟目录探测
-// （go test 的工作目录在 E2ETest/harness 或 E2ETest/e2e 包内）。
+// communityServerDir locates the community server repository root.
+// SEASAGI_E2E_SERVER_DIR takes precedence as an explicit override; otherwise sibling directories are probed
+// (go test's working directory is inside the E2ETest/harness or E2ETest/e2e package).
 func communityServerDir(t *testing.T) string {
 	t.Helper()
 	if v := strings.TrimSpace(os.Getenv("SEASAGI_E2E_SERVER_DIR")); v != "" {
@@ -48,14 +48,14 @@ func communityServerDir(t *testing.T) string {
 	return dir
 }
 
-// workspaceRoot 定位 SeasAGI 工作区根目录（包含 SeasAGI-Client/、SeasAGI-Server/ 与 E2ETest/）。
-// 本开源包不引用企业版仓库路径。
+// workspaceRoot locates the SeasAGI workspace root (containing SeasAGI-Client/, SeasAGI-Server/, and E2ETest/).
+// This open-source package does not reference enterprise repository paths.
 func workspaceRoot(t *testing.T) string {
 	t.Helper()
 	if v := strings.TrimSpace(os.Getenv("SEASAGI_E2E_WORKSPACE")); v != "" {
 		return v
 	}
-	// E2ETest 位于 <workspace>/SeasAGI/E2ETest/，社区服务端位于 <workspace>/SeasAGI/SeasAGI-Server/。
+	// E2ETest lives at <workspace>/SeasAGI/E2ETest/ and the community server at <workspace>/SeasAGI/SeasAGI-Server/.
 	for _, rel := range []string{"../../SeasAGI-Server", "../SeasAGI-Server"} {
 		if _, err := os.Stat(filepath.Join(rel, "platform-api", "go.mod")); err == nil {
 			abs, _ := filepath.Abs(rel)
@@ -66,8 +66,8 @@ func workspaceRoot(t *testing.T) string {
 	return ""
 }
 
-// buildBinaries 编译两个服务二进制（进程内缓存复用）。
-// 两个服务是独立 go module，必须在各自目录分别执行 go build。
+// buildBinaries builds both service binaries (reusing the in-process cache).
+// The two services are separate Go modules, so go build must run in each directory.
 func buildBinaries(t *testing.T, env *Env) (platformBin, relayBin string) {
 	t.Helper()
 	dir := env.ServerDir
@@ -76,9 +76,9 @@ func buildBinaries(t *testing.T, env *Env) (platformBin, relayBin string) {
 	return platformBin, relayBin
 }
 
-// startProc 启动一个服务子进程并轮询 /healthz 就绪（30s 超时）。
-// HOME 重定向到 root：relay 的 channel.Store 硬编码 ~/.seasagi 写路径，
-// 依赖 os.UserHomeDir() 读 HOME 环境变量，重定向后即实现零改动的数据隔离。
+// startProc launches a service child process and polls /healthz until ready (30s timeout).
+// HOME is redirected to root: the relay's channel.Store hardcodes the ~/.seasagi write path
+// and relies on os.UserHomeDir() reading the HOME env var, so redirecting it gives zero-change data isolation.
 func startProc(t *testing.T, root, name, bin string, extraEnv []string, baseURL string) *Proc {
 	t.Helper()
 	return startProcWithProbe(t, root, name, bin, extraEnv, baseURL, func() error {
@@ -86,7 +86,7 @@ func startProc(t *testing.T, root, name, bin string, extraEnv []string, baseURL 
 	})
 }
 
-// startProcWithProbe 与 startProc 相同，但允许自定义就绪探针（客户端网关没有 /healthz）。
+// startProcWithProbe is like startProc but allows a custom readiness probe (the client gateway has no /healthz).
 func startProcWithProbe(t *testing.T, root, name, bin string, extraEnv []string, baseURL string, probe func() error) *Proc {
 	t.Helper()
 	logPath := filepath.Join(root, name+".log")
@@ -108,7 +108,7 @@ func startProcWithProbe(t *testing.T, root, name, bin string, extraEnv []string,
 	p := &Proc{Name: name, URL: baseURL, cmd: cmd, logPath: logPath}
 	t.Cleanup(func() {
 		p.stop()
-		// 测试失败时保留诊断线索：日志路径 + 尾部内容（临时目录随 t.TempDir 自动回收）。
+		// Diagnostics for failures: log path + tail content (the temp directory is reclaimed with t.TempDir).
 		if t.Failed() {
 			p.dumpLogTail(t)
 		}
@@ -122,9 +122,9 @@ func startProcWithProbe(t *testing.T, root, name, bin string, extraEnv []string,
 	return p
 }
 
-// mergeEnv 合并系统环境与服务 env 矩阵，同名变量以矩阵值生效。
-// 必须真删除旧键再追加新值：execve 允许重复键，而 getenv 取首个匹配的
-// 语义未定义（macOS 即如此），直接 append 会让旧 HOME 继续生效、隔离失效。
+// mergeEnv merges the system environment with the service env matrix, with matrix values winning for duplicate names.
+// Old keys must really be removed before appending new ones: execve allows duplicate keys, while getenv returns the first match
+// with undefined semantics (that is how macOS behaves), so a plain append would keep the old HOME effective and break isolation.
 func mergeEnv(extra []string) []string {
 	overrides := make(map[string]struct{}, len(extra))
 	for _, kv := range extra {
@@ -142,7 +142,7 @@ func mergeEnv(extra []string) []string {
 	return append(env, extra...)
 }
 
-// waitHealthy 轮询 GET /healthz 直到返回 200 或超时，返回最后一次探测错误。
+// waitHealthy polls GET /healthz until it returns 200 or times out, returning the last probe error.
 func waitHealthy(url string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	client := &http.Client{Timeout: 2 * time.Second}
@@ -163,7 +163,7 @@ func waitHealthy(url string, timeout time.Duration) error {
 	return fmt.Errorf("等待就绪超时，最后一次探测: %w", lastErr)
 }
 
-// Kill 立即终止子进程，用于模拟进程崩溃/控制面失联（区别于 stop 的优雅 SIGTERM）。
+// Kill terminates the child process immediately, used to simulate a process crash / control-plane loss (as opposed to stop's graceful SIGTERM).
 func (p *Proc) Kill() {
 	if p.cmd.ProcessState != nil {
 		return
@@ -174,11 +174,11 @@ func (p *Proc) Kill() {
 	_ = p.cmd.Wait()
 }
 
-// stop 优雅停止子进程：先 SIGTERM（relay 收到后 billing.Flush 落盘），
-// 最多等 10s，仍未退出则 SIGKILL 兜底。
+// stop shuts the child process down gracefully: SIGTERM first (relay then flushes billing to disk),
+// waiting up to 10s and falling back to SIGKILL if it has not exited.
 func (p *Proc) stop() {
 	if p.cmd.ProcessState != nil {
-		return // 已退出
+		return // Already exited
 	}
 	_ = p.cmd.Process.Signal(syscall.SIGTERM)
 	done := make(chan struct{})
@@ -194,7 +194,7 @@ func (p *Proc) stop() {
 	}
 }
 
-// dumpLogTail 打印进程日志尾部（最多 16KB）辅助失败定位。
+// dumpLogTail prints the tail of the process log (up to 16KB) to help locate failures.
 func (p *Proc) dumpLogTail(t *testing.T) {
 	f, err := os.Open(p.logPath)
 	if err != nil {

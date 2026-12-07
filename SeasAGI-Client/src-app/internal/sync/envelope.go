@@ -41,8 +41,8 @@ const (
 	syncHMACKeyBytes = 32
 )
 
-// syncKeychainGet/syncKeychainSave/syncRandRead 默认指向真实实现，测试中可替换为内存假实现，
-// 以便单元测试不触碰真实 OS keychain / 熵源；生产行为保持不变。
+// syncKeychainGet/syncKeychainSave/syncRandRead default to the real implementations and can be replaced with in-memory fakes in tests,
+// so unit tests do not touch the real OS keychain / entropy source; production behavior remains unchanged.
 var (
 	syncKeychainGet  = keychain.GetSecret
 	syncKeychainSave = keychain.SaveSecret

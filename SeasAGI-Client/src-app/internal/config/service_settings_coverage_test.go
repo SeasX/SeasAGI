@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestIsMarketGrantChannelID 覆盖 Grant 通道前缀判定。
+// TestIsMarketGrantChannelID covers Grant channel prefix detection.
 func TestIsMarketGrantChannelID(t *testing.T) {
 	if !IsMarketGrantChannelID(MarketGrantChannelPrefix + "grant-1") {
 		t.Fatal("grant:// 前缀应判定为 Grant 通道")
@@ -16,16 +16,16 @@ func TestIsMarketGrantChannelID(t *testing.T) {
 	}
 }
 
-// TestEnsureOptimizationConfigBranches 覆盖优化配置补齐的各分支。
+// TestEnsureOptimizationConfigBranches covers the branches of filling in the optimization config.
 func TestEnsureOptimizationConfigBranches(t *testing.T) {
-	// 配置存在但场景为空 -> 补齐默认场景。
+	// The config exists but scenarios are empty -> fill in the default scenarios.
 	svc := newCoverageService(t, AppConfig{Optimizations: &OptimizationConfig{}})
 	svc.ensureOptimizationConfig()
 	if len(svc.config.Optimizations.Scenarios) != len(defaultOptimizationScenarios()) {
 		t.Fatalf("默认场景未补齐: %d", len(svc.config.Optimizations.Scenarios))
 	}
 
-	// 已存在部分场景且 ActiveScenario 未归一化 -> 追加缺失场景并归一化。
+	// Some scenarios already exist and ActiveScenario is not normalized -> append missing scenarios and normalize.
 	svc2 := newCoverageService(t, AppConfig{Optimizations: &OptimizationConfig{
 		Scenarios:      []OptimizationScenario{{TaskType: "general_chat"}},
 		ActiveScenario: "General",
@@ -39,10 +39,10 @@ func TestEnsureOptimizationConfigBranches(t *testing.T) {
 	}
 }
 
-// TestLoadOrDefaultReturnsError 覆盖加载损坏配置（配置路径为目录）时的错误分支。
+// TestLoadOrDefaultReturnsError covers the error branch when loading a corrupt config (the config path is a directory).
 func TestLoadOrDefaultReturnsError(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	// 将配置路径本身创建为目录：读取失败，且其后的修复写入也会失败，最终 LoadOrDefault 返回错误。
+	// Create the config path itself as a directory: reading fails, and the subsequent repair write also fails, so LoadOrDefault ultimately returns an error.
 	if err := os.MkdirAll(defaultConfigPath(), 0o700); err != nil {
 		t.Fatalf("创建目录: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestLoadOrDefaultReturnsError(t *testing.T) {
 	}
 }
 
-// TestSaveLockedFailClosed 覆盖凭证写入失败时的 fail-closed 与重试路径。
+// TestSaveLockedFailClosed covers the fail-closed and retry paths when credential writing fails.
 func TestSaveLockedFailClosed(t *testing.T) {
 	store := newToggleCredentialStore()
 	store.failSaveChannelKey = true
@@ -68,20 +68,20 @@ func TestSaveLockedFailClosed(t *testing.T) {
 	if len(svc.pendingSecrets) != 1 {
 		t.Fatal("失败凭证应被记入 pending 以便重试")
 	}
-	// 第二次保存应先重试 pending，仍然失败则返回错误。
+	// The second save should retry pending first, and return an error if it still fails.
 	if err := svc.saveLocked(); err == nil {
 		t.Fatal("pending 重试失败时 saveLocked 应返回错误")
 	}
 }
 
-// TestWriteFileAtomicErrors 覆盖原子写入的错误分支。
+// TestWriteFileAtomicErrors covers the error branches of atomic writing.
 func TestWriteFileAtomicErrors(t *testing.T) {
-	// 目标目录不存在 -> CreateTemp 失败。
+	// Target directory does not exist -> CreateTemp fails.
 	if err := writeFileAtomic(filepath.Join(t.TempDir(), "missing", "config.json"), []byte("x"), 0o600); err == nil {
 		t.Fatal("目录不存在时应返回错误")
 	}
 
-	// 目标路径已存在为目录 -> Rename 失败。
+	// Target path already exists as a directory -> Rename fails.
 	dir := t.TempDir()
 	target := filepath.Join(dir, "target")
 	if err := os.MkdirAll(target, 0o700); err != nil {
@@ -92,7 +92,7 @@ func TestWriteFileAtomicErrors(t *testing.T) {
 	}
 }
 
-// TestDefaultConfigPathHomeUnset 覆盖 $HOME 为空时的兜底路径。
+// TestDefaultConfigPathHomeUnset covers the fallback path when $HOME is empty.
 func TestDefaultConfigPathHomeUnset(t *testing.T) {
 	t.Setenv("HOME", "")
 	if got := defaultConfigPath(); got != "seasagi-config.json" {
@@ -100,7 +100,7 @@ func TestDefaultConfigPathHomeUnset(t *testing.T) {
 	}
 }
 
-// TestGetResponseCacheConfigNormalizes 覆盖读取时对零值 TTL / 上限的归一化。
+// TestGetResponseCacheConfigNormalizes covers normalizing zero-value TTL / caps on read.
 func TestGetResponseCacheConfigNormalizes(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	svc.config.ResponseCache = &ResponseCacheConfig{Enabled: true}
@@ -110,7 +110,7 @@ func TestGetResponseCacheConfigNormalizes(t *testing.T) {
 	}
 }
 
-// TestSetMITMRoutingConfigInvalid 覆盖非法 MITM 配置被拒绝。
+// TestSetMITMRoutingConfigInvalid covers rejecting an invalid MITM config.
 func TestSetMITMRoutingConfigInvalid(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	if err := svc.SetMITMRoutingConfig(MITMRoutingConfig{DefaultAction: "bogus"}); err == nil {
@@ -118,7 +118,7 @@ func TestSetMITMRoutingConfigInvalid(t *testing.T) {
 	}
 }
 
-// TestSetPlatformAPIBaseURLRejectsLinkLocal 覆盖 https 链路本地地址被拒绝。
+// TestSetPlatformAPIBaseURLRejectsLinkLocal covers rejecting an https link-local address.
 func TestSetPlatformAPIBaseURLRejectsLinkLocal(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	if err := svc.SetPlatformAPIBaseURL("https://169.254.169.254"); err == nil {
@@ -126,14 +126,14 @@ func TestSetPlatformAPIBaseURLRejectsLinkLocal(t *testing.T) {
 	}
 }
 
-// TestValidateChannelBaseURLEmpty 覆盖空 base_url 直接放行。
+// TestValidateChannelBaseURLEmpty covers passing through an empty base_url directly.
 func TestValidateChannelBaseURLEmpty(t *testing.T) {
 	if err := validateChannelBaseURL("   "); err != nil {
 		t.Fatalf("空 base_url 应放行: %v", err)
 	}
 }
 
-// TestGetSettingTrueAndFalse 覆盖布尔设置的真假两路。
+// TestGetSettingTrueAndFalse covers both the true and false paths of boolean settings.
 func TestGetSettingTrueAndFalse(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{AutoUpdate: true, AnalyticsEnabled: true})
 	if got := svc.GetSetting("auto_update"); got != "true" {
@@ -152,7 +152,7 @@ func TestGetSettingTrueAndFalse(t *testing.T) {
 	}
 }
 
-// TestDefaultModuleStatesResponseCacheBranch 覆盖默认模块状态下响应缓存配置存在时的分支。
+// TestDefaultModuleStatesResponseCacheBranch covers the branch when the response cache config exists in the default module states.
 func TestDefaultModuleStatesResponseCacheBranch(t *testing.T) {
 	states := defaultModuleStates(AppConfig{ResponseCache: &ResponseCacheConfig{Enabled: false}})
 	if states.Cache {

@@ -657,12 +657,12 @@ func (a *App) FetchActiveGrants() ([]map[string]any, error) {
 		})
 		statuses[g.GrantID] = effectiveGrantStatus(g.Status, g.ExpiresAt)
 	}
-	// 同步到路由层：grant:// 虚拟通道按真实状态展示健康度（R2-2）。
+	// Sync to the routing layer: the grant:// virtual channel shows health based on the real status (R2-2).
 	a.configSvc.SetMarketGrantStatuses(statuses)
 	return result, nil
 }
 
-// effectiveGrantStatus 把「已过期」折算为 expired，供通道健康度与通知统一判断。
+// effectiveGrantStatus folds "already expired" into expired, for unified judgment by channel health and notifications.
 func effectiveGrantStatus(status, expiresAt string) string {
 	if exp := strings.TrimSpace(expiresAt); exp != "" {
 		if t, err := time.Parse(time.RFC3339, exp); err == nil && time.Now().After(t) {
@@ -672,7 +672,7 @@ func effectiveGrantStatus(status, expiresAt string) string {
 	return status
 }
 
-// marketRelayURL 返回 Token 市场中转地址：优先用户已选订阅，其次云账单下发的 relay_gateways。
+// marketRelayURL returns the Token market relay address: the user's selected subscription first, then the relay_gateways delivered by cloud billing.
 func (a *App) marketRelayURL() string {
 	if u := strings.TrimSpace(a.configSvc.GetSelectedGrantRelayURL()); u != "" {
 		return u
@@ -689,13 +689,13 @@ func (a *App) marketRelayURL() string {
 	return ""
 }
 
-// SetGrantStatusNotifier 注入系统通知能力（托盘），供订阅状态变化时提醒用户（R1-2）。
+// SetGrantStatusNotifier injects the system notification capability (tray) to remind the user when the subscription status changes (R1-2).
 func (a *App) SetGrantStatusNotifier(fn func(title, body string)) {
 	a.grantNotifier = fn
 }
 
-// StartMarketGrantWatcher 周期刷新订阅状态：更新路由健康度，并在「可用 → 耗尽/到期」时通知。
-// 复用平台已有的 /token-market/grants/active 查询，不引入推送基础设施。
+// StartMarketGrantWatcher periodically refreshes the subscription status: updates routing health and notifies when it goes from "active" to "exhausted/expired".
+// It reuses the platform's existing /token-market/grants/active query and introduces no push infrastructure.
 func (a *App) StartMarketGrantWatcher(ctx context.Context) {
 	if !atomic.CompareAndSwapInt32(&a.grantWatcherRunning, 0, 1) {
 		return
@@ -726,7 +726,7 @@ func (a *App) StartMarketGrantWatcher(ctx context.Context) {
 				}
 			}
 		}
-		// 已不在活跃列表中的 Grant（撤销/删除）同样需要更新健康度。
+		// Grants no longer in the active list (revoked/deleted) also need their health updated.
 		for grantID := range prev {
 			if _, ok := statuses[grantID]; !ok {
 				statuses[grantID] = "revoked"

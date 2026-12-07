@@ -49,7 +49,7 @@ func (cb *CircuitBreaker) RecordSuccess() {
 	cb.failures = 0
 }
 
-// Snapshot 返回当前状态与剩余冷却秒数，供诊断页展示真实熔断状态。
+// Snapshot returns the current state and the remaining cooldown seconds, so the diagnostics page can show the real breaker state.
 func (cb *CircuitBreaker) Snapshot() (state string, cooldownSec int64) {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()

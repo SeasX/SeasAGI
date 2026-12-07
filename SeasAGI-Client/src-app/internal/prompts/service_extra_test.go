@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// newHomeService 把 HOME 指向临时目录后创建一个干净的服务。
+// newHomeService points HOME to a temp directory and then creates a clean service.
 func newHomeService(t *testing.T) (string, *Service) {
 	t.Helper()
 	home := t.TempDir()
@@ -15,7 +15,7 @@ func newHomeService(t *testing.T) (string, *Service) {
 	return home, NewService()
 }
 
-// SavePreset 新增预置：内存状态与磁盘文件都应更新。
+// SavePreset adding a preset: both the in-memory state and the on-disk file should be updated.
 func TestSavePresetAddsAndPersists(t *testing.T) {
 	home, svc := newHomeService(t)
 
@@ -41,7 +41,7 @@ func TestSavePresetAddsAndPersists(t *testing.T) {
 	}
 }
 
-// SavePreset 对同名同目标的预置应覆盖而非追加。
+// SavePreset should overwrite rather than append a preset with the same name and target.
 func TestSavePresetUpdatesExisting(t *testing.T) {
 	_, svc := newHomeService(t)
 
@@ -58,7 +58,7 @@ func TestSavePresetUpdatesExisting(t *testing.T) {
 	}
 }
 
-// 保存默认预置时应同步写入目标应用的提示词文件（syncToApp 命中分支）。
+// Saving the default preset should synchronously write the target app's prompt file (the syncToApp hit branch).
 func TestSavePresetDefaultSyncsToAppFile(t *testing.T) {
 	home, svc := newHomeService(t)
 
@@ -75,7 +75,7 @@ func TestSavePresetDefaultSyncsToAppFile(t *testing.T) {
 	}
 }
 
-// load 遇到非法 JSON 时应保持空预置列表。
+// When load encounters invalid JSON, it should keep the preset list empty.
 func TestLoadInvalidJSON(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -93,11 +93,11 @@ func TestLoadInvalidJSON(t *testing.T) {
 	}
 }
 
-// persist 在无法创建目录时应静默失败（覆盖 MkdirAll 错误分支）。
+// persist should fail silently when the directory cannot be created (covers the MkdirAll error branch).
 func TestPersistMkdirError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	// 用同名文件占位，使 MkdirAll(".seasagi") 失败。
+	// Occupy .seasagi with a file of the same name so MkdirAll(".seasagi") fails.
 	if err := os.WriteFile(filepath.Join(home, ".seasagi"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestPersistMkdirError(t *testing.T) {
 	}
 }
 
-// persist 在临时文件写入失败时应静默失败（覆盖 WriteFile 错误分支）。
+// persist should fail silently when writing the temp file fails (covers the WriteFile error branch).
 func TestPersistWriteTmpError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -119,7 +119,7 @@ func TestPersistWriteTmpError(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// 用目录占位，使写入临时文件失败。
+	// Occupy the path with a directory so writing the temp file fails.
 	if err := os.Mkdir(filepath.Join(dir, "prompt_presets.json.tmp"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestPersistWriteTmpError(t *testing.T) {
 	}
 }
 
-// persist 在重命名失败时应静默失败（覆盖 Rename 错误分支）。
+// persist should fail silently when rename fails (covers the Rename error branch).
 func TestPersistRenameError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -141,7 +141,7 @@ func TestPersistRenameError(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// 目标路径为非空目录，使 os.Rename 失败。
+	// The target path is a non-empty directory, so os.Rename fails.
 	target := filepath.Join(dir, "prompt_presets.json")
 	if err := os.MkdirAll(target, 0o700); err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestPersistRenameError(t *testing.T) {
 	}
 }
 
-// ReadCurrentPrompt 支持 codex / gemini 目标。
+// ReadCurrentPrompt supports the codex / gemini targets.
 func TestReadCurrentPromptTargets(t *testing.T) {
 	home, svc := newHomeService(t)
 	files := map[string]string{"codex": "AGENTS.md", "gemini": "GEMINI.md"}
@@ -178,7 +178,7 @@ func TestReadCurrentPromptTargets(t *testing.T) {
 	}
 }
 
-// ApplyPreset 对 codex / gemini 目标写入对应文件。
+// ApplyPreset writes to the corresponding file for the codex / gemini targets.
 func TestApplyPresetTargets(t *testing.T) {
 	home, svc := newHomeService(t)
 	cases := map[string]string{"codex": "AGENTS.md", "gemini": "GEMINI.md"}
@@ -201,7 +201,7 @@ func TestApplyPresetTargets(t *testing.T) {
 	}
 }
 
-// 未知目标应用时 SavePreset / ApplyPreset 仍应成功（writeToAppFile 默认分支）。
+// SavePreset / ApplyPreset should still succeed for an unknown target app (the writeToAppFile default branch).
 func TestUnknownTargetIsNoop(t *testing.T) {
 	_, svc := newHomeService(t)
 

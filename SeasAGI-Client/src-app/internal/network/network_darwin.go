@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// 可测试性：把外部命令执行与 os.Executable 抽成包级函数变量，默认实现保持原行为，
-// 测试中可替换为假实现并在 t.Cleanup 还原（不改变对外行为）。
+// Testability: external command execution and os.Executable are extracted into package-level function variables, with the default implementation preserving the original behavior;
+// tests can swap in fakes and restore them via t.Cleanup (without changing external behavior).
 var (
 	commandOutput = func(name string, args ...string) ([]byte, error) {
 		return exec.Command(name, args...).Output()

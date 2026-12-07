@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// resetI18n 重置包级缓存并指向临时语言包目录，测试结束后恢复默认状态。
+// resetI18n resets the package-level cache and points it at a temp locale directory, restoring the defaults when the test ends.
 func resetI18n(t *testing.T, dir string) {
 	t.Helper()
 	locales = nil
@@ -24,7 +24,7 @@ func resetI18n(t *testing.T, dir string) {
 	})
 }
 
-// writeLocale 在临时目录写入一个语言包文件。
+// writeLocale writes a locale file into a temp directory.
 func writeLocale(t *testing.T, dir, lang, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, lang+".json"), []byte(content), 0o644); err != nil {
@@ -32,7 +32,7 @@ func writeLocale(t *testing.T, dir, lang, content string) {
 	}
 }
 
-// 语言包按语言命中、缺失时回退 zh-CN，最终回退 key 本身。
+// A locale bundle matches by language, falls back to zh-CN when missing, and finally falls back to the key itself.
 func TestTranslationFallbackChain(t *testing.T) {
 	dir := t.TempDir()
 	writeLocale(t, dir, "zh-CN", `{"hello":"你好","only_zh":"仅中文"}`)
@@ -45,10 +45,10 @@ func TestTranslationFallbackChain(t *testing.T) {
 	}{
 		{"en", "hello", "Hello"},
 		{"zh-CN", "hello", "你好"},
-		{"ja", "hello", "你好"},    // 语言包解析失败为空 map，回退 zh-CN
-		{"ko", "hello", "你好"},    // 语言包文件不存在，回退 zh-CN
-		{"fr", "hello", "你好"},    // 未知语言，回退 zh-CN
-		{"en", "only_zh", "仅中文"}, // 目标语言缺失该 key，回退 zh-CN
+		{"ja", "hello", "你好"},    // An unparsable bundle becomes an empty map, falling back to zh-CN
+		{"ko", "hello", "你好"},    // Missing locale file, falling back to zh-CN
+		{"fr", "hello", "你好"},    // Unknown language, falling back to zh-CN
+		{"en", "only_zh", "仅中文"}, // The target language lacks this key, falling back to zh-CN
 		{"en", "missing", "missing"},
 	}
 	for _, tc := range cases {
@@ -58,7 +58,7 @@ func TestTranslationFallbackChain(t *testing.T) {
 	}
 }
 
-// 语言包目录不存在时 T 原样返回 key。
+// T returns the key as-is when the locale directory does not exist.
 func TestTranslationWithoutLocalesDir(t *testing.T) {
 	resetI18n(t, filepath.Join(t.TempDir(), "no-such-dir"))
 	if got := T("en", "hello"); got != "hello" {
@@ -66,7 +66,7 @@ func TestTranslationWithoutLocalesDir(t *testing.T) {
 	}
 }
 
-// newI18nContext 构造带有指定 query 与 Accept-Language 的测试上下文。
+// newI18nContext builds a test context with the given query and Accept-Language.
 func newI18nContext(target, acceptLanguage string) *gin.Context {
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()
@@ -78,7 +78,7 @@ func newI18nContext(target, acceptLanguage string) *gin.Context {
 	return c
 }
 
-// 请求语言优先级：query lang > Accept-Language > zh-CN。
+// Request language precedence: query lang > Accept-Language > zh-CN.
 func TestGetLangFromRequest(t *testing.T) {
 	cases := []struct {
 		target string
@@ -101,7 +101,7 @@ func TestGetLangFromRequest(t *testing.T) {
 	}
 }
 
-// TFromContext 必须使用请求语言进行翻译。
+// TFromContext must translate using the request language.
 func TestTFromContext(t *testing.T) {
 	dir := t.TempDir()
 	writeLocale(t, dir, "en", `{"hello":"Hello"}`)

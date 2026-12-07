@@ -226,6 +226,9 @@ export function LogPage() {
           <p className="page-subtitle">{t("log.subtitle")}</p>
         </div>
         <div className="log-summary-inline">
+          <button className="btn-secondary" onClick={() => cmd.openLogsDirectory()}>
+            {t("log.openLogDir")}
+          </button>
           <div className="log-summary-chip">
             <span className="log-summary-label">{t("log.totalRecords")}</span>
             <strong>{filtered.length}</strong>

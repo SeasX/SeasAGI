@@ -1,7 +1,7 @@
 package plugin
 
-// safeHook 执行插件 handler 并隔离 panic。
-// 插件是进程内代码，一旦 panic 会沿网关请求 goroutine 向上打穿整个请求，因此统一在此兜底。
+// safeHook executes a plugin handler and isolates panics.
+// Plugins are in-process code; once a panic occurs it tears up the whole request along the gateway request goroutine, so it is uniformly recovered here.
 func safeHook(handler HookHandler, ctx *PluginContext) (result *BlockingResult) {
 	defer func() {
 		if recover() != nil {

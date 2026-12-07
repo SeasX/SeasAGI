@@ -36,7 +36,7 @@ func TestRouterCatalogAndFindToolsSupported(t *testing.T) {
 	}
 }
 
-// TestRouterNilNegotiatorDefaults 覆盖 NewRouter 在 negotiator 为 nil 时的默认分支。
+// TestRouterNilNegotiatorDefaults covers the default branch of NewRouter when negotiator is nil.
 func TestRouterNilNegotiatorDefaults(t *testing.T) {
 	router := NewRouter(nil, nil)
 	if router.Catalog() == nil {
@@ -47,7 +47,7 @@ func TestRouterNilNegotiatorDefaults(t *testing.T) {
 	}
 }
 
-// TestRouterSetCapabilitiesEnablesDiscovery 覆盖 SetCapabilities 后放行动态发现的分支。
+// TestRouterSetCapabilitiesEnablesDiscovery covers the branch that allows dynamic discovery after SetCapabilities.
 func TestRouterSetCapabilitiesEnablesDiscovery(t *testing.T) {
 	router := NewRouter(NewToolCatalog(), nil)
 	if _, err := router.FindTools("srv"); !errors.Is(err, ErrCapabilityUnsupported) {

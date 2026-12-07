@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestNoopTrustInstaller 覆盖 noopTrustInstaller 的三个方法。
+// TestNoopTrustInstaller covers the three methods of noopTrustInstaller.
 func TestNoopTrustInstaller(t *testing.T) {
 	var ti TrustInstaller = &noopTrustInstaller{}
 	if err := ti.Install([]byte("pem")); err != nil {
@@ -24,7 +24,7 @@ func TestNoopTrustInstaller(t *testing.T) {
 	}
 }
 
-// TestWriteTempPEM 覆盖 writeTempPEM 的成功与失败分支。
+// TestWriteTempPEM covers the success and failure branches of writeTempPEM.
 func TestWriteTempPEM(t *testing.T) {
 	pemData := []byte("-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----\n")
 	path, err := writeTempPEM(pemData)
@@ -48,14 +48,14 @@ func TestWriteTempPEM(t *testing.T) {
 		t.Errorf("权限 = %v, want 0600", info.Mode().Perm())
 	}
 
-	// 失败分支：TMPDIR 指向不存在的目录
+	// Failure branch: TMPDIR points to a non-existent directory
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "does-not-exist"))
 	if _, err := writeTempPEM(pemData); err == nil {
 		t.Error("TMPDIR 不存在时 writeTempPEM 应返回错误")
 	}
 }
 
-// TestRemoveTempFile 覆盖 removeTempFile（含对不存在文件忽略错误）。
+// TestRemoveTempFile covers removeTempFile (including ignoring errors for non-existent files).
 func TestRemoveTempFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "f")
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
@@ -65,6 +65,6 @@ func TestRemoveTempFile(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("文件应已被删除, stat err = %v", err)
 	}
-	// 再次删除不存在的文件不应 panic
+	// Deleting a non-existent file again must not panic
 	removeTempFile(path)
 }

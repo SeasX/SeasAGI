@@ -2342,7 +2342,7 @@ body[data-theme="light"] .token-market-stat-card {
   border-bottom-left-radius: 4px;
 }
 
-/* 请求失败的占位消息：与正常回答区分，且不进入下一次请求上下文 */
+/* Placeholder message for failed requests: visually distinct from normal answers and excluded from the next request context */
 .bubble-error {
   background: var(--danger-soft);
   border: 1px solid var(--danger);
@@ -2356,7 +2356,7 @@ body[data-theme="light"] .token-market-stat-card {
   height: 38px;
 }
 
-/* 流式输出的光标 */
+/* Streaming output cursor */
 .stream-caret {
   display: inline-block;
   margin-left: 2px;
@@ -2367,7 +2367,7 @@ body[data-theme="light"] .token-market-stat-card {
   to { visibility: hidden; }
 }
 
-/* Playground 请求参数折叠区 */
+/* Playground request parameter collapsible section */
 .playground-params {
   padding: 10px 14px;
   margin-bottom: 12px;
@@ -2403,7 +2403,7 @@ body[data-theme="light"] .token-market-stat-card {
   resize: vertical;
 }
 
-/* 图片结果操作区 */
+/* Image result action area */
 .playground-image-actions {
   display: flex;
   gap: 12px;
@@ -2411,13 +2411,13 @@ body[data-theme="light"] .token-market-stat-card {
   margin-top: 6px;
 }
 
-/* 禁用的模式页签 */
+/* Disabled mode tab */
 .playground-mode-tab:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-/* 消息内 cURL 复现命令 */
+/* cURL reproduction command inside messages */
 .playground-curl {
   margin-top: 8px;
 }
@@ -3983,7 +3983,7 @@ body[data-theme="light"] .model-index-page .token-market-table td {
   border-color: rgba(15, 23, 42, 0.08);
 }
 
-/* ===== 组合优化：场景选择与全局配置 ===== */
+/* ===== Combo optimization: scenario selection and global config ===== */
 .scenario-global-badge {
   margin-left: 8px;
   padding: 2px 8px;
@@ -4065,4 +4065,84 @@ body[data-theme="light"] .model-index-page .token-market-table td {
 .scenario-msg {
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+/* Coding tools onboarding */
+.coding-tools-steps {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  color: var(--text-secondary);
+  line-height: 1.8;
+}
+
+.coding-tools-gateway {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.28));
+  border-radius: 10px;
+}
+
+.coding-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.coding-tool-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.coding-tool-head h3 {
+  margin: 0;
+}
+
+.coding-tool-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.coding-tool-path {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.coding-tool-path code {
+  word-break: break-all;
+}
+
+.coding-tool-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.coding-tools-security {
+  margin-top: 16px;
+}
+
+.coding-tools-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+
+.coding-tools-entry h2 {
+  margin: 0 0 4px;
 }

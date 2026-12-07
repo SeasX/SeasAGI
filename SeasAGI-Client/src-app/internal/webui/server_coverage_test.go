@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// reserveFreePort 在回环地址上取一个当前空闲的端口，用于让测试可以连接真实的 HTTP 服务。
+// reserveFreePort picks a currently free port on the loopback address, so tests can connect to a real HTTP service.
 func reserveFreePort(t *testing.T) int {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -23,8 +23,8 @@ func reserveFreePort(t *testing.T) int {
 	return port
 }
 
-// TestStartServesEndpoints 覆盖三个路由处理器以及 BaseContext，验证健康检查、
-// 信息接口和静态资源入口都能正常响应。
+// TestStartServesEndpoints covers the three route handlers and BaseContext, verifying that the health check,
+// info endpoint, and static resource entry all respond normally.
 func TestStartServesEndpoints(t *testing.T) {
 	port := reserveFreePort(t)
 	s := NewServer(embed.FS{}, port)
@@ -39,7 +39,7 @@ func TestStartServesEndpoints(t *testing.T) {
 	base := "http://127.0.0.1:" + strconv.Itoa(port)
 	client := &http.Client{Timeout: time.Second}
 
-	// 等待监听就绪后校验 /api/health。
+	// Wait for the listener to be ready, then check /api/health.
 	var lastErr error
 	ready := false
 	for i := 0; i < 100; i++ {
@@ -64,7 +64,7 @@ func TestStartServesEndpoints(t *testing.T) {
 		t.Fatalf("server never became ready: %v", lastErr)
 	}
 
-	// 其余路由（/api/info 与静态文件入口 /）同样需要被请求到。
+	// The remaining routes (/api/info and the static file entry /) also need to be requested.
 	for _, path := range []string{"/api/info", "/"} {
 		resp, err := client.Get(base + path)
 		if err != nil {
@@ -75,7 +75,7 @@ func TestStartServesEndpoints(t *testing.T) {
 	}
 }
 
-// TestStartListenError 覆盖端口被占用时 net.Listen 失败的错误分支。
+// TestStartListenError covers the error branch where net.Listen fails when the port is occupied.
 func TestStartListenError(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

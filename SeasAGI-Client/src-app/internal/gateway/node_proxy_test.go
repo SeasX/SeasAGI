@@ -14,7 +14,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 )
 
-// withNodeSecret 临时设置节点共享密钥，测试结束后还原，避免污染全局状态。
+// withNodeSecret temporarily sets the node shared secret and restores it after the test, avoiding polluting global state.
 func withNodeSecret(t *testing.T, secret string) {
 	t.Helper()
 	prev := currentNodeSecret()
@@ -22,7 +22,7 @@ func withNodeSecret(t *testing.T, secret string) {
 	t.Cleanup(func() { SetNodeSecret(prev) })
 }
 
-// signNodeRequest 按 A-side 节点协议为请求构造 ts/sig 头（与 verifyNodeSignature 完全一致）。
+// signNodeRequest builds the ts/sig headers for a request per the A-side node protocol (identical to verifyNodeSignature).
 func signNodeRequest(req *http.Request, secret string, body []byte) {
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	sum := sha256.Sum256(body)
@@ -78,27 +78,27 @@ func TestVerifyNodeSignature(t *testing.T) {
 	withNodeSecret(t, secret)
 	body := []byte(`{"model":"m"}`)
 
-	// 合法签名
+	// Valid signature
 	req := httptest.NewRequest(http.MethodPost, "/node/v1/chat/completions", strings.NewReader(string(body)))
 	signNodeRequest(req, secret, body)
 	if !verifyNodeSignature(req, body) {
 		t.Fatal("valid signature must verify")
 	}
 
-	// 密钥未配置：直接失败
+	// Secret not configured: fails directly
 	withNodeSecret(t, "")
 	if verifyNodeSignature(req, body) {
 		t.Fatal("no secret configured must fail verification")
 	}
 	withNodeSecret(t, secret)
 
-	// 缺少时间戳/签名头
+	// Missing timestamp/signature header
 	bare := httptest.NewRequest(http.MethodPost, "/node/v1/chat/completions", nil)
 	if verifyNodeSignature(bare, body) {
 		t.Fatal("missing ts/sig headers must fail")
 	}
 
-	// 非法时间戳
+	// Invalid timestamp
 	bad := httptest.NewRequest(http.MethodPost, "/node/v1/chat/completions", nil)
 	bad.Header.Set(nodeHeaderTs, "not-a-number")
 	bad.Header.Set(nodeHeaderSig, "x")
@@ -106,7 +106,7 @@ func TestVerifyNodeSignature(t *testing.T) {
 		t.Fatal("unparseable timestamp must fail")
 	}
 
-	// 过期时间戳（超出 TTL 窗口）
+	// Expired timestamp (outside the TTL window)
 	expired := httptest.NewRequest(http.MethodPost, "/node/v1/chat/completions", nil)
 	old := strconv.FormatInt(time.Now().Add(-nodeSigTTL-time.Minute).Unix(), 10)
 	expired.Header.Set(nodeHeaderTs, old)
@@ -115,7 +115,7 @@ func TestVerifyNodeSignature(t *testing.T) {
 		t.Fatal("stale timestamp must fail")
 	}
 
-	// 未来时间戳（超出反向窗口）
+	// Future timestamp (outside the reverse window)
 	future := httptest.NewRequest(http.MethodPost, "/node/v1/chat/completions", nil)
 	ahead := strconv.FormatInt(time.Now().Add(nodeSigTTL+time.Minute).Unix(), 10)
 	future.Header.Set(nodeHeaderTs, ahead)
@@ -124,7 +124,7 @@ func TestVerifyNodeSignature(t *testing.T) {
 		t.Fatal("future timestamp must fail")
 	}
 
-	// 签名不匹配
+	// Signature mismatch
 	mismatch := httptest.NewRequest(http.MethodPost, "/node/v1/chat/completions", strings.NewReader(string(body)))
 	signNodeRequest(mismatch, "another-secret", body)
 	if verifyNodeSignature(mismatch, body) {
@@ -132,13 +132,13 @@ func TestVerifyNodeSignature(t *testing.T) {
 	}
 }
 
-// TestNodeProxyRejectsInvalidSignature：未签名或签名错误的请求必须 401，不得进入本地转发链。
+// TestNodeProxyRejectsInvalidSignature: unsigned or wrongly signed requests must get 401 and must not enter the local forwarding chain.
 func TestNodeProxyRejectsInvalidSignature(t *testing.T) {
 	upstream, rec := newRecordingUpstream(t, "/v1/chat/completions", "node-ok")
 	svc := newIntegrationGateway(t, writeIntegrationConfig(t, upstream.URL, nil))
 	withNodeSecret(t, "node-secret")
 
-	// 无签名
+	// No signature
 	req := httptest.NewRequest(http.MethodPost, "/node/v1/chat/completions", strings.NewReader(`{"model":"test-model","messages":[]}`))
 	rec1 := httptest.NewRecorder()
 	svc.NodeProxy(rec1, req)
@@ -153,7 +153,7 @@ func TestNodeProxyRejectsInvalidSignature(t *testing.T) {
 	}
 }
 
-// TestNodeProxyForwardsSignedRequest：合法签名的节点请求复用本地转发链并透传上游响应。
+// TestNodeProxyForwardsSignedRequest: a properly signed node request reuses the local forwarding chain and passes through the upstream response.
 func TestNodeProxyForwardsSignedRequest(t *testing.T) {
 	upstream, rec := newRecordingUpstream(t, "/v1/chat/completions", "node-forwarded")
 	svc := newIntegrationGateway(t, writeIntegrationConfig(t, upstream.URL, map[string]any{
@@ -181,7 +181,7 @@ func TestNodeProxyForwardsSignedRequest(t *testing.T) {
 	}
 }
 
-// TestNodeProxyEmptyPathDefaultsToChat：/node 根路径默认转发到 /v1/chat/completions。
+// TestNodeProxyEmptyPathDefaultsToChat: the /node root path forwards to /v1/chat/completions by default.
 func TestNodeProxyEmptyPathDefaultsToChat(t *testing.T) {
 	upstream, rec := newRecordingUpstream(t, "/v1/chat/completions", "node-root")
 	svc := newIntegrationGateway(t, writeIntegrationConfig(t, upstream.URL, map[string]any{

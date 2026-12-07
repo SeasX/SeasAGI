@@ -66,7 +66,7 @@ func (h *Checker) checkAll() {
 		if !healthy {
 			consecFail = ch.Health.ConsecFail + 1
 		}
-		// 单次探测失败不立即判死：连续 3 次失败才标记 unhealthy，避免瞬时抖动导致整条通道被路由跳过。
+		// A single probe failure is not fatal: three consecutive failures are required to mark a channel unhealthy, so a momentary blip does not make routing skip the whole channel.
 		healthyFlag := healthy
 		if !healthy && consecFail < 3 {
 			healthyFlag = ch.Health.Healthy
@@ -80,7 +80,7 @@ func (h *Checker) checkAll() {
 	}
 }
 
-// healthClient 不跟随重定向：被污染的 BaseURL 不能借 30x 把探针引向其他主机。
+// healthClient does not follow redirects: a poisoned BaseURL must not use a 30x to steer the probe to another host.
 var healthClient = &http.Client{
 	Timeout: 10 * time.Second,
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
@@ -88,10 +88,10 @@ var healthClient = &http.Client{
 	},
 }
 
-// checkOne 按通道协议构造探针，避免 Anthropic/Gemini 因鉴权方式不同被误判为不健康：
-//   - anthropic：GET {base}/v1/models + x-api-key + anthropic-version
-//   - gemini/vertex/google：GET {base}/models?key=...（base 通常已含 /v1beta）
-//   - 其余：GET {base}/v1/models + Authorization: Bearer
+// checkOne builds the probe per channel protocol, so Anthropic/Gemini are not misjudged as unhealthy because of their different auth styles:
+//   - anthropic: GET {base}/v1/models + x-api-key + anthropic-version
+//   - gemini/vertex/google: GET {base}/models?key=... (base usually already contains /v1beta)
+//   - others: GET {base}/v1/models + Authorization: Bearer
 func (h *Checker) checkOne(providerType, baseURL, apiKey string) (bool, int, string) {
 	base := strings.TrimRight(baseURL, "/")
 	provider := strings.ToLower(providerType)
@@ -130,7 +130,7 @@ func (h *Checker) checkOne(providerType, baseURL, apiKey string) (bool, int, str
 	}
 	defer resp.Body.Close()
 
-	// 429 说明通道可达但被限流，不应判定为不健康（否则会触发不必要的通道切换）。
+	// A 429 means the channel is reachable but rate limited and should not be marked unhealthy (which would trigger unnecessary channel switching).
 	healthy := (resp.StatusCode >= 200 && resp.StatusCode < 400) || resp.StatusCode == http.StatusTooManyRequests
 	if !healthy {
 		logging.Warningf("health check unhealthy for %s: status %d", baseURL, resp.StatusCode)

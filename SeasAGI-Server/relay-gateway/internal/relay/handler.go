@@ -53,9 +53,9 @@ func SetChannelStore(s *channel.Store) {
 	channelStore = s
 }
 
-// recordTrace 记录一次请求的追踪与用量：本地 trace 落库、OTLP 旁路导出，
-// 并向控制面异步回传用量（旁路失败不影响转发结果）。
-// capability 为空时由平台侧按 chat 处理。
+// recordTrace records tracing and usage for one request: the local trace is persisted, OTLP is exported as a side channel,
+// and usage is reported to the control plane asynchronously (a side-channel failure does not affect the forwarded result).
+// When capability is empty the platform treats the request as chat.
 func recordTrace(traceID, tenantID, userID, deviceID, channelID, model, method, path string, statusCode, latencyMs int, clientIP, capability string) {
 	if s := trace.GetStore(); s != nil {
 		s.Insert(trace.Record{
@@ -73,7 +73,7 @@ func recordTrace(traceID, tenantID, userID, deviceID, channelID, model, method, 
 			CreatedAt:  timeutil.NowSQLite(),
 		})
 	}
-	// 社区版不解析上游响应体，token 数留 0；请求数、模型、状态码仍然准确。
+	// The community edition does not parse the upstream response body, so token counts stay 0; request counts, models, and status codes remain accurate.
 	usage.ReportAsync(usage.Event{
 		RequestID:  traceID,
 		UserID:     userID,
@@ -137,10 +137,10 @@ func readJSONBody(c *gin.Context) ([]byte, bool) {
 	if err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
-			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "request body too large"})
+			WriteError(c, http.StatusRequestEntityTooLarge, "request_too_large", "request body too large", nil)
 			return nil, false
 		}
-		c.JSON(http.StatusBadRequest, gin.H{"error": "failed to read request body"})
+		WriteError(c, http.StatusBadRequest, "invalid_request_body", "failed to read request body", nil)
 		return nil, false
 	}
 	return body, true
@@ -152,10 +152,10 @@ func readMultipartForm(c *gin.Context) (*multipart.Form, bool) {
 	if err := c.Request.ParseMultipartForm(maxMultipartMemorySize); err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
-			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "request body too large"})
+			WriteError(c, http.StatusRequestEntityTooLarge, "request_too_large", "request body too large", nil)
 			return nil, false
 		}
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid multipart form"})
+		WriteError(c, http.StatusBadRequest, "invalid_multipart_form", "invalid multipart form", nil)
 		return nil, false
 	}
 	return c.Request.MultipartForm, true
@@ -188,12 +188,12 @@ func ChatCompletions(c *gin.Context) {
 	}
 	var req ChatRequest
 	if err := json.Unmarshal(bodyBytes, &req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		WriteError(c, http.StatusBadRequest, "invalid_request_body", "invalid request body", nil)
 		return
 	}
 	c.Set("request_model", req.Model)
 
-	// P2-2：目录声明的别名能力参与准入；未声明的模型保持原有行为。
+	// P2-2: alias capabilities declared in the catalog take part in admission; undeclared models keep their previous behavior.
 	if channelStore != nil {
 		if err := channelStore.CheckModelAdmission(req.Model, endpointForPath("/v1/chat/completions"), requestFeatures(bodyBytes)); err != nil {
 			rejectModelAdmission(c, err)
@@ -208,7 +208,7 @@ func ChatCompletions(c *gin.Context) {
 	traceID := c.GetString("trace_id")
 
 	var upstreamURL, apiKey string
-	// 对外别名先映射到主目标库存模型，再按目标候选选择线路。
+	// An outward alias is first mapped to the primary target inventory model, then a route is chosen among the target candidates.
 	upstreamModel := primaryRouteModel(req.Model)
 
 	if channelStore != nil {
@@ -232,7 +232,7 @@ func ChatCompletions(c *gin.Context) {
 	}
 
 	if upstreamURL == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "no available upstream channel for model: " + req.Model})
+		WriteError(c, http.StatusBadRequest, "no_available_channel", "no available upstream channel for model: "+req.Model, nil)
 		return
 	}
 
@@ -246,7 +246,7 @@ func ChatCompletions(c *gin.Context) {
 		}
 	}
 
-	// P2-1：转发前运行 privacy/cache/route/transform 阶段（默认总开关关闭）。
+	// P2-1: run the privacy/cache/route/transform stages before forwarding (master switch off by default).
 	runRequestStages(c.Request.Context(), hooks.Data{
 		RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
 		ChannelID: channelID, Model: req.Model, UpstreamModel: upstreamModel,
@@ -275,7 +275,7 @@ func ChatCompletions(c *gin.Context) {
 				ConsecFail: 1,
 			})
 		}
-		c.JSON(http.StatusBadGateway, gin.H{"error": "upstream request failed"})
+		WriteError(c, http.StatusBadGateway, "upstream_request_failed", "upstream request failed", nil)
 		return
 	}
 	defer resp.Body.Close()
@@ -288,7 +288,7 @@ func ChatCompletions(c *gin.Context) {
 		case resp.StatusCode >= 200 && resp.StatusCode < 400:
 			updateChannelHealth(channelID, true, resp.StatusCode, "")
 		}
-		// 4xx 属于请求侧问题（含 429 限流、401 凭证错误），不计入通道连续失败，避免误判整条通道不可用。
+		// 4xx is a request-side problem (including 429 rate limiting and 401 credential errors) and does not count toward consecutive channel failures, avoiding a false "channel unavailable" verdict.
 	}
 
 	// ENH-10: do not commit an empty stream. If the upstream returned 200 and closed before
@@ -315,7 +315,7 @@ func ChatCompletions(c *gin.Context) {
 				Path: "/v1/chat/completions", ClientIP: c.ClientIP(),
 				StatusCode: http.StatusBadGateway, LatencyMs: int(duration.Milliseconds()),
 			})
-			c.JSON(http.StatusBadGateway, gin.H{"error": "upstream stream ended before first content", "trace_id": traceID})
+			WriteError(c, http.StatusBadGateway, "upstream_stream_incomplete", "upstream stream ended before first content", map[string]any{"trace_id": traceID})
 			return
 		}
 		streamPrefix, bodyReader = prefix, reader
@@ -418,7 +418,20 @@ func CreateTranscription(c *gin.Context) {
 	relayMultipart(c, "/v1/audio/transcriptions", "stt")
 }
 
+// Messages proxies Anthropic Messages API requests (`/v1/messages`).
+// The upstream channel must speak the Anthropic protocol; auth is forwarded as `x-api-key`,
+// which is what Anthropic SDK / Claude Code send (S3).
+func Messages(c *gin.Context) {
+	relayJSONWithAuth(c, "/v1/messages", "chat", true)
+}
+
 func relayJSON(c *gin.Context, upstreamPath, capability string) {
+	relayJSONWithAuth(c, upstreamPath, capability, false)
+}
+
+// relayJSONWithAuth forwards a JSON request upstream. When xAPIKey is true the upstream credential is
+// sent via `x-api-key` (Anthropic style) instead of `Authorization: Bearer` (OpenAI style).
+func relayJSONWithAuth(c *gin.Context, upstreamPath, capability string, xAPIKey bool) {
 	bodyBytes, ok := readJSONBody(c)
 	if !ok {
 		return
@@ -430,14 +443,14 @@ func relayJSON(c *gin.Context, upstreamPath, capability string) {
 	json.Unmarshal(bodyBytes, &req)
 	c.Set("request_model", req.Model)
 
-	// P2-2：非 Chat 端点同样执行别名能力准入。
+	// P2-2: non-Chat endpoints also enforce alias capability admission.
 	if channelStore != nil {
 		if err := channelStore.CheckModelAdmission(req.Model, endpointForPath(upstreamPath), requestFeatures(bodyBytes)); err != nil {
 			rejectModelAdmission(c, err)
 			return
 		}
 	}
-	// 对外别名映射到主目标库存模型后再选择上游。
+	// The outward alias is mapped to the primary target inventory model before the upstream is chosen.
 	upstreamModel := primaryRouteModel(req.Model)
 
 	channelID := c.GetString("channel_id")
@@ -448,15 +461,12 @@ func relayJSON(c *gin.Context, upstreamPath, capability string) {
 
 	upstreamURL, apiKey, resolvedModel, resolvedChannelID := resolveUpstream(channelID, upstreamModel, upstreamPath)
 	if upstreamURL == "" {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": fmt.Sprintf("no available upstream channel for model: %s", req.Model),
-			"code":  "unsupported_endpoint",
-		})
+		WriteError(c, http.StatusBadRequest, "unsupported_endpoint", fmt.Sprintf("no available upstream channel for model: %s", req.Model), nil)
 		return
 	}
 	c.Set("channel_id", resolvedChannelID)
 
-	// P2-1：转发前运行只读阶段（默认总开关关闭）。
+	// P2-1: run the read-only stages before forwarding (master switch off by default).
 	runRequestStages(c.Request.Context(), hooks.Data{
 		RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
 		ChannelID: resolvedChannelID, Model: req.Model, UpstreamModel: resolvedModel,
@@ -477,7 +487,14 @@ func relayJSON(c *gin.Context, upstreamPath, capability string) {
 	upstreamReq, _ := http.NewRequest("POST", upstreamURL, bytes.NewReader(bodyBytes))
 	upstreamReq.Header.Set("Content-Type", "application/json")
 	upstreamReq.Header.Set("X-Trace-Id", traceID)
-	if apiKey != "" {
+	if xAPIKey {
+		if apiKey != "" {
+			upstreamReq.Header.Set("x-api-key", apiKey)
+		}
+		if version := strings.TrimSpace(c.GetHeader("anthropic-version")); version != "" {
+			upstreamReq.Header.Set("anthropic-version", version)
+		}
+	} else if apiKey != "" {
 		upstreamReq.Header.Set("Authorization", "Bearer "+apiKey)
 	}
 
@@ -485,7 +502,7 @@ func relayJSON(c *gin.Context, upstreamPath, capability string) {
 	resp, err := client.Do(upstreamReq)
 	if err != nil {
 		updateChannelHealth(resolvedChannelID, false, 0, err.Error())
-		c.JSON(http.StatusBadGateway, gin.H{"error": "upstream request failed"})
+		WriteError(c, http.StatusBadGateway, "upstream_request_failed", "upstream request failed", nil)
 		return
 	}
 	defer resp.Body.Close()
@@ -522,7 +539,7 @@ func relayMultipart(c *gin.Context, upstreamPath, capability string) {
 	model := c.PostForm("model")
 	c.Set("request_model", model)
 
-	// P2-2：multipart 路径的别名能力准入（STT 按音频输入处理）。
+	// P2-2: alias capability admission on the multipart path (STT is treated as audio input).
 	if channelStore != nil {
 		features := channel.RequestFeatures{}
 		if capability == "stt" {
@@ -537,12 +554,12 @@ func relayMultipart(c *gin.Context, upstreamPath, capability string) {
 
 	upstreamURL, apiKey, resolvedModel, resolvedChannelID := resolveUpstream(channelID, upstreamModel, upstreamPath)
 	if upstreamURL == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("no available upstream channel for model: %s", model)})
+		WriteError(c, http.StatusBadRequest, "unsupported_endpoint", fmt.Sprintf("no available upstream channel for model: %s", model), nil)
 		return
 	}
 	c.Set("channel_id", resolvedChannelID)
 
-	// P2-1：multipart 路径在转发前运行只读阶段（默认总开关关闭）。
+	// P2-1: the multipart path runs the read-only stages before forwarding (master switch off by default).
 	runRequestStages(c.Request.Context(), hooks.Data{
 		RequestID: traceID, TraceID: traceID, TenantID: tenantID, UserID: userID, DeviceID: deviceID,
 		ChannelID: resolvedChannelID, Model: model, UpstreamModel: resolvedModel,
@@ -590,7 +607,7 @@ func relayMultipart(c *gin.Context, upstreamPath, capability string) {
 	resp, err := client.Do(upstreamReq)
 	if err != nil {
 		updateChannelHealth(resolvedChannelID, false, 0, err.Error())
-		c.JSON(http.StatusBadGateway, gin.H{"error": "upstream request failed"})
+		WriteError(c, http.StatusBadGateway, "upstream_request_failed", "upstream request failed", nil)
 		return
 	}
 	defer resp.Body.Close()
@@ -650,7 +667,7 @@ func updateChannelHealthAfterRequest(channelID string, healthy bool, statusCode 
 	if channelStore == nil {
 		return
 	}
-	// 4xx 是请求侧问题（限流、鉴权、参数错误），不应污染通道健康计数；仅 5xx/成功改变状态。
+	// 4xx is a request-side problem (rate limiting, auth, bad parameters) and must not pollute channel health counters; only 5xx/success change state.
 	if statusCode >= 400 && statusCode < 500 {
 		return
 	}

@@ -1,9 +1,9 @@
-// Package hooks 提供 relay 请求链的内置 Hook 注册表（P2-1）。
+// Package hooks provides the built-in Hook registry for the relay request chain (P2-1).
 //
-// 设计边界：
-//   - 只执行内置 Hook；外部 Hook 默认关闭（AllowExternal=false）。
-//   - 总开关默认关闭；关闭时调用方保持原有行为，不产生额外开销。
-//   - 单个 Hook 的 panic/错误默认被隔离，只有显式 FailClosed 才向主链路返回错误。
+// Design boundaries:
+//   - Only built-in Hooks run; external Hooks are disabled by default (AllowExternal=false).
+//   - The master switch is off by default; when off, callers keep their previous behavior with no extra overhead.
+//   - A single Hook's panic/error is isolated by default; only an explicit FailClosed returns an error to the main chain.
 package hooks
 
 import (
@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 )
 
-// Stage 是请求链的内置阶段，顺序与文档 §3.10 一致。
+// Stage is a built-in stage of the request chain, ordered as in doc §3.10.
 type Stage string
 
 const (
@@ -28,12 +28,12 @@ const (
 	StageTrace     Stage = "trace"
 )
 
-// AllStages 是全部内置阶段，按执行顺序排列。
+// AllStages lists every built-in stage in execution order.
 var AllStages = []Stage{
 	StagePrivacy, StageCache, StageRoute, StageTransform, StageUsage, StageBilling, StageTrace,
 }
 
-// Valid 判断阶段名是否合法。
+// Valid reports whether a stage name is valid.
 func (s Stage) Valid() bool {
 	switch s {
 	case StagePrivacy, StageCache, StageRoute, StageTransform, StageUsage, StageBilling, StageTrace:
@@ -42,8 +42,8 @@ func (s Stage) Valid() bool {
 	return false
 }
 
-// Data 是一次请求在阶段之间传递的最小上下文。
-// 只承载路由与计量元数据，不包含 prompt/响应正文。
+// Data is the minimal per-request context passed between stages.
+// It carries only routing and metering metadata, never the prompt/response body.
 type Data struct {
 	RequestID     string
 	TraceID       string
@@ -70,7 +70,7 @@ type Data struct {
 	Ext           map[string]any
 }
 
-// Set 写入扩展字段，供内置 Hook 之间传递状态。
+// Set writes an extension field so built-in Hooks can pass state to each other.
 func (d *Data) Set(key string, value any) {
 	if d == nil {
 		return
@@ -81,7 +81,7 @@ func (d *Data) Set(key string, value any) {
 	d.Ext[key] = value
 }
 
-// Get 读取扩展字段。
+// Get reads an extension field.
 func (d *Data) Get(key string) (any, bool) {
 	if d == nil || d.Ext == nil {
 		return nil, false
@@ -90,18 +90,18 @@ func (d *Data) Get(key string) (any, bool) {
 	return v, ok
 }
 
-// Hook 是阶段内的一个内置处理单元。
+// Hook is one built-in processing unit within a stage.
 type Hook interface {
 	Name() string
 	Stage() Stage
-	// External 表示该 Hook 来自外部插件；默认不执行。
+	// External marks a Hook as coming from an external plugin; not run by default.
 	External() bool
-	// FailClosed 表示 Hook 失败时是否阻断主链路；默认 false（仅记录并继续）。
+	// FailClosed marks whether a Hook failure blocks the main chain; false by default (log and continue).
 	FailClosed() bool
 	Apply(context.Context, *Data) error
 }
 
-// FuncHook 用函数适配 Hook 接口，便于注册内置实现。
+// FuncHook adapts a function to the Hook interface, which makes registering built-in implementations easy.
 type FuncHook struct {
 	HookName     string
 	HookStage    Stage
@@ -122,17 +122,17 @@ func (h *FuncHook) Apply(ctx context.Context, d *Data) error {
 	return h.Run(ctx, d)
 }
 
-// Options 是注册表启动参数。
+// Options holds the registry startup parameters.
 type Options struct {
-	// Enabled 是总开关；默认 false，保持现有行为。
+	// Enabled is the master switch; false by default to preserve existing behavior.
 	Enabled bool
-	// AllowExternal 控制是否执行 External Hook；默认 false。
+	// AllowExternal controls whether External Hooks run; false by default.
 	AllowExternal bool
-	// DisabledStages 是显式关闭的阶段；未列出的阶段默认开启。
+	// DisabledStages lists stages turned off explicitly; stages not listed are enabled by default.
 	DisabledStages []Stage
 }
 
-// FromEnv 从环境变量读取开关，默认全部关闭/保守配置。
+// FromEnv reads the switches from environment variables, defaulting to all off / conservative settings.
 func FromEnv() Options {
 	return Options{
 		Enabled:        envBool("SEASAGI_HOOKS_ENABLED"),
@@ -163,7 +163,7 @@ func parseStages(raw string) []Stage {
 	return out
 }
 
-// StageStats 是单个阶段的运行统计。
+// StageStats holds run statistics for a single stage.
 type StageStats struct {
 	Runs    int64 `json:"runs"`
 	Errors  int64 `json:"errors"`
@@ -171,7 +171,7 @@ type StageStats struct {
 	Panics  int64 `json:"panics"`
 }
 
-// StatsSnapshot 是注册表统计快照。
+// StatsSnapshot is a snapshot of registry statistics.
 type StatsSnapshot map[string]StageStats
 
 type stageCounters struct {
@@ -181,7 +181,7 @@ type stageCounters struct {
 	panics  atomic.Int64
 }
 
-// Registry 是内置 Hook 注册表，并发安全。
+// Registry is the built-in Hook registry and is concurrency-safe.
 type Registry struct {
 	mu            sync.RWMutex
 	enabled       bool
@@ -192,7 +192,7 @@ type Registry struct {
 	stats         map[Stage]*stageCounters
 }
 
-// NewRegistry 创建注册表；零值 Options 表示总开关关闭、各阶段开启、外部关闭。
+// NewRegistry creates a registry; a zero-value Options means master switch off, all stages on, external off.
 func NewRegistry(opts Options) *Registry {
 	r := &Registry{
 		enabled:       opts.Enabled,
@@ -214,7 +214,7 @@ func NewRegistry(opts Options) *Registry {
 	return r
 }
 
-// Enabled 返回总开关状态。
+// Enabled returns the master switch state.
 func (r *Registry) Enabled() bool {
 	if r == nil {
 		return false
@@ -224,7 +224,7 @@ func (r *Registry) Enabled() bool {
 	return r.enabled
 }
 
-// SetEnabled 设置总开关。
+// SetEnabled sets the master switch.
 func (r *Registry) SetEnabled(on bool) {
 	if r == nil {
 		return
@@ -234,7 +234,7 @@ func (r *Registry) SetEnabled(on bool) {
 	r.mu.Unlock()
 }
 
-// AllowExternal 返回是否允许执行外部 Hook。
+// AllowExternal reports whether external Hooks may run.
 func (r *Registry) AllowExternal() bool {
 	if r == nil {
 		return false
@@ -244,7 +244,7 @@ func (r *Registry) AllowExternal() bool {
 	return r.allowExternal
 }
 
-// SetAllowExternal 设置是否允许执行外部 Hook。
+// SetAllowExternal sets whether external Hooks may run.
 func (r *Registry) SetAllowExternal(on bool) {
 	if r == nil {
 		return
@@ -254,7 +254,7 @@ func (r *Registry) SetAllowExternal(on bool) {
 	r.mu.Unlock()
 }
 
-// StageEnabled 返回某阶段是否开启。
+// StageEnabled reports whether a stage is enabled.
 func (r *Registry) StageEnabled(stage Stage) bool {
 	if r == nil {
 		return false
@@ -265,7 +265,7 @@ func (r *Registry) StageEnabled(stage Stage) bool {
 	return ok && enabled
 }
 
-// SetStageEnabled 单独开关某个阶段。
+// SetStageEnabled toggles a single stage.
 func (r *Registry) SetStageEnabled(stage Stage, on bool) {
 	if r == nil || !stage.Valid() {
 		return
@@ -275,7 +275,7 @@ func (r *Registry) SetStageEnabled(stage Stage, on bool) {
 	r.mu.Unlock()
 }
 
-// Register 注册内置 Hook；非法阶段、空名称、重复名称返回错误。
+// Register registers a built-in Hook; an invalid stage, empty name, or duplicate name returns an error.
 func (r *Registry) Register(h Hook) error {
 	if r == nil {
 		return fmt.Errorf("hooks: registry is nil")
@@ -300,9 +300,9 @@ func (r *Registry) Register(h Hook) error {
 	return nil
 }
 
-// Run 依次执行某阶段的内置 Hook。
-// 总开关或阶段关闭时直接返回 nil；外部 Hook 默认跳过；
-// 单个 Hook 的 panic/错误被隔离并计入统计，只有 FailClosed Hook 会把错误返回给主链路。
+// Run executes the built-in Hooks of a stage in order.
+// Returns nil directly when the master switch or the stage is off; external Hooks are skipped by default;
+// a single Hook's panic/error is isolated and counted, and only a FailClosed Hook returns the error to the main chain.
 func (r *Registry) Run(ctx context.Context, stage Stage, data *Data) error {
 	if r == nil || data == nil {
 		return nil
@@ -343,7 +343,7 @@ func (r *Registry) Run(ctx context.Context, stage Stage, data *Data) error {
 	return nil
 }
 
-// applySafe 执行单个 Hook 并捕获 panic，保证一个 Hook 不会拖垮主链路。
+// applySafe runs one Hook and recovers panics so a single Hook cannot take down the main chain.
 func applySafe(ctx context.Context, hook Hook, data *Data) (err error, panicked bool) {
 	defer func() {
 		if rec := recover(); rec != nil {
@@ -354,7 +354,7 @@ func applySafe(ctx context.Context, hook Hook, data *Data) (err error, panicked 
 	return hook.Apply(ctx, data), false
 }
 
-// HookCount 返回某阶段已注册的 Hook 数量。
+// HookCount returns the number of Hooks registered for a stage.
 func (r *Registry) HookCount(stage Stage) int {
 	if r == nil {
 		return 0
@@ -364,7 +364,7 @@ func (r *Registry) HookCount(stage Stage) int {
 	return len(r.hooks[stage])
 }
 
-// Snapshot 返回按阶段统计的副本。
+// Snapshot returns a copy of the per-stage statistics.
 func (r *Registry) Snapshot() StatsSnapshot {
 	if r == nil {
 		return nil

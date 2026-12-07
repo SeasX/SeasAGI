@@ -215,8 +215,8 @@ export function EnterprisePortalPage() {
   const [newDeploymentType, setNewDeploymentType] = useState("cloud");
 
   const isEnterprise = cloudBilling?.plan_id === "enterprise";
-  // 企业门户的写操作只对租户管理员开放；先用管理员专属接口探测权限，
-  // 普通成员不再看到可点击但必然 403 的配置项（A-P0-2）。
+  // Enterprise portal writes are limited to tenant admins; probe permissions via the admin-only endpoint first,
+  // so regular members no longer see clickable config items that always return 403 (A-P0-2).
   const [canManage, setCanManage] = useState<boolean | null>(null);
 
   // Returns a normalized object: string/HTML error bodies never flow into page state.

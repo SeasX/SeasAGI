@@ -13,14 +13,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// resetSessionAttempts 清空登录限流计数，避免测试之间互相影响。
+// resetSessionAttempts clears the login rate-limit counters so tests do not affect each other.
 func resetSessionAttempts() {
 	sessionAttemptsMu.Lock()
 	sessionAttempts = map[string]*sessionAttempt{}
 	sessionAttemptsMu.Unlock()
 }
 
-// stubRandFailAfter 替换随机源：前 successCalls 次成功，之后返回错误。
+// stubRandFailAfter replaces the random source: the first successCalls calls succeed, later ones return an error.
 func stubRandFailAfter(t *testing.T, successCalls int) {
 	t.Helper()
 	prev := randRead
@@ -54,7 +54,7 @@ func TestAllowSessionAttemptRateLimitAndCleanup(t *testing.T) {
 		t.Fatal("different IP should still be allowed")
 	}
 
-	// 过期条目应被重置
+	// Expired entries should be reset
 	sessionAttemptsMu.Lock()
 	sessionAttempts["9.9.9.9"] = &sessionAttempt{count: sessionMaxAttemptsPerMinute, resetAt: time.Now().Add(-time.Minute)}
 	sessionAttemptsMu.Unlock()
@@ -62,7 +62,7 @@ func TestAllowSessionAttemptRateLimitAndCleanup(t *testing.T) {
 		t.Fatal("expired entry should be reset")
 	}
 
-	// 超过阈值时清理过期条目
+	// Purge expired entries once above the threshold
 	big := make(map[string]*sessionAttempt, 4097)
 	for i := 0; i < 4097; i++ {
 		big[fmt.Sprintf("ip-%d", i)] = &sessionAttempt{count: 1, resetAt: time.Now().Add(-time.Minute)}
@@ -129,7 +129,7 @@ func TestCreateSessionPersistError(t *testing.T) {
 	resetSessionAttempts()
 	t.Cleanup(resetSessionAttempts)
 	t.Setenv("ADMIN_SECRET", "secret")
-	// 裸库没有 admin_sessions 表，INSERT 失败
+	// The bare database has no admin_sessions table, so INSERT fails
 	useBareDB(t, "")
 
 	w := callAdminHandler(t, CreateSession, http.MethodPost, "/admin/session", `{"secret":"secret"}`)
@@ -165,13 +165,13 @@ func TestCreateSessionRandomTokenError(t *testing.T) {
 func TestGetSessionNoCookieAndInvalid(t *testing.T) {
 	db := initAdminHandlerDB(t)
 
-	// 无 Cookie
+	// No cookie
 	w := callAdminHandler(t, GetSession, http.MethodGet, "/admin/session", "")
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want 401", w.Code)
 	}
 
-	// 无效 token
+	// Invalid token
 	gin.SetMode(gin.TestMode)
 	w = httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
@@ -182,7 +182,7 @@ func TestGetSessionNoCookieAndInvalid(t *testing.T) {
 		t.Fatalf("status = %d, want 401", w.Code)
 	}
 
-	// 过期 token
+	// Expired token
 	expired := "expired-token"
 	if _, err := db.Exec(`INSERT INTO admin_sessions (session_id, token_hash, admin_id, expires_at) VALUES (?, ?, 'admin', ?)`,
 		"sid-expired", hashToken(expired), time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)); err != nil {
@@ -197,7 +197,7 @@ func TestGetSessionNoCookieAndInvalid(t *testing.T) {
 		t.Fatalf("status = %d, want 401", w.Code)
 	}
 
-	// 有效 token
+	// Valid token
 	valid := "valid-token"
 	if _, err := db.Exec(`INSERT INTO admin_sessions (session_id, token_hash, admin_id, expires_at) VALUES (?, ?, 'ops', ?)`,
 		"sid-valid", hashToken(valid), time.Now().UTC().Add(time.Hour).Format(time.RFC3339)); err != nil {
@@ -217,7 +217,7 @@ func TestGetSessionNoCookieAndInvalid(t *testing.T) {
 }
 
 func TestResolveSessionBranches(t *testing.T) {
-	// 数据库未初始化
+	// Database not initialized
 	prevDB := database.DB
 	database.DB = nil
 	if _, ok := resolveSession("x"); ok {
@@ -231,7 +231,7 @@ func TestResolveSessionBranches(t *testing.T) {
 		t.Fatal("empty token should not resolve")
 	}
 
-	// expires_at 无法解析
+	// expires_at cannot be parsed
 	if _, err := db.Exec(`INSERT INTO admin_sessions (session_id, token_hash, admin_id, expires_at) VALUES (?, ?, 'admin', ?)`,
 		"sid-bad", hashToken("bad-time-token"), "not-a-time"); err != nil {
 		t.Fatalf("seed session failed: %v", err)
@@ -240,7 +240,7 @@ func TestResolveSessionBranches(t *testing.T) {
 		t.Fatal("malformed expires_at should not resolve")
 	}
 
-	// 已过期
+	// Already expired
 	if _, err := db.Exec(`INSERT INTO admin_sessions (session_id, token_hash, admin_id, expires_at) VALUES (?, ?, 'admin', ?)`,
 		"sid-old", hashToken("old-token"), time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)); err != nil {
 		t.Fatalf("seed session failed: %v", err)
@@ -249,7 +249,7 @@ func TestResolveSessionBranches(t *testing.T) {
 		t.Fatal("expired token should not resolve")
 	}
 
-	// admin_id 为空时回退为 admin
+	// Falls back to admin when admin_id is empty
 	if _, err := db.Exec(`INSERT INTO admin_sessions (session_id, token_hash, admin_id, expires_at) VALUES (?, ?, '', ?)`,
 		"sid-empty", hashToken("empty-admin-token"), time.Now().UTC().Add(time.Hour).Format(time.RFC3339)); err != nil {
 		t.Fatalf("seed session failed: %v", err)
@@ -258,7 +258,7 @@ func TestResolveSessionBranches(t *testing.T) {
 		t.Fatalf("expected admin fallback, got %q ok=%v", adminID, ok)
 	}
 
-	// 正常返回 admin_id
+	// Returns admin_id on the normal path
 	if _, err := db.Exec(`INSERT INTO admin_sessions (session_id, token_hash, admin_id, expires_at) VALUES (?, ?, 'ops', ?)`,
 		"sid-ops", hashToken("ops-token"), time.Now().UTC().Add(time.Hour).Format(time.RFC3339)); err != nil {
 		t.Fatalf("seed session failed: %v", err)

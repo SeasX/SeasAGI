@@ -60,8 +60,8 @@ func NewAuditor() *Auditor {
 
 // MeasureColdStart measures cold start time.
 // phaseFn executes the phases in order and records their durations.
-// 注意：测量期间不持有 a.mu —— phaseFn 里可能调用 RecordDBQuery/AddFinding，
-// 之前持锁执行会因 sync.Mutex 不可重入而直接死锁。
+// Note: do not hold a.mu during measurement — phaseFn may call RecordDBQuery/AddFinding,
+// and executing while holding the lock previously deadlocked directly because sync.Mutex is not reentrant.
 func (a *Auditor) MeasureColdStart(phaseFn func(recorder PhaseRecorder)) *ColdStartResult {
 	phases := make([]PhaseTiming, 0)
 	recorder := PhaseRecorder{phases: &phases}

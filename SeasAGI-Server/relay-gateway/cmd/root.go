@@ -54,7 +54,7 @@ func Execute() error {
 	trace.InitStore(store.DBPath())
 	policy.InitCache()
 
-	// P2-4：用量先落本地 outbox 再异步回传平台，平台短时不可用或进程重启都不丢用量。
+	// P2-4: usage is written to the local outbox first and reported to the platform asynchronously, so usage is not lost when the platform is briefly unavailable or the process restarts.
 	usage.InitOutbox(filepath.Join(filepath.Dir(store.DBPath()), "usage-outbox.jsonl"))
 	defer usage.CloseOutbox()
 
@@ -63,8 +63,8 @@ func Execute() error {
 	defer stopApp()
 	trace.StartRetention(appCtx, trace.GetStore(), trace.RetentionConfigFromEnv())
 
-	// 控制面→数据面通道打通：周期性把平台下发的通道快照合并进本地 store
-	// （只补齐本地不存在的通道，不覆盖本地运维状态与凭证）。
+	// Control-plane → data-plane channel wiring: periodically merge channel snapshots issued by the platform into the local store
+	// (only adds channels missing locally; never overwrites local operational state or credentials).
 	defer channelsync.Start(appCtx, store)()
 
 	go routerLimiter.CleanupLoop(time.Minute)
@@ -155,6 +155,8 @@ func BuildRouter() (*gin.Engine, error) {
 		opsGroup.PUT("/channels/:channel_id/read-only", ops.SetChannelReadOnly)
 		opsGroup.PUT("/channels/:channel_id/weight", ops.SetChannelWeight)
 		opsGroup.PUT("/channels/:channel_id/gray", ops.SetChannelGray)
+		// Fill in an upstream credential that platform snapshots intentionally omit (S7).
+		opsGroup.PUT("/channels/:channel_id/credential", ops.SetChannelCredential)
 		opsGroup.GET("/alerts", ops.GetAlertPanel)
 		// Apply runtime RPM policies by key (user:/device:/ip:); rpm<=0 removes the policy and falls back to the global rate.
 		opsGroup.PUT("/rate-limit/policies", func(c *gin.Context) {
@@ -171,18 +173,29 @@ func BuildRouter() (*gin.Engine, error) {
 		})
 	}
 
+	// OpenAI-compatible data plane. The same handlers are exposed under both /relay/* (historical)
+	// and /v1/* (drop-in base URL for coding tools such as Claude Code / Cursor / Cline) (S3).
+	registerRelayRoutes := func(g *gin.RouterGroup) {
+		g.POST("/chat/completions", relay.ChatCompletions)
+		g.POST("/embeddings", relay.Embeddings)
+		g.POST("/rerank", relay.Rerank)
+		g.POST("/images/generations", relay.CreateImage)
+		g.POST("/audio/speech", relay.CreateSpeech)
+		g.POST("/audio/transcriptions", relay.CreateTranscription)
+		g.GET("/models", relay.ListModels)
+		// Anthropic-compatible entry; /v1/messages is what Claude Code calls directly.
+		g.POST("/messages", relay.Messages)
+	}
+
 	relayGroup := r.Group("/relay")
 	relayGroup.Use(middleware.AuthRequired())
 	relayGroup.Use(limiter.Middleware())
-	{
-		relayGroup.POST("/chat/completions", relay.ChatCompletions)
-		relayGroup.POST("/embeddings", relay.Embeddings)
-		relayGroup.POST("/rerank", relay.Rerank)
-		relayGroup.POST("/images/generations", relay.CreateImage)
-		relayGroup.POST("/audio/speech", relay.CreateSpeech)
-		relayGroup.POST("/audio/transcriptions", relay.CreateTranscription)
-		relayGroup.GET("/models", relay.ListModels)
-	}
+	registerRelayRoutes(relayGroup)
+
+	v1Group := r.Group("/v1")
+	v1Group.Use(middleware.AuthRequired())
+	v1Group.Use(limiter.Middleware())
+	registerRelayRoutes(v1Group)
 
 	return r, nil
 }
@@ -277,7 +290,7 @@ func corsMiddleware() gin.HandlerFunc {
 			c.Writer.Header().Set("Access-Control-Allow-Origin", strings.TrimSuffix(strings.TrimSpace(origin), "/"))
 			c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
 			c.Writer.Header().Set("Vary", "Origin")
-			c.Writer.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Trace-Id, X-Device-Id, X-Tenant-Id")
+			c.Writer.Header().Set("Access-Control-Allow-Headers", "Authorization, x-api-key, anthropic-version, Content-Type, X-Trace-Id, X-Device-Id, X-Tenant-Id")
 			c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 		}
 		if c.Request.Method == http.MethodOptions {

@@ -2,27 +2,27 @@ package config
 
 import "testing"
 
-// TestModelCostBranches 覆盖 ModelCost / modelCost 的定价来源分支。
+// TestModelCostBranches covers the pricing source branches of ModelCost / modelCost.
 func TestModelCostBranches(t *testing.T) {
-	// usage 定价表命中（输出价 10 USD/1M）。
+	// Hit in the usage pricing table (output price 10 USD/1M).
 	if got := ModelCost("gpt-4o"); got != 10.0 {
 		t.Fatalf("ModelCost(gpt-4o) = %v, want 10", got)
 	}
-	// usage 表未命中、legacy 表精确命中。
+	// Miss in the usage table, exact hit in the legacy table.
 	if got := ModelCost("o3"); got != 10.0 {
 		t.Fatalf("ModelCost(o3) = %v, want 10", got)
 	}
-	// usage 表未命中、legacy 表前缀命中（最长前缀）。
+	// Miss in the usage table, prefix hit in the legacy table (longest prefix).
 	if got := ModelCost("claude-sonnet-5-20260101"); got != 18.0 {
 		t.Fatalf("ModelCost(claude-sonnet-5-20260101) = %v, want 18", got)
 	}
-	// 全部未命中 -> 默认 1.0。
+	// All miss -> default 1.0.
 	if got := ModelCost("totally-unknown-model"); got != 1.0 {
 		t.Fatalf("ModelCost(unknown) = %v, want 1", got)
 	}
 }
 
-// TestFindComboByModelViaModels 覆盖仅配置 Models（无 Steps）时按模型查找。
+// TestFindComboByModelViaModels covers looking up by model when only Models (no Steps) is configured.
 func TestFindComboByModelViaModels(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	svc.config.ModelCombos = []ModelCombo{
@@ -39,7 +39,7 @@ func TestFindComboByModelViaModels(t *testing.T) {
 	}
 }
 
-// TestNormalizeComboForReadBuildsSteps 覆盖从 Models 反推 Steps 的分支。
+// TestNormalizeComboForReadBuildsSteps covers the branch that derives Steps from Models.
 func TestNormalizeComboForReadBuildsSteps(t *testing.T) {
 	got := normalizeComboForRead(ModelCombo{
 		Name:        "models-only",
@@ -61,7 +61,7 @@ func TestNormalizeComboForReadBuildsSteps(t *testing.T) {
 	}
 }
 
-// TestSaveComboTemplateBranches 覆盖模板保存的各分支。
+// TestSaveComboTemplateBranches covers the various branches of saving a template.
 func TestSaveComboTemplateBranches(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 
@@ -72,7 +72,7 @@ func TestSaveComboTemplateBranches(t *testing.T) {
 		t.Fatal("无步骤应报错")
 	}
 
-	// 仅提供 Models -> 反推 Steps。
+	// Only Models provided -> derive Steps.
 	if err := svc.SaveComboTemplate(ModelCombo{
 		Name:     "models-only",
 		Models:   []string{"gpt-4o", "gpt-4o-mini"},
@@ -95,7 +95,7 @@ func TestSaveComboTemplateBranches(t *testing.T) {
 		t.Fatalf("默认值未补齐: strategy=%q sticky=%d", saved.Strategy, saved.StickyUses)
 	}
 
-	// 同名更新走替换分支。
+	// Updating with the same name goes through the replace branch.
 	if err := svc.SaveComboTemplate(ModelCombo{
 		Name:  "models-only",
 		Steps: []ModelComboStep{{Model: "claude-sonnet-5"}},
@@ -116,7 +116,7 @@ func TestSaveComboTemplateBranches(t *testing.T) {
 	}
 }
 
-// TestRenameComboTemplateErrors 覆盖重命名模板的错误分支。
+// TestRenameComboTemplateErrors covers the error branches of renaming a template.
 func TestRenameComboTemplateErrors(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	if err := svc.RenameComboTemplate("", "new"); err == nil {
@@ -130,7 +130,7 @@ func TestRenameComboTemplateErrors(t *testing.T) {
 	}
 }
 
-// TestSaveModelComboUpdateExisting 覆盖同名组合的更新分支。
+// TestSaveModelComboUpdateExisting covers the update branch for a combo with the same name.
 func TestSaveModelComboUpdateExisting(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	base := ModelCombo{
@@ -155,7 +155,7 @@ func TestSaveModelComboUpdateExisting(t *testing.T) {
 	}
 }
 
-// TestDeleteModelComboMixed 覆盖删除时命中与未命中的组合。
+// TestDeleteModelComboMixed covers combos that are hit and missed during deletion.
 func TestDeleteModelComboMixed(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	for _, name := range []string{"keep", "remove"} {
@@ -177,7 +177,7 @@ func TestDeleteModelComboMixed(t *testing.T) {
 	}
 }
 
-// TestNormalizeComboHelpers 覆盖步骤与标签归一化的去重/空值分支。
+// TestNormalizeComboHelpers covers the dedup/empty-value branches of step and tag normalization.
 func TestNormalizeComboHelpers(t *testing.T) {
 	steps := normalizeComboSteps([]ModelComboStep{
 		{Model: " a "},

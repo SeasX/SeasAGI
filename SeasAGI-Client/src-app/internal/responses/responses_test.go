@@ -96,7 +96,7 @@ func TestJobStoreRequeuesInterruptedJobs(t *testing.T) {
 		t.Fatalf("expected claim")
 	}
 
-	// 模拟进程在任务执行中退出：重新加载后 running 应回到 queued。
+	// Simulate the process exiting during task execution: after reloading, running should return to queued.
 	reloaded := NewJobStore(path)
 	got, ok := reloaded.Get(job.ID)
 	if !ok || got.Status != JobQueued {

@@ -13,7 +13,7 @@ func TestACPRegistryAccessor(t *testing.T) {
 	}
 }
 
-// TestACPRegistryDetectAvailable 覆盖可用 agent 探测的成功与失败分支。
+// TestACPRegistryDetectAvailable covers the success and failure branches of detecting an available agent.
 func TestACPRegistryDetectAvailable(t *testing.T) {
 	r := NewRegistry()
 	r.Register(AgentInfo{Name: "cat-agent", Binary: "cat"})
@@ -34,7 +34,7 @@ func TestACPRegistryDetectAvailable(t *testing.T) {
 	}
 }
 
-// TestACPRegistryIsAvailableUnknown 覆盖查询未注册 agent 的分支。
+// TestACPRegistryIsAvailableUnknown covers the branch of querying an unregistered agent.
 func TestACPRegistryIsAvailableUnknown(t *testing.T) {
 	r := NewRegistry()
 	if r.IsAvailable("no-such-agent") {
@@ -42,7 +42,7 @@ func TestACPRegistryIsAvailableUnknown(t *testing.T) {
 	}
 }
 
-// TestACPRegistryIsAvailableCache 覆盖可用性缓存命中的分支。
+// TestACPRegistryIsAvailableCache covers the branch of an availability cache hit.
 func TestACPRegistryIsAvailableCache(t *testing.T) {
 	r := NewRegistry()
 	r.Register(AgentInfo{Name: "cat-agent", Binary: "cat"})
@@ -54,7 +54,7 @@ func TestACPRegistryIsAvailableCache(t *testing.T) {
 	}
 }
 
-// TestACPSpawnWithEnv 覆盖 Spawn 注入环境变量数组的分支。
+// TestACPSpawnWithEnv covers the branch where Spawn injects the environment variable array.
 func TestACPSpawnWithEnv(t *testing.T) {
 	mgr := NewAcpManager()
 	session, err := mgr.Spawn("env-agent", "cat", nil, []string{"FOO=bar"})
@@ -67,7 +67,7 @@ func TestACPSpawnWithEnv(t *testing.T) {
 	mgr.Kill("env-agent")
 }
 
-// TestACPSpawnStartError 覆盖启动子进程失败的分支。
+// TestACPSpawnStartError covers the branch where starting the subprocess fails.
 func TestACPSpawnStartError(t *testing.T) {
 	mgr := NewAcpManager()
 	if _, err := mgr.Spawn("bad-agent", "nonexistent_binary_xyz123", nil, nil); err == nil {
@@ -75,7 +75,7 @@ func TestACPSpawnStartError(t *testing.T) {
 	}
 }
 
-// TestACPSendPromptZeroTimeout 覆盖 timeoutMs<=0 时回退默认超时的分支。
+// TestACPSendPromptZeroTimeout covers the branch that falls back to the default timeout when timeoutMs<=0.
 func TestACPSendPromptZeroTimeout(t *testing.T) {
 	mgr := NewAcpManager()
 	if _, err := mgr.Spawn("cat-agent", "cat", nil, nil); err != nil {
@@ -83,7 +83,7 @@ func TestACPSendPromptZeroTimeout(t *testing.T) {
 	}
 	defer mgr.Kill("cat-agent")
 
-	// 无输出时应在 2s 空闲后返回，而不是等待 120s 默认超时。
+	// With no output it should return after 2s of idle instead of waiting for the 120s default timeout.
 	start := time.Now()
 	_, err := mgr.SendPrompt("cat-agent", "hello", 0)
 	if err != nil {
@@ -94,7 +94,7 @@ func TestACPSendPromptZeroTimeout(t *testing.T) {
 	}
 }
 
-// TestACPSendPromptTimeout 覆盖持续输出下等待整体超时的分支。
+// TestACPSendPromptTimeout covers the branch of waiting for the overall timeout under continuous output.
 func TestACPSendPromptTimeout(t *testing.T) {
 	if _, err := exec.LookPath("yes"); err != nil {
 		t.Skip("yes 命令不可用，跳过超时分支测试")

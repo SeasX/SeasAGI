@@ -14,7 +14,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
 
-// cacheStoreOps 统计写入次数，用于按频率触发过期清理。
+// cacheStoreOps tracks the write count, used to trigger expiry cleanup periodically.
 var cacheStoreOps atomic.Int64
 
 // ResponseCacheStats is a snapshot of cache hit/miss statistics (ENH-6).
@@ -100,13 +100,13 @@ func (s *Service) cacheKeyFor(r *http.Request, req *protocol.CanonicalRequest, r
 	params["tenant"] = r.Header.Get("X-Tenant-Id")
 	params["user"] = firstNonEmptyHeader(r, "X-User-Id", "X-Device-Id")
 
-	// 协议/路径必须参与缓存键：同一消息经 /v1/chat/completions 与 /v1/messages 得到的是不同格式的响应体，
-	// 若共用键会把 Anthropic 响应返回给 OpenAI 客户端（反之亦然）。
+	// The protocol/path must be part of the cache key: the same messages via /v1/chat/completions and /v1/messages yield different response formats,
+	// and a shared key would return an Anthropic response to an OpenAI client (and vice versa).
 	params["path"] = r.URL.Path
 	if req.SourceFormat != "" {
 		params["source_format"] = string(req.SourceFormat)
 	}
-	// 压缩/注入配置会改变最终响应内容，切换后必须失效旧缓存，否则会命中旧配置产生的回答。
+	// Compression/injection config changes the final response content, so old cache entries must be invalidated after a switch, otherwise answers from the old config would be hit.
 	cfg := s.configSvc.GetConfig()
 	params["rtk"] = cfg.RTKEnabled
 	params["rtk_max"] = cfg.RTKMaxOutputChars
@@ -175,7 +175,7 @@ func (s *Service) cacheStore(key string, body []byte) {
 		return
 	}
 	mgr.Set(key, body)
-	// 每 200 次写入清理一次过期条目：原先 Cleanup 没有调用方，过期数据只能等 LRU 淘汰。
+	// Clean up expired entries once every 200 writes: previously Cleanup had no caller, so expired data could only be removed by LRU eviction.
 	if cacheStoreOps.Add(1)%200 == 0 {
 		mgr.Cleanup()
 	}

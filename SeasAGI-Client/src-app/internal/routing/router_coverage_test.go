@@ -11,10 +11,10 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// 测试辅助
+// Test helpers
 // ---------------------------------------------------------------------------
 
-// newCoverageService 构造一个隔离的 config.Service（持久化到临时目录），并写入给定通道。
+// newCoverageService builds an isolated config.Service (persisted to a temp dir) and writes the given channels into it.
 func newCoverageService(t *testing.T, strategy string, channels ...config.Channel) *config.Service {
 	t.Helper()
 	svc := config.NewServiceWithPath(config.AppConfig{RoutingStrategy: strategy}, filepath.Join(t.TempDir(), "config.json"))
@@ -49,17 +49,17 @@ func covChB() config.Channel {
 func TestGetSessionKey(t *testing.T) {
 	r := &Resolver{}
 
-	// 字符串内容
+	// String content
 	k := r.GetSessionKey([]map[string]any{{"role": "system", "content": "sys"}, {"role": "user", "content": "hello"}})
 	if k == "" {
 		t.Fatal("user string content should yield a session key")
 	}
-	// 相同内容 → 相同 key
+	// Identical content -> identical key
 	if again := r.GetSessionKey([]map[string]any{{"role": "user", "content": "hello"}}); again != k {
 		t.Fatalf("session key not deterministic: %q vs %q", k, again)
 	}
 
-	// 多模态数组内容，第一块 text
+	// Multimodal array content, first block is text
 	arrKey := r.GetSessionKey([]map[string]any{{
 		"role": "user",
 		"content": []any{
@@ -70,12 +70,12 @@ func TestGetSessionKey(t *testing.T) {
 		t.Fatal("array content with text block should yield a key")
 	}
 
-	// 没有 user 消息
+	// No user message
 	if got := r.GetSessionKey([]map[string]any{{"role": "assistant", "content": "x"}}); got != "" {
 		t.Fatalf("no user message should yield empty key, got %q", got)
 	}
 
-	// user 内容为空且数组为空 → break，返回空
+	// User content empty and array empty -> break, return empty
 	if got := r.GetSessionKey([]map[string]any{{"role": "user", "content": []any{}}}); got != "" {
 		t.Fatalf("empty content should yield empty key, got %q", got)
 	}
@@ -84,7 +84,7 @@ func TestGetSessionKey(t *testing.T) {
 func TestSessionStepRecordGet(t *testing.T) {
 	r := NewResolver(nil)
 
-	// 空 key 直接返回
+	// Empty key returns directly
 	r.RecordSessionStep("", PlanStep{})
 	if _, ok := r.GetSessionStep(""); ok {
 		t.Fatal("empty session key must not resolve")
@@ -97,12 +97,12 @@ func TestSessionStepRecordGet(t *testing.T) {
 		t.Fatalf("recorded session step not returned: ok=%v got=%+v", ok, got)
 	}
 
-	// 未知 key
+	// Unknown key
 	if _, ok := r.GetSessionStep("missing"); ok {
 		t.Fatal("unknown session key must not resolve")
 	}
 
-	// 过期条目：直接注入
+	// Expired entry: inject directly
 	r.mu.Lock()
 	r.sessions["expired"] = sessionEntry{Step: step, ExpiresAt: time.Now().Add(-time.Minute)}
 	r.mu.Unlock()
@@ -126,27 +126,27 @@ func TestReorderBySession(t *testing.T) {
 		{Channel: config.Channel{ChannelID: "c"}, UpstreamModel: "m"},
 	}
 
-	// 空 key
+	// Empty key
 	if got := r.ReorderBySession(cands, ""); len(got) != 3 || got[0].Channel.ChannelID != "a" {
 		t.Fatal("empty key should pass through")
 	}
-	// 单元素
+	// Single element
 	if got := r.ReorderBySession(cands[:1], "s"); len(got) != 1 {
 		t.Fatal("single candidate should pass through")
 	}
-	// 无会话记录
+	// No session record
 	if got := r.ReorderBySession(cands, "no-session"); got[0].Channel.ChannelID != "a" {
 		t.Fatal("no session should pass through")
 	}
 
-	// 会话记录指向第 3 个候选 → 前移
+	// Session record points to the 3rd candidate -> move forward
 	r.RecordSessionStep("s", cands[2])
 	got := r.ReorderBySession(cands, "s")
 	if got[0].Channel.ChannelID != "c" || len(got) != 3 {
 		t.Fatalf("session-preferred candidate should move first, got %v", got)
 	}
 
-	// 会话记录指向第 1 个候选 → preferredIdx == 0，保持顺序
+	// Session record points to the 1st candidate -> preferredIdx == 0, keep the order
 	r.RecordSessionStep("s0", cands[0])
 	got = r.ReorderBySession(cands, "s0")
 	if got[0].Channel.ChannelID != "a" {
@@ -155,7 +155,7 @@ func TestReorderBySession(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// cleanupLoop / 过期清理
+// cleanupLoop / expiry cleanup
 // ---------------------------------------------------------------------------
 
 func TestCleanupLoopEvictsExpired(t *testing.T) {
@@ -184,7 +184,7 @@ func TestCleanupLoopEvictsExpired(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// ResolveChatPlan: 非组合路径
+// ResolveChatPlan: non-combo path
 // ---------------------------------------------------------------------------
 
 func TestResolveChatPlanNonComboStrategies(t *testing.T) {
@@ -208,7 +208,7 @@ func TestResolveChatPlanNonComboStrategies(t *testing.T) {
 }
 
 func TestResolveChatPlanSingleCandidateStrategies(t *testing.T) {
-	// 只有一个通道服务该模型 → 各策略都走 len(steps)<=1 的早返回分支
+	// Only one channel serves this model -> every strategy takes the len(steps)<=1 early-return branch
 	for _, strategy := range []string{"round_robin", "weighted_round_robin", "fill_first", "priority"} {
 		svc := newCoverageService(t, strategy, covChA(), covChB())
 		r := NewResolver(svc)
@@ -223,13 +223,13 @@ func TestResolveChatPlanSingleCandidateStrategies(t *testing.T) {
 }
 
 func TestResolveChatPlanErrors(t *testing.T) {
-	// 无任何通道：model 为空 → "no enabled channel configured"
+	// No channels at all: model empty -> "no enabled channel configured"
 	svc := newCoverageService(t, "fallback")
 	r := NewResolver(svc)
 	if _, _, err := r.ResolveChatPlan("", "chat", nil); err == nil {
 		t.Fatal("empty model with no channels must error")
 	}
-	// 有通道但无匹配：normalizedModel 非空 → "no enabled channel can serve model"
+	// Channels exist but none match: normalizedModel non-empty -> "no enabled channel can serve model"
 	if _, _, err := r.ResolveChatPlan("unknown-model", "chat", nil); err == nil {
 		t.Fatal("unknown model must error")
 	}
@@ -255,7 +255,7 @@ func TestRotateSteps(t *testing.T) {
 	}
 	r := &Resolver{state: map[string]rotationState{}}
 
-	// stickyLimit<=0 → 默认 1；key 为空 → "__default__"
+	// stickyLimit<=0 -> default 1; empty key -> "__default__"
 	first := r.rotateSteps("", steps, 0)
 	if first[0].Channel.ChannelID != "a" {
 		t.Fatalf("first rotation = %s, want a", first[0].Channel.ChannelID)
@@ -279,7 +279,7 @@ func TestRotateSteps(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// ResolveChatPlan: 组合路径 / 步骤展开
+// ResolveChatPlan: combo path / step expansion
 // ---------------------------------------------------------------------------
 
 func TestResolveChatPlanComboStrategies(t *testing.T) {
@@ -306,7 +306,7 @@ func TestResolveChatPlanComboStrategies(t *testing.T) {
 
 func TestResolveChatPlanComboEmptyStrategyUsesConfig(t *testing.T) {
 	svc := newCoverageService(t, "round_robin", covChA(), covChB())
-	// combo.Strategy 留空 → 回退到 config.RoutingStrategy
+	// combo.Strategy left empty -> falls back to config.RoutingStrategy
 	if err := svc.SaveModelCombo(config.ModelCombo{
 		Name: "combo-fallback-strategy", StickyUses: 1,
 		Steps: []config.ModelComboStep{{Model: "gpt-4o"}, {Model: "claude-3.5-sonnet"}},
@@ -320,7 +320,7 @@ func TestResolveChatPlanComboEmptyStrategyUsesConfig(t *testing.T) {
 }
 
 func TestResolveChatPlanComboNoRoutes(t *testing.T) {
-	// 无可用通道 → 组合解析为空 → 报错
+	// No available channels -> combo resolves empty -> error
 	svc := newCoverageService(t, "fallback")
 	if err := svc.SaveModelCombo(config.ModelCombo{
 		Name: "combo-empty", Strategy: "fallback", StickyUses: 1,
@@ -339,8 +339,8 @@ func TestResolveChatPlanComboExpansion(t *testing.T) {
 	combo := config.ModelCombo{
 		Name: "combo-expand", Strategy: "fallback", StickyUses: 1,
 		Steps: []config.ModelComboStep{
-			// providers[]：含优先级排序、model 回退、缺失 provider
-			// 注：SaveModelCombo 按 ChannelID::Model 去重，故为每步设唯一 ChannelID 以保留全部步骤。
+			// providers[]: includes priority sorting, model fallback, and missing provider
+			// Note: SaveModelCombo deduplicates by ChannelID::Model, so give each step a unique ChannelID to keep all steps.
 			{
 				ChannelID: "s0", Model: "gpt-4o", StepRole: "primary",
 				Providers: []config.CandidateProvider{
@@ -349,13 +349,13 @@ func TestResolveChatPlanComboExpansion(t *testing.T) {
 					{ChannelID: "gone", Model: "gpt-4o", Priority: 2},
 				},
 			},
-			// channels[]（中间步骤，role 默认 backup）
+			// channels[] (intermediate steps, role defaults to backup)
 			{ChannelID: "s1", Model: "claude-3.5-sonnet", Channels: []string{"ch-a", "gone"}},
-			// providers[] 全部缺失 + 跨 provider 回退
+			// providers[] all missing + cross-provider fallback
 			{ChannelID: "s2", Model: "gpt-4o", Providers: []config.CandidateProvider{{ChannelID: "gone"}}, AllowCrossProviderFallback: true},
-			// channels[] 全部缺失 + 跨 provider 回退
+			// channels[] all missing + cross-provider fallback
 			{ChannelID: "s3", Model: "gpt-4o", Channels: []string{"gone"}, AllowCrossProviderFallback: true},
-			// 无 providers/channels → 单通道回退
+			// No providers/channels -> single-channel fallback
 			{ChannelID: "s4", Model: "gpt-4o"},
 		},
 	}
@@ -379,15 +379,15 @@ func TestTryCrossProviderFallback(t *testing.T) {
 	svc := newCoverageService(t, "fallback", covChA(), covChB())
 	r := NewResolver(svc)
 
-	// 空 model
+	// Empty model
 	if got := r.tryCrossProviderFallback(""); got != nil {
 		t.Fatal("empty model should return nil")
 	}
-	// 有匹配
+	// Has a match
 	if got := r.tryCrossProviderFallback("gpt-4o"); len(got) == 0 {
 		t.Fatal("resolvable model should return candidates")
 	}
-	// 无匹配
+	// No match
 	if got := r.tryCrossProviderFallback("no-such-model"); got != nil {
 		t.Fatal("unresolvable model should return nil")
 	}
@@ -399,7 +399,7 @@ func TestExpandStepCandidatesDisabledChannel(t *testing.T) {
 	svc := newCoverageService(t, "fallback", covChA(), disabled)
 	r := NewResolver(svc)
 
-	// providers 指向被禁用通道 → 被跳过 → 只剩跨 provider 回退（AllowCrossProviderFallback=false → 空）
+	// providers points to a disabled channel -> skipped -> only cross-provider fallback remains (AllowCrossProviderFallback=false -> empty)
 	cands := r.expandStepCandidates(config.ModelComboStep{
 		Model:     "gpt-4o",
 		Providers: []config.CandidateProvider{{ChannelID: "ch-off"}},
@@ -410,7 +410,7 @@ func TestExpandStepCandidatesDisabledChannel(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// 选择策略排序 / 评分
+// Selection strategy ordering / scoring
 // ---------------------------------------------------------------------------
 
 func TestSortCandidatesByPolicy(t *testing.T) {
@@ -427,7 +427,7 @@ func TestSortCandidatesByPolicy(t *testing.T) {
 			t.Fatalf("policy %q changed length: %d", policy, len(got))
 		}
 	}
-	// 单元素/空策略直通
+	// Single element / empty strategy passes through
 	if got := r.sortCandidatesByPolicy(cands[:1], "cost"); len(got) != 1 {
 		t.Fatal("single candidate should pass through")
 	}
@@ -435,12 +435,12 @@ func TestSortCandidatesByPolicy(t *testing.T) {
 		t.Fatal("empty policy should pass through")
 	}
 
-	// 稳定：healthy 优先
+	// stable: healthy first
 	got := r.sortCandidatesByPolicy(cands, "stability")
 	if got[0].channel.ChannelID != "b" {
 		t.Fatalf("stability: first = %s, want b", got[0].channel.ChannelID)
 	}
-	// 吞吐：platform 优先
+	// throughput: platform first
 	got = r.sortCandidatesByPolicy(cands, "throughput")
 	if got[0].channel.ChannelID != "b" {
 		t.Fatalf("throughput: first = %s, want b", got[0].channel.ChannelID)
@@ -457,7 +457,7 @@ func TestHealthAndThroughputScore(t *testing.T) {
 }
 
 func TestCandidateLatencyMsFallback(t *testing.T) {
-	// 无 P95 采样 → 回退到启发式估计
+	// No P95 sample -> fall back to the heuristic estimate
 	got := candidateLatencyMs(expandedCandidate{
 		channel: config.Channel{ChannelID: "cov-lat-none", ChannelType: "platform"},
 		model:   "gpt-4o",
@@ -468,7 +468,7 @@ func TestCandidateLatencyMsFallback(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// lookup / grant / 单通道
+// lookup / grant / single channel
 // ---------------------------------------------------------------------------
 
 func TestLookupChannelAndMarketGrant(t *testing.T) {
@@ -495,23 +495,23 @@ func TestAppendSingleChannelStep(t *testing.T) {
 	svc := newCoverageService(t, "fallback", covChA())
 	r := &Resolver{configSvc: svc}
 
-	// 显式 ChannelID 有效且启用
+	// Explicit ChannelID is valid and enabled
 	var steps []PlanStep
 	if !r.appendSingleChannelStep(&steps, config.ModelComboStep{ChannelID: "ch-a", Model: "gpt-4o"}, "primary") {
 		t.Fatal("enabled channel id should append")
 	}
-	// ChannelID 无效，但 model 可解析
+	// ChannelID invalid, but the model can be resolved
 	if !r.appendSingleChannelStep(&steps, config.ModelComboStep{ChannelID: "missing", Model: "gpt-4o"}, "backup") {
 		t.Fatal("fallback via model resolution should append")
 	}
-	// 都失败
+	// Both fail
 	if r.appendSingleChannelStep(&steps, config.ModelComboStep{Model: "no-such"}, "backup") {
 		t.Fatal("unresolvable step must not append")
 	}
 }
 
 // ---------------------------------------------------------------------------
-// 约束与数值工具
+// Constraints and numeric helpers
 // ---------------------------------------------------------------------------
 
 func TestToFloat64(t *testing.T) {
@@ -564,7 +564,7 @@ func TestSortByTaskType(t *testing.T) {
 	}
 	r := &Resolver{}
 
-	// 门槛：<=1 或空/chat 直通
+	// Threshold: <=1 or empty/chat passes through
 	if got := r.sortByTaskType(steps, "chat"); got[0].Channel.ChannelID != "other" {
 		t.Fatal("chat should pass through")
 	}
@@ -575,7 +575,7 @@ func TestSortByTaskType(t *testing.T) {
 		t.Fatal("empty taskType should pass through")
 	}
 
-	// tools：openai/google 在前
+	// tools: openai/google first
 	got := r.sortByTaskType(steps, "tools")
 	if got[0].Channel.ProviderType != "openai" {
 		t.Fatalf("tools: first = %s, want openai", got[0].Channel.ProviderType)
@@ -585,9 +585,9 @@ func TestSortByTaskType(t *testing.T) {
 	if got[0].Channel.ProviderType != "openai" {
 		t.Fatalf("json: first = %s, want openai", got[0].Channel.ProviderType)
 	}
-	// structured_output 同 json 分支
+	// structured_output shares the json branch
 	_ = r.sortByTaskType(steps, "structured_output")
-	// long_context：platform 在前
+	// long_context: platform first
 	got = r.sortByTaskType(steps, "long_context")
 	if got[0].Channel.ChannelType != "platform" {
 		t.Fatalf("long_context: first = %s, want platform", got[0].Channel.ChannelType)
@@ -597,7 +597,7 @@ func TestSortByTaskType(t *testing.T) {
 	if got[0].Channel.ProviderType != "google" {
 		t.Fatalf("batch_low_cost: first = %s, want google", got[0].Channel.ProviderType)
 	}
-	// 未知 taskType 直通
+	// Unknown taskType passes through
 	if got := r.sortByTaskType(steps, "weird"); got[0].Channel.ChannelID != "other" {
 		t.Fatal("unknown taskType should pass through")
 	}
@@ -605,17 +605,17 @@ func TestSortByTaskType(t *testing.T) {
 
 func TestCalculateIntentFitScoreTags(t *testing.T) {
 	r := &Resolver{}
-	// react 标签 + claude → +20
+	// react tag + claude -> +20
 	if got := r.calculateIntentFitScore(PlanStep{UpstreamModel: "claude-3.5-sonnet"},
 		&IntentContext{Scenario: "casual", Tags: []string{"react"}}, ""); got != 120 {
 		t.Fatalf("react score = %v, want 120", got)
 	}
-	// svg 标签 + stable-diffusion → +25
+	// svg tag + stable-diffusion -> +25
 	if got := r.calculateIntentFitScore(PlanStep{UpstreamModel: "stable-diffusion-xl"},
 		&IntentContext{Scenario: "casual", Tags: []string{"svg"}}, ""); got != 125 {
 		t.Fatalf("svg score = %v, want 125", got)
 	}
-	// math 标签 + reasoner → +30
+	// math tag + reasoner -> +30
 	if got := r.calculateIntentFitScore(PlanStep{UpstreamModel: "deepseek-reasoner"},
 		&IntentContext{Scenario: "casual", Tags: []string{"math"}}, ""); got != 130 {
 		t.Fatalf("math score = %v, want 130", got)
@@ -629,31 +629,31 @@ func TestCalculateIntentFitScoreTags(t *testing.T) {
 func TestFillFirstReorder(t *testing.T) {
 	f := newFillFirstState()
 
-	// 单元素直通
+	// Single element passes through
 	if got := f.reorder("k", prioSteps([2]any{"a", 1})); len(got) != 1 {
 		t.Fatal("single candidate should pass through")
 	}
 
 	steps := []PlanStep{
-		{Channel: config.Channel{ChannelID: "d", Priority: 0}, UpstreamModel: "d"}, // 默认优先级
+		{Channel: config.Channel{ChannelID: "d", Priority: 0}, UpstreamModel: "d"}, // default priority
 		{Channel: config.Channel{ChannelID: "a", Priority: 1}, UpstreamModel: "a"},
 		{Channel: config.Channel{ChannelID: "b", Priority: 2}, UpstreamModel: "b"},
 	}
 
-	// 无 active → 设为最高优先级 a，且 a 在首位 → 直接返回
+	// No active -> set to the highest-priority a, and a is already first -> return directly
 	got := f.reorder("k", steps)
 	if got[0].Channel.ChannelID != "a" {
 		t.Fatalf("first reorder should put highest priority first, got %s", got[0].Channel.ChannelID)
 	}
 
-	// 切换到下一个 active=b，重排后 b 在首位
+	// Switch to the next active=b; after reordering b is first
 	f.advanceActive("k", steps)
 	got = f.reorder("k", steps)
 	if got[0].Channel.ChannelID != "b" {
 		t.Fatalf("active channel should move to front, got %s", got[0].Channel.ChannelID)
 	}
 
-	// active 不在候选中 → 重置为首个
+	// active not in candidates -> reset to the first
 	f.mu.Lock()
 	f.active["k"] = "zzz"
 	f.mu.Unlock()
@@ -667,7 +667,7 @@ func TestAdvanceActive(t *testing.T) {
 	f := newFillFirstState()
 	steps := prioSteps([2]any{"a", 1}, [2]any{"b", 2})
 
-	// 空候选 → 删除
+	// Empty candidates -> delete
 	f.advanceActive("k", nil)
 	f.mu.Lock()
 	_, ok := f.active["k"]
@@ -676,7 +676,7 @@ func TestAdvanceActive(t *testing.T) {
 		t.Fatal("advanceActive with no candidates should delete the active entry")
 	}
 
-	// 无 active → 设为第一个
+	// No active -> set to the first
 	f.advanceActive("k", steps)
 	f.mu.Lock()
 	active := f.active["k"]
@@ -685,7 +685,7 @@ func TestAdvanceActive(t *testing.T) {
 		t.Fatalf("active = %s, want a", active)
 	}
 
-	// active 存在 → 前进到下一个
+	// active exists -> advance to the next
 	f.advanceActive("k", steps)
 	f.mu.Lock()
 	active = f.active["k"]
@@ -694,7 +694,7 @@ func TestAdvanceActive(t *testing.T) {
 		t.Fatalf("active = %s, want b", active)
 	}
 
-	// active 不在候选中 → 重置为第一个
+	// active not in candidates -> reset to the first
 	f.mu.Lock()
 	f.active["k"] = "zzz"
 	f.mu.Unlock()
@@ -710,18 +710,18 @@ func TestAdvanceActive(t *testing.T) {
 func TestReorderWithPriorityBucketsBranches(t *testing.T) {
 	r := &Resolver{}
 
-	// len<=1 直通
+	// len<=1 passes through
 	if got := r.reorderWithPriorityBuckets("k", prioSteps([2]any{"a", 1}), nil); len(got) != 1 {
 		t.Fatal("single candidate should pass through")
 	}
 
-	// 全部同优先级 + nil wrrState → 直通
+	// All same priority + nil wrrState -> pass through
 	same := prioSteps([2]any{"a", 1}, [2]any{"b", 1})
 	if got := r.reorderWithPriorityBuckets("k", same, nil); len(got) != 2 {
 		t.Fatal("same-priority with nil wrr should pass through")
 	}
 
-	// 多桶 + 桶内多元素 → 桶内 WRR
+	// Multiple buckets + multiple elements per bucket -> intra-bucket WRR
 	multi := prioSteps([2]any{"p1a", 1}, [2]any{"p1b", 1}, [2]any{"p2", 2})
 	wrr := newSmoothWRRState()
 	got := r.reorderWithPriorityBuckets("k", multi, wrr)
@@ -731,7 +731,7 @@ func TestReorderWithPriorityBucketsBranches(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// 延迟跟踪器
+// Latency tracker
 // ---------------------------------------------------------------------------
 
 func TestGetAvgLatencyGlobal(t *testing.T) {
@@ -756,7 +756,7 @@ func TestSortFloat64sUnsorted(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// weighted_rr 权重兜底
+// weighted_rr weight fallback
 // ---------------------------------------------------------------------------
 
 func TestWRRZeroWeightFallsBackTo1(t *testing.T) {
@@ -765,8 +765,8 @@ func TestWRRZeroWeightFallsBackTo1(t *testing.T) {
 		{Channel: config.Channel{ChannelID: "a", Weight: 0}, UpstreamModel: "a"},
 		{Channel: config.Channel{ChannelID: "b", Weight: 0}, UpstreamModel: "b"},
 	}
-	s.initGroup("g", steps) // 重建路径：w<=0 → 1
-	s.initGroup("g", steps) // 更新路径：w<=0 → 1
+	s.initGroup("g", steps) // rebuild path: w<=0 -> 1
+	s.initGroup("g", steps) // update path: w<=0 -> 1
 	s.mu.Lock()
 	w := s.items["g"][0].weight
 	s.mu.Unlock()
@@ -776,7 +776,7 @@ func TestWRRZeroWeightFallsBackTo1(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// task_detect 全部任务类型分支
+// task_detect all task-type branches
 // ---------------------------------------------------------------------------
 
 func TestDetectTaskTypeBranches(t *testing.T) {
@@ -808,45 +808,45 @@ func TestDetectTaskTypeBranches(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// auto_scorer 边界分支
+// auto_scorer boundary branches
 // ---------------------------------------------------------------------------
 
 func TestScoreFactorBoundaries(t *testing.T) {
 	s := NewScorer(AutoDefault)
 
-	// health=false → 0（直接调用绕过 Score 的早返回）
+	// health=false -> 0 (call directly to bypass Score's early return)
 	if got := s.scoreFactor(FactorHealth, RuntimeStats{Healthy: false}); got != 0 {
 		t.Fatalf("health(false) = %v, want 0", got)
 	}
-	// cost 边界
+	// cost boundary
 	if got := s.scoreFactor(FactorCost, RuntimeStats{CostPer1M: 0}); got != 50 {
 		t.Fatalf("cost(0) = %v, want 50", got)
 	}
 	if got := s.scoreFactor(FactorCost, RuntimeStats{CostPer1M: 25}); got != 0 {
 		t.Fatalf("cost(25) = %v, want 0", got)
 	}
-	// latency 边界
+	// latency boundary
 	if got := s.scoreFactor(FactorLatency, RuntimeStats{LatencyMs: 0}); got != 50 {
 		t.Fatalf("latency(0) = %v, want 50", got)
 	}
 	if got := s.scoreFactor(FactorLatency, RuntimeStats{LatencyMs: 20000}); got != 0 {
 		t.Fatalf("latency(20000) = %v, want 0", got)
 	}
-	// freshness 边界
+	// freshness boundary
 	if got := s.scoreFactor(FactorFreshness, RuntimeStats{LastUsedMs: 0}); got != 100 {
 		t.Fatalf("freshness(0) = %v, want 100", got)
 	}
 	if got := s.scoreFactor(FactorFreshness, RuntimeStats{LastUsedMs: 9999999}); got != 0 {
 		t.Fatalf("freshness(huge) = %v, want 0", got)
 	}
-	// throughput 边界
+	// throughput boundary
 	if got := s.scoreFactor(FactorThroughput, RuntimeStats{ThroughputRPM: 0}); got != 50 {
 		t.Fatalf("throughput(0) = %v, want 50", got)
 	}
 	if got := s.scoreFactor(FactorThroughput, RuntimeStats{ThroughputRPM: 200}); got != 100 {
 		t.Fatalf("throughput(200) = %v, want 100", got)
 	}
-	// context window 边界
+	// context window boundary
 	if got := s.scoreFactor(FactorContextWindow, RuntimeStats{ContextWindow: 0}); got != 50 {
 		t.Fatalf("ctx(0) = %v, want 50", got)
 	}
@@ -857,7 +857,7 @@ func TestScoreFactorBoundaries(t *testing.T) {
 	if got := s.scoreFactor(FactorAvailability, RuntimeStats{Available: false}); got != 0 {
 		t.Fatalf("availability(false) = %v, want 0", got)
 	}
-	// 未知因子默认 50
+	// Unknown factor defaults to 50
 	if got := s.scoreFactor(ScoringFactor("weird"), RuntimeStats{}); got != 50 {
 		t.Fatalf("unknown factor = %v, want 50", got)
 	}
@@ -877,14 +877,14 @@ func TestDefaultWeightsVariants(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestCostOptimizedTokenDefaults(t *testing.T) {
-	s := NewCostOptimizedStrategy(0, 0) // 触发默认 token 估计
+	s := NewCostOptimizedStrategy(0, 0) // triggers default token estimation
 	if s.estimatedInputTokens != 1000 || s.estimatedOutputTokens != 500 {
 		t.Fatalf("defaults = (%d,%d), want (1000,500)", s.estimatedInputTokens, s.estimatedOutputTokens)
 	}
 }
 
 func TestCostOptimizedPricedBeforeUnpriced(t *testing.T) {
-	// 顺序为 [有定价, 无定价] → 排序比较器命中 "i 无定价 & j 有定价" 分支
+	// Order is [priced, unpriced] -> the sort comparator hits the "i unpriced & j priced" branch
 	candidates := []CostCandidate{
 		{Model: "cheap", ChannelID: "ch-priced", InputPricePer1M: 1, OutputPricePer1M: 1, HasPricing: true},
 		{Model: "unknown", ChannelID: "ch-unpriced", HasPricing: false},

@@ -206,8 +206,50 @@ In production (`GIN_MODE=release`), both services refuse to start when `JWT_SECR
 | `SEASAGI_HOOKS_ENABLED` | Master switch for the relay request-chain hook registry (off keeps existing trace/usage behavior) | `false` |
 | `SEASAGI_HOOKS_ALLOW_EXTERNAL` | Allow executing external hooks (only built-in hooks are registered today) | `false` |
 | `SEASAGI_HOOKS_DISABLED_STAGES` | Comma-separated stages to disable: `privacy,cache,route,transform,usage,billing,trace` | empty |
+| `JWT_TTL_HOURS` | Lifetime of JWTs issued by the relay gateway (hours) | `24` |
+| `JWT_ACCESS_TTL_HOURS` / `JWT_REFRESH_TTL_HOURS` | platform-api access / refresh token lifetime (hours) | `24` / `168` |
+| `RELAY_API_KEY` | Optional long-lived credential for coding tools that cannot refresh JWTs; send as `Authorization: Bearer <key>` or `x-api-key: <key>` | empty (JWT only) |
 
-Runtime data lives in `~/.seasagi/`: `relay-gateway.db` (channel/trace/response-job cache) and `usage-outbox.jsonl` (durable usage queue).
+Runtime data lives in `~/.seasagi/`: `relay-gateway.db` (channel/trace/response-job cache), `relay-channels.json` (upstream channel definitions, including API keys) and `usage-outbox.jsonl` (durable usage queue).
+
+### Upstream channel credentials (`relay-channels.json`)
+
+The relay gateway forwards to upstream providers using channels stored in `~/.seasagi/relay-channels.json`
+(seeded into SQLite on first start). Channel snapshots synced from the platform intentionally omit `api_key`,
+so a freshly synced channel stays unhealthy until you fill in its credential. Two ways to do that:
+
+1. **Ops API (recommended)** — requires `ADMIN_SECRET`:
+
+   ```bash
+   curl -X PUT http://127.0.0.1:8318/ops/channels/<channel_id>/credential \
+     -H "Authorization: Bearer $ADMIN_SECRET" \
+     -H "Content-Type: application/json" \
+     -d '{"api_key":"sk-upstream-..."}'
+   ```
+
+   `GET /ops/channels` reports `has_api_key` per channel; credentials are never returned.
+
+2. **Edit the file** — stop the relay first, then update the matching entry:
+
+   ```json
+   {
+     "channels": [
+       {
+         "channel_id": "openai-main",
+         "provider_type": "openai",
+         "display_name": "OpenAI",
+         "base_url": "https://api.openai.com",
+         "api_key": "sk-upstream-...",
+         "enabled": true,
+         "models": ["gpt-4o-mini"]
+       }
+     ],
+     "mappings": []
+   }
+   ```
+
+   Keep the file permission at `0600` because it contains upstream secrets.
+
 
 Usage events are appended to the outbox before being reported to the platform and retried with exponential backoff; the platform deduplicates by `request_id`, so restarts or short platform outages neither lose nor double-count usage. `GET /ops/overview` exposes `usage_outbox_pending` for monitoring.
 
@@ -231,8 +273,10 @@ Usage events are appended to the outbox before being reported to the platform an
 ### Relay Gateway
 
 - Public: `GET /healthz` · `GET /metrics` (Prometheus, token protected) · `GET /ops/channels`
-- Ops (`/ops`): `GET /ops/overview` · `GET /ops/channels/health` · `GET /ops/traces[/:trace_id]` · `POST /ops/channels/:id/drain` · `POST /ops/channels/:id/restore` · `PUT /ops/channels/:id/read-only` · `PUT /ops/channels/:id/weight` · `PUT /ops/channels/:id/gray` · `GET /ops/alerts`
-- Relay (`/relay`, JWT protected + rate limited): `POST /relay/chat/completions` · `POST /relay/embeddings` · `POST /relay/images/generations` · `POST /relay/audio/speech` · `POST /relay/audio/transcriptions` · `GET /relay/models`
+- Ops (`/ops`): `GET /ops/overview` · `GET /ops/channels/health` · `GET /ops/traces[/:trace_id]` · `POST /ops/channels/:id/drain` · `POST /ops/channels/:id/restore` · `PUT /ops/channels/:id/read-only` · `PUT /ops/channels/:id/weight` · `PUT /ops/channels/:id/gray` · `PUT /ops/channels/:id/credential` · `GET /ops/alerts`
+- Relay (`/relay` and `/v1`, JWT or `RELAY_API_KEY` + rate limited): `POST /chat/completions` · `POST /messages` (Anthropic) · `POST /embeddings` · `POST /images/generations` · `POST /audio/speech` · `POST /audio/transcriptions` · `GET /models`
+  - Both paths are equivalent: point a coding tool at `https://<host>/v1` or `https://<host>/relay`. `Authorization: Bearer <token>` and `x-api-key: <token>` are both accepted.
+  - `429` responses include `Retry-After`; errors share one envelope `{"error","type","code"}`.
 
 ## License
 

@@ -1,12 +1,12 @@
-// Package channelsync 把控制面下发的通道快照合并进数据面的本地通道存储，
-// 打通「平台管理面配置通道 → relay 数据面按该通道选路」的链路。
+// Package channelsync merges channel snapshots issued by the control plane into the data plane's local channel store,
+// wiring the "channels configured on the platform → relay data plane routes by that channel" path.
 //
-// 设计约束：
-//   - 快照不含上游凭证（平台侧刻意不跨服务传递 api_key），因此合并进来的通道
-//     只带 base_url / models / enabled；转发时若本地没有对应凭证，上游会返回
-//     401/403，这属于预期行为，由运维在本地补齐凭证。
-//   - 只新增本地不存在的通道。本地已有通道（含运维手工配置的凭证、权重、
-//     只读、健康状态）一律不被覆盖，避免控制面刷新把本地运维状态冲掉。
+// Design constraints:
+//   - A snapshot carries no upstream credentials (the platform deliberately never passes api_key across services), so merged
+//     channels only have base_url / models / enabled; if the local side has no credential for a channel, the upstream returns
+//     401/403. That is expected behavior; operators add the credential locally.
+//   - Only channels missing locally are added. Existing channels (including operator-configured credentials, weights,
+//     read-only flags, and health state) are never overwritten, so a control-plane refresh cannot wipe local operational state.
 package channelsync
 
 import (
@@ -20,11 +20,11 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/policy"
 )
 
-// defaultIntervalSec 是快照合并周期；与 policy 缓存周期解耦，
-// 因为合并要落盘，频率过高会放大 DB 写入。
+// defaultIntervalSec is the snapshot merge interval; it is decoupled from the policy cache interval
+// because merging writes to disk, and a high frequency would amplify database writes.
 const defaultIntervalSec = 60
 
-// intervalFromEnv 读取 CHANNEL_SYNC_INTERVAL_SEC，<=0 时回退默认值。
+// intervalFromEnv reads CHANNEL_SYNC_INTERVAL_SEC and falls back to the default when <=0.
 func intervalFromEnv() time.Duration {
 	sec := defaultIntervalSec
 	if v := os.Getenv("CHANNEL_SYNC_INTERVAL_SEC"); v != "" {
@@ -35,8 +35,8 @@ func intervalFromEnv() time.Duration {
 	return time.Duration(sec) * time.Second
 }
 
-// Start 启动后台合并循环：立即合并一次，随后按周期合并。
-// 返回的 stop 幂等，供进程退出时调用。
+// Start launches the background merge loop: one merge immediately, then one per interval.
+// The returned stop function is idempotent and can be called on shutdown.
 func Start(ctx context.Context, store *channel.Store) (stop func()) {
 	done := make(chan struct{})
 	go func() {
@@ -58,8 +58,8 @@ func Start(ctx context.Context, store *channel.Store) (stop func()) {
 	}
 }
 
-// MergeOnce 执行一次快照合并，返回新增的通道数。
-// 快照为空（控制面尚未就绪或拉取失败）时不做任何改动。
+// MergeOnce performs one snapshot merge and returns the number of channels added.
+// An empty snapshot (control plane not ready or fetch failed) changes nothing.
 func MergeOnce(store *channel.Store, snapshots []policy.ChannelSnapshot) int {
 	if store == nil {
 		return 0
@@ -79,8 +79,8 @@ func MergeOnce(store *channel.Store, snapshots []policy.ChannelSnapshot) int {
 			BaseURL:      snap.BaseURL,
 			Enabled:      snap.Enabled,
 			Models:       snap.Models,
-			// 控制面快照无凭证：健康检查会把它标记为不健康，选路自动跳过，
-			// 直到运维在本地补齐 api_key 且探测通过。
+			// Control-plane snapshots carry no credentials: health checks mark those channels unhealthy and routing skips them
+			// until an operator adds an api_key locally and probing succeeds.
 			Health: channel.HealthStatus{Healthy: false, Error: "awaiting local credentials"},
 		})
 		added++

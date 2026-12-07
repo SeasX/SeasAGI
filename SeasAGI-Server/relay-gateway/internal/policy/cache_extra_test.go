@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// 令牌解析顺序：优先 INTERNAL_API_TOKEN，回退 ADMIN_SECRET，两者都缺失时返回空（fail-closed）。
+// Token resolution order: INTERNAL_API_TOKEN first, then ADMIN_SECRET, and empty when both are missing (fail-closed).
 func TestInternalTokenResolutionOrder(t *testing.T) {
 	t.Run("prefers internal token", func(t *testing.T) {
 		t.Setenv("INTERNAL_API_TOKEN", "internal")
@@ -35,7 +35,7 @@ func TestInternalTokenResolutionOrder(t *testing.T) {
 	})
 }
 
-// InitCache 需要覆盖环境变量解析（有效/无效）以及平台地址默认值。
+// InitCache must cover env var resolution (valid/invalid) and the platform address default.
 func TestInitCacheReadsEnvironment(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -59,7 +59,7 @@ func TestInitCacheReadsEnvironment(t *testing.T) {
 		t.Fatalf("platformAPIURL = %q, want %q", globalCache.platformAPIURL, srv.URL)
 	}
 
-	// 直接触发一次刷新，避免依赖后台 goroutine 的时序。
+	// Trigger one refresh directly to avoid depending on the timing of the background goroutine.
 	globalCache.refreshChannels()
 	if channels := GetChannels(); len(channels) != 1 || channels[0].ChannelID != "c1" {
 		t.Fatalf("channels = %+v, want one channel c1", channels)
@@ -82,7 +82,7 @@ func TestInitCacheReadsEnvironment(t *testing.T) {
 	})
 }
 
-// refreshChannels 的异常分支都必须安全返回，且不污染已有快照。
+// Every error branch of refreshChannels must return safely without polluting the existing snapshot.
 func TestRefreshChannelsErrorPaths(t *testing.T) {
 	t.Setenv("INTERNAL_API_TOKEN", "tok")
 
@@ -133,7 +133,7 @@ func TestRefreshChannelsErrorPaths(t *testing.T) {
 	})
 }
 
-// 后台 ticker 也必须周期刷新：这里用较短间隔验证循环体被执行。
+// The background ticker must refresh periodically too: a short interval is used here to verify the loop body runs.
 func TestRefreshLoopRefreshesOnTicker(t *testing.T) {
 	t.Setenv("INTERNAL_API_TOKEN", "tok")
 
@@ -142,7 +142,7 @@ func TestRefreshLoopRefreshesOnTicker(t *testing.T) {
 		hits.Add(1)
 		_, _ = w.Write([]byte(`{"data":[{"channel_id":"c1","provider_type":"openai","base_url":"https://example.invalid","enabled":true,"models":["m"],"sort_order":1}]}`))
 	}))
-	// 循环没有退出通道，测试结束后进程退出即可；不主动 Close 以避免刷新时报错刷屏。
+	// The loop has no exit channel; letting the process exit at test end is enough, and it is not closed explicitly to avoid refresh errors spamming the log.
 
 	c := &Cache{platformAPIURL: srv.URL, refreshInterval: 20 * time.Millisecond}
 	go c.refreshLoop()

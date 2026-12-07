@@ -91,8 +91,8 @@ func translateInputToMessages(input json.RawMessage) ([]map[string]any, error) {
 
 // TranslateFromChatCompletions converts a Chat Completions response into a Responses API response
 func TranslateFromChatCompletions(chatResp map[string]any, model string) (*ResponsesResponse, error) {
-	// Responses 对象的 id 必须以 resp_ 开头；上游 Chat Completions 返回的 chatcmpl-* 不能直接复用，
-	// 否则本地续接绑定（P1-5）无法识别响应 id。
+	// The Response object id must start with resp_; the chatcmpl-* returned by the upstream Chat Completions cannot be reused directly,
+	// otherwise local continuation binding (P1-5) cannot recognize the response id.
 	id, _ := chatResp["id"].(string)
 	if !strings.HasPrefix(id, "resp_") {
 		id = fmt.Sprintf("resp_%d", time.Now().UnixNano())

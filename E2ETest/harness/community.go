@@ -7,11 +7,11 @@ import (
 	"testing"
 )
 
-// SeedCommunityRelayChannel 在隔离 HOME 下写入 relay 的本地通道文件。
+// SeedCommunityRelayChannel writes the relay's local channel file under an isolated HOME.
 //
-// 社区版 relay 的真实契约是：上游通道来自 ~/.seasagi/relay-channels.json（或同名 SQLite），
-// 平台侧的 /internal/channels/snapshot 虽被 policy 缓存拉取，但数据面并未消费它。
-// 因此社区版 E2E 必须按这一真实契约注入通道，而不是伪造平台下发。
+// The real contract of the community relay is: upstream channels come from ~/.seasagi/relay-channels.json (or the same-named SQLite file),
+// while the platform's /internal/channels/snapshot is pulled by the policy cache but never consumed by the data plane.
+// Community E2E must therefore inject channels following this real contract rather than faking a platform push.
 func SeedCommunityRelayChannel(t *testing.T, env *Env, upstreamURL string) {
 	t.Helper()
 	dir := filepath.Join(env.Root, ".seasagi")

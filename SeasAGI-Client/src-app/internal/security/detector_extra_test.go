@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// SetDetectFunc(nil) 应被忽略（保持默认检测器），nil 接收者调用不得 panic。
+// SetDetectFunc(nil) should be ignored (keeping the default detector), and calling it on a nil receiver must not panic.
 func TestSetDetectFuncNilIgnored(t *testing.T) {
 	d := NewGuardedDetector(nil, 0, FailClosed)
 	d.SetDetectFunc(nil)
@@ -20,10 +20,10 @@ func TestSetDetectFuncNilIgnored(t *testing.T) {
 	}
 
 	var nilD *GuardedDetector
-	nilD.SetDetectFunc(func(string) ([]Entity, error) { return nil, nil }) // 不应 panic
+	nilD.SetDetectFunc(func(string) ([]Entity, error) { return nil, nil }) // should not panic
 }
 
-// 空输入直接放行，不进入检测流程。
+// Empty input is allowed directly without entering the detection flow.
 func TestGuardedDetectorEmptyInput(t *testing.T) {
 	d := NewGuardedDetector(nil, time.Second, FailClosed)
 	dec := d.Scan("")
@@ -32,7 +32,7 @@ func TestGuardedDetectorEmptyInput(t *testing.T) {
 	}
 }
 
-// 零值检测器（detect 为 nil）应回退到内置检测函数。
+// A zero-value detector (detect is nil) should fall back to the built-in detect function.
 func TestGuardedDetectorZeroValueFallbackDetect(t *testing.T) {
 	g := &GuardedDetector{now: time.Now, policy: FailClosed}
 	dec := g.Scan("call 13800138000")
@@ -41,7 +41,7 @@ func TestGuardedDetectorZeroValueFallbackDetect(t *testing.T) {
 	}
 }
 
-// FailOpen 策略下检测失败应放行。
+// Under the FailOpen policy, a detection failure should allow the request.
 func TestGuardedDetectorFailOpen(t *testing.T) {
 	d := NewGuardedDetector(nil, time.Second, FailOpen)
 	d.SetDetectFunc(func(string) ([]Entity, error) {
@@ -53,7 +53,7 @@ func TestGuardedDetectorFailOpen(t *testing.T) {
 	}
 }
 
-// 缓存命中时，越界/非法 span 应被跳过重建。
+// On a cache hit, out-of-bounds/invalid spans should be skipped during rebuild.
 func TestRebuildEntitiesSkipsInvalidSpans(t *testing.T) {
 	in := "hello world"
 	cached := []CachedEntity{

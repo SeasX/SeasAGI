@@ -1,8 +1,8 @@
-// Package reconciliation 实现本地用量与供应商账单的对账（P0-1）。
+// Package reconciliation implements reconciliation between local usage and provider bills (P0-1).
 //
-// BYOK 用户的供应商账单通常只提供「日期 / 模型 / tokens / 金额」，
-// 没有本地请求 id，因此客户端按「日期 + 标准化模型」聚合后比对金额与 token，
-// 输出 matched / provider_only / local_only / amount_mismatch 四类差异。
+// BYOK users' provider bills usually provide only "date / model / tokens / amount",
+// without a local request id, so the client aggregates by "date + normalized model" and then compares amount and tokens,
+// outputting four kinds of differences: matched / provider_only / local_only / amount_mismatch.
 package reconciliation
 
 import (
@@ -18,7 +18,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
 
-// 对账结果状态（与平台端语义一致）。
+// Reconciliation result statuses (consistent with the platform-side semantics).
 const (
 	StatusMatched        = "matched"
 	StatusProviderOnly   = "provider_only"
@@ -26,10 +26,10 @@ const (
 	StatusAmountMismatch = "amount_mismatch"
 )
 
-// MicroPerUSD 表示 1 美元对应的 micro-USD 数量。
+// MicroPerUSD is the number of micro-USD corresponding to 1 USD.
 const MicroPerUSD = 1_000_000
 
-// BillRow 是供应商账单中的一行（已解析为统一单位）。
+// BillRow is a row in a provider bill (already parsed into unified units).
 type BillRow struct {
 	Date         string `json:"date"` // YYYY-MM-DD
 	Model        string `json:"model"`
@@ -41,7 +41,7 @@ type BillRow struct {
 	Provider     string `json:"provider,omitempty"`
 }
 
-// ColumnMapping 显式指定 CSV 列名；为空时按常见别名自动识别。
+// ColumnMapping explicitly specifies CSV column names; when empty, they are auto-detected from common aliases.
 type ColumnMapping struct {
 	Date         string `json:"date"`
 	Model        string `json:"model"`
@@ -53,7 +53,7 @@ type ColumnMapping struct {
 	Provider     string `json:"provider"`
 }
 
-// Rule 定义对账容差；金额容差与比例容差满足其一即视为匹配。
+// Rule defines the reconciliation tolerance; a match is considered if either the amount tolerance or the ratio tolerance is satisfied.
 type Rule struct {
 	AmountToleranceMicro int64   `json:"amount_tolerance_micro"`
 	RatioTolerance       float64 `json:"ratio_tolerance"` // 0.01 = 1%
@@ -61,7 +61,7 @@ type Rule struct {
 	DateTo               string  `json:"date_to,omitempty"`
 }
 
-// Entry 是一条对账差异明细。
+// Entry is one reconciliation discrepancy detail.
 type Entry struct {
 	Date              string `json:"date"`
 	Model             string `json:"model"`
@@ -76,7 +76,7 @@ type Entry struct {
 	Note              string `json:"note,omitempty"`
 }
 
-// Summary 是四类差异的计数。
+// Summary is the count of the four kinds of differences.
 type Summary struct {
 	Matched        int `json:"matched"`
 	ProviderOnly   int `json:"provider_only"`
@@ -84,7 +84,7 @@ type Summary struct {
 	AmountMismatch int `json:"amount_mismatch"`
 }
 
-// Report 是一次对账运行的完整结果。
+// Report is the complete result of one reconciliation run.
 type Report struct {
 	GeneratedAt    string   `json:"generated_at"`
 	Rule           Rule     `json:"rule"`
@@ -96,7 +96,7 @@ type Report struct {
 	Warnings       []string `json:"warnings,omitempty"`
 }
 
-// headerAliases 定义常见账单表头别名；匹配时统一小写并去除空格/下划线。
+// headerAliases defines common bill header aliases; matching lowercases and strips spaces/underscores.
 var headerAliases = map[string][]string{
 	"date":     {"date", "day", "usagedate", "billingdate", "日期", "时间", "timestamp"},
 	"model":    {"model", "modelname", "模型"},
@@ -108,7 +108,7 @@ var headerAliases = map[string][]string{
 	"provider": {"provider", "vendor", "供应商"},
 }
 
-// ParseCSV 解析通用供应商账单 CSV。mapping 为空字段时自动识别列。
+// ParseCSV parses a generic provider bill CSV. Columns are auto-detected when mapping fields are empty.
 func ParseCSV(data string, mapping ColumnMapping) ([]BillRow, error) {
 	data = strings.TrimPrefix(data, "\ufeff")
 	reader := csv.NewReader(strings.NewReader(data))
@@ -136,7 +136,7 @@ func ParseCSV(data string, mapping ColumnMapping) ([]BillRow, error) {
 	return rows, nil
 }
 
-// columnIndex 记录每个逻辑列在 CSV 中的位置；-1 表示不存在。
+// columnIndex records the position of each logical column in the CSV; -1 means it is absent.
 type columnIndex struct {
 	date, model, input, output, amount, currency, request, provider int
 }
@@ -290,7 +290,7 @@ func parseAmountMicro(value string) (int64, error) {
 	return int64(math.Round(usd * MicroPerUSD)), nil
 }
 
-// aggregate 是某个「日期+模型」键的聚合值。
+// aggregate is the aggregate value for a "date+model" key.
 type aggregate struct {
 	inputTokens  int64
 	outputTokens int64
@@ -298,7 +298,7 @@ type aggregate struct {
 	unpriced     bool
 }
 
-// Reconcile 按「日期 + 标准化模型」聚合账单与本地用量并比对。
+// Reconcile aggregates bills and local usage by "date + normalized model" and compares them.
 func Reconcile(bills []BillRow, records []usage.UsageRecord, rule Rule) Report {
 	billAgg := make(map[string]*aggregate, len(bills))
 	for _, row := range bills {
@@ -436,8 +436,8 @@ func withinTolerance(bill, local int64, rule Rule) bool {
 	return false
 }
 
-// recordUnpriced 判断一条本地记录是否为「无可信价格」（缺价/拒付）。
-// 旧记录没有 PricingStatus 时不视为缺价，避免把历史数据全部判为差异。
+// recordUnpriced reports whether a local record is "without a trusted price" (missing price/refused).
+// Legacy records without PricingStatus are not treated as missing price, avoiding judging all historical data as differences.
 func recordUnpriced(rec usage.UsageRecord) bool {
 	if rec.BillingSkipped {
 		return true
@@ -449,7 +449,7 @@ func recordUnpriced(rec usage.UsageRecord) bool {
 	return false
 }
 
-// canonicalModel 把带日期后缀的模型名归一化，便于与账单模型对齐。
+// canonicalModel normalizes model names with a date suffix, making alignment with bill models easier.
 func canonicalModel(model string) string {
 	model = strings.TrimSpace(model)
 	if model == "" {
@@ -461,7 +461,7 @@ func canonicalModel(model string) string {
 	return model
 }
 
-// ExportCSV 把对账明细导出为 CSV。
+// ExportCSV exports the reconciliation details as CSV.
 func ExportCSV(report Report) (string, error) {
 	var buf bytes.Buffer
 	writer := csv.NewWriter(&buf)

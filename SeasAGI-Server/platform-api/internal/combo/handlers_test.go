@@ -15,7 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// initComboDB 为每个用例准备独立的临时 SQLite 库，避免用例之间互相污染。
+// initComboDB prepares an isolated temporary SQLite database for each case to avoid cross-case pollution.
 func initComboDB(t *testing.T) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -33,7 +33,7 @@ type comboCall struct {
 	values map[string]string
 }
 
-// callCombo 构造 gin.TestContext 直接调用处理器，params 与 context 值按需注入。
+// callCombo builds a gin.TestContext and invokes the handler directly, injecting params and context values as needed.
 func callCombo(handler gin.HandlerFunc, call comboCall) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
@@ -64,7 +64,7 @@ func mustExecCombo(t *testing.T, query string, args ...any) {
 	}
 }
 
-// insertCombo 写入一条最小可用的 model_combos 记录，其余字段使用默认值。
+// insertCombo writes a minimal usable model_combos record, leaving the other fields at their defaults.
 func insertCombo(t *testing.T, comboID, scope, ownerID, tenantID, logicalName, status, stepsJSON string) {
 	t.Helper()
 	mustExecCombo(t,
@@ -93,7 +93,7 @@ func queryComboInt(t *testing.T, comboID, column string) int {
 	return value
 }
 
-// generateID 必须输出 32 位十六进制且不重复。
+// generateID must emit 32 hex characters with no duplicates.
 func TestGenerateIDUniqueHex(t *testing.T) {
 	id1 := generateID()
 	id2 := generateID()
@@ -134,7 +134,7 @@ func (s fixedComboScanner) Scan(dest ...interface{}) error {
 	return nil
 }
 
-// scanCombo 读取历史 RFC3339 时间时应归一化为 SQLite 格式，无法解析的值原样保留。
+// scanCombo should normalize legacy RFC3339 timestamps to the SQLite format and keep unparsable values as-is.
 func TestScanComboNormalizesLegacyTimestamp(t *testing.T) {
 	mc, err := scanCombo(fixedComboScanner{})
 	if err != nil {
@@ -151,14 +151,14 @@ func TestScanComboNormalizesLegacyTimestamp(t *testing.T) {
 	}
 }
 
-// scanCombo 需要把底层 Scan 错误透传出去。
+// scanCombo must propagate the underlying Scan error.
 func TestScanComboPropagatesError(t *testing.T) {
 	if _, err := scanCombo(fixedComboScanner{err: io.ErrUnexpectedEOF}); err == nil {
 		t.Fatal("expected scan error to be propagated")
 	}
 }
 
-// parseSteps 遇到非法 JSON 时应静默忽略而不是 panic。
+// parseSteps should silently ignore invalid JSON instead of panicking.
 func TestParseStepsIgnoresInvalidJSON(t *testing.T) {
 	mc := ModelCombo{StepsJSON: "not-json", TaskProfileJSON: "also-bad"}
 	parseSteps(&mc)
@@ -200,7 +200,7 @@ func TestListUserCombos(t *testing.T) {
 		}
 	}
 
-	// 数据库不可用时返回 500。
+	// Returns 500 when the database is unavailable.
 	_ = database.DB.Close()
 	if w := callCombo(ListUserCombos, comboCall{
 		method: http.MethodGet, target: "/combos", values: map[string]string{"user_id": "u1"},
@@ -231,7 +231,7 @@ func TestGetUserCombo(t *testing.T) {
 		t.Fatalf("unexpected combo: %+v", resp.Data)
 	}
 
-	// 不存在或不属于当前用户时返回 404。
+	// Returns 404 when the record is missing or belongs to another user.
 	for _, call := range []comboCall{
 		{method: http.MethodGet, target: "/combos/missing", params: comboParam("id", "missing"), values: map[string]string{"user_id": "u1"}},
 		{method: http.MethodGet, target: "/combos/c1", params: comboParam("id", "c1"), values: map[string]string{"user_id": "u2"}},
@@ -381,7 +381,7 @@ func TestUpdateUserCombo(t *testing.T) {
 	mustExecCombo(t, `UPDATE model_combos SET description = 'old', tags = '["old"]', quick_strategy = 'old',
 		task_profile = '{"profile":"old"}' WHERE combo_id = 'c1'`)
 
-	// 不存在 / 非法 JSON。
+	// Not found / invalid JSON.
 	if w := callCombo(UpdateUserCombo, comboCall{
 		method: http.MethodPut, target: "/combos/missing", body: `{}`,
 		params: comboParam("id", "missing"), values: map[string]string{"user_id": "u1"},
@@ -395,7 +395,7 @@ func TestUpdateUserCombo(t *testing.T) {
 		t.Fatalf("bad json status = %d, want 400", w.Code)
 	}
 
-	// 部分更新只覆盖传入字段，其余保持原值。
+	// A partial update only overwrites the provided fields and keeps the rest.
 	w := callCombo(UpdateUserCombo, comboCall{
 		method: http.MethodPut, target: "/combos/c1", body: `{"display_name":"Renamed"}`,
 		params: comboParam("id", "c1"), values: map[string]string{"user_id": "u1"},
@@ -417,7 +417,7 @@ func TestUpdateUserCombo(t *testing.T) {
 		t.Fatalf("unexpected partial update: %+v", partial.Data)
 	}
 
-	// 全量更新。
+	// Full update.
 	fullBody := `{"display_name":"Full","description":"new","tags":["x","y"],"strategy":"round_robin",
 		"sticky_uses":9,"quick_strategy":"fastest","task_profile":{"profile":"fast"},
 		"steps":[{"model":"m2"}],"status":"active"}`
@@ -472,7 +472,7 @@ func TestDeleteUserCombo(t *testing.T) {
 		t.Fatalf("status = %q, want archived", status)
 	}
 
-	// 不存在的记录返回 404。
+	// A missing record returns 404.
 	if w := callCombo(DeleteUserCombo, comboCall{
 		method: http.MethodDelete, target: "/combos/missing",
 		params: comboParam("id", "missing"), values: map[string]string{"user_id": "u1"},
@@ -492,7 +492,7 @@ func TestDeleteUserCombo(t *testing.T) {
 func TestListUserCombosByAdmin(t *testing.T) {
 	initComboDB(t)
 
-	// 缺少用户 ID 参数。
+	// The user ID parameter is missing.
 	if w := callCombo(ListUserCombosByAdmin, comboCall{method: http.MethodGet, target: "/admin/users//combos"}); w.Code != http.StatusBadRequest {
 		t.Fatalf("empty id status = %d, want 400", w.Code)
 	}
@@ -540,14 +540,14 @@ func TestListTenantCombos(t *testing.T) {
 		wantNames []string
 	}{
 		{name: "默认返回平台与当前租户", target: "/combos", wantLen: 2, wantNames: []string{"a-platform", "b-tenant1"}},
-		// 历史实现中 scope=platform 与空 scope 走同一分支，因此这里同样返回平台 + 当前租户。
+		// Historically scope=platform and an empty scope took the same branch, so this also returns platform + current tenant.
 		{name: "scope=platform 返回平台与当前租户", target: "/combos?scope=platform", wantLen: 2, wantNames: []string{"a-platform", "b-tenant1"}},
 		{name: "仅当前租户", target: "/combos?scope=tenant", wantLen: 1, wantNames: []string{"b-tenant1"}},
 		{name: "未知 scope 时只按状态过滤", target: "/combos?scope=other", wantLen: 4},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			// 手写 query 以便同时覆盖 scope 的多种取值。
+			// Hand-written query to cover the various scope values at once.
 			w := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(w)
 			req := httptest.NewRequest(http.MethodGet, tc.target, nil)
@@ -620,7 +620,7 @@ func TestListOfficialTemplates(t *testing.T) {
 func TestPublishComboRelease(t *testing.T) {
 	initComboDB(t)
 
-	// 源 combo 不存在。
+	// The source combo does not exist.
 	if w := callCombo(PublishComboRelease, comboCall{
 		method: http.MethodPost, target: "/combos/missing/releases", body: `{}`,
 		params: comboParam("combo_id", "missing"), values: map[string]string{"user_id": "u1"},
@@ -659,7 +659,7 @@ func TestPublishComboRelease(t *testing.T) {
 		t.Fatalf("release count = %d, want 1", releaseCount)
 	}
 
-	// 无请求体且无 user_id：change_summary 为空、published_by 回退为 admin。
+	// No request body and no user_id: change_summary is empty and published_by falls back to admin.
 	insertCombo(t, "c2", "platform", "", "", "official", "active", `[]`)
 	w = callCombo(PublishComboRelease, comboCall{
 		method: http.MethodPost, target: "/combos/c2/releases", params: comboParam("combo_id", "c2"),
@@ -674,7 +674,7 @@ func TestPublishComboRelease(t *testing.T) {
 		t.Fatalf("unexpected release defaults: %+v", resp.Data)
 	}
 
-	// releases 表不可写时返回 500。
+	// Returns 500 when the releases table is not writable.
 	mustExecCombo(t, `DROP TABLE model_combo_releases`)
 	if w := callCombo(PublishComboRelease, comboCall{
 		method: http.MethodPost, target: "/combos/c1/releases", body: `{}`,
@@ -725,7 +725,7 @@ func TestRollbackComboRelease(t *testing.T) {
 	mustExecCombo(t, `INSERT INTO model_combo_releases (release_id, combo_id, version, snapshot_json, published_by, published_at, change_summary)
 		VALUES ('r1', 'c1', 2, ?, 'u1', '2026-06-01 10:00:00', 'snapshot')`, snapshot)
 
-	// release 不存在。
+	// The release does not exist.
 	if w := callCombo(RollbackComboRelease, comboCall{
 		method: http.MethodPost, target: "/combos/c1/releases/missing/rollback",
 		params: gin.Params{{Key: "combo_id", Value: "c1"}, {Key: "release_id", Value: "missing"}},
@@ -733,7 +733,7 @@ func TestRollbackComboRelease(t *testing.T) {
 		t.Fatalf("missing release status = %d, want 404", w.Code)
 	}
 
-	// 快照非法。
+	// Invalid snapshot.
 	mustExecCombo(t, `INSERT INTO model_combo_releases (release_id, combo_id, version, snapshot_json, published_by, published_at, change_summary)
 		VALUES ('r-bad', 'c1', 1, 'not-json', 'u1', '2026-06-01 10:00:00', 'bad')`)
 	if w := callCombo(RollbackComboRelease, comboCall{
@@ -743,7 +743,7 @@ func TestRollbackComboRelease(t *testing.T) {
 		t.Fatalf("bad snapshot status = %d, want 500", w.Code)
 	}
 
-	// 正常回滚。
+	// Normal rollback.
 	w := callCombo(RollbackComboRelease, comboCall{
 		method: http.MethodPost, target: "/combos/c1/releases/r1/rollback",
 		params: gin.Params{{Key: "combo_id", Value: "c1"}, {Key: "release_id", Value: "r1"}},
@@ -764,7 +764,7 @@ func TestRollbackComboRelease(t *testing.T) {
 		t.Fatalf("steps_json = %q", steps)
 	}
 
-	// 更新 combo 失败时返回 500。
+	// Returns 500 when updating the combo fails.
 	mustExecCombo(t, `CREATE TRIGGER block_combo_update BEFORE UPDATE ON model_combos
 		BEGIN SELECT RAISE(ABORT, 'blocked'); END`)
 	if w := callCombo(RollbackComboRelease, comboCall{
@@ -781,7 +781,7 @@ func TestDeployComboToTenant(t *testing.T) {
 	mustExecCombo(t, `UPDATE model_combos SET display_name = 'Shared', description = 'd', tags = '["t"]',
 		strategy = 'fallback', sticky_uses = 4 WHERE combo_id = 'src'`)
 
-	// 非法请求。
+	// Invalid request.
 	cases := []struct {
 		name     string
 		call     comboCall
@@ -819,7 +819,7 @@ func TestDeployComboToTenant(t *testing.T) {
 		IDs     []string `json:"deployed_combo_ids"`
 	}
 
-	// 首次部署：每个租户新建一条 tenant 记录（无 user_id 时 created_by 回退为 admin）。
+	// First deployment: creates one tenant record per tenant (created_by falls back to admin when there is no user_id).
 	decodeDeploy := func(t *testing.T, w *httptest.ResponseRecorder) deployResp {
 		t.Helper()
 		if w.Code != http.StatusOK {
@@ -855,7 +855,7 @@ func TestDeployComboToTenant(t *testing.T) {
 		}
 	}
 
-	// 重复部署到同一租户时复用已有记录并递增版本。
+	// Re-deploying to the same tenant reuses the existing record and bumps the version.
 	w = callCombo(DeployComboToTenant, comboCall{
 		method: http.MethodPost, target: "/combos/src/deploy", body: `{"tenant_ids":["t1"]}`,
 		params: comboParam("combo_id", "src"), values: map[string]string{"user_id": "u9"},
@@ -868,7 +868,7 @@ func TestDeployComboToTenant(t *testing.T) {
 		t.Fatalf("version after redeploy = %d, want 2", version)
 	}
 
-	// 插入失败时跳过该租户但仍返回成功。
+	// A failing insert skips that tenant but the call still succeeds.
 	mustExecCombo(t, `CREATE TRIGGER block_tenant_insert BEFORE INSERT ON model_combos
 		WHEN NEW.tenant_id = 'tenant-fail' BEGIN SELECT RAISE(ABORT, 'blocked'); END`)
 	w = callCombo(DeployComboToTenant, comboCall{

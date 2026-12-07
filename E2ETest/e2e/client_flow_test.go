@@ -8,7 +8,7 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// startClient 启动客户端无头网关（真实 Wails 二进制，仅跳过 UI），并返回配套假上游。
+// startClient launches the client headless gateway (the real Wails binary, only the UI is skipped) and returns a matching fake upstream.
 func startClient(t *testing.T) (*harness.ClientEnv, *harness.FakeUpstream) {
 	t.Helper()
 	up := harness.NewFakeUpstream(t)
@@ -17,7 +17,7 @@ func startClient(t *testing.T) (*harness.ClientEnv, *harness.FakeUpstream) {
 	return env, up
 }
 
-// TestClientHeadlessModels 无头网关以显式令牌对外提供 /v1/models，模型来自本地配置。
+// TestClientHeadlessModels the headless gateway exposes /v1/models behind an explicit token, with models from the local config.
 func TestClientHeadlessModels(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -36,7 +36,7 @@ func TestClientHeadlessModels(t *testing.T) {
 	}
 }
 
-// TestClientHeadlessForwards 客户端网关把 OpenAI 兼容请求转发到配置的上游，并透传响应。
+// TestClientHeadlessForwards the client gateway forwards OpenAI-compatible requests to the configured upstream and passes the response through.
 func TestClientHeadlessForwards(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -69,7 +69,7 @@ func TestClientHeadlessForwards(t *testing.T) {
 	}
 }
 
-// TestClientHeadlessStreamPassesThrough 客户端流式透传 SSE。
+// TestClientHeadlessStreamPassesThrough the client passes SSE streams through.
 func TestClientHeadlessStreamPassesThrough(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -94,7 +94,7 @@ func TestClientHeadlessStreamPassesThrough(t *testing.T) {
 	}
 }
 
-// TestClientHeadlessRejectsInvalidToken 无令牌/错误令牌一律 401，且不触达上游。
+// TestClientHeadlessRejectsInvalidToken missing/wrong tokens are always 401 and never reach the upstream.
 func TestClientHeadlessRejectsInvalidToken(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")

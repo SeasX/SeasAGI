@@ -21,7 +21,7 @@ func testEvent(id string) Event {
 	}
 }
 
-// 投递成功后队列清空并落盘为空。
+// After a successful delivery the queue is emptied and flushed as empty.
 func TestOutboxDeliversAndClears(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "usage-outbox.jsonl")
 	var delivered []string
@@ -53,7 +53,7 @@ func TestOutboxDeliversAndClears(t *testing.T) {
 	}
 }
 
-// 投递失败保留记录并退避；进程重启后仍能恢复。
+// A failed delivery keeps the record with backoff; it still survives a process restart.
 func TestOutboxRetriesAndRecoversAfterRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "usage-outbox.jsonl")
 	o := NewOutbox(path, func(Event) bool { return false })
@@ -70,7 +70,7 @@ func TestOutboxRetriesAndRecoversAfterRestart(t *testing.T) {
 	}
 	o.mu.Unlock()
 
-	// 模拟重启：新实例从磁盘加载，必须恢复待投递事件。
+	// Simulate a restart: a new instance loads from disk and must recover pending events.
 	recovered := NewOutbox(path, func(Event) bool { return false })
 	if err := recovered.load(); err != nil {
 		t.Fatalf("load: %v", err)
@@ -86,7 +86,7 @@ func TestOutboxRetriesAndRecoversAfterRestart(t *testing.T) {
 	}
 }
 
-// 同一 request_id 重复入队只保留一条（平台侧幂等的本地前置保护）。
+// Enqueuing the same request_id twice keeps a single record (local protection in front of platform-side idempotency).
 func TestOutboxDedupesRequestID(t *testing.T) {
 	o := NewOutbox("", func(Event) bool { return true })
 	o.Enqueue(testEvent("r1"))
@@ -96,7 +96,7 @@ func TestOutboxDedupesRequestID(t *testing.T) {
 	}
 }
 
-// 必填字段不全的事件不入队，避免占满队列且永远投递失败。
+// Events with missing required fields are not enqueued, so they cannot clog the queue and fail forever.
 func TestOutboxRejectsInvalidEvents(t *testing.T) {
 	o := NewOutbox("", func(Event) bool { return true })
 	o.Enqueue(Event{RequestID: "r1"})
@@ -105,7 +105,7 @@ func TestOutboxRejectsInvalidEvents(t *testing.T) {
 	}
 }
 
-// 超过最大尝试次数后丢弃，避免坏数据无限堆积。
+// Discard after the maximum attempts so bad data does not pile up indefinitely.
 func TestOutboxDropsAfterMaxAttempts(t *testing.T) {
 	o := NewOutbox("", func(Event) bool { return false })
 	o.maxAttempts = 2
@@ -122,7 +122,7 @@ func TestOutboxDropsAfterMaxAttempts(t *testing.T) {
 	}
 }
 
-// 状态码分类：2xx 成功；401/403/429/5xx 可重试；其它 4xx 永久丢弃。
+// Status code classification: 2xx success; 401/403/429/5xx retryable; other 4xx dropped permanently.
 func TestPostEventStatusClassification(t *testing.T) {
 	t.Setenv("INTERNAL_API_TOKEN", "tok")
 	cases := []struct {
@@ -148,7 +148,7 @@ func TestPostEventStatusClassification(t *testing.T) {
 	}
 }
 
-// 初始化 outbox 后，ReportAsync 先落盘再由 worker 投递。
+// Once the outbox is initialized, ReportAsync persists first and the worker delivers later.
 func TestReportAsyncUsesOutboxWhenInitialized(t *testing.T) {
 	received := make(chan Event, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

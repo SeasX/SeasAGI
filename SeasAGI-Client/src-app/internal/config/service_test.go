@@ -475,7 +475,7 @@ func TestSaveCustomChannel_DedupesFreeChannelByProviderAndBaseURL(t *testing.T) 
 	if err != nil {
 		t.Fatalf("first save: %v", err)
 	}
-	// 同一 provider + 同一 base_url（仅末尾斜杠/大小写差异）再次导入应复用原通道并合并模型。
+	// Re-importing the same provider + same base_url (differing only in trailing slash/case) should reuse the original channel and merge models.
 	second, err := svc.SaveCustomChannel(Channel{
 		ProviderType: "GROQ",
 		DisplayName:  "Groq Cloud",

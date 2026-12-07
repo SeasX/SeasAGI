@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// newTokenServer 启动一个返回固定令牌的 token 端点，并统计调用次数。
+// newTokenServer starts a token endpoint that returns a fixed token and counts calls.
 func newTokenServer(t *testing.T) (*httptest.Server, *int32) {
 	t.Helper()
 	var calls int32
@@ -21,7 +21,7 @@ func newTokenServer(t *testing.T) (*httptest.Server, *int32) {
 	return srv, &calls
 }
 
-// P2-6：配置了订阅账户时优先使用 OAuth 令牌，且缓存有效时不再重复打 token 端点。
+// P2-6: when a subscription account is configured, prefer the OAuth token, and do not hit the token endpoint again while the cache is valid.
 func TestResolveCredentialsPrefersOAuth(t *testing.T) {
 	srv, calls := newTokenServer(t)
 	refresher := NewOAuthTokenRefresher(time.Minute)
@@ -42,7 +42,7 @@ func TestResolveCredentialsPrefersOAuth(t *testing.T) {
 		t.Fatalf("credential/mode = %q/%q, want at-1/oauth", credential, mode)
 	}
 
-	// 第二次应命中缓存，不再请求 token 端点。
+	// The second call should hit the cache and not request the token endpoint again.
 	if _, _, err := refresher.ResolveCredentials(cfg); err != nil {
 		t.Fatalf("second ResolveCredentials error: %v", err)
 	}
@@ -51,10 +51,10 @@ func TestResolveCredentialsPrefersOAuth(t *testing.T) {
 	}
 }
 
-// P2-6：刷新失败但配置了 API Key 时应降级，而不是整条链路失败。
+// P2-6: on refresh failure with an API Key configured, degrade instead of failing the whole chain.
 func TestResolveCredentialsFallsBackToAPIKey(t *testing.T) {
 	srv, _ := newTokenServer(t)
-	srv.Close() // 端点不可达，模拟刷新失败
+	srv.Close() // Endpoint unreachable, simulating a refresh failure
 
 	refresher := NewOAuthTokenRefresher(time.Minute)
 	credential, mode, err := refresher.ResolveCredentials(SubscriptionCredentials{
@@ -71,7 +71,7 @@ func TestResolveCredentialsFallsBackToAPIKey(t *testing.T) {
 	}
 }
 
-// P2-6：刷新失败且没有可降级 API Key 时必须明确报错（不能静默发出无认证请求）。
+// P2-6: on refresh failure with no fallback API Key, it must return an explicit error (never silently send unauthenticated requests).
 func TestResolveCredentialsExplicitErrorWithoutFallback(t *testing.T) {
 	srv, _ := newTokenServer(t)
 	srv.Close()
@@ -90,7 +90,7 @@ func TestResolveCredentialsExplicitErrorWithoutFallback(t *testing.T) {
 	}
 }
 
-// P2-6：未配置 OAuth 时按 API Key / none 返回。
+// P2-6: when OAuth is not configured, return according to API Key / none.
 func TestResolveCredentialsWithoutOAuth(t *testing.T) {
 	refresher := NewOAuthTokenRefresher(time.Minute)
 
@@ -105,7 +105,7 @@ func TestResolveCredentialsWithoutOAuth(t *testing.T) {
 	}
 }
 
-// P2-6：状态快照记录刷新时间与错误摘要，且不泄露令牌明文。
+// P2-6: the status snapshot records refresh time and error summary, and does not leak token plaintext.
 func TestRefreshNowAndStatus(t *testing.T) {
 	srv, _ := newTokenServer(t)
 	refresher := NewOAuthTokenRefresher(time.Minute)

@@ -17,20 +17,20 @@ const (
 	JobFailed    = "failed"
 	JobCancelled = "cancelled"
 
-	// JobRetention 是已完成任务在本地保留的时长。
+	// JobRetention is how long completed jobs are retained locally.
 	JobRetention = 24 * time.Hour
-	// jobStaleAfter 之后仍未完成的任务视为上次进程中断，重新入队。
+	// Jobs still unfinished after jobStaleAfter are treated as interrupted by a previous process and re-queued.
 	jobStaleAfter = 10 * time.Minute
-	// MaxJobResultBytes 限制单个后台任务结果大小。
+	// MaxJobResultBytes limits the size of a single background job result.
 	MaxJobResultBytes = 1 << 20
 )
 
-// Job 是一个本地后台 Responses 任务。
+// Job is a local background Responses job.
 type Job struct {
 	ID        string          `json:"id"`
 	Status    string          `json:"status"`
 	Model     string          `json:"model"`
-	Body      []byte          `json:"body"` // 0600 文件内的原始请求（base64 存储）
+	Body      []byte          `json:"body"` // the raw request inside a 0600 file (stored as base64)
 	Result    json.RawMessage `json:"result,omitempty"`
 	Error     string          `json:"error,omitempty"`
 	CreatedAt string          `json:"created_at"`
@@ -42,7 +42,7 @@ type jobFile struct {
 	Items []*Job `json:"items"`
 }
 
-// JobStore 是并发安全的后台任务存储。
+// JobStore is a concurrency-safe background job store.
 type JobStore struct {
 	mu    sync.Mutex
 	path  string
@@ -55,7 +55,7 @@ func NewJobStore(path string) *JobStore {
 	return store
 }
 
-// Create 入队一个后台任务。
+// Create enqueues a background job.
 func (s *JobStore) Create(model string, body []byte) *Job {
 	job := &Job{
 		ID:        newJobID(),
@@ -75,7 +75,7 @@ func (s *JobStore) Create(model string, body []byte) *Job {
 	return job
 }
 
-// Get 返回任务副本。
+// Get returns a copy of the job.
 func (s *JobStore) Get(id string) (Job, bool) {
 	if s == nil {
 		return Job{}, false
@@ -89,7 +89,7 @@ func (s *JobStore) Get(id string) (Job, bool) {
 	return *job, true
 }
 
-// ClaimNext 取一个排队任务并标记为 running；没有任务时返回 false。
+// ClaimNext takes a queued job and marks it running; returns false when there is no job.
 func (s *JobStore) ClaimNext() (Job, bool) {
 	if s == nil {
 		return Job{}, false
@@ -118,7 +118,7 @@ func (s *JobStore) ClaimNext() (Job, bool) {
 	return *picked, true
 }
 
-// Finish 把 running 任务推进到终态。
+// Finish advances a running job to a terminal state.
 func (s *JobStore) Finish(id, status string, result []byte, errMsg string) {
 	if s == nil {
 		return
@@ -137,11 +137,11 @@ func (s *JobStore) Finish(id, status string, result []byte, errMsg string) {
 	if errMsg != "" {
 		job.Error = truncate(errMsg, 2000)
 	}
-	job.Body = nil // 完成后不再保留原始请求
+	job.Body = nil // no longer retain the raw request after completion
 	s.persistLocked()
 }
 
-// Cancel 取消仍处于排队状态的任务。
+// Cancel cancels a job that is still queued.
 func (s *JobStore) Cancel(id string) bool {
 	if s == nil {
 		return false
@@ -159,7 +159,7 @@ func (s *JobStore) Cancel(id string) bool {
 	return true
 }
 
-// Purge 删除早于 before 的终态任务。
+// Purge deletes terminal jobs older than before.
 func (s *JobStore) Purge(before time.Time) {
 	if s == nil {
 		return
@@ -217,7 +217,7 @@ func (s *JobStore) load() {
 		if job == nil || job.ID == "" {
 			continue
 		}
-		// 上次进程在任务执行中退出：重新排队，保证应用重启后仍可完成。
+		// The previous process exited during task execution: requeue it so it can complete after an app restart.
 		if job.Status == JobRunning {
 			job.Status = JobQueued
 			job.UpdatedAt = now.Format(time.RFC3339)

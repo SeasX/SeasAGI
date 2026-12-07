@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// TestHTTPRedirectNotFollowed 覆盖不跟随重定向（CheckRedirect 回调）的分支。
+// TestHTTPRedirectNotFollowed covers the branch of not following redirects (the CheckRedirect callback).
 func TestHTTPRedirectNotFollowed(t *testing.T) {
 	var hits int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -33,7 +33,7 @@ func TestHTTPRedirectNotFollowed(t *testing.T) {
 	}
 }
 
-// TestHTTPSSEResponse 覆盖 SSE 响应解析分支。
+// TestHTTPSSEResponse covers the SSE response parsing branch.
 func TestHTTPSSEResponse(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"ok\":true}}\n\n")
@@ -51,7 +51,7 @@ func TestHTTPSSEResponse(t *testing.T) {
 	}
 }
 
-// TestHTTPStatusError 覆盖上游返回非 2xx 状态码的分支。
+// TestHTTPStatusError covers the branch where the upstream returns a non-2xx status code.
 func TestHTTPStatusError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -65,7 +65,7 @@ func TestHTTPStatusError(t *testing.T) {
 	}
 }
 
-// TestHTTPInvalidResponse 覆盖响应体不是合法 JSON 的分支。
+// TestHTTPInvalidResponse covers the branch where the response body is not valid JSON.
 func TestHTTPInvalidResponse(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "not json")
@@ -79,7 +79,7 @@ func TestHTTPInvalidResponse(t *testing.T) {
 	}
 }
 
-// TestHTTPErrorResponse 覆盖 JSON-RPC error 响应的分支。
+// TestHTTPErrorResponse covers the JSON-RPC error response branch.
 func TestHTTPErrorResponse(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":1,"error":{"message":"boom"}}`)
@@ -94,7 +94,7 @@ func TestHTTPErrorResponse(t *testing.T) {
 	}
 }
 
-// TestHTTPHeaderEnv 覆盖从 Env 注入请求头的分支。
+// TestHTTPHeaderEnv covers the branch of injecting request headers from Env.
 func TestHTTPHeaderEnv(t *testing.T) {
 	var gotHeader string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -298,7 +298,7 @@ func (w *flakyWriteCloser) Write(p []byte) (int, error) {
 
 func (w *flakyWriteCloser) Close() error { return nil }
 
-// installFakeStdio 用内存管道替换 stdio 传输，避免真实子进程。
+// installFakeStdio replaces the stdio transport with in-memory pipes, avoiding a real subprocess.
 func installFakeStdio(t *testing.T, responder func(req map[string]any) (map[string]any, bool)) {
 	t.Helper()
 	orig := startStdioProcess

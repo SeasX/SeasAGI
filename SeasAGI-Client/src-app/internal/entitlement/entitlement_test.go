@@ -80,7 +80,7 @@ func TestRefreshVerifiesSignedLicense(t *testing.T) {
 	}
 }
 
-// tamperSignature 翻转签名首字符，确保篡改后的令牌与原文不同。
+// tamperSignature flips the first character of the signature, ensuring the tampered token differs from the original.
 func tamperSignature(token string) string {
 	parts := strings.SplitN(strings.TrimPrefix(token, TokenPrefix), ".", 2)
 	if len(parts) != 2 || parts[1] == "" {
@@ -100,7 +100,7 @@ func TestRefreshRejectsTamperedSignature(t *testing.T) {
 		Capabilities: []string{"chat", "semantic_routing"},
 		ExpiresAt:    time.Now().UTC().Add(time.Hour).Format(time.RFC3339),
 	})
-	// 翻转签名的首字符，保证与原文不同且仍是合法 base64 字符，避免随机尾部恰好相同的偶发失败。
+	// Flip the first character of the signature so it differs from the original and remains a valid base64 character, avoiding occasional failures when a random tail happens to be identical.
 	tampered := tamperSignature(token)
 
 	svc := NewService("")

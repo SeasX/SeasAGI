@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestA2ATaskGetInvalidParams 覆盖 tasks/get 参数解析失败的分支。
+// TestA2ATaskGetInvalidParams covers the branch where tasks/get parameter parsing fails.
 func TestA2ATaskGetInvalidParams(t *testing.T) {
 	h := NewHandler()
 	req := &JSONRPCRequest{
@@ -21,7 +21,7 @@ func TestA2ATaskGetInvalidParams(t *testing.T) {
 	}
 }
 
-// TestA2ATaskCancelInvalidParams 覆盖 tasks/cancel 参数解析失败的分支。
+// TestA2ATaskCancelInvalidParams covers the branch where tasks/cancel parameter parsing fails.
 func TestA2ATaskCancelInvalidParams(t *testing.T) {
 	h := NewHandler()
 	req := &JSONRPCRequest{
@@ -34,7 +34,7 @@ func TestA2ATaskCancelInvalidParams(t *testing.T) {
 	}
 }
 
-// TestA2ATaskCancelNotFound 覆盖取消不存在任务的分支。
+// TestA2ATaskCancelNotFound covers the branch of cancelling a non-existent task.
 func TestA2ATaskCancelNotFound(t *testing.T) {
 	h := NewHandler()
 	params, _ := json.Marshal(CancelTaskParams{TaskID: "nonexistent"})
@@ -45,7 +45,7 @@ func TestA2ATaskCancelNotFound(t *testing.T) {
 	}
 }
 
-// TestA2AHTTPParseError 覆盖 /a2a 请求体 JSON 解析失败时返回解析错误响应的分支。
+// TestA2AHTTPParseError covers the branch that returns a parse-error response when the /a2a request body JSON fails to parse.
 func TestA2AHTTPParseError(t *testing.T) {
 	srv := NewServer("http://localhost:4318/a2a")
 	rec := httptest.NewRecorder()
@@ -66,7 +66,7 @@ func TestA2AHTTPParseError(t *testing.T) {
 	}
 }
 
-// TestA2AGetHandler 覆盖 GetHandler 访问器。
+// TestA2AGetHandler covers the GetHandler accessor.
 func TestA2AGetHandler(t *testing.T) {
 	srv := NewServer("http://localhost:4318/a2a")
 	if h := srv.GetHandler(); h == nil {

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// 源码行数上限：阻止单个产品源文件无限膨胀，降低评审与维护成本。
-// 只统计 git 跟踪的 .go / .ts / .tsx 文件，跳过依赖、产物、生成目录与测试文件
-// （测试文件天然偏长，不计入产品源码上限）。
+// Source line limit: prevent a single product source file from growing without bound and keep review/maintenance cheap.
+// Only git-tracked .go / .ts / .tsx files are counted; dependencies, build outputs, generated dirs, and test files are skipped
+// (test files are naturally long and don't count toward the product source limit).
 //
-// 阈值可用 MAX_SOURCE_LINES 覆盖（默认 1500）。
+// The threshold can be overridden with MAX_SOURCE_LINES (default 1500).
 //
-// FROZEN 是「已超限但暂不拆分」的冻结清单：按路径后缀匹配，值是该文件冻结时的行数。
-// 冻结文件允许保持原样，但一旦继续增长即失败；新文件超过上限同样失败。
-// 这样 CI 可以阻断「继续膨胀」，同时给存量文件留出拆分时间。
+// FROZEN is the frozen list of "already over the limit but not yet split": matched by path suffix, valued at the line count when frozen.
+// Frozen files may stay as-is but fail once they grow further; new files over the limit fail too.
+// This lets CI block "continued growth" while giving existing files time to be split.
 
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -25,7 +25,7 @@ const SKIP_PARTS = new Set([
   "reference",
 ]);
 
-// 路径后缀 → 冻结行数（脚本按 split(/\r?\n/) 计数，包含末尾空行）。
+// Path suffix → frozen line count (the script counts with split(/\r?\n/), including a trailing empty line).
 const FROZEN = new Map([
   ["SeasAGI-Client/src-app/frontend/src/pages/SettingsPage.tsx", 1737],
 ]);

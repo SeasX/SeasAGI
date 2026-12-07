@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// waitFor 等待条件成立（最多 2s），用于等待异步上报的 goroutine 完成。
+// waitFor waits up to 2s for the condition to hold, used to await the async reporting goroutine.
 func waitFor(t *testing.T, cond func() bool) bool {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
@@ -22,7 +22,7 @@ func waitFor(t *testing.T, cond func() bool) bool {
 	return false
 }
 
-// 用量事件被异步 POST 到 /api/v1/internal/usage，携带正确鉴权与字段。
+// The usage event is POSTed asynchronously to /api/v1/internal/usage with the correct auth and fields.
 func TestReportAsyncPostsEvent(t *testing.T) {
 	type captured struct {
 		auth string
@@ -73,7 +73,7 @@ func TestReportAsyncPostsEvent(t *testing.T) {
 	}
 }
 
-// 未配置内部令牌时 fail-closed：不发任何请求。
+// Without an internal token it fails closed: no request is sent.
 func TestReportAsyncSkippedWithoutToken(t *testing.T) {
 	called := make(chan struct{}, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +93,7 @@ func TestReportAsyncSkippedWithoutToken(t *testing.T) {
 	}
 }
 
-// 必填字段缺失时不上报（request_id/user_id/channel_id/model 任一为空）。
+// Missing required fields means no report (any of request_id/user_id/channel_id/model empty).
 func TestReportAsyncSkippedOnMissingFields(t *testing.T) {
 	called := make(chan struct{}, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +112,7 @@ func TestReportAsyncSkippedOnMissingFields(t *testing.T) {
 	}
 }
 
-// 平台返回非 200 时不影响调用方（不 panic、不阻塞）。
+// A non-200 platform response must not affect the caller (no panic, no blocking).
 func TestReportAsyncIgnoresNonOKStatus(t *testing.T) {
 	done := make(chan struct{}, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +131,7 @@ func TestReportAsyncIgnoresNonOKStatus(t *testing.T) {
 	}
 }
 
-// 回退到 ADMIN_SECRET（未配置 INTERNAL_API_TOKEN 时）。
+// Falls back to ADMIN_SECRET (when INTERNAL_API_TOKEN is unset).
 func TestReportAsyncFallsBackToAdminSecret(t *testing.T) {
 	authCh := make(chan string, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

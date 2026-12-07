@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestEvalRunSuiteValidation 覆盖 nil suite 与空用例两种非法输入。
+// TestEvalRunSuiteValidation covers the two invalid inputs: nil suite and empty cases.
 func TestEvalRunSuiteValidation(t *testing.T) {
 	runner := NewRunner(mockExecutor("ok"))
 
@@ -18,7 +18,7 @@ func TestEvalRunSuiteValidation(t *testing.T) {
 	}
 }
 
-// TestEvalRunCaseNilExecutor 覆盖未设置 executor 时按 error 计数的分支。
+// TestEvalRunCaseNilExecutor covers the branch that counts as errors when executor is not set.
 func TestEvalRunCaseNilExecutor(t *testing.T) {
 	runner := NewRunner(nil)
 	run, err := runner.RunSuite(&EvalSuite{
@@ -36,7 +36,7 @@ func TestEvalRunCaseNilExecutor(t *testing.T) {
 	}
 }
 
-// TestEvalMatchUnknownStrategy 覆盖未知匹配策略走 default 分支。
+// TestEvalMatchUnknownStrategy covers the default branch for an unknown match strategy.
 func TestEvalMatchUnknownStrategy(t *testing.T) {
 	runner := NewRunner(mockExecutor("anything"))
 	run, err := runner.RunSuite(&EvalSuite{
@@ -51,7 +51,7 @@ func TestEvalMatchUnknownStrategy(t *testing.T) {
 	}
 }
 
-// TestEvalMatchHelpers 覆盖三个导出的匹配辅助函数。
+// TestEvalMatchHelpers covers the three exported match helper functions.
 func TestEvalMatchHelpers(t *testing.T) {
 	if !MatchContainsOutput("hello world", "world") {
 		t.Fatal("Contains 应命中")
@@ -73,7 +73,7 @@ func TestEvalMatchHelpers(t *testing.T) {
 	}
 }
 
-// TestEvalGenerateSummaryEmpty 覆盖空运行列表与总用例数为 0 的汇总分支。
+// TestEvalGenerateSummaryEmpty covers the summary branches for an empty run list and a total case count of 0.
 func TestEvalGenerateSummaryEmpty(t *testing.T) {
 	empty := GenerateSummary(nil)
 	if empty.TotalRuns != 0 {
@@ -95,7 +95,7 @@ func TestEvalGenerateSummaryEmpty(t *testing.T) {
 	}
 }
 
-// TestEvalStoreRejectsInvalidIDs 覆盖 ID 校验失败的各入口。
+// TestEvalStoreRejectsInvalidIDs covers the various entry points where ID validation fails.
 func TestEvalStoreRejectsInvalidIDs(t *testing.T) {
 	store := NewStore(t.TempDir())
 
@@ -125,7 +125,7 @@ func TestEvalStoreRejectsInvalidIDs(t *testing.T) {
 	}
 }
 
-// TestEvalStoreDirErrors 覆盖数据目录本身是文件时的建目录/列举错误。
+// TestEvalStoreDirErrors covers the directory-creation/listing errors when the data directory itself is a file.
 func TestEvalStoreDirErrors(t *testing.T) {
 	tmpDir := t.TempDir()
 	dataFile := filepath.Join(tmpDir, "data-as-file")
@@ -157,7 +157,7 @@ func TestEvalStoreDirErrors(t *testing.T) {
 	}
 }
 
-// TestEvalSaveSuiteMarshalError 覆盖用例 Metadata 含不可序列化值时的序列化错误。
+// TestEvalSaveSuiteMarshalError covers the serialization error when the case Metadata contains a non-serializable value.
 func TestEvalSaveSuiteMarshalError(t *testing.T) {
 	store := NewStore(t.TempDir())
 	suite := &EvalSuite{
@@ -172,7 +172,7 @@ func TestEvalSaveSuiteMarshalError(t *testing.T) {
 	}
 }
 
-// TestEvalListSuites 覆盖文件过滤、坏文件跳过与按创建时间倒序。
+// TestEvalListSuites covers file filtering, skipping corrupt files, and reverse ordering by creation time.
 func TestEvalListSuites(t *testing.T) {
 	tmpDir := t.TempDir()
 	store := NewStore(tmpDir)
@@ -185,18 +185,18 @@ func TestEvalListSuites(t *testing.T) {
 		}
 	}
 
-	// 子目录应被跳过
+	// Subdirectories should be skipped
 	if err := os.MkdirAll(filepath.Join(tmpDir, "subdir"), 0755); err != nil {
 		t.Fatalf("创建子目录失败: %v", err)
 	}
-	// 非 suite 文件名应被跳过
+	// Non-suite file names should be skipped
 	if err := os.WriteFile(filepath.Join(tmpDir, "notes.json"), []byte("{}"), 0644); err != nil {
 		t.Fatalf("写入 notes 失败: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(tmpDir, "suite-x.ini"), []byte("{}"), 0644); err != nil {
 		t.Fatalf("写入 ini 失败: %v", err)
 	}
-	// 坏 JSON 应被跳过
+	// Corrupt JSON should be skipped
 	if err := os.WriteFile(filepath.Join(tmpDir, "suite-bad.json"), []byte("{"), 0644); err != nil {
 		t.Fatalf("写入坏文件失败: %v", err)
 	}
@@ -213,7 +213,7 @@ func TestEvalListSuites(t *testing.T) {
 	}
 }
 
-// TestEvalLoadErrors 覆盖文件不存在与坏 JSON 的加载错误。
+// TestEvalLoadErrors covers the load errors for a missing file and corrupt JSON.
 func TestEvalLoadErrors(t *testing.T) {
 	tmpDir := t.TempDir()
 	store := NewStore(tmpDir)
@@ -240,7 +240,7 @@ func TestEvalLoadErrors(t *testing.T) {
 	}
 }
 
-// TestEvalListRunsSkipsInvalid 覆盖运行记录的过滤、跳过与排序。
+// TestEvalListRunsSkipsInvalid covers filtering, skipping, and sorting of run records.
 func TestEvalListRunsSkipsInvalid(t *testing.T) {
 	tmpDir := t.TempDir()
 	store := NewStore(tmpDir)
@@ -284,7 +284,7 @@ func TestEvalListRunsSkipsInvalid(t *testing.T) {
 		t.Fatalf("suite-a 过滤结果不匹配: %+v", bySuite)
 	}
 
-	// 目标不在列表中时应返回 nil
+	// Should return nil when the target is not in the list
 	latest, err := store.GetLatestRunForTarget(TargetModel, "missing-model")
 	if err != nil {
 		t.Fatalf("GetLatestRunForTarget 失败: %v", err)
@@ -294,7 +294,7 @@ func TestEvalListRunsSkipsInvalid(t *testing.T) {
 	}
 }
 
-// TestEvalDeleteSuiteAndRun 覆盖删除成功路径。
+// TestEvalDeleteSuiteAndRun covers the deletion success path.
 func TestEvalDeleteSuiteAndRun(t *testing.T) {
 	store := NewStore(t.TempDir())
 

@@ -38,7 +38,7 @@ func TestParseCatalogValid(t *testing.T) {
 	}
 }
 
-// 旧目录只有美元单价与 metadata.endpoints，解析时必须自动升级到新结构。
+// Legacy catalogs only have dollar prices and metadata.endpoints; parsing must upgrade them to the new structure automatically.
 func TestParseCatalogLegacyFormat(t *testing.T) {
 	legacy := `
 version: 1
@@ -136,7 +136,7 @@ func modelYAML(name string, extra ...string) string {
 	return b.String()
 }
 
-// 仓库内实际交付的目录必须能通过启动校验。
+// The catalog actually shipped in the repository must pass startup validation.
 func TestShippedCatalogIsValid(t *testing.T) {
 	path, err := findCatalogFile()
 	if err != nil {
@@ -155,7 +155,7 @@ func TestShippedCatalogIsValid(t *testing.T) {
 	}
 }
 
-// 旧目录没有 routes 时，模型名与模型级 aliases 必须自动升级为派生路由。
+// Without routes in a legacy catalog, model names and model-level aliases must be upgraded to derived routes automatically.
 func TestParseCatalogDerivesRoutes(t *testing.T) {
 	yaml := `
 version: 2
@@ -198,7 +198,7 @@ models:
 	}
 }
 
-// 显式别名层按权重选择主目标，并从主目标继承未声明的能力。
+// An explicit alias layer picks the primary target by weight and inherits undeclared capabilities from it.
 func TestParseCatalogExplicitRouteInheritsAndSorts(t *testing.T) {
 	yaml := `
 version: 2
@@ -314,7 +314,7 @@ func TestParseCatalogRejectsInvalidRoutes(t *testing.T) {
 	}
 }
 
-// P3：媒体编辑/翻译端点必须被社区目录接受，与企业版基线保持一致。
+// P3: media editing/translation endpoints must be accepted by the community catalog, consistent with the enterprise baseline.
 func TestSupportedEndpointsIncludesMediaEditing(t *testing.T) {
 	for _, ep := range []string{
 		"images/generations", "images/edits", "images/variations",

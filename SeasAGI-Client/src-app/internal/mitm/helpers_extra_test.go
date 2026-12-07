@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// TestStringReaderAndBufReader 覆盖 stringReader 与 newBufReader。
+// TestStringReaderAndBufReader covers stringReader and newBufReader.
 func TestStringReaderAndBufReader(t *testing.T) {
 	data, err := io.ReadAll(stringReader("hello-world"))
 	if err != nil {
@@ -24,7 +24,7 @@ func TestStringReaderAndBufReader(t *testing.T) {
 	}
 }
 
-// TestNewHealthProbeDefaultInterval 覆盖 interval<=0 时回退到默认值。
+// TestNewHealthProbeDefaultInterval covers falling back to the default when interval<=0.
 func TestNewHealthProbeDefaultInterval(t *testing.T) {
 	if p := NewHealthProbe(nil, 0, nil); p.interval != 10*time.Second {
 		t.Errorf("interval 为 0 时应回退 10s，实际 %v", p.interval)
@@ -34,7 +34,7 @@ func TestNewHealthProbeDefaultInterval(t *testing.T) {
 	}
 }
 
-// TestNewInterceptLoggerDefaultCapacity 覆盖 capacity<1 时回退到默认容量。
+// TestNewInterceptLoggerDefaultCapacity covers falling back to the default capacity when capacity<1.
 func TestNewInterceptLoggerDefaultCapacity(t *testing.T) {
 	if l := NewInterceptLogger(0).(*ringBufferLogger); l.cap != 200 {
 		t.Errorf("capacity 为 0 时应回退 200，实际 %d", l.cap)

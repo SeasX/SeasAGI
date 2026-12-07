@@ -13,8 +13,8 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/timeutil"
 )
 
-// resetStoreForInit 临时重置全局 store / storeOnce，使 InitStore 的错误分支可被测试。
-// 测试结束后恢复原始 store，并把 storeOnce 标记为已完成，避免重复初始化后台写协程。
+// resetStoreForInit temporarily resets the global store / storeOnce so the error branches of InitStore can be tested.
+// Restore the original store after the test and mark storeOnce as done to avoid starting the background writer twice.
 func resetStoreForInit(t *testing.T) {
 	t.Helper()
 	orig := store
@@ -27,7 +27,7 @@ func resetStoreForInit(t *testing.T) {
 	storeOnce = sync.Once{}
 }
 
-// newManualStore 基于共享测试库启动一个独立的 TraceStore 与其写协程。
+// newManualStore starts an independent TraceStore with its own writer goroutine on the shared test database.
 func newManualStore(t *testing.T) *TraceStore {
 	t.Helper()
 	if testStore == nil || testStore.db == nil {
@@ -57,7 +57,7 @@ func TestInitStoreOpenError(t *testing.T) {
 
 func TestInitStoreSchemaError(t *testing.T) {
 	resetStoreForInit(t)
-	// 目录不存在时 sql.Open 本身延迟成功，但建表语句会失败。
+	// sql.Open succeeds lazily when the directory does not exist, but the DDL then fails.
 	InitStore(filepath.Join(t.TempDir(), "missing-dir", "x.db"))
 	if store != nil {
 		t.Fatal("建表失败时 store 必须保持 nil")
@@ -88,7 +88,7 @@ func TestNilStoreMethods(t *testing.T) {
 		t.Fatalf("nil store PurgeBefore = (%d, %v)", n, err)
 	}
 
-	// Close on nil 必须安全返回。
+	// Close on nil must return safely.
 	s.Close()
 }
 
@@ -104,7 +104,7 @@ func TestQueryDefaultLimits(t *testing.T) {
 	}
 }
 
-// 关闭底层连接后，各查询与清理必须返回错误而非 panic。
+// After the underlying connection is closed, every query and purge must return an error rather than panic.
 func TestQueryMethodsOnClosedDB(t *testing.T) {
 	db, err := openSQLite(filepath.Join(t.TempDir(), "closed.db"))
 	if err != nil {
@@ -130,7 +130,7 @@ func TestQueryMethodsOnClosedDB(t *testing.T) {
 	}
 }
 
-// 扫描失败的行应被跳过而不影响整批结果。
+// Rows that fail to scan should be skipped without affecting the rest of the batch.
 func TestScanRecordsSkipsBadRow(t *testing.T) {
 	const uid = "user-scan-bad"
 	if _, err := testStore.db.Exec(`INSERT OR REPLACE INTO trace_records
@@ -151,7 +151,7 @@ func TestScanRecordsSkipsBadRow(t *testing.T) {
 	}
 }
 
-// 定时器路径：达到批处理窗口后由 ticker 触发落库。
+// Ticker path: the ticker triggers a flush once the batch window elapses.
 func TestWriteLoopTickerFlush(t *testing.T) {
 	s := newManualStore(t)
 	defer s.Close()
@@ -171,7 +171,7 @@ func TestWriteLoopTickerFlush(t *testing.T) {
 	}
 }
 
-// 批满路径：达到 traceBatchSize 后立即唤醒写协程。
+// Full-batch path: reaching traceBatchSize wakes the writer goroutine immediately.
 func TestInsertBatchWakesWriter(t *testing.T) {
 	s := newManualStore(t)
 	defer s.Close()
@@ -197,7 +197,7 @@ func TestInsertBatchWakesWriter(t *testing.T) {
 	}
 }
 
-// 写协程在落库失败（连接已关闭）时只记录日志，不应退出或 panic。
+// When the flush fails (connection closed) the writer goroutine only logs and must not exit or panic.
 func TestWriteLoopFlushErrors(t *testing.T) {
 	db, err := openSQLite(filepath.Join(t.TempDir(), "err.db"))
 	if err != nil {
@@ -216,12 +216,12 @@ func TestWriteLoopFlushErrors(t *testing.T) {
 	for i := 0; i < traceBatchSize; i++ {
 		s.Insert(Record{TraceID: fmt.Sprintf("err-%d", i)})
 	}
-	// 覆盖 wake 与 ticker 两条失败日志分支。
+	// Covers both the wake and ticker failure-log branches.
 	time.Sleep(300 * time.Millisecond)
 	s.Close()
 }
 
-// Close 必须将缓冲记录刷盘，且重复调用是幂等的。
+// Close must flush buffered records to disk, and repeated calls are idempotent.
 func TestCloseFlushesAndIsIdempotent(t *testing.T) {
 	s := newManualStore(t)
 
@@ -232,18 +232,18 @@ func TestCloseFlushesAndIsIdempotent(t *testing.T) {
 	if _, err := testStore.QueryByTraceID(traceID); err != nil {
 		t.Fatalf("Close 应刷盘缓冲记录: %v", err)
 	}
-	// 第二次调用通过已关闭的 stop 通道直接返回。
+	// The second call returns directly through the already-closed stop channel.
 	s.Close()
 }
 
-// 显式 Interval<=0 时回退为默认清理间隔。
+// An explicit Interval<=0 falls back to the default purge interval.
 func TestStartRetentionDefaultInterval(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	StartRetention(ctx, testStore, RetentionConfig{Enabled: true, Retention: time.Hour, Interval: 0})
 	cancel()
 }
 
-// 清理失败时仅记录错误日志。
+// A failing purge only records an error log.
 func TestStartRetentionPurgeError(t *testing.T) {
 	db, err := openSQLite(filepath.Join(t.TempDir(), "retention-err.db"))
 	if err != nil {

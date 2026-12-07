@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// toggleCredentialStore 在内存中模拟安全存储，可按需让写操作失败，用于覆盖失败/迁移分支。
+// toggleCredentialStore simulates secure storage in memory and can fail write operations on demand, used to cover failure/migration branches.
 type toggleCredentialStore struct {
 	single  map[string]string
 	multi   map[string][]string
@@ -69,8 +69,8 @@ func (s *toggleCredentialStore) GetSecret(name string) (string, error) {
 	return "", fmt.Errorf("secret not found: %s", name)
 }
 
-// TestKeychainCredentialStoreDelegates 覆盖 keychainCredentialStore 的封装方法：
-// 通过替换包级函数变量注入内存实现，避免触碰真实系统钥匙串。
+// TestKeychainCredentialStoreDelegates covers keychainCredentialStore's wrapper methods:
+// injects an in-memory implementation by replacing package-level function variables, avoiding touching the real system keychain.
 func TestKeychainCredentialStoreDelegates(t *testing.T) {
 	origSaveChannelKey := keychainSaveChannelKey
 	origGetChannelKey := keychainGetChannelKey
@@ -116,7 +116,7 @@ func TestKeychainCredentialStoreDelegates(t *testing.T) {
 	}
 }
 
-// TestChannelPublicAuthType 覆盖 Public() 的三种鉴权类型推断。
+// TestChannelPublicAuthType covers the three auth-type inferences of Public().
 func TestChannelPublicAuthType(t *testing.T) {
 	cases := []struct {
 		name string
@@ -138,7 +138,7 @@ func TestChannelPublicAuthType(t *testing.T) {
 	}
 }
 
-// TestSanitizeAndSanitizeChannelRemovesCredentials 覆盖 Sanitize / sanitizeChannel。
+// TestSanitizeAndSanitizeChannelRemovesCredentials covers Sanitize / sanitizeChannel.
 func TestSanitizeAndSanitizeChannelRemovesCredentials(t *testing.T) {
 	ch := Channel{
 		ChannelID:         "ch_cred",
@@ -161,7 +161,7 @@ func TestSanitizeAndSanitizeChannelRemovesCredentials(t *testing.T) {
 	}
 }
 
-// TestNormalizeAndValidateChannelWeights 覆盖权重归一化与校验。
+// TestNormalizeAndValidateChannelWeights covers weight normalization and validation.
 func TestNormalizeAndValidateChannelWeights(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	svc.channels = []Channel{
@@ -191,10 +191,10 @@ func TestNormalizeAndValidateChannelWeights(t *testing.T) {
 	}
 }
 
-// TestRememberPendingSecretsLocked 覆盖待重试凭证的内存副本记录。
+// TestRememberPendingSecretsLocked covers recording an in-memory copy of pending retry credentials.
 func TestRememberPendingSecretsLocked(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
-	svc.pendingSecrets = nil // 触发初始化分支
+	svc.pendingSecrets = nil // trigger the initialization branch
 
 	svc.rememberPendingSecretsLocked(Channel{
 		ChannelID:         "ch_pending",
@@ -212,7 +212,7 @@ func TestRememberPendingSecretsLocked(t *testing.T) {
 	}
 }
 
-// TestPersistChannelSecretsLockedBranches 覆盖写入各凭证字段的成败分支。
+// TestPersistChannelSecretsLockedBranches covers the success/failure branches of writing each credential field.
 func TestPersistChannelSecretsLockedBranches(t *testing.T) {
 	t.Run("success_all_fields", func(t *testing.T) {
 		svc := newCoverageService(t, AppConfig{})
@@ -223,7 +223,7 @@ func TestPersistChannelSecretsLockedBranches(t *testing.T) {
 			OAuthRefreshToken: "rt",
 			OAuthClientSecret: "cs",
 		}
-		// APIKey 为空时首个多 key 也应写入单 key 槽位。
+		// When APIKey is empty, the first of multiple keys should also be written to the single-key slot.
 		if err := svc.persistChannelSecretsLocked(store, ch); err != nil {
 			t.Fatalf("persist: %v", err)
 		}
@@ -235,7 +235,7 @@ func TestPersistChannelSecretsLockedBranches(t *testing.T) {
 			t.Fatalf("OAuth secret 未写入: %+v", store.secrets)
 		}
 
-		// 显式 APIKey 分支。
+		// Explicit APIKey branch.
 		store2 := newToggleCredentialStore()
 		if err := svc.persistChannelSecretsLocked(store2, Channel{ChannelID: "ch_single", APIKey: "explicit"}); err != nil {
 			t.Fatalf("persist explicit: %v", err)
@@ -271,7 +271,7 @@ func TestPersistChannelSecretsLockedBranches(t *testing.T) {
 	}
 }
 
-// TestFlushPendingSecretsLocked 覆盖待重试凭证的刷新成功与失败。
+// TestFlushPendingSecretsLocked covers the success and failure of flushing pending retry credentials.
 func TestFlushPendingSecretsLocked(t *testing.T) {
 	t.Run("success_clears_pending", func(t *testing.T) {
 		svc := newCoverageService(t, AppConfig{})
@@ -299,10 +299,10 @@ func TestFlushPendingSecretsLocked(t *testing.T) {
 	})
 }
 
-// TestRestoreChannelSecretsLockedSuccess 覆盖从内存迁移与从存储读取回填的分支。
+// TestRestoreChannelSecretsLockedSuccess covers the branches of migrating from memory and backfilling from storage.
 func TestRestoreChannelSecretsLockedSuccess(t *testing.T) {
 	store := newToggleCredentialStore()
-	// 预置一个空凭证通道，验证从存储回填。
+	// Pre-place a channel with empty credentials to verify backfilling from storage.
 	store.multi["ch_read"] = []string{"k1", "k2"}
 	store.secrets[oauthRefreshKeyName("ch_read")] = "rt-read"
 	store.secrets[oauthClientSecretKeyName("ch_read")] = "cs-read"
@@ -330,7 +330,7 @@ func TestRestoreChannelSecretsLockedSuccess(t *testing.T) {
 		svc.channels[1].OAuthClientSecret != "cs-read" {
 		t.Fatalf("存储回填失败: %+v", svc.channels[1])
 	}
-	// 两个通道均迁移成功，应记录签名。
+	// Both channels migrated successfully, so a signature should be recorded.
 	if _, ok := svc.savedSecretSig["ch_migrate"]; !ok {
 		t.Fatal("迁移成功应记录签名")
 	}
@@ -339,7 +339,7 @@ func TestRestoreChannelSecretsLockedSuccess(t *testing.T) {
 	}
 }
 
-// TestRestoreChannelSecretsLockedMigrationFailure 覆盖迁移写入失败时保留内存凭证且不记录签名。
+// TestRestoreChannelSecretsLockedMigrationFailure covers keeping in-memory credentials without recording a signature when the migration write fails.
 func TestRestoreChannelSecretsLockedMigrationFailure(t *testing.T) {
 	store := newToggleCredentialStore()
 	store.failSaveChannelKey = true
@@ -366,7 +366,7 @@ func TestRestoreChannelSecretsLockedMigrationFailure(t *testing.T) {
 	}
 }
 
-// TestListChannelsWithCredentialsReadsStore 覆盖从存储回填多 key / OAuth 的分支。
+// TestListChannelsWithCredentialsReadsStore covers the branch of backfilling multiple keys / OAuth from storage.
 func TestListChannelsWithCredentialsReadsStore(t *testing.T) {
 	store := newFakeCredentialStore()
 	store.multi["ch_x"] = []string{"k1", "k2"}
@@ -388,7 +388,7 @@ func TestListChannelsWithCredentialsReadsStore(t *testing.T) {
 	}
 }
 
-// TestSaveCustomChannelNormalizesDefaults 覆盖新建自定义通道时的默认值归一化。
+// TestSaveCustomChannelNormalizesDefaults covers default-value normalization when creating a custom channel.
 func TestSaveCustomChannelNormalizesDefaults(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	id, err := svc.SaveCustomChannel(Channel{
@@ -424,7 +424,7 @@ func TestSaveCustomChannelNormalizesDefaults(t *testing.T) {
 	}
 }
 
-// TestSaveCustomChannelEditKeepsCredentials 覆盖编辑已有通道时保留模型与凭证。
+// TestSaveCustomChannelEditKeepsCredentials covers keeping models and credentials when editing an existing channel.
 func TestSaveCustomChannelEditKeepsCredentials(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	id, err := svc.SaveCustomChannel(Channel{
@@ -466,11 +466,11 @@ func TestSaveCustomChannelEditKeepsCredentials(t *testing.T) {
 	}
 }
 
-// TestSaveCustomChannelDedupeMergesProviderConfig 覆盖重复导入合并的全部分支。
+// TestSaveCustomChannelDedupeMergesProviderConfig covers all branches of merging a duplicate import.
 func TestSaveCustomChannelDedupeMergesProviderConfig(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
-	// 直接注入多种既有通道，分别触发 ChannelType/ProviderType/BaseURL 不匹配的 continue
-	// 以及匹配成功后初始化 nil 配置的分支。
+	// Directly inject several existing channels to trigger the continue on ChannelType/ProviderType/BaseURL mismatch
+	// and the branch that initializes nil config after a match.
 	svc.channels = []Channel{
 		{ChannelID: "p1", ChannelType: "platform", ProviderType: "groq", BaseURL: "https://api.groq.com/openai/v1"},
 		{ChannelID: "c2", ChannelType: "custom", ProviderType: "other", BaseURL: "https://api.groq.com/openai/v1"},
@@ -499,7 +499,7 @@ func TestSaveCustomChannelDedupeMergesProviderConfig(t *testing.T) {
 	}
 }
 
-// TestDeleteCustomChannelClearsDefault 覆盖删除时清理默认通道。
+// TestDeleteCustomChannelClearsDefault covers clearing the default channel on deletion.
 func TestDeleteCustomChannelClearsDefault(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	id, _ := svc.SaveCustomChannel(Channel{DisplayName: "d", BaseURL: "https://d.example.com"})
@@ -512,7 +512,7 @@ func TestDeleteCustomChannelClearsDefault(t *testing.T) {
 	}
 }
 
-// TestUpdateChannelHealthNotFound 覆盖更新不存在的通道时静默返回。
+// TestUpdateChannelHealthNotFound covers returning silently when updating a non-existent channel.
 func TestUpdateChannelHealthNotFound(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	if err := svc.UpdateChannelHealth("missing", "healthy"); err != nil {
@@ -520,7 +520,7 @@ func TestUpdateChannelHealthNotFound(t *testing.T) {
 	}
 }
 
-// TestUpsertPlatformChannelsKeepsCustom 覆盖平台通道 upsert 时保留自定义通道。
+// TestUpsertPlatformChannelsKeepsCustom covers keeping custom channels when upserting platform channels.
 func TestUpsertPlatformChannelsKeepsCustom(t *testing.T) {
 	svc := newCoverageService(t, AppConfig{})
 	customID, err := svc.SaveCustomChannel(Channel{
@@ -555,9 +555,9 @@ func TestUpsertPlatformChannelsKeepsCustom(t *testing.T) {
 	}
 }
 
-// TestClearPlatformChannelsDefaultChannel 覆盖清理平台通道时对默认通道的处理。
+// TestClearPlatformChannelsDefaultChannel covers handling of the default channel when clearing platform channels.
 func TestClearPlatformChannelsDefaultChannel(t *testing.T) {
-	// 默认通道属于平台通道 -> 清理后应置空。
+	// The default channel is a platform channel -> it should be emptied after clearing.
 	svc := newCoverageService(t, AppConfig{})
 	svc.channels = []Channel{{ChannelID: "plat-1", ChannelType: "platform", Enabled: true}}
 	svc.config.DefaultChannelID = "plat-1"
@@ -568,7 +568,7 @@ func TestClearPlatformChannelsDefaultChannel(t *testing.T) {
 		t.Fatalf("指向平台通道的默认值应清空, got %q", svc.config.DefaultChannelID)
 	}
 
-	// 默认通道属于自定义通道 -> 清理后应保留。
+	// The default channel is a custom channel -> it should be kept after clearing.
 	svc2 := newCoverageService(t, AppConfig{})
 	svc2.channels = []Channel{
 		{ChannelID: "plat-2", ChannelType: "platform", Enabled: true},
@@ -583,9 +583,9 @@ func TestClearPlatformChannelsDefaultChannel(t *testing.T) {
 	}
 }
 
-// TestResolvePreferredChannelFallbacks 覆盖非默认通道的两级回退。
+// TestResolvePreferredChannelFallbacks covers the two-level fallback for a non-default channel.
 func TestResolvePreferredChannelFallbacks(t *testing.T) {
-	// 仅有平台通道 -> 落到最后「任意启用通道」分支。
+	// Only platform channels -> falls to the last "any enabled channel" branch.
 	svc := newCoverageService(t, AppConfig{})
 	svc.channels = []Channel{
 		{ChannelID: "plat", ChannelType: "platform", Enabled: true},
@@ -595,7 +595,7 @@ func TestResolvePreferredChannelFallbacks(t *testing.T) {
 		t.Fatalf("应回退到启用通道, got %v %v", ch, ok)
 	}
 
-	// 存在启用的 custom 通道 -> 优先 custom。
+	// An enabled custom channel exists -> prefer custom.
 	svc2 := newCoverageService(t, AppConfig{})
 	svc2.channels = []Channel{
 		{ChannelID: "plat", ChannelType: "platform", Enabled: true},
@@ -606,7 +606,7 @@ func TestResolvePreferredChannelFallbacks(t *testing.T) {
 		t.Fatalf("应优先 custom, got %q", ch.ChannelID)
 	}
 
-	// 默认通道被禁用 -> 绕过默认分支后回退。
+	// The default channel is disabled -> fall back after bypassing the default branch.
 	svc3 := newCoverageService(t, AppConfig{})
 	svc3.channels = []Channel{
 		{ChannelID: "default", ChannelType: "custom", Enabled: false},
@@ -619,9 +619,9 @@ func TestResolvePreferredChannelFallbacks(t *testing.T) {
 	}
 }
 
-// TestResolveChannelsForModelBranches 覆盖精确/泛化/首选/空模型回退各分支。
+// TestResolveChannelsForModelBranches covers the exact/generalized/preferred/empty-model fallback branches.
 func TestResolveChannelsForModelBranches(t *testing.T) {
-	// 空模型且无默认模型 -> 返回所有启用通道。
+	// Empty model and no default model -> return all enabled channels.
 	svc := newCoverageService(t, AppConfig{})
 	svc.channels = []Channel{
 		{ChannelID: "a", Enabled: true},
@@ -636,7 +636,7 @@ func TestResolveChannelsForModelBranches(t *testing.T) {
 		t.Fatalf("空模型应回退所有启用通道, got %d", len(ordered))
 	}
 
-	// 精确命中 + 无模型泛化通道。
+	// Exact hit + generic channel with no models.
 	svc2 := newCoverageService(t, AppConfig{})
 	svc2.channels = []Channel{
 		{ChannelID: "exact", Enabled: true, Models: []string{"gpt-4o"}},
@@ -648,7 +648,7 @@ func TestResolveChannelsForModelBranches(t *testing.T) {
 		t.Fatalf("精确+泛化顺序不符: %+v", ordered)
 	}
 
-	// 首选通道支持该模型 -> 排在最前。
+	// The preferred channel supports this model -> place it first.
 	svc3 := newCoverageService(t, AppConfig{})
 	svc3.channels = []Channel{
 		{ChannelID: "a", Enabled: true, Models: []string{"gpt-4o"}},
@@ -660,7 +660,7 @@ func TestResolveChannelsForModelBranches(t *testing.T) {
 		t.Fatalf("首选通道未置顶: %+v", ordered)
 	}
 
-	// 首选通道有模型但不支持该模型 -> 不置顶。
+	// The preferred channel has models but does not support this one -> do not pin it to the top.
 	svc4 := newCoverageService(t, AppConfig{})
 	svc4.channels = []Channel{
 		{ChannelID: "a", Enabled: true, Models: []string{"gpt-4o"}},
@@ -673,7 +673,7 @@ func TestResolveChannelsForModelBranches(t *testing.T) {
 	}
 }
 
-// TestSupportsModelAndNormalizeModels 覆盖辅助函数分支。
+// TestSupportsModelAndNormalizeModels covers the helper function branches.
 func TestSupportsModelAndNormalizeModels(t *testing.T) {
 	if !supportsModel(Channel{Models: []string{"m"}}, "") {
 		t.Fatal("空模型应匹配任意通道")

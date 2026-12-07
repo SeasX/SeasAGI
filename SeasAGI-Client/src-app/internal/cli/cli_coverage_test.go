@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestCLILoadCodexWSConfigEnv 覆盖从环境变量加载配置的分支。
+// TestCLILoadCodexWSConfigEnv covers the branch of loading config from environment variables.
 func TestCLILoadCodexWSConfigEnv(t *testing.T) {
 	t.Setenv("OMNIROUTE_WS_BASE", "http://env.example/v1")
 	t.Setenv("OMNIROUTE_WS_MODEL", "codex/gpt-9")
@@ -29,7 +29,7 @@ func TestCLILoadCodexWSConfigEnv(t *testing.T) {
 		t.Fatalf("APIKey 应来自环境变量，实际 %s", config.APIKey)
 	}
 
-	// 环境变量为空时保留默认值
+	// Keep the default value when the environment variable is empty
 	t.Setenv("OMNIROUTE_WS_BASE", "")
 	t.Setenv("OMNIROUTE_WS_MODEL", "")
 	t.Setenv("CODEX_WS_HOME", "")
@@ -43,7 +43,7 @@ func TestCLILoadCodexWSConfigEnv(t *testing.T) {
 	}
 }
 
-// TestCLIGenerateCodexWSConfigErrors 覆盖生成配置的各类错误分支。
+// TestCLIGenerateCodexWSConfigErrors covers the various error branches of generating config.
 func TestCLIGenerateCodexWSConfigErrors(t *testing.T) {
 	base := CodexWSConfig{
 		BaseURL:       "http://localhost:3000/v1",
@@ -72,7 +72,7 @@ func TestCLIGenerateCodexWSConfigErrors(t *testing.T) {
 		t.Fatal("空 CODEX_HOME 应返回错误")
 	}
 
-	// CODEX_HOME 是已存在的文件 → MkdirAll 失败
+	// CODEX_HOME is an existing file -> MkdirAll fails
 	filePath := filepath.Join(t.TempDir(), "codex-home-file")
 	if err := os.WriteFile(filePath, []byte("x"), 0o600); err != nil {
 		t.Fatalf("准备文件失败: %v", err)
@@ -83,7 +83,7 @@ func TestCLIGenerateCodexWSConfigErrors(t *testing.T) {
 		t.Fatal("CODEX_HOME 为文件时应返回错误")
 	}
 
-	// config.toml 是目录 → OpenFile 失败
+	// config.toml is a directory -> OpenFile fails
 	homeWithDirConfig := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(homeWithDirConfig, "config.toml"), 0o700); err != nil {
 		t.Fatalf("准备 config.toml 目录失败: %v", err)
@@ -94,7 +94,7 @@ func TestCLIGenerateCodexWSConfigErrors(t *testing.T) {
 		t.Fatal("config.toml 为目录时应返回错误")
 	}
 
-	// env.sh 是目录 → 写 env.sh 失败
+	// env.sh is a directory -> writing env.sh fails
 	homeWithDirEnv := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(homeWithDirEnv, "env.sh"), 0o700); err != nil {
 		t.Fatalf("准备 env.sh 目录失败: %v", err)
@@ -106,7 +106,7 @@ func TestCLIGenerateCodexWSConfigErrors(t *testing.T) {
 	}
 }
 
-// TestCLIValidateCodexWSConfigAllFields 覆盖每个必填字段及 provider 前缀校验。
+// TestCLIValidateCodexWSConfigAllFields covers each required field and the provider prefix validation.
 func TestCLIValidateCodexWSConfigAllFields(t *testing.T) {
 	valid := CodexWSConfig{
 		BaseURL:       "http://localhost:3000/v1",
@@ -139,12 +139,12 @@ func TestCLIValidateCodexWSConfigAllFields(t *testing.T) {
 	}
 }
 
-// TestCLISetupConfigErrors 覆盖创建目录失败与写入配置失败的路径。
+// TestCLISetupConfigErrors covers the paths of directory creation failure and config write failure.
 func TestCLISetupConfigErrors(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("HOME", tmpDir)
 
-	// ~/.claude 是文件 → MkdirAll 失败
+	// ~/.claude is a file -> MkdirAll fails
 	if err := os.WriteFile(filepath.Join(tmpDir, ".claude"), []byte("x"), 0o600); err != nil {
 		t.Fatalf("准备 .claude 文件失败: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestCLISetupConfigErrors(t *testing.T) {
 		t.Fatal(".claude 为文件时应返回错误")
 	}
 
-	// ~/.cursor/settings.json 是目录 → 写入失败
+	// ~/.cursor/settings.json is a directory -> write fails
 	if err := os.MkdirAll(filepath.Join(tmpDir, ".cursor", "settings.json"), 0o700); err != nil {
 		t.Fatalf("准备 settings.json 目录失败: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestCLISetupConfigErrors(t *testing.T) {
 	}
 }
 
-// TestCLISetupConfigInvalidExisting 覆盖已有配置不是合法 JSON 时跳过合并、直接覆盖的分支。
+// TestCLISetupConfigInvalidExisting covers the branch that skips merging and overwrites directly when the existing config is not valid JSON.
 func TestCLISetupConfigInvalidExisting(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("HOME", tmpDir)
@@ -194,14 +194,14 @@ func TestCLISetupConfigInvalidExisting(t *testing.T) {
 	}
 }
 
-// TestCLIGetToolConfigPathUnknown 覆盖未知工具查询路径。
+// TestCLIGetToolConfigPathUnknown covers querying the path of an unknown tool.
 func TestCLIGetToolConfigPathUnknown(t *testing.T) {
 	if _, err := GetToolConfigPath("nope"); err == nil {
 		t.Fatal("未知工具应返回错误")
 	}
 }
 
-// TestCLIPlatformSupported 覆盖平台判断。
+// TestCLIPlatformSupported covers platform detection.
 func TestCLIPlatformSupported(t *testing.T) {
 	if !PlatformSupported() {
 		t.Fatal("darwin/linux/windows 之一应判定为支持")

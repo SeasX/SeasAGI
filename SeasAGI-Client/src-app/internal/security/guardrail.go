@@ -36,8 +36,8 @@ type Finding struct {
 	Count    int    `json:"count"`
 	Sample   string `json:"sample,omitempty"`
 	At       int64  `json:"at"`
-	// ForceBlock 表示该命中必须按 block 处理，不受策略里的 warn/mask 降级。
-	// 用于 fail-closed 场景（例如模型检测器不可用、扫描工作预算超限）。
+	// ForceBlock means this hit must be handled as block, regardless of warn/mask downgrade in the policy.
+	// Used for fail-closed scenarios (e.g. the model detector is unavailable, or the scan work budget is exceeded).
 	ForceBlock bool `json:"-"`
 }
 

@@ -18,12 +18,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// errReader 总是返回错误，用于覆盖读取失败分支。
+// errReader always returns an error, covering the read-failure branch.
 type errReader struct{}
 
 func (errReader) Read([]byte) (int, error) { return 0, errors.New("read failed") }
 
-// failingWriter 的 Write 总是失败，用于覆盖 streaming 写失败分支。
+// failingWriter's Write always fails, covering the streaming write-failure branch.
 type failingWriter struct{ header http.Header }
 
 func (w *failingWriter) Header() http.Header {
@@ -346,7 +346,7 @@ func TestChatCompletionsEmptyStreamReturns502(t *testing.T) {
 	if !strings.Contains(w.Body.String(), "trace-empty") {
 		t.Fatalf("trace id missing from error body: %s", w.Body.String())
 	}
-	// 200 成功会把连续失败清零，随后探针失败再累加为 1。
+	// A successful 200 resets consecutive failures; a later probe failure counts up to 1 again.
 	ch, _ := store.GetChannel("ch_1")
 	if ch.Health.Healthy || ch.Health.ConsecFail != 1 || ch.Health.StatusCode != http.StatusBadGateway {
 		t.Fatalf("probe failure not recorded: %+v", ch.Health)
@@ -436,7 +436,7 @@ func TestListModelsAllEnabledDeduplicates(t *testing.T) {
 		t.Fatalf("unexpected model set: %+v", ids)
 	}
 
-	// 指定不可用（禁用）通道时回退到全部可用通道列表。
+	// Falls back to the full available channel list when the requested channel is unavailable (disabled).
 	c2, w2 := newTestContext("GET", "/v1/models", nil)
 	c2.Set("channel_id", "ch_off")
 	ListModels(c2)
@@ -773,7 +773,7 @@ func TestCreateTranscriptionUpstreamUnreachable(t *testing.T) {
 }
 
 func TestUpdateChannelHealthHelpers(t *testing.T) {
-	// 未设置 store 时为 no-op。
+	// No-op when the store is not set.
 	useChannelStore(t, nil)
 	updateChannelHealth("x", false, 500, "err")
 	updateChannelHealthAfterRequest("x", false, 500)
@@ -782,34 +782,34 @@ func TestUpdateChannelHealthHelpers(t *testing.T) {
 	store.AddChannel(channel.Channel{ChannelID: "ch_1", Enabled: true, Health: channel.HealthStatus{Healthy: true, ConsecFail: 2}})
 	useChannelStore(t, store)
 
-	// 已存在通道连续失败 +1。
+	// An existing channel's consecutive failures increase by 1.
 	updateChannelHealth("ch_1", false, 500, "boom")
 	ch, _ := store.GetChannel("ch_1")
 	if ch.Health.Healthy || ch.Health.ConsecFail != 3 || ch.Health.Error != "boom" {
 		t.Fatalf("unexpected health: %+v", ch.Health)
 	}
 
-	// 成功时重置。
+	// Reset on success.
 	updateChannelHealth("ch_1", true, 200, "")
 	ch, _ = store.GetChannel("ch_1")
 	if !ch.Health.Healthy || ch.Health.ConsecFail != 0 {
 		t.Fatalf("success did not reset health: %+v", ch.Health)
 	}
 
-	// 不存在的通道：ConsecFail 起始为 1（不会创建通道）。
+	// Non-existent channel: ConsecFail starts at 1 (the channel is not created).
 	updateChannelHealth("missing", false, 500, "err")
 	if _, ok := store.GetChannel("missing"); ok {
 		t.Fatal("updateChannelHealth must not create channels")
 	}
 
-	// 4xx 跳过。
+	// 4xx is skipped.
 	updateChannelHealthAfterRequest("ch_1", false, http.StatusTooManyRequests)
 	ch, _ = store.GetChannel("ch_1")
 	if !ch.Health.Healthy {
 		t.Fatalf("4xx must not change health: %+v", ch.Health)
 	}
 
-	// 5xx 递增失败计数。
+	// 5xx increments the failure counter.
 	updateChannelHealthAfterRequest("ch_1", false, http.StatusInternalServerError)
 	ch, _ = store.GetChannel("ch_1")
 	if ch.Health.Healthy || ch.Health.ConsecFail != 1 || ch.Health.StatusCode != http.StatusInternalServerError {
@@ -861,7 +861,7 @@ func TestReadJSONBodyReadError(t *testing.T) {
 func TestCopyStreamHandlesWriteError(t *testing.T) {
 	c, _ := gin.CreateTestContext(&failingWriter{})
 	c.Request = httptest.NewRequest("GET", "/", nil)
-	// 写失败应立即返回而不是 panic。
+	// A failing write should return immediately instead of panicking.
 	copyStream(c, strings.NewReader("payload"))
 }
 
@@ -880,13 +880,13 @@ func TestShortHashAndRecordTrace(t *testing.T) {
 		t.Fatal("shortHash returned empty for non-empty input")
 	}
 
-	// 未初始化 trace store 时安全返回。
+	// Returns safely when the trace store is not initialized.
 	recordTrace("trace-1", "tenant", "user", "device", "ch", "m", "POST", "/p", 200, 5, "127.0.0.1", "chat")
 
 	trace.InitStore(filepath.Join(t.TempDir(), "trace.db"))
 	if trace.GetStore() == nil {
 		t.Fatal("trace store should be initialized")
 	}
-	// 已初始化时写入路径也应安全执行。
+	// The write path should also run safely once initialized.
 	recordTrace("trace-2", "", "", "", "", "m", "POST", "/p", 500, 7, "", "chat")
 }

@@ -13,7 +13,7 @@ func TestProjectUsageAggregation(t *testing.T) {
 	if len(rows) != 3 {
 		t.Fatalf("expected 3 buckets, got %d: %+v", len(rows), rows)
 	}
-	// 按成本降序：p1 两次 gpt-4o 成本最高。
+	// By cost descending: p1's two gpt-4o calls have the highest cost.
 	if rows[0].ProjectID != "p1" || rows[0].CostCenter != "cc1" {
 		t.Fatalf("unexpected first bucket: %+v", rows[0])
 	}
@@ -23,7 +23,7 @@ func TestProjectUsageAggregation(t *testing.T) {
 	if rows[0].CostUSD != MicroToUSD(rows[0].CostMicro) {
 		t.Fatalf("cost usd mismatch: %+v", rows[0])
 	}
-	// 未归属记录保留空键。
+	// Unattributed records keep an empty key.
 	foundEmpty := false
 	for _, row := range rows {
 		if row.ProjectID == "" && row.CostCenter == "" {

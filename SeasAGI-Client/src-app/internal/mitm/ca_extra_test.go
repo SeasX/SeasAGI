@@ -10,14 +10,14 @@ import (
 	"time"
 )
 
-// TestNewCAEmptyDir 覆盖 NewCA 的 certDir 为空错误分支。
+// TestNewCAEmptyDir covers NewCA's empty certDir error branch.
 func TestNewCAEmptyDir(t *testing.T) {
 	if _, err := NewCA(""); err == nil {
 		t.Fatal("certDir 为空时应返回错误")
 	}
 }
 
-// TestNewCAInvalidDir 覆盖 NewCA 的 MkdirAll 失败分支（父路径是普通文件）。
+// TestNewCAInvalidDir covers NewCA's MkdirAll failure branch (the parent path is a regular file).
 func TestNewCAInvalidDir(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "afile")
@@ -29,7 +29,7 @@ func TestNewCAInvalidDir(t *testing.T) {
 	}
 }
 
-// TestEnsureCAIdempotent 覆盖 EnsureCA 已加载分支。
+// TestEnsureCAIdempotent covers EnsureCA's already-loaded branch.
 func TestEnsureCAIdempotent(t *testing.T) {
 	ca, err := NewCA(t.TempDir())
 	if err != nil {
@@ -43,9 +43,9 @@ func TestEnsureCAIdempotent(t *testing.T) {
 	}
 }
 
-// TestCACertAndCertPool 覆盖 CACert / CertPool 的正常与未初始化分支。
+// TestCACertAndCertPool covers the normal and uninitialized branches of CACert / CertPool.
 func TestCACertAndCertPool(t *testing.T) {
-	// 未初始化：两者均返回 nil
+	// Uninitialized: both return nil
 	empty := &CertificateAuthority{}
 	if empty.CACert() != nil {
 		t.Error("未初始化时 CACert 应为 nil")
@@ -57,7 +57,7 @@ func TestCACertAndCertPool(t *testing.T) {
 		t.Error("未初始化时 PEMBytes 应返回错误")
 	}
 
-	// 已初始化
+	// Initialized
 	ca, err := NewCA(t.TempDir())
 	if err != nil {
 		t.Fatalf("NewCA: %v", err)
@@ -73,7 +73,7 @@ func TestCACertAndCertPool(t *testing.T) {
 	}
 }
 
-// TestSignLeafCertNotInitialized 覆盖 CA 未初始化错误分支。
+// TestSignLeafCertNotInitialized covers the CA-not-initialized error branch.
 func TestSignLeafCertNotInitialized(t *testing.T) {
 	ca := &CertificateAuthority{cache: map[string]*cachedCert{}}
 	if _, err := ca.SignLeafCert("api.openai.com"); err == nil {
@@ -81,7 +81,7 @@ func TestSignLeafCertNotInitialized(t *testing.T) {
 	}
 }
 
-// TestSignLeafCertUnsignable 覆盖拒绝签发分支。
+// TestSignLeafCertUnsignable covers the refuse-to-sign branch.
 func TestSignLeafCertUnsignable(t *testing.T) {
 	ca, err := NewCA(t.TempDir())
 	if err != nil {
@@ -95,7 +95,7 @@ func TestSignLeafCertUnsignable(t *testing.T) {
 	}
 }
 
-// TestSignLeafCertCacheEvictionExpired 覆盖缓存达上限时先清理过期项的分支。
+// TestSignLeafCertCacheEvictionExpired covers the branch that cleans up expired entries first when the cache is at capacity.
 func TestSignLeafCertCacheEvictionExpired(t *testing.T) {
 	ca, err := NewCA(t.TempDir())
 	if err != nil {
@@ -106,7 +106,7 @@ func TestSignLeafCertCacheEvictionExpired(t *testing.T) {
 	}
 	ca.SetDomainPolicy(func(string) bool { return true })
 
-	// 填满缓存，全部为已过期条目
+	// Fill the cache, all with already-expired entries
 	ca.cacheMu.Lock()
 	for i := 0; i < maxLeafCache; i++ {
 		ca.cache[fmt.Sprintf("expired-%d.example.com", i)] = &cachedCert{exp: time.Now().Add(-time.Hour)}
@@ -126,7 +126,7 @@ func TestSignLeafCertCacheEvictionExpired(t *testing.T) {
 	}
 }
 
-// TestSignLeafCertCacheEvictionArbitrary 覆盖缓存达上限且无过期项时的任意淘汰分支。
+// TestSignLeafCertCacheEvictionArbitrary covers the arbitrary-eviction branch when the cache is at capacity and there are no expired entries.
 func TestSignLeafCertCacheEvictionArbitrary(t *testing.T) {
 	ca, err := NewCA(t.TempDir())
 	if err != nil {
@@ -156,7 +156,7 @@ func TestSignLeafCertCacheEvictionArbitrary(t *testing.T) {
 	}
 }
 
-// TestGetCertificateNilAndRefused 覆盖 GetCertificate 的 nil/空 SNI 与拒绝分支。
+// TestGetCertificateNilAndRefused covers GetCertificate's nil/empty SNI and refusal branches.
 func TestGetCertificateNilAndRefused(t *testing.T) {
 	ca, err := NewCA(t.TempDir())
 	if err != nil {
@@ -173,9 +173,9 @@ func TestGetCertificateNilAndRefused(t *testing.T) {
 	}
 }
 
-// TestLoadFromDiskErrors 覆盖 loadFromDisk 的各错误分支。
+// TestLoadFromDiskErrors covers the various error branches of loadFromDisk.
 func TestLoadFromDiskErrors(t *testing.T) {
-	// 先生成一个合法的 CA，取出合法 PEM 作为参照
+	// First generate a valid CA and extract the valid PEM as a reference
 	valid, err := NewCA(t.TempDir())
 	if err != nil {
 		t.Fatalf("NewCA: %v", err)
@@ -271,10 +271,10 @@ func TestLoadFromDiskErrors(t *testing.T) {
 	})
 }
 
-// TestGenerateAndSaveWriteErrors 覆盖 generateAndSave 的写文件失败分支。
+// TestGenerateAndSaveWriteErrors covers generateAndSave's file write failure branch.
 func TestGenerateAndSaveWriteErrors(t *testing.T) {
 	dir := t.TempDir()
-	// 用一个普通文件作为目录前缀，使其下的写入失败
+	// Use a regular file as the directory prefix so writes beneath it fail
 	blocker := filepath.Join(dir, "blocker")
 	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
@@ -303,7 +303,7 @@ func TestGenerateAndSaveWriteErrors(t *testing.T) {
 	})
 }
 
-// TestSetDomainPolicyAllows 覆盖 SetDomainPolicy 生效路径。
+// TestSetDomainPolicyAllows covers the effective path of SetDomainPolicy.
 func TestSetDomainPolicyAllows(t *testing.T) {
 	ca, err := NewCA(t.TempDir())
 	if err != nil {
@@ -319,14 +319,14 @@ func TestSetDomainPolicyAllows(t *testing.T) {
 	if ca.isSignableDomain("other.example.com") {
 		t.Error("自定义策略应拒绝其他域名")
 	}
-	// nil 策略恢复默认：支持的 target 域名可签发
+	// A nil policy restores the default: supported target domains can be signed
 	ca.SetDomainPolicy(nil)
 	if !ca.isSignableDomain("api.openai.com") {
 		t.Error("默认策略应允许内置域名")
 	}
 }
 
-// TestIsSignableDomainRejects 覆盖 isSignableDomain 的本地/非法域名拒绝分支。
+// TestIsSignableDomainRejects covers isSignableDomain's local/invalid domain rejection branches.
 func TestIsSignableDomainRejects(t *testing.T) {
 	ca := &CertificateAuthority{}
 	for _, d := range []string{"", "127.0.0.1", "::1", "localhost", "foo.local", "bar.internal"} {

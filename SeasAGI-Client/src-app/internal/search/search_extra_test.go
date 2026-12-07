@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// 各 provider 的 Name() 方法返回值。
+// The return value of each provider's Name() method.
 func TestProviderNames(t *testing.T) {
 	cases := []struct {
 		provider SearchProvider
@@ -29,7 +29,7 @@ func TestProviderNames(t *testing.T) {
 	}
 }
 
-// 未配置 API key 时各 provider 都应返回错误。
+// Each provider should return an error when no API key is configured.
 func TestProvidersEmptyKeyReturnError(t *testing.T) {
 	providers := []SearchProvider{
 		NewBraveProvider(""),
@@ -44,7 +44,7 @@ func TestProvidersEmptyKeyReturnError(t *testing.T) {
 	}
 }
 
-// SetDefault 成功与失败（provider 未注册）两条分支。
+// SetDefault's success and failure (provider not registered) branches.
 func TestHandlerSetDefault(t *testing.T) {
 	handler := NewHandler()
 	handler.RegisterProvider(NewMockProvider("first", []SearchResult{{Title: "1"}}, nil))
@@ -66,7 +66,7 @@ func TestHandlerSetDefault(t *testing.T) {
 	}
 }
 
-// maxResults <= 0 时 Search 应回退到默认值，且不影响正常调用。
+// Search should fall back to the default when maxResults <= 0, without affecting normal calls.
 func TestHandlerSearchDefaultsMaxResults(t *testing.T) {
 	handler := NewHandler()
 	handler.RegisterProvider(NewMockProvider("mock", []SearchResult{{Title: "1"}}, nil))
@@ -80,7 +80,7 @@ func TestHandlerSearchDefaultsMaxResults(t *testing.T) {
 	}
 }
 
-// 底层 provider 返回错误时 Search 应向上传播。
+// Search should propagate the error upward when the underlying provider returns one.
 func TestHandlerSearchProviderError(t *testing.T) {
 	handler := NewHandler()
 	handler.RegisterProvider(NewMockProvider("mock", nil, errors.New("boom")))
@@ -90,7 +90,7 @@ func TestHandlerSearchProviderError(t *testing.T) {
 	}
 }
 
-// MockProvider 在结果数超过 maxResults 时应截断。
+// MockProvider should truncate when the number of results exceeds maxResults.
 func TestMockProviderTruncates(t *testing.T) {
 	results := []SearchResult{{Title: "1"}, {Title: "2"}, {Title: "3"}}
 	provider := NewMockProvider("mock", results, nil)
@@ -104,7 +104,7 @@ func TestMockProviderTruncates(t *testing.T) {
 	}
 }
 
-// MockProvider 配置了错误时应返回错误。
+// MockProvider should return an error when an error is configured.
 func TestMockProviderError(t *testing.T) {
 	sentinel := errors.New("mock failure")
 	provider := NewMockProvider("mock", nil, sentinel)
@@ -114,7 +114,7 @@ func TestMockProviderError(t *testing.T) {
 	}
 }
 
-// ServeHTTP 非 GET/POST 方法应返回 405。
+// ServeHTTP should return 405 for non-GET/POST methods.
 func TestServeHTTPMethodNotAllowed(t *testing.T) {
 	handler := NewHandler()
 	req := httptest.NewRequest(http.MethodDelete, "/?q=test", nil)
@@ -127,7 +127,7 @@ func TestServeHTTPMethodNotAllowed(t *testing.T) {
 	}
 }
 
-// ServeHTTP 缺少查询词时应返回 400。
+// ServeHTTP should return 400 when the query term is missing.
 func TestServeHTTPEmptyQuery(t *testing.T) {
 	handler := NewHandler()
 	handler.RegisterProvider(NewMockProvider("mock", nil, nil))
@@ -141,7 +141,7 @@ func TestServeHTTPEmptyQuery(t *testing.T) {
 	}
 }
 
-// ServeHTTP POST 使用请求体中的查询词与参数。
+// ServeHTTP POST uses the query term and parameters from the request body.
 func TestServeHTTPPostBody(t *testing.T) {
 	handler := NewHandler()
 	handler.RegisterProvider(NewMockProvider("mock", []SearchResult{{Title: "1"}}, nil))
@@ -163,7 +163,7 @@ func TestServeHTTPPostBody(t *testing.T) {
 	}
 }
 
-// ServeHTTP POST 请求体非法时应回退到 URL query。
+// ServeHTTP POST should fall back to the URL query when the request body is invalid.
 func TestServeHTTPPostInvalidBodyFallsBackToURL(t *testing.T) {
 	handler := NewHandler()
 	handler.RegisterProvider(NewMockProvider("mock", []SearchResult{{Title: "1"}}, nil))
@@ -184,7 +184,7 @@ func TestServeHTTPPostInvalidBodyFallsBackToURL(t *testing.T) {
 	}
 }
 
-// ServeHTTP POST 请求体合法但 query 为空时，仍回退到 URL query。
+// ServeHTTP POST still falls back to the URL query when the body is valid but query is empty.
 func TestServeHTTPPostEmptyBodyQueryKeepsURLQuery(t *testing.T) {
 	handler := NewHandler()
 	handler.RegisterProvider(NewMockProvider("mock", []SearchResult{{Title: "1"}}, nil))
@@ -205,7 +205,7 @@ func TestServeHTTPPostEmptyBodyQueryKeepsURLQuery(t *testing.T) {
 	}
 }
 
-// SearchAll 应跳过返回错误的 provider，仅聚合成功结果。
+// SearchAll should skip providers that return errors and only aggregate successful results.
 func TestSearchAllSkipsProviderError(t *testing.T) {
 	handler := NewHandler()
 	handler.RegisterProvider(NewMockProvider("good", []SearchResult{{Title: "ok", Source: "good"}}, nil))

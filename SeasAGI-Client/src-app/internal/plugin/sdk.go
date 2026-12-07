@@ -195,7 +195,7 @@ func (s *PluginStore) InstallFromGitHub(repoURL, version string) error {
 	if manifest.Name == "" {
 		return fmt.Errorf("plugin store: manifest missing name")
 	}
-	// 名称来自远端清单，必须是单一目录名：否则 "../../x" 会把文件写到插件目录之外。
+	// The name comes from the remote manifest and must be a single directory name: otherwise "../../x" would write files outside the plugin directory.
 	name := strings.TrimSpace(manifest.Name)
 	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
 		return fmt.Errorf("plugin store: invalid plugin name %q", manifest.Name)

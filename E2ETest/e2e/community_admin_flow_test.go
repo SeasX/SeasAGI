@@ -8,8 +8,8 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// TestCommunityAdminChannelAndCombo 社区版管理面：通道 CRUD + 用户 Combo CRUD。
-// 全程使用公开 HTTP 契约（ADMIN_SECRET Bearer 与用户 JWT），不触碰内部实现。
+// TestCommunityAdminChannelAndCombo community admin API: channel CRUD + user combo CRUD.
+// Public HTTP contracts only (ADMIN_SECRET Bearer and user JWT), never internal implementation.
 func TestCommunityAdminChannelAndCombo(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -20,7 +20,7 @@ func TestCommunityAdminChannelAndCombo(t *testing.T) {
 
 	userToken := api.Register(t, "community-admin@example.com", "community-password-123")
 
-	// 创建通道（管理面），并带一条模型。
+	// Create a channel (admin API) with one model.
 	created := api.DoJSON(t, http.MethodPost, "/api/v1/admin/channels", map[string]any{
 		"channel_id":    "e2e_admin_ch",
 		"channel_type":  "platform",
@@ -36,7 +36,7 @@ func TestCommunityAdminChannelAndCombo(t *testing.T) {
 		t.Fatalf("创建通道: 期望 201 实际 %d: %s", created.Status, created.Raw)
 	}
 
-	// 列表可见，且带模型。
+	// It appears in the list, with its model.
 	listed := api.DoJSON(t, http.MethodGet, "/api/v1/admin/channels", nil, env.AdminSecret)
 	if listed.Status != http.StatusOK {
 		t.Fatalf("通道列表: 期望 200 实际 %d: %s", listed.Status, listed.Raw)
@@ -45,7 +45,7 @@ func TestCommunityAdminChannelAndCombo(t *testing.T) {
 		t.Fatalf("通道列表未包含新建通道/模型: %s", listed.Raw)
 	}
 
-	// 更新名称。
+	// Update the name.
 	updated := api.DoJSON(t, http.MethodPut, "/api/v1/admin/channels/e2e_admin_ch", map[string]any{
 		"display_name": "E2E Admin Channel Renamed",
 	}, env.AdminSecret)
@@ -56,7 +56,7 @@ func TestCommunityAdminChannelAndCombo(t *testing.T) {
 		t.Fatalf("更新后的通道未体现新名称: %s", updated.Raw)
 	}
 
-	// 用户级 Combo：创建 → 列表 → 删除。
+	// User-level combo: create → list → delete.
 	combo := api.DoJSON(t, http.MethodPost, "/api/v1/combos", map[string]any{
 		"logical_name": "e2e-combo",
 		"display_name": "E2E Combo",
@@ -84,14 +84,14 @@ func TestCommunityAdminChannelAndCombo(t *testing.T) {
 		t.Fatalf("删除 Combo: 期望 200 实际 %d: %s", deletedCombo.Status, deletedCombo.Raw)
 	}
 
-	// 删除通道。
+	// Delete the channel.
 	deleted := api.DoJSON(t, http.MethodDelete, "/api/v1/admin/channels/e2e_admin_ch", nil, env.AdminSecret)
 	if deleted.Status != http.StatusOK {
 		t.Fatalf("删除通道: 期望 200 实际 %d: %s", deleted.Status, deleted.Raw)
 	}
 }
 
-// TestCommunityUsageStatsAndDevices 内部用量上报后，管理面统计可见；设备绑定/解绑闭环。
+// TestCommunityUsageStatsAndDevices after internal usage reporting, admin statistics are visible; the device bind/unbind loop closes.
 func TestCommunityUsageStatsAndDevices(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -107,7 +107,7 @@ func TestCommunityUsageStatsAndDevices(t *testing.T) {
 		t.Fatalf("profile 未返回 user_id: %s", profile.Raw)
 	}
 
-	// 上报 3 次请求的用量（request_count 由平台固定为 1/事件，这里用不同 request_id 累加）。
+	// Report usage for 3 requests (the platform fixes request_count at 1 per event, so distinct request_ids are used to accumulate).
 	for _, id := range []string{"req-stats-1", "req-stats-2", "req-stats-3"} {
 		ingest := api.DoJSON(t, http.MethodPost, "/api/v1/internal/usage", map[string]any{
 			"request_id":    id,
@@ -135,7 +135,7 @@ func TestCommunityUsageStatsAndDevices(t *testing.T) {
 		t.Fatalf("total_input_tokens = %v，期望 >= 300", stats.Get("total_input_tokens"))
 	}
 
-	// 设备绑定 → 列表 → 解绑。
+	// Device bind → list → unbind.
 	bound := api.DoJSON(t, http.MethodPost, "/api/v1/devices/bind", map[string]string{
 		"device_name": "E2E Device",
 		"platform":    "darwin",
@@ -159,7 +159,7 @@ func TestCommunityUsageStatsAndDevices(t *testing.T) {
 	}
 }
 
-// TestCommunityRelayOpsDrain 数据面运维：drain 后业务被拒，restore 后恢复转发。
+// TestCommunityRelayOpsDrain data-plane ops: after drain business requests are rejected, and forwarding resumes after restore.
 func TestCommunityRelayOpsDrain(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -175,12 +175,12 @@ func TestCommunityRelayOpsDrain(t *testing.T) {
 		"messages": []map[string]string{{"role": "user", "content": "ping"}},
 	}
 
-	// 基线：转发成功。
+	// Baseline: forwarding succeeds.
 	if resp := relay.DoJSON(t, http.MethodPost, "/relay/chat/completions", body, token); resp.Status != http.StatusOK {
 		t.Fatalf("基线转发: 期望 200 实际 %d: %s", resp.Status, resp.Raw)
 	}
 
-	// drain：通道被禁用。
+	// drain: the channel is disabled.
 	drained := relay.DoJSON(t, http.MethodPost, "/ops/channels/e2e_community/drain", nil, env.AdminSecret)
 	if drained.Status != http.StatusOK {
 		t.Fatalf("drain: 期望 200 实际 %d: %s", drained.Status, drained.Raw)
@@ -190,7 +190,7 @@ func TestCommunityRelayOpsDrain(t *testing.T) {
 		t.Fatalf("drain 后转发: 期望 400（无可用通道）实际 %d: %s", blocked.Status, blocked.Raw)
 	}
 
-	// restore：恢复转发。
+	// restore: forwarding resumes.
 	restored := relay.DoJSON(t, http.MethodPost, "/ops/channels/e2e_community/restore", nil, env.AdminSecret)
 	if restored.Status != http.StatusOK {
 		t.Fatalf("restore: 期望 200 实际 %d: %s", restored.Status, restored.Raw)

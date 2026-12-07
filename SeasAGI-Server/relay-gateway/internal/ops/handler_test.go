@@ -26,6 +26,7 @@ func newOpsRouter() *gin.Engine {
 	r.POST("/ops/channels/:channel_id/read-only", SetChannelReadOnly)
 	r.POST("/ops/channels/:channel_id/weight", SetChannelWeight)
 	r.POST("/ops/channels/:channel_id/gray", SetChannelGray)
+	r.PUT("/ops/channels/:channel_id/credential", SetChannelCredential)
 	r.GET("/ops/alerts", GetAlertPanel)
 	return r
 }
@@ -47,7 +48,7 @@ func expectStatus(t *testing.T, w *httptest.ResponseRecorder, want int) {
 	}
 }
 
-// 全流程按顺序验证：先在 store 未初始化时覆盖 fail-closed 分支，再初始化真实（临时目录）store 覆盖成功分支。
+// The full flow is verified in order: first cover the fail-closed branch while the store is uninitialized, then initialize a real (temp dir) store to cover the success branch.
 func TestOpsHandlers(t *testing.T) {
 	r := newOpsRouter()
 
@@ -78,7 +79,7 @@ func TestOpsHandlers(t *testing.T) {
 		expectStatus(t, do(r, http.MethodGet, "/ops/traces", ""), http.StatusServiceUnavailable)
 	})
 
-	// --- 初始化通道 store（HOME 指向临时目录，避免写入真实数据）---
+	// --- Initialize the channel store (HOME points at a temp dir so real data is not written) ---
 	t.Setenv("HOME", t.TempDir())
 	store := channel.NewStore()
 	defer store.Close()
@@ -181,6 +182,19 @@ func TestOpsHandlers(t *testing.T) {
 		expectStatus(t, do(r, http.MethodPost, "/ops/channels/a/gray", "not-json"), http.StatusBadRequest)
 	})
 
+	t.Run("set upstream credential", func(t *testing.T) {
+		expectStatus(t, do(r, http.MethodPut, "/ops/channels/b/credential", `{"api_key":"sk-upstream-b"}`), http.StatusOK)
+		if ch, _ := store.GetChannel("b"); ch.APIKey != "sk-upstream-b" {
+			t.Fatalf("api_key not stored, got %q", ch.APIKey)
+		}
+		// The credential must never be echoed back to callers.
+		if strings.Contains(do(r, http.MethodPut, "/ops/channels/b/credential", `{"api_key":"sk-upstream-b"}`).Body.String(), "sk-upstream-b") {
+			t.Fatal("response leaked the upstream credential")
+		}
+		expectStatus(t, do(r, http.MethodPut, "/ops/channels/missing/credential", `{"api_key":"x"}`), http.StatusNotFound)
+		expectStatus(t, do(r, http.MethodPut, "/ops/channels/a/credential", `{"api_key":""}`), http.StatusBadRequest)
+	})
+
 	t.Run("alert panel", func(t *testing.T) {
 		w := do(r, http.MethodGet, "/ops/alerts", "")
 		expectStatus(t, w, http.StatusOK)
@@ -195,8 +209,8 @@ func TestOpsHandlers(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 			t.Fatalf("decode: %v", err)
 		}
-		// 通道 a 在上面的用例中被设为只读，通道 b：启用 + 不健康 + 只读，各产生一条告警；
-		// 通道 c 未启用应被跳过。
+		// Channel a was made read-only in the case above; channel b is enabled + unhealthy + read-only, producing one warning each;
+		// channel c is disabled and should be skipped.
 		if body.AlertCount != 3 || len(body.Alerts) != 3 {
 			t.Fatalf("unexpected alerts: %+v", body)
 		}
@@ -207,7 +221,7 @@ func TestOpsHandlers(t *testing.T) {
 		}
 	})
 
-	// --- 初始化 trace store 并验证查询接口 ---
+	// --- Initialize the trace store and verify the query endpoints ---
 	trace.InitStore(filepath.Join(t.TempDir(), "trace.db"))
 	ts := trace.GetStore()
 	if ts == nil {

@@ -12,13 +12,13 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 )
 
-// resetEnterpriseRules 在每个用例结束后清空内存中的企业规则，避免污染其他测试。
+// resetEnterpriseRules clears the in-memory enterprise rules after each test case to avoid polluting other tests.
 func resetEnterpriseRules(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() { setEnterpriseRules(nil) })
 }
 
-// TestFetchRoutingRulesNotConfigured 覆盖未配置 ENTERPRISE_API_BASE_URL 的分支。
+// TestFetchRoutingRulesNotConfigured covers the branch where ENTERPRISE_API_BASE_URL is not configured.
 func TestFetchRoutingRulesNotConfigured(t *testing.T) {
 	t.Setenv("ENTERPRISE_API_BASE_URL", "")
 	if err := FetchRoutingRulesFromEnterprise(context.Background(), ""); err != nil {
@@ -26,7 +26,7 @@ func TestFetchRoutingRulesNotConfigured(t *testing.T) {
 	}
 }
 
-// TestFetchRoutingRulesSuccess 覆盖成功拉取并写缓存的路径。
+// TestFetchRoutingRulesSuccess covers the path of fetching successfully and writing the cache.
 func TestFetchRoutingRulesSuccess(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
@@ -56,14 +56,14 @@ func TestFetchRoutingRulesSuccess(t *testing.T) {
 		t.Errorf("Source = %q, want %q", rules[0].Source, config.MITMRuleSourceEnterprise)
 	}
 
-	// 缓存文件应已写入
+	// The cache file should already be written
 	cached := loadCachedRoutingRules()
 	if len(cached) != 1 || cached[0].ID != "r1" {
 		t.Fatalf("缓存 = %+v, want 1 条 id=r1", cached)
 	}
 }
 
-// TestFetchRoutingRulesNilContext 覆盖 ctx 为 nil 时回退到 Background。
+// TestFetchRoutingRulesNilContext covers falling back to Background when ctx is nil.
 func TestFetchRoutingRulesNilContext(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
@@ -78,7 +78,7 @@ func TestFetchRoutingRulesNilContext(t *testing.T) {
 	}
 }
 
-// TestFetchRoutingRulesServerError 覆盖服务端 5xx 且无缓存时返回错误。
+// TestFetchRoutingRulesServerError covers returning an error when the server responds 5xx and there is no cache.
 func TestFetchRoutingRulesServerError(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
@@ -93,7 +93,7 @@ func TestFetchRoutingRulesServerError(t *testing.T) {
 	}
 }
 
-// TestFetchRoutingRulesServerErrorFallsBackToCache 覆盖 5xx 时回退到本地缓存。
+// TestFetchRoutingRulesServerErrorFallsBackToCache covers falling back to the local cache on 5xx.
 func TestFetchRoutingRulesServerErrorFallsBackToCache(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
@@ -114,13 +114,13 @@ func TestFetchRoutingRulesServerErrorFallsBackToCache(t *testing.T) {
 	}
 }
 
-// TestFetchRoutingRulesNetworkErrorFallsBackToCache 覆盖网络错误回退缓存。
+// TestFetchRoutingRulesNetworkErrorFallsBackToCache covers falling back to the cache on a network error.
 func TestFetchRoutingRulesNetworkErrorFallsBackToCache(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
 	saveCachedRoutingRules([]config.MITMRoutingRule{{ID: "cached-net", Action: "model"}})
 
-	// 启动后立即关闭，制造连接错误
+	// Close immediately after startup to create a connection error
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	url := srv.URL
 	srv.Close()
@@ -134,7 +134,7 @@ func TestFetchRoutingRulesNetworkErrorFallsBackToCache(t *testing.T) {
 	}
 }
 
-// TestFetchRoutingRulesNetworkErrorNoCache 覆盖网络错误且无缓存。
+// TestFetchRoutingRulesNetworkErrorNoCache covers a network error with no cache.
 func TestFetchRoutingRulesNetworkErrorNoCache(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
@@ -148,7 +148,7 @@ func TestFetchRoutingRulesNetworkErrorNoCache(t *testing.T) {
 	}
 }
 
-// TestFetchRoutingRulesDecodeError 覆盖响应体解码失败。
+// TestFetchRoutingRulesDecodeError covers a response body decode failure.
 func TestFetchRoutingRulesDecodeError(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
@@ -163,7 +163,7 @@ func TestFetchRoutingRulesDecodeError(t *testing.T) {
 	}
 }
 
-// TestEnterpriseRoutingRulesEmpty 覆盖空规则返回 nil。
+// TestEnterpriseRoutingRulesEmpty covers returning nil for empty rules.
 func TestEnterpriseRoutingRulesEmpty(t *testing.T) {
 	resetEnterpriseRules(t)
 	if got := EnterpriseRoutingRules(); got != nil {
@@ -171,7 +171,7 @@ func TestEnterpriseRoutingRulesEmpty(t *testing.T) {
 	}
 }
 
-// TestRoutingCachePathAndLoad 覆盖 getRoutingCachePath 与 loadCachedRoutingRules 的异常分支。
+// TestRoutingCachePathAndLoad covers the exceptional branches of getRoutingCachePath and loadCachedRoutingRules.
 func TestRoutingCachePathAndLoad(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -179,11 +179,11 @@ func TestRoutingCachePathAndLoad(t *testing.T) {
 	if got := getRoutingCachePath(); got != want {
 		t.Fatalf("getRoutingCachePath = %q, want %q", got, want)
 	}
-	// 文件不存在 → nil
+	// File does not exist -> nil
 	if cached := loadCachedRoutingRules(); cached != nil {
 		t.Fatalf("缓存不存在时应返回 nil，实际 %v", cached)
 	}
-	// 非法 JSON → nil
+	// Invalid JSON -> nil
 	if err := os.MkdirAll(home+"/.seasagi", 0o700); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
@@ -195,13 +195,13 @@ func TestRoutingCachePathAndLoad(t *testing.T) {
 	}
 }
 
-// TestStartEnterpriseRulesRefresherNotConfigured 覆盖未配置时直接返回。
+// TestStartEnterpriseRulesRefresherNotConfigured covers returning directly when not configured.
 func TestStartEnterpriseRulesRefresherNotConfigured(t *testing.T) {
 	t.Setenv("ENTERPRISE_API_BASE_URL", "")
 	StartEnterpriseRulesRefresher(context.Background(), func() string { return "" })
 }
 
-// TestGetRoutingCachePathHomeUnset 覆盖 HOME 未设置时 getRoutingCachePath 的回退分支。
+// TestGetRoutingCachePathHomeUnset covers getRoutingCachePath's fallback branch when HOME is unset.
 func TestGetRoutingCachePathHomeUnset(t *testing.T) {
 	t.Setenv("HOME", "")
 	if got := getRoutingCachePath(); got != mitmRoutingCacheFile {
@@ -209,7 +209,7 @@ func TestGetRoutingCachePathHomeUnset(t *testing.T) {
 	}
 }
 
-// TestStartEnterpriseRulesRefresherFetches 覆盖已配置时立即拉取一次。
+// TestStartEnterpriseRulesRefresherFetches covers fetching immediately once when configured.
 func TestStartEnterpriseRulesRefresherFetches(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
@@ -235,12 +235,12 @@ func TestStartEnterpriseRulesRefresherFetches(t *testing.T) {
 	t.Fatal("后台刷新应至少拉取一次企业规则")
 }
 
-// TestStartEnterpriseRulesRefresherNilTokenFnAndError 覆盖 tokenFn 为 nil 且拉取失败的日志分支。
+// TestStartEnterpriseRulesRefresherNilTokenFnAndError covers the logging branch when tokenFn is nil and fetching fails.
 func TestStartEnterpriseRulesRefresherNilTokenFnAndError(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
 
-	// 服务端返回 5xx 且无缓存，触发 refresh 内的错误日志
+	// The server returns 5xx with no cache, triggering the error log inside refresh
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))
@@ -248,7 +248,7 @@ func TestStartEnterpriseRulesRefresherNilTokenFnAndError(t *testing.T) {
 	t.Setenv("ENTERPRISE_API_BASE_URL", srv.URL)
 
 	ctx, cancel := context.WithCancel(context.Background())
-	// tokenFn 为 nil，覆盖 refresh 中的空 token 分支
+	// tokenFn is nil, covering the empty-token branch in refresh
 	StartEnterpriseRulesRefresher(ctx, nil)
 	time.Sleep(100 * time.Millisecond)
 	cancel()

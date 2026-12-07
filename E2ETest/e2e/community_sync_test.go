@@ -9,7 +9,7 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// waitForCond 轮询条件成立（最多 timeout），用于等待周期性同步/异步回传生效。
+// waitForCond polls until the condition holds (up to timeout), used to wait for periodic sync/async reporting to take effect.
 func waitForCond(timeout time.Duration, cond func() bool) bool {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
@@ -21,15 +21,15 @@ func waitForCond(timeout time.Duration, cond func() bool) bool {
 	return cond()
 }
 
-// TestCommunityChannelSyncFromControlPlane 验证 §11.1：平台管理面配置的通道会被
-// 合并进 relay 本地 store，从而打通「控制面配置 → 数据面选路」的链路。
-// 快照不含凭证，因此合并后的通道 has_api_key 必须为 false（不得凭空获得密钥）。
+// TestCommunityChannelSyncFromControlPlane verifies §11.1: channels configured on the platform admin API are
+// merged into the relay's local store, wiring the "control-plane configuration → data-plane routing" path.
+// Snapshots carry no credentials, so a merged channel's has_api_key must be false (a key must not appear out of nowhere).
 func TestCommunityChannelSyncFromControlPlane(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
 	}
 	up := harness.NewFakeUpstream(t)
-	// 不注入本地通道：仅依赖控制面快照合并。
+	// Do not inject local channels: rely only on control-plane snapshot merging.
 	env := communityEnvTuned(t, up.URL(), func(e *harness.Env) {
 		e.SetRelayEnv("POLICY_CACHE_SEC", "1")
 		e.SetRelayEnv("CHANNEL_SYNC_INTERVAL_SEC", "1")
@@ -37,7 +37,7 @@ func TestCommunityChannelSyncFromControlPlane(t *testing.T) {
 	api := harness.NewClient(env.PlatformURL)
 	relay := harness.NewClient(env.RelayURL)
 
-	// 管理面创建一条平台通道，指向假上游。
+	// Create a platform channel on the admin API pointing at the fake upstream.
 	created := api.DoJSON(t, http.MethodPost, "/api/v1/admin/channels", map[string]any{
 		"channel_id":    "cp_sync_ch",
 		"channel_type":  "platform",
@@ -53,7 +53,7 @@ func TestCommunityChannelSyncFromControlPlane(t *testing.T) {
 		t.Fatalf("创建平台通道: 期望 201 实际 %d: %s", created.Status, created.Raw)
 	}
 
-	// relay 周期性拉快照并合并；等待本地 /ops/channels 出现该通道。
+	// The relay pulls and merges snapshots periodically; wait for the channel to appear in the local /ops/channels.
 	var lastRaw string
 	ok := waitForCond(15*time.Second, func() bool {
 		list := relay.DoJSON(t, http.MethodGet, "/ops/channels", nil, env.AdminSecret)
@@ -67,7 +67,7 @@ func TestCommunityChannelSyncFromControlPlane(t *testing.T) {
 		t.Fatalf("15s 内控制面通道未被合并进 relay 本地 store；最后响应: %s", lastRaw)
 	}
 
-	// 合并通道不得携带凭证（快照本身不含 api_key）。
+	// A merged channel must not carry credentials (the snapshot itself has no api_key).
 	ch := findChannelEntry(t, relay, env.AdminSecret, "cp_sync_ch")
 	if ch == nil {
 		t.Fatalf("未能定位 cp_sync_ch 通道条目: %s", lastRaw)
@@ -77,7 +77,7 @@ func TestCommunityChannelSyncFromControlPlane(t *testing.T) {
 	}
 }
 
-// findChannelEntry 从 /ops/channels 的 data 数组中按 channel_id 取出条目。
+// findChannelEntry picks an entry by channel_id from the data array of /ops/channels.
 func findChannelEntry(t *testing.T, relay *harness.Client, adminSecret, channelID string) map[string]any {
 	t.Helper()
 	list := relay.DoJSON(t, http.MethodGet, "/ops/channels", nil, adminSecret)
@@ -94,8 +94,8 @@ func findChannelEntry(t *testing.T, relay *harness.Client, adminSecret, channelI
 	return nil
 }
 
-// TestCommunityUsageReportedToPlatform 验证 §11.2：relay 转发成功后异步把用量回传平台，
-// 平台管理面按 user_id 统计的 total_requests 可见。
+// TestCommunityUsageReportedToPlatform verifies §11.2: after a successful forward the relay reports usage to the platform asynchronously,
+// and the platform admin's per-user_id total_requests reflects it.
 func TestCommunityUsageReportedToPlatform(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -112,13 +112,13 @@ func TestCommunityUsageReportedToPlatform(t *testing.T) {
 		t.Fatalf("profile 未返回 user_id: %s", profile.Raw)
 	}
 
-	// 基线：转发前该用户请求数为 0。
+	// Baseline: the user has 0 requests before forwarding.
 	baseline := api.DoJSON(t, http.MethodGet, "/api/v1/admin/usage/stats?user_id="+userID, nil, env.AdminSecret)
 	if baseline.Status != http.StatusOK {
 		t.Fatalf("基线用量统计: 期望 200 实际 %d: %s", baseline.Status, baseline.Raw)
 	}
 
-	// 发起两次业务转发。
+	// Issue two business forwards.
 	for i := 0; i < 2; i++ {
 		resp := relay.DoJSON(t, http.MethodPost, "/relay/chat/completions", map[string]any{
 			"model":    "gpt-4o-mini",
@@ -129,7 +129,7 @@ func TestCommunityUsageReportedToPlatform(t *testing.T) {
 		}
 	}
 
-	// 异步回传：轮询直到平台统计到至少 2 次请求。
+	// Async reporting: poll until the platform has counted at least 2 requests.
 	var lastRaw string
 	ok := waitForCond(15*time.Second, func() bool {
 		stats := api.DoJSON(t, http.MethodGet, "/api/v1/admin/usage/stats?user_id="+userID, nil, env.AdminSecret)
@@ -145,8 +145,8 @@ func TestCommunityUsageReportedToPlatform(t *testing.T) {
 	}
 }
 
-// TestCommunityRelayFourProtocols 四协议矩阵：embeddings / rerank / images / speech / transcriptions
-// 均按各自上游路径转发并被原样透传。
+// TestCommunityRelayFourProtocols four-protocol matrix: embeddings / rerank / images / speech / transcriptions
+// are all forwarded along their respective upstream paths and passed through unchanged.
 func TestCommunityRelayFourProtocols(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -176,14 +176,14 @@ func TestCommunityRelayFourProtocols(t *testing.T) {
 		}
 	}
 
-	// 转写走 multipart。
+	// Transcription uses multipart.
 	trans := relay.DoMultipart(t, "/relay/audio/transcriptions",
 		map[string]string{"model": "gpt-4o-mini"}, "audio.wav", "RIFF-fake-audio", token)
 	if trans.Status != http.StatusOK {
 		t.Fatalf("POST /relay/audio/transcriptions: 期望 200 实际 %d: %s", trans.Status, trans.Raw)
 	}
 
-	// 断言上游收到的路径与数量。
+	// Assert the paths and counts received by the upstream.
 	captures := up.ChatCaptures()[before:]
 	seen := make(map[string]int)
 	for _, c := range captures {
@@ -199,18 +199,18 @@ func TestCommunityRelayFourProtocols(t *testing.T) {
 	}
 }
 
-// TestCommunityRelayBreakerSkipsUnhealthy 上游 5xx 会把通道标记为不健康并从选路中跳过；
-// 上游恢复且健康检查通过后通道自动恢复转发。
+// TestCommunityRelayBreakerSkipsUnhealthy an upstream 5xx marks the channel unhealthy and routing skips it;
+// forwarding resumes automatically once the upstream recovers and health checks pass.
 //
-// 注意：请求路径上的 5xx 会立即把通道置为不健康（UpdateHealth 直接覆盖 Healthy），
-// 连续失败计数阈值（3）只作用于后台健康检查的探测结果。
+// Note: a 5xx on the request path marks the channel unhealthy immediately (UpdateHealth overwrites Healthy directly),
+// while the consecutive-failure threshold (3) only applies to background health-check probes.
 func TestCommunityRelayBreakerSkipsUnhealthy(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
 	}
 	up := harness.NewFakeUpstream(t)
 	env := communityEnvTuned(t, up.URL(), func(e *harness.Env) {
-		// 健康检查周期缩短到 1s，让恢复可被观察到。
+		// Shorten the health-check interval to 1s so recovery can be observed.
 		e.SetRelayEnv("HEALTH_CHECK_INTERVAL_SEC", "1")
 	})
 	api := harness.NewClient(env.PlatformURL)
@@ -222,7 +222,7 @@ func TestCommunityRelayBreakerSkipsUnhealthy(t *testing.T) {
 		"messages": []map[string]string{{"role": "user", "content": "ping"}},
 	}
 
-	// 先等初始健康探测把通道标记为健康（本地通道从 JSON 加载时 Healthy 默认 false）。
+	// First wait for the initial health probe to mark the channel healthy (Healthy defaults to false when a local channel is loaded from JSON).
 	if !waitForCond(10*time.Second, func() bool {
 		ch := findChannelHealth(t, relay, env.AdminSecret, "e2e_community")
 		if ch == nil {
@@ -234,12 +234,12 @@ func TestCommunityRelayBreakerSkipsUnhealthy(t *testing.T) {
 		t.Fatal("初始健康探测未把通道标记为健康")
 	}
 
-	// 基线：健康时可转发。
+	// Baseline: forwarding works while healthy.
 	if resp := relay.DoJSON(t, http.MethodPost, "/relay/chat/completions", body, token); resp.Status != http.StatusOK {
 		t.Fatalf("基线转发: 期望 200 实际 %d: %s", resp.Status, resp.Raw)
 	}
 
-	// 上游开始返回 5xx，一次 5xx 即把通道置为不健康。
+	// The upstream starts returning 5xx; a single 5xx marks the channel unhealthy.
 	up.SetFailStatus(http.StatusInternalServerError)
 	if resp := relay.DoJSON(t, http.MethodPost, "/relay/chat/completions", body, token); resp.Status != http.StatusInternalServerError {
 		t.Fatalf("上游 5xx 时转发: 期望 500 实际 %d: %s", resp.Status, resp.Raw)
@@ -255,12 +255,12 @@ func TestCommunityRelayBreakerSkipsUnhealthy(t *testing.T) {
 		t.Fatal("上游 5xx 后通道未被标记不健康")
 	}
 
-	// 不健康通道被选路跳过 → 400（无可用上游）。
+	// Unhealthy channels are skipped by routing → 400 (no available upstream).
 	if resp := relay.DoJSON(t, http.MethodPost, "/relay/chat/completions", body, token); resp.Status != http.StatusBadRequest {
 		t.Fatalf("通道不健康后转发: 期望 400 实际 %d: %s", resp.Status, resp.Raw)
 	}
 
-	// 上游恢复；1s 周期健康检查应把通道恢复为健康。
+	// The upstream recovers; the 1s health check should mark the channel healthy again.
 	up.SetFailStatus(0)
 	if !waitForCond(10*time.Second, func() bool {
 		ch := findChannelHealth(t, relay, env.AdminSecret, "e2e_community")
@@ -278,7 +278,7 @@ func TestCommunityRelayBreakerSkipsUnhealthy(t *testing.T) {
 	}
 }
 
-// findChannelHealth 从 /ops/channels/health 的 data 数组中按 channel_id 取出条目。
+// findChannelHealth picks an entry by channel_id from the data array of /ops/channels/health.
 func findChannelHealth(t *testing.T, relay *harness.Client, adminSecret, channelID string) map[string]any {
 	t.Helper()
 	resp := relay.DoJSON(t, http.MethodGet, "/ops/channels/health", nil, adminSecret)

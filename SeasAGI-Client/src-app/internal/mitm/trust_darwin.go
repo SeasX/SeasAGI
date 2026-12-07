@@ -15,8 +15,8 @@ import (
 
 const darwinCertLabel = "SeasAGI MITM CA"
 
-// 可测试性：把 security CLI 调用抽成包级函数变量，默认实现保持原行为，
-// 测试中可替换为假实现并在 t.Cleanup 还原（不改变对外行为）。
+// Testability: the security CLI calls are extracted into package-level function variables, and the default implementation keeps the original behavior,
+// so tests can substitute fakes and restore them in t.Cleanup (without changing external behavior).
 var (
 	securityRun = func(args ...string) error {
 		return exec.Command("security", args...).Run()

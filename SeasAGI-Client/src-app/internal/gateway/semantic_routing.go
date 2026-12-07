@@ -9,8 +9,8 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/semantic"
 )
 
-// resolveSemanticModel 在请求模型等于语义别名时，用本地/自托管分类器选择候选模型。
-// 返回 applied=false 表示未应用，调用方应保持原有路由逻辑。
+// resolveSemanticModel, when the request model equals the semantic alias, uses a local/self-hosted classifier to choose candidate models.
+// Returning applied=false means it was not applied, and the caller should keep its existing routing logic.
 func (s *Service) resolveSemanticModel(ctx context.Context, policy *config.SemanticRoutingConfig, requestedModel string, messages []map[string]any) (semantic.Resolution, bool) {
 	if policy == nil || !policy.Enabled {
 		return semantic.Resolution{}, false
@@ -33,7 +33,7 @@ func (s *Service) resolveSemanticModel(ctx context.Context, policy *config.Seman
 	if !applied {
 		return resolution, false
 	}
-	// 审计只记录选择/回退/置信度/耗时，不记录用户文本。
+	// The audit records only selection/fallback/confidence/latency, never user text.
 	if raw, err := json.Marshal(resolution.Audit(policy.Alias)); err == nil {
 		logging.Infof("%s", raw)
 	}

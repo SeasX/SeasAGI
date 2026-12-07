@@ -128,7 +128,7 @@ func (s *Service) FetchCloudUsage() (*CloudUsage, error) {
 	if result.Data != nil {
 		return result.Data, nil
 	}
-	// 兼容服务端直接返回顶层 total_* / month_* 的两种契约（社区版与企业版）。
+	// Compatible with the two contracts where the server returns top-level total_* / month_* directly (community and enterprise editions).
 	requests := result.MonthRequests
 	if requests == 0 {
 		requests = result.TotalRequests
@@ -294,7 +294,7 @@ type ActiveGrant struct {
 	Models           []GrantModel `json:"models"`
 }
 
-// GrantModel 是订阅 Grant 可用的模型及其单价（R2-1：Combo 编辑器据此直接选择模型）。
+// GrantModel is a model available to the subscription Grant and its unit price (R2-1: the Combo editor selects models based on this directly).
 type GrantModel struct {
 	ModelID          string  `json:"model_id"`
 	WireProtocol     string  `json:"wire_protocol"`
@@ -460,7 +460,7 @@ func (s *Service) FetchProviderHealthMetrics(providerID string) []map[string]any
 	if err != nil {
 		return nil
 	}
-	// 诊断页会同步调用本接口：必须带超时，否则平台 API 不可达时整个诊断流程会一直挂住。
+	// The diagnostics page calls this endpoint synchronously: it must have a timeout, otherwise the whole diagnostics flow hangs when the platform API is unreachable.
 	reqCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	req = req.WithContext(reqCtx)
@@ -591,8 +591,8 @@ func (s *Service) FetchRecommendedCombos() ([]CloudCombo, error) {
 	return parseCloudCombos(result.Data.AllowedModels), nil
 }
 
-// FetchClientLicense 拉取当前用户的客户端能力授权（/license/entitlement）。
-// 返回原始响应体；验签、缓存与降级由 internal/entitlement 负责。
+// FetchClientLicense fetches the current user's client capability entitlement (/license/entitlement).
+// It returns the raw response body; signature verification, caching, and fallback are handled by internal/entitlement.
 func (s *Service) FetchClientLicense(ctx context.Context) ([]byte, error) {
 	if !s.IsLoggedIn() {
 		return nil, fmt.Errorf("not logged in")

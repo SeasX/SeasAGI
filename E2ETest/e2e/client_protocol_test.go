@@ -8,8 +8,8 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// TestClientProtocolMatrix 客户端四协议入站 → 统一转换为 openai 兼容上游 → 再转换回源协议。
-// 只断言公开契约：入站 200、响应含上游内容、上游恰好收到一次 /v1/chat/completions。
+// TestClientProtocolMatrix four inbound client protocols → converted to the OpenAI-compatible upstream → converted back to the source protocol.
+// Only public contracts are asserted: inbound 200, the response contains the upstream content, and the upstream received exactly one /v1/chat/completions.
 func TestClientProtocolMatrix(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// TestManagerGetRulesAndAccessors 覆盖 GetRules / SetInterceptNotifier / SetAccessToken / GetRecentIntercepts。
+// TestManagerGetRulesAndAccessors covers GetRules / SetInterceptNotifier / SetAccessToken / GetRecentIntercepts.
 func TestManagerGetRulesAndAccessors(t *testing.T) {
 	mgr := setupTestManager(t)
 
@@ -18,12 +18,12 @@ func TestManagerGetRulesAndAccessors(t *testing.T) {
 	mgr.SetInterceptNotifier(func(target, host string) {})
 	mgr.SetAccessToken("token-abc")
 	if recent := mgr.GetRecentIntercepts(5); recent == nil {
-		// Recent 在无记录时返回空切片（非 nil）是允许的；此处仅确保不 panic
+		// It is allowed for Recent to return an empty (non-nil) slice when there are no records; here we only ensure it does not panic
 		_ = recent
 	}
 }
 
-// TestManagerGetRecentInterceptsNilLogger 覆盖 interceptLog 为 nil 的分支。
+// TestManagerGetRecentInterceptsNilLogger covers the branch where interceptLog is nil.
 func TestManagerGetRecentInterceptsNilLogger(t *testing.T) {
 	mgr := &Manager{}
 	if got := mgr.GetRecentIntercepts(5); got != nil {
@@ -31,9 +31,9 @@ func TestManagerGetRecentInterceptsNilLogger(t *testing.T) {
 	}
 }
 
-// TestManagerCertPoolAndCACert 覆盖 CertPool / CACert 正常与 nil 分支。
+// TestManagerCertPoolAndCACert covers the normal and nil branches of CertPool / CACert.
 func TestManagerCertPoolAndCACert(t *testing.T) {
-	// ca 为 nil
+	// ca is nil
 	nilCA := &Manager{}
 	if nilCA.CertPool() != nil {
 		t.Error("ca 为 nil 时 CertPool 应返回 nil")
@@ -42,7 +42,7 @@ func TestManagerCertPoolAndCACert(t *testing.T) {
 		t.Error("ca 为 nil 时 CACert 应返回 nil")
 	}
 
-	// 正常路径：先 Start 保证 CA 已生成
+	// Normal path: call Start first to ensure the CA is generated
 	mgr := setupTestManager(t)
 	if err := mgr.Start(context.Background()); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -58,7 +58,7 @@ func TestManagerCertPoolAndCACert(t *testing.T) {
 	}
 }
 
-// TestManagerIsOwnProxyAddr 覆盖 isOwnProxyAddr 的所有分支。
+// TestManagerIsOwnProxyAddr covers all branches of isOwnProxyAddr.
 func TestManagerIsOwnProxyAddr(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -86,10 +86,10 @@ func TestManagerIsOwnProxyAddr(t *testing.T) {
 	}
 }
 
-// TestManagerAddRemoveRulePersistError 覆盖 AddRule/RemoveRule 持久化失败分支。
+// TestManagerAddRemoveRulePersistError covers the persistence failure branches of AddRule/RemoveRule.
 func TestManagerAddRemoveRulePersistError(t *testing.T) {
 	mgr := setupTestManager(t)
-	// 把持久化路径指向一个目录，令 Save 失败
+	// Point the persistence path at a directory to make Save fail
 	mgr.rules.SetStorePath(t.TempDir())
 
 	if err := mgr.AddRule("api.persist-error.com"); err == nil {
@@ -100,7 +100,7 @@ func TestManagerAddRemoveRulePersistError(t *testing.T) {
 	}
 }
 
-// TestManagerRollbackSystemProxy 直接覆盖 rollback 的 system_proxy 分支。
+// TestManagerRollbackSystemProxy directly covers rollback's system_proxy branch.
 func TestManagerRollbackSystemProxy(t *testing.T) {
 	sps := &mockSystemProxySetter{active: true, addr: "127.0.0.1:8080"}
 	mgr := &Manager{sysProxy: sps, status: Status{SystemProxy: true, SystemProxyOwned: true}}

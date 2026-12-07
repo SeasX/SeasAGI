@@ -48,8 +48,8 @@ type sessionEntry struct {
 
 const sessionTTL = 30 * time.Minute
 
-// cleanupInterval 为会话清理周期。声明为变量以便测试注入更短的周期；
-// 默认值与原先的常量保持一致，对外行为不变。
+// cleanupInterval is the session cleanup period. It is declared as a variable so tests can inject a shorter period;
+// the default value matches the former constant, keeping external behavior unchanged.
 var cleanupInterval = 10 * time.Minute
 
 func NewResolver(configSvc *config.Service) *Resolver {
@@ -161,8 +161,8 @@ func (r *Resolver) ReorderBySession(candidates []PlanStep, sessionKey string) []
 // ResolveChatPlan resolves a model (or combo) into an ordered list of PlanSteps.
 // taskType indicates the type of request: "chat", "tools", "json", "long_context".
 // intent carries the scenario-aware intent (v0.2.0); nil disables intent routing.
-// ResolveBoundPlan 用 Responses 续接绑定固定原线路（P1-5）。
-// 渠道不可用时返回错误，由调用方决定拒绝还是回退；这里选择拒绝，避免上下文串线。
+// ResolveBoundPlan pins the original route using the Responses continuation binding (P1-5).
+// It returns an error when the channel is unavailable; the caller decides whether to reject or fall back; here we reject to avoid mixing up contexts.
 func (r *Resolver) ResolveBoundPlan(channelID, upstreamModel string) ([]PlanStep, error) {
 	channelID = strings.TrimSpace(channelID)
 	channel, ok := r.lookupChannel(channelID)
@@ -431,7 +431,7 @@ func (r *Resolver) tryCrossProviderFallback(model string) []expandedCandidate {
 //   - latency:    fastest first, by measured P95 latency (fallback to model/channel heuristic)
 //   - throughput: platform channels first
 //
-// 排序必须确定：同分时按 ChannelID 兜底，避免每次请求顺序漂移。
+// The ordering must be deterministic: break ties by ChannelID, so the order does not drift from request to request.
 func (r *Resolver) sortCandidatesByPolicy(candidates []expandedCandidate, policy string) []expandedCandidate {
 	if len(candidates) <= 1 || policy == "" {
 		return candidates
@@ -450,8 +450,8 @@ func (r *Resolver) sortCandidatesByPolicy(candidates []expandedCandidate, policy
 			return sorted[i].channel.ChannelID < sorted[j].channel.ChannelID
 		})
 	case "cost":
-		// 按真实单价升序（最便宜优先）。原实现只看渠道类型，且比较方向反了，
-		// 「成本优先」反而把通常更贵的平台渠道排在前面。
+		// Sort by real unit price ascending (cheapest first). The original implementation only looked at channel type and had the comparison reversed,
+		// so "cost first" actually ranked the usually more expensive platform channels first.
 		sort.SliceStable(sorted, func(i, j int) bool {
 			ci, cj := config.ModelCost(sorted[i].model), config.ModelCost(sorted[j].model)
 			if ci != cj {
@@ -460,7 +460,7 @@ func (r *Resolver) sortCandidatesByPolicy(candidates []expandedCandidate, policy
 			return sorted[i].channel.ChannelID < sorted[j].channel.ChannelID
 		})
 	case "latency":
-		// 按延迟升序（更快优先）。原实现比较方向反了，会把低延迟渠道排到后面。
+		// Sort by latency ascending (faster first). The original implementation had the comparison reversed, ranking low-latency channels behind.
 		sort.SliceStable(sorted, func(i, j int) bool {
 			li, lj := candidateLatencyMs(sorted[i]), candidateLatencyMs(sorted[j])
 			if li != lj {
@@ -522,7 +522,7 @@ func (r *Resolver) lookupChannel(channelID string) (config.Channel, bool) {
 }
 
 // marketGrantChannel constructs the virtual channel for a Token market Grant. The relay base is the currently selected Grant relay.
-// 健康度来自平台快照状态（R2-2）：active → healthy，exhausted/expired/revoked → down，未知 → unknown。
+// Health comes from the platform snapshot status (R2-2): active -> healthy, exhausted/expired/revoked -> down, unknown -> unknown.
 func (r *Resolver) marketGrantChannel(channelID string) config.Channel {
 	grantID := strings.TrimPrefix(channelID, config.MarketGrantChannelPrefix)
 	return config.Channel{
@@ -537,7 +537,7 @@ func (r *Resolver) marketGrantChannel(channelID string) config.Channel {
 	}
 }
 
-// marketGrantHealth 把 Grant 状态映射为通道健康度。
+// marketGrantHealth maps Grant status to channel health.
 func marketGrantHealth(status string) string {
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case "active":

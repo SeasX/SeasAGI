@@ -101,7 +101,7 @@ func (a *App) GetUsageSummary() map[string]any {
 	}
 }
 
-// GetRecentUsageRecords 返回最近 N 条用量记录（含价格证据），最新的在前。
+// GetRecentUsageRecords returns the most recent N usage records (with price evidence), newest first.
 func (a *App) GetRecentUsageRecords(limit int) []usage.UsageRecord {
 	records := a.usageSvc.GetAllRecords()
 	if limit <= 0 || limit > len(records) {
@@ -117,28 +117,28 @@ func (a *App) GetRecentUsageRecords(limit int) []usage.UsageRecord {
 	return out
 }
 
-// GetShadowPricing 返回影子价目；影子价只用于对比，不参与结算。
+// GetShadowPricing returns the shadow price list; shadow prices are for comparison only and do not affect billing.
 func (a *App) GetShadowPricing() []usage.ModelPricing {
 	return a.usageSvc.GetShadowPricing()
 }
 
-// SetShadowPricing 保存影子价目；空列表表示关闭影子价对比。
+// SetShadowPricing saves the shadow price list; an empty list disables shadow-price comparison.
 func (a *App) SetShadowPricing(pricing []usage.ModelPricing) error {
 	a.usageSvc.SetShadowPricing(pricing)
 	return nil
 }
 
-// GetProjectUsage 返回当前自然月按项目/成本中心聚合的本地用量。
+// GetProjectUsage returns local usage aggregated by project/cost center for the current calendar month.
 func (a *App) GetProjectUsage() []usage.ProjectUsage {
 	return a.usageSvc.GetProjectUsage()
 }
 
-// GetAttribution 返回本地默认项目/成本中心归属。
+// GetAttribution returns the local default project/cost-center attribution.
 func (a *App) GetAttribution() config.AttributionConfig {
 	return a.configSvc.GetAttribution()
 }
 
-// SetAttribution 保存本地默认归属；请求头仍可覆盖。
+// SetAttribution saves the local default attribution; request headers can still override it.
 func (a *App) SetAttribution(cfg config.AttributionConfig) error {
 	return a.configSvc.SetAttribution(cfg)
 }

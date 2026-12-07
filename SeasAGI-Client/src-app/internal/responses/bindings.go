@@ -1,9 +1,9 @@
-// Package responses 提供客户端本地的 Responses 续接绑定与后台任务存储。
+// Package responses provides client-local Responses continuation bindings and background job storage.
 //
-// 设计边界：
-//   - 只保存路由元数据（渠道 / 上游模型 / 逻辑模型），不保存 prompt 正文。
-//   - 绑定默认 24h 过期，最多保留 5000 条，避免无限增长。
-//   - 文件权限 0600，原子写入。
+// Design boundaries:
+//   - Only routing metadata (channel / upstream model / logical model) is stored, not the prompt body.
+//   - Bindings expire after 24h by default and keep at most 5000 entries, avoiding unbounded growth.
+//   - File permissions 0600, atomic writes.
 package responses
 
 import (
@@ -16,13 +16,13 @@ import (
 )
 
 const (
-	// BindingTTL 是续接绑定的默认有效期。
+	// BindingTTL is the default validity period of a continuation binding.
 	BindingTTL = 24 * time.Hour
-	// defaultMaxBindings 限制本地绑定条数，超出时按创建时间淘汰最旧记录。
+	// defaultMaxBindings limits the number of local bindings; when exceeded, the oldest records are evicted by creation time.
 	defaultMaxBindings = 5000
 )
 
-// Binding 是某个 response id 与路由线路的对应关系。
+// Binding is the mapping between a response id and a routing line.
 type Binding struct {
 	ResponseID    string `json:"response_id"`
 	ChannelID     string `json:"channel_id"`
@@ -36,7 +36,7 @@ type bindingFile struct {
 	Items []Binding `json:"items"`
 }
 
-// BindingStore 是并发安全的绑定存储。
+// BindingStore is a concurrency-safe binding store.
 type BindingStore struct {
 	mu    sync.Mutex
 	path  string
@@ -56,7 +56,7 @@ func NewBindingStore(path string) *BindingStore {
 	return store
 }
 
-// Put 写入或覆盖一条绑定。
+// Put writes or overwrites a binding.
 func (s *BindingStore) Put(binding Binding) {
 	if s == nil || binding.ResponseID == "" || binding.ChannelID == "" {
 		return
@@ -76,7 +76,7 @@ func (s *BindingStore) Put(binding Binding) {
 	s.persistLocked()
 }
 
-// Get 返回未过期绑定；过期记录会被清理。
+// Get returns a non-expired binding; expired records are cleaned up.
 func (s *BindingStore) Get(responseID string) (Binding, bool) {
 	if s == nil || responseID == "" {
 		return Binding{}, false
@@ -96,7 +96,7 @@ func (s *BindingStore) Get(responseID string) (Binding, bool) {
 	return binding, true
 }
 
-// Len 返回当前绑定条数（测试/诊断用）。
+// Len returns the current binding count (for tests/diagnostics).
 func (s *BindingStore) Len() int {
 	if s == nil {
 		return 0

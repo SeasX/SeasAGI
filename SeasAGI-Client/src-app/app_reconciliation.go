@@ -8,7 +8,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
 
-// ReconcileRequest 是前端提交的本地账单对账参数。
+// ReconcileRequest holds the local bill reconciliation parameters submitted by the frontend.
 type ReconcileRequest struct {
 	CSV                string                       `json:"csv"`
 	AmountToleranceUSD float64                      `json:"amount_tolerance_usd"`
@@ -18,8 +18,8 @@ type ReconcileRequest struct {
 	Mapping            reconciliation.ColumnMapping `json:"mapping"`
 }
 
-// ReconcileProviderBill 导入供应商账单 CSV 并与本地用量对账（P0-1）。
-// 只读取本地 usage 记录，不上传任何账单或提示词内容。
+// ReconcileProviderBill imports a provider bill CSV and reconciles it against local usage (P0-1).
+// It reads only local usage records and uploads no bill or prompt content.
 func (a *App) ReconcileProviderBill(req ReconcileRequest) (*reconciliation.Report, error) {
 	if strings.TrimSpace(req.CSV) == "" {
 		return nil, fmt.Errorf("csv is empty")

@@ -3,6 +3,7 @@ package ops
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/i18n"
@@ -33,7 +34,7 @@ func GetOverview(c *gin.Context) {
 			"healthy":   healthyCount,
 			"unhealthy": unhealthyCount,
 		},
-		// P2-4：待回传平台的用量条数，持续增长说明平台不可达或鉴权配置异常。
+		// P2-4: number of usage events waiting to be reported; a steadily growing count means the platform is unreachable or auth is misconfigured.
 		"usage_outbox_pending": usage.PendingUsageCount(),
 	})
 }
@@ -218,6 +219,30 @@ func SetChannelGray(c *gin.Context) {
 	ch.GrayPercent = req.GrayPercent
 	st.UpdateChannel(*ch)
 	c.JSON(http.StatusOK, gin.H{"message": i18n.TFromContext(c, "channel.grayUpdated"), "channel_id": channelID, "gray_percent": req.GrayPercent})
+}
+
+// SetChannelCredential stores the upstream API key for a channel locally (S7).
+// Platform channel snapshots intentionally omit credentials, so this is the admin entry that
+// fills them in. The key is written through the store and never echoed back.
+func SetChannelCredential(c *gin.Context) {
+	channelID := c.Param("channel_id")
+	var req struct {
+		APIKey string `json:"api_key"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.APIKey) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": i18n.TFromContext(c, "server.badRequest")})
+		return
+	}
+	st := channel.GetGlobalStore()
+	if st == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": i18n.TFromContext(c, "channel.storeNotInitialized")})
+		return
+	}
+	if !st.SetChannelAPIKey(channelID, strings.TrimSpace(req.APIKey)) {
+		c.JSON(http.StatusNotFound, gin.H{"error": i18n.TFromContext(c, "channel.notFound")})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok", "channel_id": channelID, "has_api_key": true})
 }
 
 func GetAlertPanel(c *gin.Context) {

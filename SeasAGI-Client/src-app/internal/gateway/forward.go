@@ -21,7 +21,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 )
 
-// channelKeyProvider 读取通道密钥；抽成包级变量便于测试注入，默认实现保持不变。
+// channelKeyProvider reads the channel key; extracted as a package-level variable for test injection, with the default implementation unchanged.
 var channelKeyProvider = keychain.GetChannelKey
 
 // grantClient returns the Grant relay HTTP client (initialized during construction; once is a fallback for test literals).
@@ -90,7 +90,7 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		}
 		prevStepRole = step.StepRole
 
-		// 每次尝试统一计时：无论成功、熔断、配置错误还是并发超限，都记录本次尝试耗时。
+		// Time each attempt uniformly: whether success, breaker open, config error, or concurrency limit, record this attempt's duration.
 		stepStart := time.Now()
 		recordAttempt := func() {
 			attempt.LatencyMs = time.Since(stepStart).Milliseconds()
@@ -320,17 +320,17 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 		case err == nil:
 			apiKey = key
 		case channelNeedsCredential(channel):
-			// 声明需要凭证（apikey/oauth/web-cookie）的通道，读取失败应明确报配置错误。
+			// For channels that declare credentials (apikey/oauth/web-cookie), a read failure must surface an explicit config error.
 			return nil, err
 		default:
-			// 免费 noauth 通道本来就没有密钥：Windows/Linux 的 keychain 在条目缺失时返回错误，
-			// 这里必须容忍，否则"无需认证"的免费通道会在网关内直接失败。
+			// Free noauth channels have no key to begin with: the Windows/Linux keychain returns an error when the entry is missing,
+			// so it must be tolerated here, otherwise "no auth needed" free channels would fail directly inside the gateway.
 			logging.Warningf("gateway: no stored key for noauth channel %s: %v", channel.ChannelID, err)
 		}
 	}
 
-	// P2-6：订阅型账户优先用 OAuth 令牌，刷新失败时降级到 API Key；两者都不可用时明确报错，
-	// 不再静默发出无认证请求（否则上游只会返回一个难以定位的 401）。
+	// P2-6: subscription accounts prefer the OAuth token and fall back to the API Key if refresh fails; when neither is available, return an explicit error
+	// rather than silently sending an unauthenticated request (otherwise upstream just returns a hard-to-diagnose 401).
 	if channel.OAuthRefreshToken != "" && channel.OAuthTokenURL != "" {
 		// Prefer the latest rotated refresh token in memory to avoid reusing a stale, invalidated token (CL-11).
 		refreshToken := channel.OAuthRefreshToken
@@ -364,8 +364,8 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 	}, nil
 }
 
-// channelNeedsCredential 判断通道是否声明了必须的凭证类型（apikey/oauth/web-cookie）。
-// 未声明或 noauth 的通道允许在没有密钥的情况下出站（免费通道场景）。
+// channelNeedsCredential reports whether the channel declares a required credential type (apikey/oauth/web-cookie).
+// Channels that declare none or are noauth are allowed to egress without a key (the free channel case).
 func channelNeedsCredential(channel config.Channel) bool {
 	if channel.OAuthRefreshToken != "" && channel.OAuthTokenURL != "" {
 		return true
@@ -485,8 +485,8 @@ func summarizeAttemptTrace(attempts []logs.RouteStep) string {
 	return strings.Join(items, " -> ")
 }
 
-// grantRelayError 保留 relay 返回的 HTTP 状态与结构化错误码（grant_exhausted / grant_expired ...），
-// 使上层能把「额度耗尽」与普通网络错误区分开，前端据此给出续费引导（R1-1）。
+// grantRelayError preserves the HTTP status and structured error code returned by the relay (grant_exhausted / grant_expired ...),
+// so upper layers can distinguish "quota exhausted" from ordinary network errors and the front end can offer renewal guidance (R1-1).
 type grantRelayError struct {
 	StatusCode int
 	Code       string
@@ -495,8 +495,8 @@ type grantRelayError struct {
 
 func (e *grantRelayError) Error() string { return e.Message }
 
-// parseGrantRelayError 解析 relay 错误体：{"error":"...","code":"grant_exhausted"}。
-// 解析失败时保留原始文本，code 置为 grant_relay_error。
+// parseGrantRelayError parses a relay error body: {"error":"...","code":"grant_exhausted"}.
+// On parse failure it keeps the raw text and sets code to grant_relay_error.
 func parseGrantRelayError(status int, body []byte) *grantRelayError {
 	ge := &grantRelayError{StatusCode: status, Code: "grant_relay_error", Message: fmt.Sprintf("grant relay returned %d: %s", status, string(body))}
 	var payload struct {

@@ -58,6 +58,7 @@ export function HomePage() {
 
   const [loadingCloud, setLoadingCloud] = useState(false);
   const [cloudError, setCloudError] = useState("");
+  const [connectedTools, setConnectedTools] = useState(0);
   const baseUrl = `http://127.0.0.1:${runtime?.listen_port || 4318}/v1`;
 
   const isRunning = runtime?.gateway_running ?? false;
@@ -89,6 +90,13 @@ export function HomePage() {
       if (name) setDefaultComboName(name);
     }).catch(() => {});
   }, [setDefaultComboName]);
+
+  // Refresh the coding-tool entry card whenever the gateway starts or stops.
+  useEffect(() => {
+    cmd.getCodingToolSetups()
+      .then((items) => setConnectedTools(items.filter((item) => item.connected).length))
+      .catch(() => {});
+  }, [isRunning]);
 
   const handleToggleGateway = async () => {
     try {
@@ -392,6 +400,19 @@ export function HomePage() {
             ))}
           </select>
         </div>
+      </div>
+
+      <div className="section-card coding-tools-entry">
+        <div>
+          <h2>{t("home.codingToolsTitle")}</h2>
+          <p className="hint">{t("home.codingToolsHint")}</p>
+          <div className="text-dim">
+            {t("home.codingToolsStatus", { count: connectedTools, gateway: isRunning ? t("home.running") : t("home.stopped") })}
+          </div>
+        </div>
+        <button className="btn-primary" onClick={() => navigate("/coding-tools")}>
+          {t("home.codingToolsAction")}
+        </button>
       </div>
 
       <div className="section-heading">

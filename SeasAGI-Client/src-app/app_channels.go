@@ -27,8 +27,8 @@ func (a *App) SyncPlatformChannels() error {
 	return a.configSvc.UpsertPlatformChannels(convertPlatformChannels(platformChannels))
 }
 
-// FreeChannelsResult 是免费通道拉取结果：区分"未登录 / 拉取失败 / 确实为空"，
-// 避免前端把三种情况都渲染成空白。
+// FreeChannelsResult is the free-channel fetch result: it distinguishes "not logged in / fetch failed / genuinely empty",
+// so the frontend does not render all three cases as blank.
 type FreeChannelsResult struct {
 	LoggedIn bool             `json:"logged_in"`
 	Channels []map[string]any `json:"channels"`
@@ -176,7 +176,7 @@ func (a *App) testConnectivity(ch config.Channel, useGateway bool) (map[string]a
 		apiKey = ch.APIKey
 	}
 	if apiKey == "" && ch.ChannelID != "" {
-		// 密钥只存在 keychain，配置对象里通常是空的；测试前补读一次，否则 apikey 通道会被误判为未配置。
+		// The key lives only in the keychain and is usually empty in the config object; read it once more before testing, otherwise apikey channels are wrongly judged as unconfigured.
 		if key, err := keychain.GetChannelKey(ch.ChannelID); err == nil {
 			apiKey = key
 		}
@@ -185,11 +185,15 @@ func (a *App) testConnectivity(ch config.Channel, useGateway bool) (map[string]a
 	channelID := ch.ChannelID
 
 	if !useGateway {
-		// Direct connectivity check: GET {base_url}/v1/models (or /models as fallback)
-		// 免费 noauth 通道没有密钥，这里不能直接判失败：只在不为空时附带 Authorization。
+		// Direct connectivity check: GET {base_url}/v1/models (do not re-append /v1 when already present); on failure fall back to /models and the root URL.
+		// Free noauth channels have no key, so they cannot be failed outright here: attach Authorization only when it is non-empty.
 		baseURL := strings.TrimRight(ch.BaseURL, "/")
 		endpoints := []string{baseURL + "/v1/models", baseURL + "/models", baseURL}
+		if strings.HasSuffix(baseURL, "/v1") {
+			endpoints = []string{baseURL + "/models", baseURL}
+		}
 		var lastErr string
+		lastStatus := 0
 		for _, url := range endpoints {
 			req, err := http.NewRequest(http.MethodGet, url, nil)
 			if err != nil {
@@ -205,26 +209,50 @@ func (a *App) testConnectivity(ch config.Channel, useGateway bool) (map[string]a
 				continue
 			}
 			resp.Body.Close()
-			if resp.StatusCode < 500 {
+			lastStatus = resp.StatusCode
+
+			// Only 2xx counts as the channel being available; treating 401/403/404/5xx as success would mislead the user into thinking the Key is correct.
+			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 				_ = a.configSvc.UpdateChannelHealth(channelID, "healthy")
-				result := map[string]any{
+				return map[string]any{
 					"success":     true,
 					"message":     fmt.Sprintf("channel API is reachable (HTTP %d)", resp.StatusCode),
 					"status_code": resp.StatusCode,
+				}, nil
+			}
+
+			if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+				_ = a.configSvc.UpdateChannelHealth(channelID, "unhealthy")
+				result := map[string]any{
+					"success":     false,
+					"status_code": resp.StatusCode,
+					"needs_auth":  true,
 				}
-				if (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) && apiKey == "" {
-					result["needs_auth"] = true
+				if apiKey == "" {
 					result["message"] = fmt.Sprintf("端点可达，但需要补充 API Key/Cookie（HTTP %d）", resp.StatusCode)
+				} else {
+					result["message"] = fmt.Sprintf("鉴权失败：API Key 无效或权限不足（HTTP %d）", resp.StatusCode)
 				}
 				return result, nil
 			}
+
+			if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
+				// Some gateways do not expose the models endpoint, so continue trying the next candidate URL.
+				lastErr = fmt.Sprintf("models endpoint not found (HTTP %d)", resp.StatusCode)
+				continue
+			}
+
 			lastErr = fmt.Sprintf("server returned status %d", resp.StatusCode)
 		}
 		_ = a.configSvc.UpdateChannelHealth(channelID, "unhealthy")
-		return map[string]any{
+		result := map[string]any{
 			"success": false,
 			"error":   lastErr,
-		}, nil
+		}
+		if lastStatus != 0 {
+			result["status_code"] = lastStatus
+		}
+		return result, nil
 	}
 
 	// Via local gateway: send a minimal chat completion to verify the pipeline
@@ -241,7 +269,7 @@ func (a *App) testConnectivity(ch config.Channel, useGateway bool) (map[string]a
 	}
 
 	port := a.gatewaySvc.GetListenPort()
-	// 用该通道自己声明的模型做探活：固定 gpt-4o-mini 会让只提供免费模型的通道永远测试失败。
+	// Probe with the model the channel itself declares: a fixed gpt-4o-mini would make channels offering only free models always fail the test.
 	testModel := "gpt-4o-mini"
 	if len(ch.Models) > 0 && strings.TrimSpace(ch.Models[0]) != "" {
 		testModel = ch.Models[0]
@@ -295,8 +323,8 @@ func (a *App) DiscoverModels(channelID string) ([]discovery.DiscoveredModel, err
 	return a.discoverySvc.DiscoverModels(channelID)
 }
 
-// GetChannelSubscriptionStatus 返回订阅型账户通道的令牌状态（P2-6）。返回值只含时间与错误摘要，
-// 绝不包含 access token / refresh token / client secret。
+// GetChannelSubscriptionStatus returns the token status of subscription-type account channels (P2-6). The return value contains only timestamps and error summaries,
+// never the access token / refresh token / client secret.
 func (a *App) GetChannelSubscriptionStatus(channelID string) (providers.OAuthTokenStatus, error) {
 	ch, ok := a.configSvc.GetChannel(channelID)
 	if !ok {
@@ -305,7 +333,7 @@ func (a *App) GetChannelSubscriptionStatus(channelID string) (providers.OAuthTok
 	return a.gatewaySvc.SubscriptionStatus(ch), nil
 }
 
-// RefreshChannelSubscriptionToken 立即强制刷新订阅账户令牌（P2-6）。
+// RefreshChannelSubscriptionToken immediately forces a refresh of the subscription account token (P2-6).
 func (a *App) RefreshChannelSubscriptionToken(channelID string) (providers.OAuthTokenStatus, error) {
 	ch, ok := a.configSvc.GetChannel(channelID)
 	if !ok {

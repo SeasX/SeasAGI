@@ -20,7 +20,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/urlguard"
 )
 
-// newSharedTransport 构建出站共享连接池（未启用 TLS 指纹时即 Go 默认 TLS 行为）。
+// newSharedTransport builds the shared outbound connection pool (plain Go default TLS behavior when fingerprinting is off).
 func newSharedTransport() *http.Transport {
 	return &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
@@ -35,9 +35,9 @@ func newSharedTransport() *http.Transport {
 	}
 }
 
-// transportHolder 让出站 Transport 可以在运行期热切换（切换 TLS 指纹档位），
-// 同时保持 sharedHTTPClient/metadataHTTPClient 等既有客户端的引用不变。
-// http.Transport 内部有连接池，直接替换全局变量会与在途请求产生数据竞争。
+// transportHolder lets the outbound Transport be hot-swapped at runtime (when switching TLS fingerprint profiles)
+// while keeping existing clients such as sharedHTTPClient/metadataHTTPClient pointing at the same reference.
+// http.Transport keeps an internal connection pool, so replacing a global variable directly would race with in-flight requests.
 type transportHolder struct {
 	current atomic.Pointer[http.Transport]
 }
@@ -46,24 +46,24 @@ func (h *transportHolder) RoundTrip(req *http.Request) (*http.Response, error) {
 	return h.current.Load().RoundTrip(req)
 }
 
-// sharedTransportSwitch 是所有出站请求共用的可切换 Transport。
+// sharedTransportSwitch is the swappable Transport shared by all outbound requests.
 var sharedTransportSwitch = func() *transportHolder {
 	h := &transportHolder{}
 	h.current.Store(newSharedTransport())
 	return h
 }()
 
-// SetTLSFingerprint 按档位重建出站 Transport 并热切换。
-// 空档位表示恢复 Go 默认 TLS 配置。返回 false 表示档位未知。
+// SetTLSFingerprint rebuilds the outbound Transport for the given profile and hot-swaps it.
+// An empty profile restores the Go default TLS configuration. It returns false if the profile is unknown.
 //
-// 说明：Go 标准库无法伪装 TLS 1.3 的扩展顺序（完整的 JA3/JA4 伪装需要 uTLS），
-// 此实现影响的是 TLS 1.2 的 CipherSuites 顺序、版本区间与 ALPN，可降低部分
-// 服务端对 Go 默认握手特征的识别概率，但不是完整的浏览器指纹。
+// Note: the Go standard library cannot disguise the TLS 1.3 extension order (full JA3/JA4 spoofing requires uTLS);
+// this implementation affects the TLS 1.2 CipherSuites order, version range, and ALPN, which lowers the chance of some
+// servers recognizing Go's default handshake, but it is not a complete browser fingerprint.
 func SetTLSFingerprint(profile string) bool {
 	transport := newSharedTransport()
 	switch profile {
 	case "":
-		// Go 默认
+		// Go default
 	case tlsfp.Chrome124.Name:
 		transport.TLSClientConfig = tlsConfigFromProfile(tlsfp.Chrome124)
 	case tlsfp.Firefox120.Name:
@@ -77,7 +77,7 @@ func SetTLSFingerprint(profile string) bool {
 	return true
 }
 
-// tlsConfigFromProfile 把指纹档位转换为 crypto/tls 配置。
+// tlsConfigFromProfile converts a fingerprint profile into a crypto/tls configuration.
 func tlsConfigFromProfile(profile tlsfp.FingerprintProfile) *tls.Config {
 	return &tls.Config{
 		MinVersion:   profile.ClientSpec.MinVersion,
@@ -571,9 +571,9 @@ func joinURL(baseURL, suffix string) string {
 	return strings.TrimRight(baseURL, "/") + suffix
 }
 
-// apiPath 按 base_url 是否已经包含版本段拼接 OpenAI 兼容路径。
-// 免费通道（Groq/OpenRouter/Gemini OpenAI 兼容端点等）的 base_url 通常已带 /v1，
-// 无条件再拼 /v1 会得到 /v1/v1/chat/completions 并返回 404。
+// apiPath builds an OpenAI-compatible path depending on whether base_url already includes a version segment.
+// The base_url of free channels (Groq/OpenRouter/Gemini OpenAI-compatible endpoints, etc.) usually already ends in /v1;
+// unconditionally prepending another /v1 would produce /v1/v1/chat/completions and return 404.
 func apiPath(baseURL, path string) string {
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	lower := strings.ToLower(base)
@@ -663,7 +663,7 @@ func extractSystemPrompt(messages []map[string]any) string {
 				systems = append(systems, text)
 			}
 		case []any:
-			// OpenAI 也允许 system content 为 [{type:text,text:...}] 的分块数组。
+			// OpenAI also allows system content as a chunked array of [{type:text,text:...}].
 			for _, raw := range content {
 				if part, ok := raw.(map[string]any); ok {
 					if text, ok := part["text"].(string); ok {

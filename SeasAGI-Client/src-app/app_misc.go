@@ -124,7 +124,7 @@ func (a *App) RunEvalSuite(suiteID string) map[string]any {
 		return map[string]any{"error": err.Error()}
 	}
 
-	// 解析评测目标：套件显式指定 model/combo 时优先，否则回退到默认 Combo / 默认模型。
+	// Resolve the eval target: an explicitly specified model/combo in the suite takes priority, otherwise fall back to the default Combo / default model.
 	targetModel := strings.TrimSpace(suite.TargetRef)
 	if targetModel == "" {
 		cfg := a.configSvc.GetConfig()
@@ -137,7 +137,7 @@ func (a *App) RunEvalSuite(suiteID string) map[string]any {
 		return map[string]any{"error": "未配置评测目标：请先在设置中选择默认模型，或在测试套件中指定 target_ref"}
 	}
 
-	// 真实执行：每个用例走一次本地网关（或 Grant 中继），拿真实模型输出再做断言。
+	// Real execution: each case goes through the local gateway (or Grant relay) once, takes the real model output, and then asserts.
 	executor := func(prompt string, timeout int) (string, error) {
 		if timeout <= 0 {
 			timeout = 30
@@ -189,8 +189,8 @@ func (a *App) RunEvalSuite(suiteID string) map[string]any {
 	}
 }
 
-// extractEvalOutput 从 OpenAI 兼容响应中取出首条 assistant 文本。
-// 取不到时回退为 JSON 文本，让 contains/exact 断言至少基于真实返回而不是空串。
+// extractEvalOutput extracts the first assistant text from an OpenAI-compatible response.
+// When it cannot be taken, it falls back to the JSON text so the contains/exact assertion is at least based on the real response rather than an empty string.
 func extractEvalOutput(res map[string]any) string {
 	if res == nil {
 		return ""
@@ -234,7 +234,7 @@ func (a *App) GetEvalScorecard(suiteID string) map[string]any {
 
 // === UI-Batch 3: Plugin management page ===
 
-// pluginReg 返回进程级插件注册表。NewApp 已初始化；此处兜底避免空指针。
+// pluginReg returns the process-level plugin registry. NewApp has already initialized it; this fallback avoids a nil pointer.
 func (a *App) pluginReg() *plugin.Registry {
 	if a.pluginRegistry == nil {
 		a.pluginRegistry = plugin.NewRegistry()
@@ -323,8 +323,8 @@ func (a *App) SearchObsidian(apiKey, baseURL, query string) []map[string]any {
 
 // === UI-Batch 6: Performance audit + MCP Gateway ===
 
-// GetPerfAuditReport 生成性能审计报告：合并网关真实请求耗时、Go 运行时指标与已记录的审计发现。
-// 之前只返回空的 Auditor 数据（没有任何调用方写入），页面永远是 0。
+// GetPerfAuditReport generates a performance audit report: merges real gateway request latency, Go runtime metrics, and recorded audit findings.
+// It previously returned only empty Auditor data (nothing ever wrote to it), so the page was always 0.
 func (a *App) GetPerfAuditReport() map[string]any {
 	const slowRequestMs = 2000
 	const maxSlowFindings = 20
@@ -358,7 +358,7 @@ func (a *App) GetPerfAuditReport() map[string]any {
 		}
 	}
 
-	// 运行时指标：协程泄漏与堆内存膨胀是最常见的两类隐性性能问题。
+	// Runtime metrics: goroutine leaks and heap growth are the two most common hidden performance issues.
 	var memStats runtime.MemStats
 	runtime.ReadMemStats(&memStats)
 	goroutines := runtime.NumGoroutine()
@@ -546,7 +546,7 @@ func (a *App) ImportCustomPreset(data []byte) error {
 	return a.presetsSvc.ImportCustom(data)
 }
 
-// GetTLSFingerprintStatus 返回出站 TLS 指纹的真实生效状态（供诊断页展示）。
+// GetTLSFingerprintStatus returns the real effective status of the outbound TLS fingerprint (for display on the diagnostics page).
 func (a *App) GetTLSFingerprintStatus() map[string]any {
 	profile := a.configSvc.GetConfig().TLSFingerprintProfile
 	current := "default"
@@ -561,7 +561,7 @@ func (a *App) GetTLSFingerprintStatus() map[string]any {
 	}
 }
 
-// SetTLSFingerprintProfile 切换并持久化出站 TLS 指纹档位，立即对后续请求生效。
+// SetTLSFingerprintProfile switches and persists the outbound TLS fingerprint profile, taking effect on subsequent requests immediately.
 func (a *App) SetTLSFingerprintProfile(profile string) error {
 	if !providers.SetTLSFingerprint(profile) {
 		return fmt.Errorf("unknown TLS fingerprint profile: %q", profile)
@@ -641,10 +641,10 @@ func (a *App) RunDiagnostics() map[string]any {
 	egressIP := detectEgressIP()
 	result["egress_ip"] = egressIP
 
-	// 5. TLS 指纹：读取真实配置（禁用时明确显示 default，不再伪造 Chrome 124）
+	// 5. TLS fingerprint: read the real config (explicitly show default when disabled, no longer faking Chrome 124)
 	result["tls_fingerprint"] = a.GetTLSFingerprintStatus()
 
-	// 6. Circuit breaker status: 服务端下发的 provider 健康指标 + 本地网关真实熔断器。
+	// 6. Circuit breaker status: provider health metrics delivered by the server + real local gateway breakers.
 	breakers := []map[string]any{}
 	if metrics := a.GetProviderHealthMetrics(""); len(metrics) > 0 {
 		for _, m := range metrics {
@@ -672,7 +672,7 @@ func (a *App) RunDiagnostics() map[string]any {
 	}
 	result["circuit_breakers"] = breakers
 
-	// 7. 自动健康检查：返回健康检查器持有的通道探测状态（连续失败次数 / 最近结果 / 最近检查时间）。
+	// 7. Automatic health check: returns the channel probe state held by the health checker (consecutive failures / latest result / latest check time).
 	healthChecks := []map[string]any{}
 	if a.gatewaySvc != nil {
 		for _, h := range a.gatewaySvc.GetHealthSnapshot() {

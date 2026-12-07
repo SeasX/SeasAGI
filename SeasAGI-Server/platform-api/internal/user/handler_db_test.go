@@ -31,7 +31,7 @@ func insertUser(t *testing.T, userID, email, optimizationConfig string) {
 	}
 }
 
-// newUserRouter 构造注入了 user_id/email 的测试路由。
+// newUserRouter builds a test router with user_id/email injected.
 func newUserRouter(method, path, userID, email string, handler gin.HandlerFunc) *gin.Engine {
 	router := gin.New()
 	router.Handle(method, path, func(c *gin.Context) {
@@ -50,7 +50,7 @@ func serveUser(router *gin.Engine, method, path, body string) *httptest.Response
 	return recorder
 }
 
-// 已存在的用户应返回数据库中的时间戳，并带上上下文中的 email。
+// An existing user should get the timestamp from the database along with the email from the context.
 func TestGetProfileExistingUser(t *testing.T) {
 	initUserTestDB(t)
 	if _, err := database.DB.Exec(
@@ -78,7 +78,7 @@ func TestGetProfileExistingUser(t *testing.T) {
 	}
 }
 
-// 查询不到用户时仍返回 200，仅回填 user_id 与 email。
+// When no user is found it still returns 200, only echoing user_id and email.
 func TestGetProfileMissingUser(t *testing.T) {
 	initUserTestDB(t)
 
@@ -99,7 +99,7 @@ func TestGetProfileMissingUser(t *testing.T) {
 	}
 }
 
-// 优化配置：未设置、非法 JSON 都返回 null；合法配置原样返回。
+// Optimization config: unset or invalid JSON both return null; a valid config is returned as-is.
 func TestGetOptimizationConfig(t *testing.T) {
 	initUserTestDB(t)
 	insertUser(t, "user-empty", "empty@example.com", "")
@@ -143,7 +143,7 @@ func TestGetOptimizationConfig(t *testing.T) {
 	}
 }
 
-// 保存优化配置应写入数据库。
+// Saving the optimization config should write to the database.
 func TestSetOptimizationConfigPersists(t *testing.T) {
 	initUserTestDB(t)
 	insertUser(t, "user-set", "set@example.com", "")
@@ -178,7 +178,7 @@ func TestSetOptimizationConfigInvalidBody(t *testing.T) {
 	}
 }
 
-// 数据库写入失败时返回 500。
+// A failing database write returns 500.
 func TestSetOptimizationConfigDatabaseError(t *testing.T) {
 	initUserTestDB(t)
 	if _, err := database.DB.Exec(`DROP TABLE users`); err != nil {

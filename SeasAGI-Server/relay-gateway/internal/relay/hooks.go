@@ -7,15 +7,15 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/hooks"
 )
 
-// hookRegistry 是社区 relay 请求链的内置 Hook 注册表（P2-1）。
-// 默认总开关关闭：不改变现有路由/追踪/用量上报行为。
+// hookRegistry is the built-in Hook registry for the community relay request chain (P2-1).
+// The master switch is off by default, so existing routing/tracing/usage reporting behavior is unchanged.
 var (
 	hookMu  sync.RWMutex
 	hookReg = newHookRegistry(hooks.FromEnv())
 )
 
-// newHookRegistry 注册社区版内置 Hook：trace 阶段承载追踪与 usage 上报，
-// 其余阶段为观察型实现，便于后续按阶段接入策略。
+// newHookRegistry registers the community built-in Hooks: the trace stage carries tracing and usage reporting,
+// and the other stages are observation-only implementations so policies can be attached stage by stage later.
 func newHookRegistry(opts hooks.Options) *hooks.Registry {
 	reg := hooks.NewRegistry(opts)
 	_ = reg.Register(&hooks.FuncHook{
@@ -33,7 +33,7 @@ func newHookRegistry(opts hooks.Options) *hooks.Registry {
 			HookName:  "community-observer-" + string(st),
 			HookStage: st,
 			Run: func(_ context.Context, d *hooks.Data) error {
-				// 观察型内置 Hook：仅标记阶段已执行，不修改请求/响应。
+				// Observation-only built-in Hook: it only marks the stage as executed and never modifies the request/response.
 				d.Set("hook."+string(st), true)
 				return nil
 			},
@@ -42,21 +42,21 @@ func newHookRegistry(opts hooks.Options) *hooks.Registry {
 	return reg
 }
 
-// HookRegistry 返回当前注册表，供运维接口或测试读取。
+// HookRegistry returns the current registry for ops endpoints or tests.
 func HookRegistry() *hooks.Registry {
 	hookMu.RLock()
 	defer hookMu.RUnlock()
 	return hookReg
 }
 
-// SetHookRegistry 替换注册表（测试或自建部署使用）。
+// SetHookRegistry replaces the registry (for tests or custom deployments).
 func SetHookRegistry(r *hooks.Registry) {
 	hookMu.Lock()
 	hookReg = r
 	hookMu.Unlock()
 }
 
-// runRequestStages 在转发前执行只读阶段；总开关关闭时不产生任何调用。
+// runRequestStages runs the read-only stages before forwarding; nothing is called while the master switch is off.
 func runRequestStages(ctx context.Context, data hooks.Data) {
 	reg := HookRegistry()
 	if reg == nil || !reg.Enabled() {
@@ -68,8 +68,8 @@ func runRequestStages(ctx context.Context, data hooks.Data) {
 	_ = reg.Run(ctx, hooks.StageTransform, &data)
 }
 
-// dispatchTrace 把追踪与用量上报交给 Hook 链。
-// 总开关关闭时保持原有直接调用，确保默认行为与升级前完全一致。
+// dispatchTrace hands tracing and usage reporting to the Hook chain.
+// With the master switch off it keeps the direct call so default behavior is exactly as before the upgrade.
 func dispatchTrace(data hooks.Data) {
 	reg := HookRegistry()
 	if reg == nil || !reg.Enabled() {

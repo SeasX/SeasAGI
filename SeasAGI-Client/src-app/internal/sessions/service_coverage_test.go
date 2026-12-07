@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// writeAppSessionFile 在指定 app 的会话目录下写入一个文件，用于覆盖 claude/codex/gemini 分支。
+// writeAppSessionFile writes a file under the session directory of the specified app, used to cover the claude/codex/gemini branches.
 func writeAppSessionFile(t *testing.T, homeDir, app, name string, content []byte) string {
 	t.Helper()
 	var dir string
@@ -47,7 +47,7 @@ func TestListSessions_MissingDir(t *testing.T) {
 	defer cleanup()
 
 	s := NewService()
-	// codex 目录不存在时，walkFn 会吞掉 lstat 错误，因此返回空结果而非错误
+	// When the codex directory does not exist, walkFn swallows the lstat error, so an empty result is returned instead of an error
 	sessions, err := s.ListSessions("codex", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -80,18 +80,18 @@ func TestListSessions_EnrichVariants(t *testing.T) {
 	homeDir, cleanup := setupTestDir(t)
 	defer cleanup()
 
-	// 包含 title/model/created_at/messages 的合法文件
+	// A valid file containing title/model/created_at/messages
 	writeAppSessionFile(t, homeDir, "codex", "with-meta.json", []byte(`{
 		"title": "Meta",
 		"model": "gpt-4o",
 		"created_at": "2024-01-02T03:04:05Z",
 		"messages": [{"role": "user"}, {"role": "assistant"}]
 	}`))
-	// created_at 非法格式，覆盖 time.Parse 失败分支
+	// Invalid created_at format, covering the time.Parse failure branch
 	writeAppSessionFile(t, homeDir, "codex", "bad-time.json", []byte(`{"created_at":"not-a-time"}`))
-	// 非法 JSON，覆盖 enrichSession 反序列化失败分支
+	// Invalid JSON, covering the enrichSession deserialization failure branch
 	writeAppSessionFile(t, homeDir, "codex", "broken.json", []byte("not json"))
-	// 非 .json/.jsonl 扩展名应被忽略
+	// Non-.json/.jsonl extensions should be ignored
 	writeAppSessionFile(t, homeDir, "codex", "ignore.txt", []byte("x"))
 
 	s := NewService()
@@ -161,7 +161,7 @@ func TestGetSession_MissingDir(t *testing.T) {
 	defer cleanup()
 
 	s := NewService()
-	// gemini 目录不存在时，walkFn 会吞掉 lstat 错误，因此返回 nil 而非错误
+	// When the gemini directory does not exist, walkFn swallows the lstat error, so nil is returned instead of an error
 	sess, err := s.GetSession("gemini", "id")
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +191,7 @@ func TestGetSession_NonMatchingFile(t *testing.T) {
 	homeDir, cleanup := setupTestDir(t)
 	defer cleanup()
 
-	// 存在一个不匹配的文件，遍历时需走 "继续遍历" 分支
+	// An unmatched file exists, so traversal needs to take the "continue traversal" branch
 	writeAppSessionFile(t, homeDir, "claude", "other.json", []byte(`{"title":"Other"}`))
 	writeAppSessionFile(t, homeDir, "claude", "target.json", []byte(`{"title":"Target"}`))
 
@@ -210,7 +210,7 @@ func TestGetMessages_GetSessionMissingDir(t *testing.T) {
 	defer cleanup()
 
 	s := NewService()
-	// codex 目录不存在时 GetSession 返回 nil，GetMessages 应返回 nil 且无错误
+	// When the codex directory does not exist, GetSession returns nil and GetMessages should return nil with no error
 	msgs, err := s.GetMessages("codex", "id")
 	if err != nil {
 		t.Fatal(err)
@@ -254,7 +254,7 @@ func TestGetMessages_UnreadableFile(t *testing.T) {
 	homeDir, cleanup := setupTestDir(t)
 	defer cleanup()
 
-	// GetSession 只按文件名匹配（内容读取失败不影响查找），随后 GetMessages 读取内容时失败
+	// GetSession matches only by file name (a content read failure does not affect lookup), then GetMessages fails while reading the content
 	path := writeAppSessionFile(t, homeDir, "claude", "locked.json", []byte(`{"messages":[]}`))
 	if err := os.Chmod(path, 0o000); err != nil {
 		t.Fatal(err)
@@ -309,7 +309,7 @@ func TestSearchSessions_MissingDir(t *testing.T) {
 	defer cleanup()
 
 	s := NewService()
-	// codex 目录不存在时 ListSessions 返回空结果，SearchSessions 应返回空且无错误
+	// When the codex directory does not exist, ListSessions returns an empty result and SearchSessions should return empty with no error
 	res, err := s.SearchSessions("codex", "x", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -324,7 +324,7 @@ func TestDeleteSession_MissingDir(t *testing.T) {
 	defer cleanup()
 
 	s := NewService()
-	// gemini 目录不存在时 GetSession 返回 nil，DeleteSession 应返回 nil
+	// When the gemini directory does not exist, GetSession returns nil and DeleteSession should return nil
 	if err := s.DeleteSession("gemini", "x"); err != nil {
 		t.Fatalf("会话不存在时应返回 nil，实际 %v", err)
 	}

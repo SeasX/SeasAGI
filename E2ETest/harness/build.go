@@ -8,15 +8,15 @@ import (
 	"testing"
 )
 
-// 二进制编译缓存：同一进程内多次 Start/StartClient 复用同一次编译结果，
-// 避免每个用例重复 go build（Wails 客户端尤其昂贵）。
-// 缓存目录在进程结束时由 e2e 包的 TestMain 调用 CleanupBinCache 删除。
+// Binary build cache: repeated Start/StartClient calls within one process reuse a single build result,
+// avoiding a go build per case (which is especially expensive for the Wails client).
+// The cache directory is removed by the e2e package's TestMain via CleanupBinCache when the process exits.
 var (
 	binCacheMu   sync.Mutex
 	binCacheRoot string
 )
 
-// cachedBinary 返回 key 对应的二进制；首次调用时在缓存目录内构建。
+// cachedBinary returns the binary for key, building it into the cache directory on first use.
 func cachedBinary(t *testing.T, key, workDir string, buildArgs ...string) string {
 	t.Helper()
 	binCacheMu.Lock()
@@ -43,7 +43,7 @@ func cachedBinary(t *testing.T, key, workDir string, buildArgs ...string) string
 	return out
 }
 
-// CleanupBinCache 删除本进程的二进制编译缓存；由 e2e 包 TestMain 在退出前调用。
+// CleanupBinCache removes this process's binary build cache; called by the e2e package's TestMain before exit.
 func CleanupBinCache() {
 	binCacheMu.Lock()
 	defer binCacheMu.Unlock()

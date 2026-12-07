@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// gitStatusSample 构造 git status 输出样本，长度超过 200 字符以进入过滤流程。
+// gitStatusSample builds a git status output sample longer than 200 characters to enter the filtering flow.
 func gitStatusSample() string {
 	lines := []string{"M  cmd/main.go", "A  internal/util.go", "D  old/legacy.go"}
 	for i := 0; len(strings.Join(lines, "\n")) < 240; i++ {
@@ -14,7 +14,7 @@ func gitStatusSample() string {
 	return strings.Join(lines, "\n")
 }
 
-// grepSample 构造 grep 结果样本。
+// grepSample builds a grep result sample.
 func grepSample() string {
 	lines := []string{
 		"src/pkg/alpha.go:10: func alpha() { return }",
@@ -28,7 +28,7 @@ func grepSample() string {
 	return strings.Join(lines, "\n")
 }
 
-// findSample 构造 find/ls 路径列表样本。
+// findSample builds a find/ls path list sample.
 func findSample() string {
 	lines := []string{
 		"src/pkg/alpha_long_name.go",
@@ -42,7 +42,7 @@ func findSample() string {
 	return strings.Join(lines, "\n")
 }
 
-// readNumberedSample 构造带行号的读取输出样本。
+// readNumberedSample builds a read output sample with line numbers.
 func readNumberedSample() string {
 	lines := []string{
 		"1  " + strings.Repeat("a", 60),
@@ -53,7 +53,7 @@ func readNumberedSample() string {
 	return strings.Join(lines, "\n")
 }
 
-// searchListSample 构造搜索列表样本（含冒号，避免被识别为 grep/find）。
+// searchListSample builds a search list sample (with colons, to avoid being detected as grep/find).
 func searchListSample() string {
 	lines := []string{
 		"match: src/pkg/alpha_long_name.ts",
@@ -66,7 +66,7 @@ func searchListSample() string {
 	return strings.Join(lines, "\n")
 }
 
-// dedupLogSample 构造含连续重复行的大日志样本。
+// dedupLogSample builds a large log sample with consecutive duplicate lines.
 func dedupLogSample() string {
 	var lines []string
 	for i := 0; i < 80; i++ {
@@ -77,7 +77,7 @@ func dedupLogSample() string {
 	return strings.Join(lines, "\n")
 }
 
-// smartTruncateSample 构造超过 300 行且无重复的大文本样本。
+// smartTruncateSample builds a large text sample with more than 300 lines and no duplicates.
 func smartTruncateSample() string {
 	lines := make([]string, 0, 320)
 	for i := 0; i < 320; i++ {
@@ -86,14 +86,14 @@ func smartTruncateSample() string {
 	return strings.Join(lines, "\n")
 }
 
-// TestDetectOutputTypeSearchList 覆盖搜索列表类型识别分支。
+// TestDetectOutputTypeSearchList covers the search list type detection branch.
 func TestDetectOutputTypeSearchList(t *testing.T) {
 	if got := DetectOutputType(searchListSample()); got != TypeSearchList {
 		t.Fatalf("want %s, got %s", TypeSearchList, got)
 	}
 }
 
-// TestPipelineApplyFilterBranches 覆盖 Process 按识别类型分派到各过滤器的分支。
+// TestPipelineApplyFilterBranches covers the branches where Process dispatches to each filter by detected type.
 func TestPipelineApplyFilterBranches(t *testing.T) {
 	p := NewPipeline(true, 8000)
 	cases := []struct {
@@ -122,7 +122,7 @@ func TestPipelineApplyFilterBranches(t *testing.T) {
 	}
 }
 
-// TestCavemanInjectInvalidStyleFallback 覆盖 Inject 遇到非法样式时回退到 concise 的分支。
+// TestCavemanInjectInvalidStyleFallback covers the branch that falls back to concise when Inject encounters an invalid style.
 func TestCavemanInjectInvalidStyleFallback(t *testing.T) {
 	ci := &CavemanInjector{Enabled: true, Style: CavemanStyle("bogus")}
 	msgs := []map[string]any{{"role": "system", "content": "base"}}
@@ -133,7 +133,7 @@ func TestCavemanInjectInvalidStyleFallback(t *testing.T) {
 	}
 }
 
-// TestCavemanGetPrompt 覆盖 GetPrompt 的合法与非法样式分支。
+// TestCavemanGetPrompt covers the valid and invalid style branches of GetPrompt.
 func TestCavemanGetPrompt(t *testing.T) {
 	ci := &CavemanInjector{Style: CavemanStyleBrief}
 	if got := ci.GetPrompt(); got != cavemanPrompts[CavemanStyleBrief] {
@@ -145,7 +145,7 @@ func TestCavemanGetPrompt(t *testing.T) {
 	}
 }
 
-// TestCavemanSetStyleValid 覆盖 SetStyle 接受合法样式的分支。
+// TestCavemanSetStyleValid covers the branch where SetStyle accepts a valid style.
 func TestCavemanSetStyleValid(t *testing.T) {
 	ci := NewCavemanInjector(true, "concise")
 	ci.SetStyle("terse")
@@ -154,7 +154,7 @@ func TestCavemanSetStyleValid(t *testing.T) {
 	}
 }
 
-// TestFormatCavemanStatus 覆盖状态格式化的关闭、截断与非法样式回退分支。
+// TestFormatCavemanStatus covers the disabled, truncation, and invalid-style fallback branches of status formatting.
 func TestFormatCavemanStatus(t *testing.T) {
 	if got := FormatCavemanStatus(false, CavemanStyleConcise); got != "caveman: off" {
 		t.Errorf("disabled status = %q, want %q", got, "caveman: off")
@@ -169,7 +169,7 @@ func TestFormatCavemanStatus(t *testing.T) {
 	}
 }
 
-// TestFilterDedupLogEmptyLines 覆盖去重日志中保留空行的分支。
+// TestFilterDedupLogEmptyLines covers the branch that keeps empty lines in deduplicated logs.
 func TestFilterDedupLogEmptyLines(t *testing.T) {
 	got := FilterDedupLog("\nA\nA\nA", 8000)
 	want := "\nA\n... (2 repeated lines) ..."
@@ -178,7 +178,7 @@ func TestFilterDedupLogEmptyLines(t *testing.T) {
 	}
 }
 
-// TestFilterPathEdgeCases 覆盖单行、空行跳过与无公共前缀分支。
+// TestFilterPathEdgeCases covers the single-line, empty-line-skipped, and no-common-prefix branches.
 func TestFilterPathEdgeCases(t *testing.T) {
 	if got := FilterPath("only.go", 8000); got != "only.go" {
 		t.Errorf("single line should pass through, got %q", got)
@@ -191,19 +191,19 @@ func TestFilterPathEdgeCases(t *testing.T) {
 	}
 }
 
-// TestFindCommonPrefixEmpty 覆盖空输入分支。
+// TestFindCommonPrefixEmpty covers the empty input branch.
 func TestFindCommonPrefixEmpty(t *testing.T) {
 	if got := findCommonPrefix(nil); got != "" {
 		t.Errorf("empty input prefix = %q, want empty", got)
 	}
 }
 
-// TestApplyPipelineToMessagesTypedBlocks 覆盖 []map[string]any 内容块以及非 text 块、Gemini 非对象响应的分支。
+// TestApplyPipelineToMessagesTypedBlocks covers content blocks of type []map[string]any plus non-text blocks and Gemini non-object responses.
 func TestApplyPipelineToMessagesTypedBlocks(t *testing.T) {
 	p := NewPipeline(true, 1000)
 	original := bigToolOutput()
 
-	// 消息 content 为 []map[string]any 类型。
+	// The message content is of type []map[string]any.
 	typedMsgs := []map[string]any{
 		{"role": "user", "content": []map[string]any{
 			{"type": "tool_result", "content": original},
@@ -215,7 +215,7 @@ func TestApplyPipelineToMessagesTypedBlocks(t *testing.T) {
 		t.Errorf("typed tool_result should be compressed: got %d chars, want < %d", len(got), len(original))
 	}
 
-	// tool_result 内部为 []map[string]any，其中包含非 text 块（应保持不变）。
+	// Inside tool_result is []map[string]any containing a non-text block (should remain unchanged).
 	nestedMsgs := []map[string]any{
 		{"role": "user", "content": []any{
 			map[string]any{"type": "tool_result", "content": []map[string]any{
@@ -233,7 +233,7 @@ func TestApplyPipelineToMessagesTypedBlocks(t *testing.T) {
 		t.Error("non-text block must be preserved")
 	}
 
-	// Gemini functionResponse 的 response 不是对象时应原样保留。
+	// The Gemini functionResponse response should be kept as-is when it is not an object.
 	geminiMsgs := []map[string]any{
 		{"role": "user", "content": []any{
 			map[string]any{"functionResponse": map[string]any{"response": "raw string"}},

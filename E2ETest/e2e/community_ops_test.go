@@ -9,8 +9,8 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// communityEnvTuned 与 communityEnv 相同，但允许在启动前调整 relay/platform 环境变量
-// （如按用例收紧 RATE_LIMIT_RPM）。调整必须在 Start 之前完成。
+// communityEnvTuned is like communityEnv but allows tuning relay/platform env vars before startup
+// (e.g. tightening RATE_LIMIT_RPM per case). The tuning must happen before Start.
 func communityEnvTuned(t *testing.T, upstreamURL string, tune func(*harness.Env)) *harness.Env {
 	t.Helper()
 	env := harness.NewCommunityEnv(t)
@@ -22,8 +22,8 @@ func communityEnvTuned(t *testing.T, upstreamURL string, tune func(*harness.Env)
 	return env
 }
 
-// TestCommunityRelayRateLimit relay 数据面令牌桶限流：RATE_LIMIT_RPM=2 时前两次放行、第三次 429。
-// 断言 429 响应体的 limited_key 指向登录用户维度，而不是笼统的 IP 维度。
+// TestCommunityRelayRateLimit relay data-plane token-bucket rate limiting: with RATE_LIMIT_RPM=2 the first two pass and the third gets 429.
+// Assert that the limited_key in the 429 body points at the logged-in user dimension rather than a broad IP dimension.
 func TestCommunityRelayRateLimit(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -57,7 +57,7 @@ func TestCommunityRelayRateLimit(t *testing.T) {
 	}
 }
 
-// TestCommunityRelayTrace 追踪闭环：业务请求回显 X-Trace-Id，可分别按 trace_id 与 user_id 查询。
+// TestCommunityRelayTrace tracing loop: a business request echoes X-Trace-Id and can be queried by trace_id and by user_id.
 func TestCommunityRelayTrace(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -86,7 +86,7 @@ func TestCommunityRelayTrace(t *testing.T) {
 		t.Fatal("响应缺少 X-Trace-Id 头")
 	}
 
-	// trace 为异步批量落库，查询前会 Flush；这里仍轮询以消除写入竞态。
+	// Traces are persisted asynchronously in batches and Flush runs before querying; polling is still used here to eliminate write races.
 	var got *harness.Response
 	for i := 0; i < 30; i++ {
 		got = relay.DoJSON(t, http.MethodGet, "/ops/traces/"+traceID, nil, env.AdminSecret)
@@ -111,7 +111,7 @@ func TestCommunityRelayTrace(t *testing.T) {
 		t.Fatalf("trace status_code = %v，期望 200", got.Get("status_code"))
 	}
 
-	// 按用户维度应能查到同一条追踪记录。
+	// The same trace record should be queryable by user dimension.
 	list := relay.DoJSON(t, http.MethodGet, "/ops/traces?user_id="+userID, nil, env.AdminSecret)
 	if list.Status != http.StatusOK {
 		t.Fatalf("按 user_id 查询: 期望 200 实际 %d: %s", list.Status, list.Raw)
@@ -121,7 +121,7 @@ func TestCommunityRelayTrace(t *testing.T) {
 	}
 }
 
-// findAlert 在 /ops/alerts 响应中查找指定通道 + 类型 + 严重级别的告警。
+// findAlert finds an alert for the given channel + type + severity in the /ops/alerts response.
 func findAlert(resp *harness.Response, channelID, alertType string) map[string]any {
 	alerts, _ := resp.Get("alerts").([]any)
 	for _, raw := range alerts {
@@ -136,7 +136,7 @@ func findAlert(resp *harness.Response, channelID, alertType string) map[string]a
 	return nil
 }
 
-// TestCommunityRelayOpsHealthOverviewAlerts 运维观测面：总览、通道健康、告警随只读状态变化。
+// TestCommunityRelayOpsHealthOverviewAlerts ops observability: overview, channel health, and alerts change with read-only state.
 func TestCommunityRelayOpsHealthOverviewAlerts(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -145,7 +145,7 @@ func TestCommunityRelayOpsHealthOverviewAlerts(t *testing.T) {
 	env := communityEnv(t, up.URL())
 	relay := harness.NewClient(env.RelayURL)
 
-	// 总览：通道总数应为 1，健康与非健康之和等于总数。
+	// Overview: the channel total should be 1, and healthy plus unhealthy equals the total.
 	overview := relay.DoJSON(t, http.MethodGet, "/ops/overview", nil, env.AdminSecret)
 	if overview.Status != http.StatusOK {
 		t.Fatalf("overview: 期望 200 实际 %d: %s", overview.Status, overview.Raw)
@@ -161,7 +161,7 @@ func TestCommunityRelayOpsHealthOverviewAlerts(t *testing.T) {
 		t.Fatalf("overview 健康数 %v + 非健康数 %v != 总数 %v", healthy, unhealthy, total)
 	}
 
-	// 通道健康列表：应包含注入通道，且带 healthy 字段。
+	// Channel health list: should contain the injected channel with a healthy field.
 	health := relay.DoJSON(t, http.MethodGet, "/ops/channels/health", nil, env.AdminSecret)
 	if health.Status != http.StatusOK {
 		t.Fatalf("channels/health: 期望 200 实际 %d: %s", health.Status, health.Raw)
@@ -181,7 +181,7 @@ func TestCommunityRelayOpsHealthOverviewAlerts(t *testing.T) {
 		t.Fatalf("通道健康列表未包含 e2e_community: %s", health.Raw)
 	}
 
-	// 基线告警结构合法。
+	// The baseline alert structure is valid.
 	baseline := relay.DoJSON(t, http.MethodGet, "/ops/alerts", nil, env.AdminSecret)
 	if baseline.Status != http.StatusOK {
 		t.Fatalf("alerts: 期望 200 实际 %d: %s", baseline.Status, baseline.Raw)
@@ -190,7 +190,7 @@ func TestCommunityRelayOpsHealthOverviewAlerts(t *testing.T) {
 		t.Fatalf("alerts 响应缺少 alerts 数组: %s", baseline.Raw)
 	}
 
-	// 置为只读后应出现 warning/read_only 告警；恢复后消失。
+	// After switching to read-only a warning/read_only alert should appear and disappear after restoring.
 	ro := relay.DoJSON(t, http.MethodPut, "/ops/channels/e2e_community/read-only",
 		map[string]any{"read_only": true}, env.AdminSecret)
 	if ro.Status != http.StatusOK {
@@ -212,8 +212,8 @@ func TestCommunityRelayOpsHealthOverviewAlerts(t *testing.T) {
 	}
 }
 
-// TestCommunityRelayOpsGovernance 运维治理面：read-only 影响选路，weight/gray 可写，
-// 每 key 限流策略可配置且参数缺失返回 400。
+// TestCommunityRelayOpsGovernance ops governance: read-only affects routing, weight/gray are writable,
+// and the per-key rate-limit policy is configurable while missing parameters return 400.
 func TestCommunityRelayOpsGovernance(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -230,12 +230,12 @@ func TestCommunityRelayOpsGovernance(t *testing.T) {
 		"messages": []map[string]string{{"role": "user", "content": "ping"}},
 	}
 
-	// 基线可转发。
+	// Baseline forwarding works.
 	if resp := relay.DoJSON(t, http.MethodPost, "/relay/chat/completions", body, token); resp.Status != http.StatusOK {
 		t.Fatalf("基线转发: 期望 200 实际 %d: %s", resp.Status, resp.Raw)
 	}
 
-	// 只读：选路跳过只读通道 → 400（无可用上游）。
+	// Read-only: routing skips the read-only channel → 400 (no available upstream).
 	if resp := relay.DoJSON(t, http.MethodPut, "/ops/channels/e2e_community/read-only",
 		map[string]any{"read_only": true}, env.AdminSecret); resp.Status != http.StatusOK {
 		t.Fatalf("置只读: 期望 200 实际 %d: %s", resp.Status, resp.Raw)
@@ -243,7 +243,7 @@ func TestCommunityRelayOpsGovernance(t *testing.T) {
 	if resp := relay.DoJSON(t, http.MethodPost, "/relay/chat/completions", body, token); resp.Status != http.StatusBadRequest {
 		t.Fatalf("只读后转发: 期望 400（无可用通道）实际 %d: %s", resp.Status, resp.Raw)
 	}
-	// 恢复只读后转发恢复。
+	// Forwarding resumes after read-only is cleared.
 	if resp := relay.DoJSON(t, http.MethodPut, "/ops/channels/e2e_community/read-only",
 		map[string]any{"read_only": false}, env.AdminSecret); resp.Status != http.StatusOK {
 		t.Fatalf("取消只读: 期望 200 实际 %d: %s", resp.Status, resp.Raw)
@@ -252,7 +252,7 @@ func TestCommunityRelayOpsGovernance(t *testing.T) {
 		t.Fatalf("取消只读后转发: 期望 200 实际 %d: %s", resp.Status, resp.Raw)
 	}
 
-	// 权重与灰度写接口。
+	// Weight and gray write endpoints.
 	weight := relay.DoJSON(t, http.MethodPut, "/ops/channels/e2e_community/weight",
 		map[string]any{"weight": 10}, env.AdminSecret)
 	if weight.Status != http.StatusOK {
@@ -270,7 +270,7 @@ func TestCommunityRelayOpsGovernance(t *testing.T) {
 		t.Fatalf("gray_percent = %v，期望 5", gray.Get("gray_percent"))
 	}
 
-	// 每 key 限流策略：正常配置成功，缺 key 返回 400。
+	// Per-key rate-limit policy: a valid config succeeds and a missing key returns 400.
 	policy := relay.DoJSON(t, http.MethodPut, "/ops/rate-limit/policies",
 		map[string]any{"key": "user:demo", "rpm": 120}, env.AdminSecret)
 	if policy.Status != http.StatusOK {

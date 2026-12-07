@@ -19,7 +19,7 @@ func serveRelay(router *gin.Engine, method, path, body string) *httptest.Respons
 	return recorder
 }
 
-// 创建网关时应校验必填字段，并在未指定端口时使用默认端口 8318。
+// Creating a gateway should validate required fields and use the default port 8318 when none is given.
 func TestAdminCreateRelayGateway(t *testing.T) {
 	initTestDB(t)
 
@@ -45,7 +45,7 @@ func TestAdminCreateRelayGateway(t *testing.T) {
 	}
 }
 
-// 显式端口和区域应被保存。
+// An explicit port and region should be persisted.
 func TestAdminCreateRelayGatewayExplicitFields(t *testing.T) {
 	initTestDB(t)
 
@@ -88,7 +88,7 @@ func TestAdminCreateRelayGatewayValidationAndDuplicate(t *testing.T) {
 	}
 }
 
-// 用户侧列表只返回已启用且地址/端口合法的网关；管理端列表返回全部。
+// The user-facing list returns only enabled gateways with a valid address/port; the admin list returns all of them.
 func TestListRelayGatewaysHandlers(t *testing.T) {
 	initTestDB(t)
 
@@ -130,7 +130,7 @@ func TestListRelayGatewaysHandlers(t *testing.T) {
 	}
 }
 
-// 更新网关时只覆盖显式提供的字段，其余保持原值。
+// Updating a gateway only overwrites fields that are explicitly provided and keeps the rest.
 func TestAdminUpdateRelayGateway(t *testing.T) {
 	initTestDB(t)
 	mustExec(t, `INSERT INTO relay_gateways (gateway_id, name, host, port, region, enabled) VALUES (?, ?, ?, ?, ?, 1)`,
@@ -160,7 +160,7 @@ func TestAdminUpdateRelayGateway(t *testing.T) {
 		t.Fatalf("untouched fields changed: host=%q region=%q", host, region)
 	}
 
-	// 空请求体表示所有字段都不更新。
+	// An empty request body means no field is updated.
 	recorder = serveRelay(router, http.MethodPut, "/admin/relay-gateways/gw-upd", `{}`)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("empty update status = %d: %s", recorder.Code, recorder.Body.String())
@@ -211,7 +211,7 @@ func TestAdminDeleteRelayGateway(t *testing.T) {
 	}
 }
 
-// 数据库不可用时列表和删除接口返回 500。
+// The list and delete endpoints return 500 when the database is unavailable.
 func TestRelayHandlersDatabaseErrors(t *testing.T) {
 	initTestDB(t)
 	mustExec(t, `DROP TABLE relay_gateways`)

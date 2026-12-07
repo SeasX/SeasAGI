@@ -36,10 +36,10 @@ func TestConnectConfigIsDirectory(t *testing.T) {
 	}
 }
 
-// TestConnectStatErrorIsPropagated 覆盖 Stat 返回非 NotExist 错误的分支。
+// TestConnectStatErrorIsPropagated covers the branch where Stat returns a non-NotExist error.
 func TestConnectStatErrorIsPropagated(t *testing.T) {
 	home := t.TempDir()
-	// .claude 是普通文件，stat .claude/settings.json 会返回 ENOTDIR。
+	// .claude is a regular file, so stat .claude/settings.json returns ENOTDIR.
 	if err := os.WriteFile(filepath.Join(home, ".claude"), []byte("x"), 0o644); err != nil {
 		t.Fatalf("create .claude file: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestConnectStatErrorIsPropagated(t *testing.T) {
 	}
 }
 
-// TestConnectReadError 覆盖配置文件不可读时返回错误的分支。
+// TestConnectReadError covers the branch that returns an error when the config file is unreadable.
 func TestConnectReadError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -63,7 +63,7 @@ func TestConnectReadError(t *testing.T) {
 	}
 }
 
-// TestConnectNullDocument 覆盖配置内容为 null 时替换为空对象的分支。
+// TestConnectNullDocument covers the branch that replaces an empty object when the config content is null.
 func TestConnectNullDocument(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -79,7 +79,7 @@ func TestConnectNullDocument(t *testing.T) {
 	}
 }
 
-// TestConnectMITMFlagInConfig 覆盖配置文件内 mitm/mitm_mode 标记触发的冲突分支。
+// TestConnectMITMFlagInConfig covers the conflict branch triggered by the mitm/mitm_mode flag inside the config file.
 func TestConnectMITMFlagInConfig(t *testing.T) {
 	for _, content := range []string{`{"mitm":true,"env":{}}`, `{"mitm_mode":true,"env":{}}`} {
 		home := t.TempDir()
@@ -91,7 +91,7 @@ func TestConnectMITMFlagInConfig(t *testing.T) {
 	}
 }
 
-// TestConnectInvalidNestedField 覆盖目标字段的父级不是对象时的错误分支。
+// TestConnectInvalidNestedField covers the error branch when the parent of the target field is not an object.
 func TestConnectInvalidNestedField(t *testing.T) {
 	home := t.TempDir()
 	writeJSON(t, claudeConfigPath(home), `{"env":"not-an-object"}`, 0o644)
@@ -101,7 +101,7 @@ func TestConnectInvalidNestedField(t *testing.T) {
 	}
 }
 
-// TestConnectBackupWriteError 覆盖写入备份失败的分支。
+// TestConnectBackupWriteError covers the branch where writing the backup fails.
 func TestConnectBackupWriteError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -118,12 +118,12 @@ func TestConnectBackupWriteError(t *testing.T) {
 	}
 }
 
-// TestConnectMetaWriteError 覆盖写入备份元数据失败的分支。
+// TestConnectMetaWriteError covers the branch where writing the backup metadata fails.
 func TestConnectMetaWriteError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
 	writeJSON(t, path, `{"env":{}}`, 0o644)
-	// 预先在 meta 路径放置目录，使写入失败。
+	// Pre-place a directory at the meta path so the write fails.
 	if err := os.MkdirAll(path+backupSuffix+metaSuffix, 0o755); err != nil {
 		t.Fatalf("mkdir meta: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestConnectMetaWriteError(t *testing.T) {
 	}
 }
 
-// TestConnectConfigWriteError 覆盖最后写回配置失败时的清理分支。
+// TestConnectConfigWriteError covers the cleanup branch when the final write-back of the config fails.
 func TestConnectConfigWriteError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -160,7 +160,7 @@ func TestDisconnectUnsupportedAgent(t *testing.T) {
 	}
 }
 
-// TestDisconnectBackupReadError 覆盖备份路径不可读（非 NotExist）的分支。
+// TestDisconnectBackupReadError covers the branch where the backup path is unreadable (non-NotExist).
 func TestDisconnectBackupReadError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -173,7 +173,7 @@ func TestDisconnectBackupReadError(t *testing.T) {
 	}
 }
 
-// TestDisconnectMetaReadError 覆盖元数据不可读（非 NotExist）的分支。
+// TestDisconnectMetaReadError covers the branch where the metadata is unreadable (non-NotExist).
 func TestDisconnectMetaReadError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -189,7 +189,7 @@ func TestDisconnectMetaReadError(t *testing.T) {
 	}
 }
 
-// TestDisconnectCorruptMeta 覆盖元数据 JSON 损坏的分支。
+// TestDisconnectCorruptMeta covers the branch where the metadata JSON is corrupted.
 func TestDisconnectCorruptMeta(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -205,7 +205,7 @@ func TestDisconnectCorruptMeta(t *testing.T) {
 	}
 }
 
-// TestDisconnectCorruptBackup 覆盖备份内容与记录哈希不一致的分支。
+// TestDisconnectCorruptBackup covers the branch where the backup content does not match the recorded hash.
 func TestDisconnectCorruptBackup(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -221,7 +221,7 @@ func TestDisconnectCorruptBackup(t *testing.T) {
 	}
 }
 
-// TestDisconnectConfigReadError 覆盖读取当前配置（非 NotExist）失败的分支。
+// TestDisconnectConfigReadError covers the branch where reading the current config (non-NotExist) fails.
 func TestDisconnectConfigReadError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -240,7 +240,7 @@ func TestDisconnectConfigReadError(t *testing.T) {
 	}
 }
 
-// TestDisconnectRestoreError 覆盖回写原始配置失败的分支。
+// TestDisconnectRestoreError covers the branch where writing back the original config fails.
 func TestDisconnectRestoreError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -262,7 +262,7 @@ func TestDisconnectRestoreError(t *testing.T) {
 	}
 }
 
-// TestDisconnectZeroModeUsesDefault 覆盖备份记录的原始权限为 0 时回退 0644 的分支。
+// TestDisconnectZeroModeUsesDefault covers the branch that falls back to 0644 when the recorded original permission of the backup is 0.
 func TestDisconnectZeroModeUsesDefault(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -305,7 +305,7 @@ func TestDriftUnsupportedAgent(t *testing.T) {
 	}
 }
 
-// TestDriftMetaReadError 覆盖读取元数据（非 NotExist）失败的分支。
+// TestDriftMetaReadError covers the branch where reading the metadata (non-NotExist) fails.
 func TestDriftMetaReadError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -318,7 +318,7 @@ func TestDriftMetaReadError(t *testing.T) {
 	}
 }
 
-// TestDriftMetaCorrupt 覆盖元数据 JSON 损坏的分支。
+// TestDriftMetaCorrupt covers the branch where the metadata JSON is corrupted.
 func TestDriftMetaCorrupt(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -331,7 +331,7 @@ func TestDriftMetaCorrupt(t *testing.T) {
 	}
 }
 
-// TestDriftDecodeError 覆盖当前配置不是合法 JSON 时判定漂移的分支。
+// TestDriftDecodeError covers the branch that judges drift when the current config is not valid JSON.
 func TestDriftDecodeError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -349,7 +349,7 @@ func TestDriftDecodeError(t *testing.T) {
 	}
 }
 
-// TestDriftMissingBaseURL 覆盖配置中缺少 base url 字段时判定漂移的分支。
+// TestDriftMissingBaseURL covers the branch that judges drift when the base url field is missing from the config.
 func TestDriftMissingBaseURL(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -367,7 +367,7 @@ func TestDriftMissingBaseURL(t *testing.T) {
 	}
 }
 
-// TestDriftConfigReadError 覆盖读取当前配置（非 NotExist）失败的分支。
+// TestDriftConfigReadError covers the branch where reading the current config (non-NotExist) fails.
 func TestDriftConfigReadError(t *testing.T) {
 	home := t.TempDir()
 	path := claudeConfigPath(home)
@@ -386,7 +386,7 @@ func TestDriftConfigReadError(t *testing.T) {
 	}
 }
 
-// TestDriftNonStringBaseURL 覆盖 base url 不是字符串、以及父级不是对象时判定漂移的分支。
+// TestDriftNonStringBaseURL covers the branches that judge drift when base url is not a string and when the parent is not an object.
 func TestDriftNonStringBaseURL(t *testing.T) {
 	cases := []string{
 		`{"env":{"ANTHROPIC_BASE_URL":123}}`,

@@ -3,6 +3,8 @@ package auth
 import (
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -53,10 +55,23 @@ func GenerateToken(userID, channelID string, tenantID ...string) (string, error)
 		ChannelID: channelID,
 		TenantID:  tenant,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(tokenTTL())),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(secret))
+}
+
+// tokenTTL reads JWT_TTL_HOURS (default 24h) so long-running coding tools can stay signed in (S5).
+func tokenTTL() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("JWT_TTL_HOURS"))
+	if raw == "" {
+		return 24 * time.Hour
+	}
+	hours, err := strconv.Atoi(raw)
+	if err != nil || hours <= 0 {
+		return 24 * time.Hour
+	}
+	return time.Duration(hours) * time.Hour
 }

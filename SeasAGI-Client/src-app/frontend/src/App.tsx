@@ -25,6 +25,7 @@ import { TokenProviderEarningsPage } from "./pages/TokenProviderEarningsPage";
 import { TranslatorPage } from "./pages/TranslatorPage";
 import { DiagnosticsPage } from "./pages/DiagnosticsPage";
 import { PluginsPage } from "./pages/PluginsPage";
+import { CodingToolsPage } from "./pages/CodingToolsPage";
 import { Layout } from "./components/Layout";
 
 export default function App() {
@@ -47,6 +48,7 @@ export default function App() {
             <Route path="/team" element={<TeamWorkspacePage />} />
             <Route path="/enterprise" element={<EnterprisePortalPage />} />
             <Route path="/playground" element={<PlaygroundPage />} />
+            <Route path="/coding-tools" element={<CodingToolsPage />} />
             <Route path="/token-market" element={<TokenMarketPage />} />
             <Route path="/model-index" element={<ModelIndexPage />} />
             <Route path="/token-market/create" element={<TokenListingCreatePage />} />

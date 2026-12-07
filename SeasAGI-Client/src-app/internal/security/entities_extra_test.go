@@ -2,14 +2,14 @@ package security
 
 import "testing"
 
-// DetectEntities 空输入应返回 nil，避免对空串跑无谓的正则。
+// DetectEntities should return nil for empty input, avoiding pointless regex work on an empty string.
 func TestDetectEntitiesEmptyInput(t *testing.T) {
 	if got := DetectEntities(""); got != nil {
 		t.Fatalf("DetectEntities(empty) = %+v, want nil", got)
 	}
 }
 
-// idCNChecksumValid 的边界：长度不符、正文非数字、大小写 X、校验位错误。
+// idCNChecksumValid edge cases: wrong length, non-digit body, uppercase X, and wrong check digit.
 func TestIDCNChecksumValidEdgeCases(t *testing.T) {
 	cases := []struct {
 		name string
@@ -31,7 +31,7 @@ func TestIDCNChecksumValidEdgeCases(t *testing.T) {
 	}
 }
 
-// luhnValid 的边界：过短/过长、首位为 0、含非数字、全相同数字。
+// luhnValid edge cases: too short/too long, leading zero, non-digit, and all-same digits.
 func TestLuhnValidEdgeCases(t *testing.T) {
 	cases := []struct {
 		name string
@@ -54,7 +54,7 @@ func TestLuhnValidEdgeCases(t *testing.T) {
 	}
 }
 
-// maskedReplacement 的兜底分支：未知标签与非完整长度的值。
+// maskedReplacement fallback branches: unknown labels and values of incomplete length.
 func TestMaskedReplacementFallbacks(t *testing.T) {
 	cases := []struct {
 		label string
@@ -79,7 +79,7 @@ func TestResolveOverlapsEmptyInput(t *testing.T) {
 	}
 }
 
-// 相同起点、相同长度时按实体优先级保留（id > card > phone > 未知标签）。
+// With the same start and same length, keep by entity priority (id > card > phone > unknown label).
 func TestResolveOverlapsPriorityTieBreak(t *testing.T) {
 	cands := []Entity{
 		{Label: "unknown", Start: 0, End: 5},
@@ -93,7 +93,7 @@ func TestResolveOverlapsPriorityTieBreak(t *testing.T) {
 	}
 }
 
-// 与已接受区间重叠的候选应被丢弃，不重叠的保留。
+// Candidates overlapping an accepted span should be dropped; non-overlapping ones are kept.
 func TestResolveOverlapsDropsOverlap(t *testing.T) {
 	got := resolveOverlaps([]Entity{
 		{Label: LabelCreditCard, Start: 0, End: 10},

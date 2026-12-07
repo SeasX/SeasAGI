@@ -20,8 +20,8 @@ interface AppStore {
   taskProfiles: TaskProfile[];
   activeGrants: Record<string, any>[];
   selectedGrant: Record<string, any> | null;
-  // 服务端是否具备付费能力（plans/subscriptions/checkout/token-market/enterprise）。
-  // null = 尚未探测或探测失败；false 时隐藏付费入口，避免社区版 404。
+  // Whether the server has paid features (plans/subscriptions/checkout/token-market/enterprise).
+  // null = not probed yet or probe failed; false hides paid entry points to avoid 404s on the community edition.
   paidCapabilities: boolean | null;
   setAuth: (auth: AuthState) => void;
   setRuntime: (runtime: RuntimeStatus) => void;

@@ -39,15 +39,29 @@ func AdminAuth() gin.HandlerFunc {
 }
 
 func AuthRequired() gin.HandlerFunc {
+	// RELAY_API_KEY is an optional long-lived credential for coding tools that cannot refresh JWTs (S5).
+	relayAPIKey := strings.TrimSpace(os.Getenv("RELAY_API_KEY"))
 	return func(c *gin.Context) {
-		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
+		// Accept either `Authorization: Bearer <token>` (OpenAI style) or `x-api-key: <token>`
+		// (Anthropic SDK / Claude Code style), so both protocol families can share the same relay (S3).
+		tokenString := strings.TrimSpace(strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer "))
+		if tokenString == "" {
+			tokenString = strings.TrimSpace(c.GetHeader("x-api-key"))
+		}
+		if tokenString == "" {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": i18n.TFromContext(c, "auth.invalidToken")})
 			c.Abort()
 			return
 		}
 
-		tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+		// A configured static key bypasses JWT validation; constant-time compare avoids timing leaks.
+		if relayAPIKey != "" && subtle.ConstantTimeCompare([]byte(tokenString), []byte(relayAPIKey)) == 1 {
+			c.Set("user_id", "api-key")
+			c.Set("tenant_id", "default")
+			c.Next()
+			return
+		}
+
 		claims, err := auth.ValidateToken(tokenString)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": i18n.TFromContext(c, "auth.invalidToken")})

@@ -8,8 +8,8 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// communityEnv 启动社区版双进程（platform-api + relay-gateway）并注入本地通道。
-// 社区版 relay 从 ~/.seasagi/relay-channels.json 读取上游，因此必须先行落盘再启动。
+// communityEnv launches the community edition's two processes (platform-api + relay-gateway) and injects local channels.
+// The community relay reads upstreams from ~/.seasagi/relay-channels.json, so the file must be written before starting.
 func communityEnv(t *testing.T, upstreamURL string) *harness.Env {
 	t.Helper()
 	env := harness.NewCommunityEnv(t)
@@ -18,7 +18,7 @@ func communityEnv(t *testing.T, upstreamURL string) *harness.Env {
 	return env
 }
 
-// TestCommunitySmoke 冒烟：双进程就绪 → 注册 201 → 登录 200 → 用户资料与管理员面可用。
+// TestCommunitySmoke smoke test: both processes ready → register 201 → login 200 → user profile and admin API available.
 func TestCommunitySmoke(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -43,7 +43,7 @@ func TestCommunitySmoke(t *testing.T) {
 		t.Fatalf("profile email 不匹配: 期望 %s 实际 %q (raw: %s)", email, profile.String("email"), profile.Raw)
 	}
 
-	// 管理面：Bearer ADMIN_SECRET 可列出用户，且能看到刚注册的邮箱。
+	// Admin API: a Bearer ADMIN_SECRET can list users and see the newly registered email.
 	admin := api.DoJSON(t, http.MethodGet, "/api/v1/admin/users", nil, env.AdminSecret)
 	if admin.Status != http.StatusOK {
 		t.Fatalf("GET /admin/users: 期望 200 实际 %d: %s", admin.Status, admin.Raw)
@@ -52,7 +52,7 @@ func TestCommunitySmoke(t *testing.T) {
 		t.Fatalf("管理员用户列表未包含 %s: %s", email, admin.Raw)
 	}
 
-	// 数据面：/ops/channels 返回本地注入的通道（凭据不得出现）。
+	// Data plane: /ops/channels returns the locally injected channel (credentials must not appear).
 	relay := harness.NewClient(env.RelayURL)
 	ops := relay.DoJSON(t, http.MethodGet, "/ops/channels", nil, env.AdminSecret)
 	if ops.Status != http.StatusOK {
@@ -66,7 +66,7 @@ func TestCommunitySmoke(t *testing.T) {
 	}
 }
 
-// TestCommunityRelayForwards 控制面签发的用户 JWT 在数据面被校验通过，请求被转发到真实上游。
+// TestCommunityRelayForwards the user JWT issued by the control plane passes validation on the data plane and the request is forwarded to the real upstream.
 func TestCommunityRelayForwards(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -105,7 +105,7 @@ func TestCommunityRelayForwards(t *testing.T) {
 	}
 }
 
-// TestCommunityRelayStreamPassthrough SSE 分块原样透传，含 [DONE] 终止标记。
+// TestCommunityRelayStreamPassthrough SSE chunks pass through unchanged, including the [DONE] terminator.
 func TestCommunityRelayStreamPassthrough(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -137,7 +137,7 @@ func TestCommunityRelayStreamPassthrough(t *testing.T) {
 	}
 }
 
-// TestCommunityRelayFailsClosedOnInvalidToken 无令牌/伪造令牌一律 401，且不触达上游。
+// TestCommunityRelayFailsClosedOnInvalidToken missing/forged tokens are always 401 and never reach the upstream.
 func TestCommunityRelayFailsClosedOnInvalidToken(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -167,7 +167,7 @@ func TestCommunityRelayFailsClosedOnInvalidToken(t *testing.T) {
 	}
 }
 
-// TestCommunityUsageIngestIdempotent 内部用量上报：令牌鉴权 + 同一 request_id 幂等。
+// TestCommunityUsageIngestIdempotent internal usage reporting: token auth + idempotency for the same request_id.
 func TestCommunityUsageIngestIdempotent(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -186,7 +186,7 @@ func TestCommunityUsageIngestIdempotent(t *testing.T) {
 		"status_code":   200,
 	}
 
-	// 未携带内部令牌：必须拒绝。
+	// Without the internal token: must be rejected.
 	if resp := api.DoJSON(t, http.MethodPost, "/api/v1/internal/usage", event, ""); resp.Status != http.StatusUnauthorized {
 		t.Fatalf("无内部令牌: 期望 401 实际 %d: %s", resp.Status, resp.Raw)
 	}

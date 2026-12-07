@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// withFakeSyncKeychain 用内存假实现替换密钥库访问，避免单元测试触碰真实 OS keychain；测试结束自动还原。
+// withFakeSyncKeychain replaces keychain access with an in-memory fake, avoiding unit tests touching the real OS keychain; automatically restored after the test.
 func withFakeSyncKeychain(t *testing.T, entries map[string]string, getErr, saveErr error) {
 	t.Helper()
 	origGet, origSave := syncKeychainGet, syncKeychainSave
@@ -31,7 +31,7 @@ func withFakeSyncKeychain(t *testing.T, entries map[string]string, getErr, saveE
 	})
 }
 
-// withFailingRand 让随机源读取失败，用于覆盖熵源异常分支；测试结束自动还原。
+// withFailingRand makes the random source read fail, used to cover the entropy source error branch; automatically restored after the test.
 func withFailingRand(t *testing.T) {
 	t.Helper()
 	orig := syncRandRead
@@ -39,7 +39,7 @@ func withFailingRand(t *testing.T) {
 	t.Cleanup(func() { syncRandRead = orig })
 }
 
-// sealedEnv 生成一个合法的 v2 信封结构用于篡改测试。
+// sealedEnv builds a valid v2 envelope structure for tamper testing.
 func sealedEnv(t *testing.T, key string) signedEnvelope {
 	t.Helper()
 	sealed, err := sealSyncPayload([]byte(`{"k":"v"}`), key)
@@ -53,7 +53,7 @@ func sealedEnv(t *testing.T, key string) signedEnvelope {
 	return env
 }
 
-// signEnvelope 用给定密钥重新签名并序列化信封，确保失败原因不是签名错误。
+// signEnvelope re-signs and serializes the envelope with the given key, ensuring the failure cause is not a signature error.
 func signEnvelope(env signedEnvelope, key string) []byte {
 	env.Signature = NewHMACSigner(key).Sign(
 		syncEnvelopeCanonical(env.Version, env.Algorithm, env.Cipher, env.Nonce, env.IssuedAt, env.Payload))
@@ -61,7 +61,7 @@ func signEnvelope(env signedEnvelope, key string) []byte {
 	return raw
 }
 
-// --- 同步密钥管理 ---
+// --- Sync key management ---
 
 func TestSyncVerificationKeyFromEnv(t *testing.T) {
 	t.Setenv(syncHMACEnv, " env-key ")
@@ -149,7 +149,7 @@ func TestSyncSigningKeyGeneratesAndPersists(t *testing.T) {
 func TestSyncSigningKeyGeneratesWhenKeychainMissing(t *testing.T) {
 	t.Setenv(syncHMACEnv, "")
 	entries := map[string]string{}
-	// 密钥库读取报错时也应生成并持久化新密钥
+	// A new key should also be generated and persisted when the keychain read errors
 	withFakeSyncKeychain(t, entries, errors.New("missing"), nil)
 
 	key, err := syncSigningKey()
@@ -180,7 +180,7 @@ func TestSyncSigningKeyRandError(t *testing.T) {
 	}
 }
 
-// --- 加密信封 ---
+// --- Encrypted envelope ---
 
 func TestSealSyncPayloadEmptyKey(t *testing.T) {
 	if _, err := sealSyncPayload([]byte("x"), ""); err == nil {

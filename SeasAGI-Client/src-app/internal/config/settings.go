@@ -41,7 +41,7 @@ func (s *Service) SetOptimizationConfig(cfg OptimizationConfig) error {
 	return s.saveLocked()
 }
 
-// optimizationTaskAliases 把网关/请求里的任务类型别名归一化为五种优化场景。
+// optimizationTaskAliases normalizes task-type aliases from the gateway/request into the five optimization scenarios.
 var optimizationTaskAliases = map[string]string{
 	"general_chat":      "general_chat",
 	"general":           "general_chat",
@@ -59,7 +59,7 @@ var optimizationTaskAliases = map[string]string{
 	"multimodal":        "vision",
 }
 
-// NormalizeOptimizationTaskType 归一化任务类型；未知值原样返回（空字符串保持为空）。
+// NormalizeOptimizationTaskType normalizes the task type; unknown values are returned as-is (an empty string stays empty).
 func NormalizeOptimizationTaskType(taskType string) string {
 	key := strings.ToLower(strings.TrimSpace(taskType))
 	if key == "" {
@@ -71,7 +71,7 @@ func NormalizeOptimizationTaskType(taskType string) string {
 	return key
 }
 
-// ActiveOptimizationScenario 返回当前全局启用的优化场景；未启用时返回 false。
+// ActiveOptimizationScenario returns the currently globally enabled optimization scenario; returns false when none is enabled.
 func ActiveOptimizationScenario(cfg *OptimizationConfig) (OptimizationScenario, bool) {
 	if cfg == nil || cfg.ActiveScenario == "" {
 		return OptimizationScenario{}, false
@@ -85,7 +85,7 @@ func ActiveOptimizationScenario(cfg *OptimizationConfig) (OptimizationScenario, 
 	return OptimizationScenario{}, false
 }
 
-// GetOptimizationScenarios 返回当前启用的场景与五种场景配置（含默认值兜底）。
+// GetOptimizationScenarios returns the currently active scenario and the five scenario configs (with default fallbacks).
 func (s *Service) GetOptimizationScenarios() (string, []OptimizationScenario) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -100,7 +100,7 @@ func (s *Service) GetOptimizationScenarios() (string, []OptimizationScenario) {
 	return active, scenarios
 }
 
-// SetActiveOptimizationScenario 全局启用某个场景；传入空字符串表示停用。
+// SetActiveOptimizationScenario globally enables a scenario; an empty string disables it.
 func (s *Service) SetActiveOptimizationScenario(taskType string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -134,7 +134,7 @@ func (s *Service) SetActiveOptimizationScenario(taskType string) error {
 	return s.saveLocked()
 }
 
-// UpdateOptimizationScenario 更新某个场景绑定的模型组合与系统提示词。
+// UpdateOptimizationScenario updates the model combo and system prompt bound to a scenario.
 func (s *Service) UpdateOptimizationScenario(sc OptimizationScenario) (OptimizationScenario, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -172,7 +172,7 @@ func (s *Service) UpdateOptimizationScenario(sc OptimizationScenario) (Optimizat
 	return sc, s.saveLocked()
 }
 
-// ResetOptimizationScenario 将某个场景恢复为出厂配置。
+// ResetOptimizationScenario restores a scenario to its factory configuration.
 func (s *Service) ResetOptimizationScenario(taskType string) (OptimizationScenario, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -251,7 +251,7 @@ func (s *Service) SetSecurityConfig(cfg SecurityConfig) error {
 	return s.saveLocked()
 }
 
-// GetSemanticRouting 返回语义路由配置；未配置时返回安全的默认值（关闭）。
+// GetSemanticRouting returns the semantic routing config; returns a safe default (disabled) when unconfigured.
 func (s *Service) GetSemanticRouting() SemanticRoutingConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -261,7 +261,7 @@ func (s *Service) GetSemanticRouting() SemanticRoutingConfig {
 	return normalizeSemanticRouting(*s.config.SemanticRouting)
 }
 
-// SetSemanticRouting 保存语义路由配置；空字段按安全默认值归一化。
+// SetSemanticRouting saves the semantic routing config; empty fields are normalized to safe defaults.
 func (s *Service) SetSemanticRouting(cfg SemanticRoutingConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -302,7 +302,7 @@ func normalizeSemanticRouting(cfg SemanticRoutingConfig) SemanticRoutingConfig {
 		candidates = append(candidates, c)
 	}
 	cfg.Candidates = candidates
-	// 默认候选缺失或非法时使用第一个候选，避免配置错误导致请求失败。
+	// Use the first candidate when the default candidate is missing or invalid, avoiding request failures from a config error.
 	if cfg.DefaultCandidate == "" || !seen[cfg.DefaultCandidate] {
 		cfg.DefaultCandidate = ""
 		if len(candidates) > 0 {
@@ -312,7 +312,7 @@ func normalizeSemanticRouting(cfg SemanticRoutingConfig) SemanticRoutingConfig {
 	return cfg
 }
 
-// GetAttribution 返回本地默认项目/成本中心归属；未配置时为空。
+// GetAttribution returns the local default project/cost-center attribution; empty when unconfigured.
 func (s *Service) GetAttribution() AttributionConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -322,7 +322,7 @@ func (s *Service) GetAttribution() AttributionConfig {
 	return *s.config.Attribution
 }
 
-// SetAttribution 保存默认归属；空值表示不设置默认。
+// SetAttribution saves the default attribution; an empty value means no default.
 func (s *Service) SetAttribution(cfg AttributionConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -479,7 +479,7 @@ func (s *Service) SetCavemanConfig(enabled bool, style string) error {
 	return s.saveLocked()
 }
 
-// SetTLSFingerprintProfile 设置并持久化出站 TLS 指纹档位；空字符串表示恢复 Go 默认。
+// SetTLSFingerprintProfile sets and persists the outbound TLS fingerprint profile; an empty string restores the Go default.
 func (s *Service) SetTLSFingerprintProfile(profile string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -566,7 +566,7 @@ func (s *Service) GetSelectedGrantRelayURL() string {
 	return s.config.SelectedGrantRelayURL
 }
 
-// SetMarketGrantStatuses 更新 Token 市场 Grant 的最近已知状态，供路由映射通道健康度（R2-2）。
+// SetMarketGrantStatuses updates the latest known status of Token market Grants, so routing maps channel health based on it (R2-2).
 func (s *Service) SetMarketGrantStatuses(statuses map[string]string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -578,7 +578,7 @@ func (s *Service) SetMarketGrantStatuses(statuses map[string]string) {
 	}
 }
 
-// MarketGrantStatus 返回 Grant 的最近已知状态；未知时返回空串。
+// MarketGrantStatus returns the latest known status of a Grant; returns an empty string when unknown.
 func (s *Service) MarketGrantStatus(grantID string) string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -678,6 +678,10 @@ func (s *Service) UpdateSetting(key string, value interface{}) error {
 	case "log_retention_days":
 		if v, ok := value.(int); ok {
 			s.config.LogRetentionDays = v
+		}
+	case "listen_port":
+		if v, ok := value.(int); ok && v >= 1024 && v <= 65535 {
+			s.config.ListenPort = v
 		}
 	}
 	return s.saveLocked()

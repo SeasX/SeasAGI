@@ -12,6 +12,125 @@
 
 クライアントサブプロジェクト。デスクトップ版のメインソースコードとクライアントビルドスクリプトを保持します。
 
+## コーディングツールをワンクリック接続（11 種）
+
+> **コーディングツールから SeasAGI を使う最短の方法です。** クライアントを起動し、左メニューの「クライアント接続」で書き込み型は「ワンクリック書き込み」、ガイド型は「パラメータをコピー」を押します。SeasAGI が正しい設定を書き込み、元ファイルをバックアップし、「設定を戻す」でいつでも復元できます。プロキシも環境変数の書き換えも不要です。
+
+### 60 秒で開始
+
+1. SeasAGI を起動し、少なくとも 1 つのチャンネルを有効にします。
+2. ローカルゲートウェイを起動したままにします（既定 `http://127.0.0.1:4318`）。ブラウザで開くとエンドポイント一覧と `/health` を確認できます。
+3. 「クライアント接続」を開き、ツールが Token を要求する場合は「アクセストークン」からコピーします。
+4. ツールを選び、「ワンクリック書き込み」または「パラメータをコピー」を実行します。
+
+| ツール | モード | 設定ファイル / 入口 | ポイント |
+|---|---|---|---|
+| Claude Code | 書き込み | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL` はゲートウェイの**ルート**（`/v1` なし） |
+| Codex CLI | 書き込み | `~/.codex/config.toml` | 管理ブロック + `model_provider = "seasagi"` + `wire_api = "chat"` |
+| OpenCode | 書き込み | `~/.config/opencode/opencode.json` | `@ai-sdk/openai-compatible`；`baseURL` は `/v1` 付き |
+| GitHub Copilot | 書き込み | VS Code `User/chatLanguageModels.json` + CLI 環境変数 | Custom Endpoint / `COPILOT_PROVIDER_*` |
+| Hermes Agent | 書き込み | `~/.hermes/config.yaml` | 単純な `model:` ブロック、`provider: openai-api` |
+| OpenClaw | 書き込み | `~/.openclaw/openclaw.json` | `models.providers.seasagi` + 既定モデル ref |
+| WorkBuddy | 書き込み | `~/.workbuddy-ai/models.json` | 完全な `/v1/chat/completions` URL |
+| Cursor | ガイド | Settings → Models → Override OpenAI Base URL | GUI に値を貼り付け |
+| Trae | ガイド | Settings → Models → Add Model → Custom | OpenAI Chat Completions を選択 |
+| Cline | ガイド | Cline 設定 → API Provider → OpenAI Compatible | Base URL + Key を貼り付け |
+| Qoder | ガイド | Settings → Models → Add model → Custom | OpenAI Compatible → Chat Completions API |
+
+ガイド型は各アプリの GUI / 暗号化ストレージで管理されるため、SeasAGI はファイルを書き換えません。Base URL・Key・モデル名だけをまとめてコピーします。
+
+### 書き込みルール
+
+- **上書きではなくマージ**：既存の JSON フィールドや他の provider は保持されます。Codex は `# >>> SeasAGI >>>` / `# <<< SeasAGI <<<` の管理ブロック、Hermes は単純なトップレベル `model:` ブロックのみ置換し、複雑な YAML は拒否します。
+- **自動バックアップ**：書き込み前に元ファイルを `<file>.seasagi.bak` にコピーします。
+- **安全な復元**：書き込み後にファイルを編集した場合、「設定を戻す」は上書きを拒否します。
+- **資格情報**：Token を含むファイルは `0600` で書き込まれ、Token が画面に返ることはありません。
+
+### 手動設定
+
+Claude Code（`~/.claude/settings.json`）：
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:4318",
+    "ANTHROPIC_AUTH_TOKEN": "<gateway-token>"
+  }
+}
+```
+
+Codex CLI（`~/.codex/config.toml`）。その後 `export SEASAGI_API_KEY=<gateway-token>` を実行：
+
+```toml
+model = "gpt-4o-mini"
+model_provider = "seasagi"
+
+[model_providers.seasagi]
+name = "SeasAGI"
+base_url = "http://127.0.0.1:4318/v1"
+env_key = "SEASAGI_API_KEY"
+wire_api = "chat"
+```
+
+OpenCode（`~/.config/opencode/opencode.json`）：
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "seasagi": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "SeasAGI",
+      "options": { "baseURL": "http://127.0.0.1:4318/v1", "apiKey": "<gateway-token>" },
+      "models": { "gpt-4o-mini": { "name": "gpt-4o-mini" } }
+    }
+  }
+}
+```
+
+### その他の書き込み型ツール
+
+GitHub Copilot CLI：
+
+```bash
+export COPILOT_PROVIDER_TYPE=openai
+export COPILOT_PROVIDER_BASE_URL=http://127.0.0.1:4318/v1
+export COPILOT_PROVIDER_API_KEY=<gateway-token>
+export COPILOT_MODEL=gpt-4o-mini
+export COPILOT_PROVIDER_WIRE_API=completions
+```
+
+Hermes Agent（`~/.hermes/config.yaml`）：
+
+```yaml
+model:
+  provider: "openai-api"
+  default: "gpt-4o-mini"
+  base_url: "http://127.0.0.1:4318/v1"
+  api_mode: "chat_completions"
+  api_key: "<gateway-token>"
+```
+
+OpenClaw（`~/.openclaw/openclaw.json`）：
+
+```json
+{ "models": { "providers": { "seasagi": {
+    "baseUrl": "http://127.0.0.1:4318/v1", "apiKey": "<gateway-token>",
+    "api": "openai-completions",
+    "models": [{ "id": "gpt-4o-mini", "name": "gpt-4o-mini" }] } } },
+  "agents": { "defaults": { "model": { "primary": "seasagi/gpt-4o-mini" } } } }
+```
+
+WorkBuddy（`~/.workbuddy-ai/models.json`）：
+
+```json
+{ "models": [{ "id": "seasagi-gpt-4o-mini", "name": "SeasAGI · gpt-4o-mini",
+  "vendor": "local", "provider": "openai",
+  "url": "http://127.0.0.1:4318/v1/chat/completions",
+  "apiKey": "<gateway-token>", "supportsToolCall": true,
+  "maxInputTokens": 128000, "maxOutputTokens": 16000 }] }
+```
+
 ## 目次
 
 ```text
@@ -163,7 +282,7 @@ SeasAGI-Client/
 [`scripts/version.txt`](file:///Users/Neeke/data/www/SeasAGI/SeasAGI/SeasAGI-Client/scripts/version.txt) が唯一のバージョン番号定義ファイルです：
 
 ```
-0.2.6
+0.2.7
 ```
 
 - バージョン番号の更新はこのファイルを変更するだけで完了します
@@ -182,7 +301,7 @@ SeasAGI-Client/
 クライアントインターフェース左上の Logo 右側にバージョン番号バッジを表示：
 
 ```
-[icon] SeasAGI  v0.2.6
+[icon] SeasAGI  v0.2.7
 ```
 
 実装箇所：[`Layout.tsx`](file:///Users/Neeke/data/www/SeasAGI/SeasAGI/SeasAGI-Client/src-app/frontend/src/components/Layout.tsx) 内で `import.meta.env.VITE_APP_VERSION` を使用してレンダリング。

@@ -361,7 +361,7 @@ func (s *anthropicStreamWriter) finish() {
 // --- OpenAI Responses API ---
 
 func writeResponsesStream(w io.Writer, r io.Reader, model string) {
-	// 流式响应在 created/completed 事件中携带同一个 resp_ id，供本地续接绑定（P1-5）使用。
+	// Streaming responses carry the same resp_ id in the created/completed events, for local continuation binding (P1-5).
 	responseID := newResponseID()
 	_, _ = io.WriteString(w, CreateResponseCreatedEventWithID(model, responseID))
 	scanner := bufio.NewScanner(r)

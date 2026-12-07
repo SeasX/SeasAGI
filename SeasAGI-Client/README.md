@@ -12,6 +12,125 @@
 
 Client sub-project, containing the desktop mainline source code and client build scripts.
 
+## One-click coding tool setup (11 tools)
+
+> **This is the fastest way to use SeasAGI from a coding agent.** Start the client, open **Coding Tools** in the left sidebar, then **Apply** (7 writable tools) or **Copy parameters** (4 guided tools). SeasAGI writes the correct config, backs up the original file, and can restore it with **Revert**. No proxy, no environment patching.
+
+### 60-second start
+
+1. Start SeasAGI and enable at least one channel.
+2. Keep the local gateway running (default `http://127.0.0.1:4318`). Open it in a browser to see the endpoint cheat sheet and `/health`.
+3. Open **Coding Tools**; copy the gateway token from **Access Token** when a tool asks for it.
+4. Choose your tool and either **Apply** or **Copy parameters**:
+
+| Tool | Mode | Config file / entry | Key detail |
+|---|---|---|---|
+| Claude Code | writable | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL` = gateway **root** (no `/v1`) |
+| Codex CLI | writable | `~/.codex/config.toml` | managed block + `model_provider = "seasagi"` + `wire_api = "chat"` |
+| OpenCode | writable | `~/.config/opencode/opencode.json` | `@ai-sdk/openai-compatible`; `baseURL` ends with `/v1` |
+| GitHub Copilot | writable | VS Code `User/chatLanguageModels.json` + CLI env | Custom Endpoint / `COPILOT_PROVIDER_*` |
+| Hermes Agent | writable | `~/.hermes/config.yaml` | simple `model:` block, `provider: openai-api` |
+| OpenClaw | writable | `~/.openclaw/openclaw.json` | `models.providers.seasagi` + default model ref |
+| WorkBuddy | writable | `~/.workbuddy-ai/models.json` | full `/v1/chat/completions` URL |
+| Cursor | guided | Settings → Models → Override OpenAI Base URL | copy values into the GUI |
+| Trae | guided | Settings → Models → Add Model → Custom | OpenAI Chat Completions format |
+| Cline | guided | Cline Settings → API Provider → OpenAI Compatible | copy base URL + key |
+| Qoder | guided | Settings → Models → Add model → Custom | OpenAI Compatible → Chat Completions API |
+
+Guided tools manage models in their own GUI or encrypted storage; SeasAGI never writes their files, but copies the exact Base URL, key, and model for you.
+
+### What gets written
+
+- **Merge, not replace:** existing JSON fields and other providers are preserved; Codex uses a `# >>> SeasAGI >>>` / `# <<< SeasAGI <<<` managed block; Hermes replaces only a simple top-level `model:` block and refuses complex YAML.
+- **Backup:** the original file is copied to `<file>.seasagi.bak` before writing.
+- **Safe revert:** if you edited the file after Apply, Revert refuses to overwrite it.
+- **Secrets:** Token-bearing files are written with `0600`; the token is never sent back to the UI.
+
+### Manual configuration
+
+Claude Code (`~/.claude/settings.json`):
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:4318",
+    "ANTHROPIC_AUTH_TOKEN": "<gateway-token>"
+  }
+}
+```
+
+Codex CLI (`~/.codex/config.toml`), then `export SEASAGI_API_KEY=<gateway-token>`:
+
+```toml
+model = "gpt-4o-mini"
+model_provider = "seasagi"
+
+[model_providers.seasagi]
+name = "SeasAGI"
+base_url = "http://127.0.0.1:4318/v1"
+env_key = "SEASAGI_API_KEY"
+wire_api = "chat"
+```
+
+OpenCode (`~/.config/opencode/opencode.json`):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "seasagi": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "SeasAGI",
+      "options": { "baseURL": "http://127.0.0.1:4318/v1", "apiKey": "<gateway-token>" },
+      "models": { "gpt-4o-mini": { "name": "gpt-4o-mini" } }
+    }
+  }
+}
+```
+
+### Other writable tools
+
+GitHub Copilot CLI:
+
+```bash
+export COPILOT_PROVIDER_TYPE=openai
+export COPILOT_PROVIDER_BASE_URL=http://127.0.0.1:4318/v1
+export COPILOT_PROVIDER_API_KEY=<gateway-token>
+export COPILOT_MODEL=gpt-4o-mini
+export COPILOT_PROVIDER_WIRE_API=completions
+```
+
+Hermes Agent (`~/.hermes/config.yaml`):
+
+```yaml
+model:
+  provider: "openai-api"
+  default: "gpt-4o-mini"
+  base_url: "http://127.0.0.1:4318/v1"
+  api_mode: "chat_completions"
+  api_key: "<gateway-token>"
+```
+
+OpenClaw (`~/.openclaw/openclaw.json`):
+
+```json
+{ "models": { "providers": { "seasagi": {
+    "baseUrl": "http://127.0.0.1:4318/v1", "apiKey": "<gateway-token>",
+    "api": "openai-completions",
+    "models": [{ "id": "gpt-4o-mini", "name": "gpt-4o-mini" }] } } },
+  "agents": { "defaults": { "model": { "primary": "seasagi/gpt-4o-mini" } } } }
+```
+
+WorkBuddy (`~/.workbuddy-ai/models.json`):
+
+```json
+{ "models": [{ "id": "seasagi-gpt-4o-mini", "name": "SeasAGI · gpt-4o-mini",
+  "vendor": "local", "provider": "openai",
+  "url": "http://127.0.0.1:4318/v1/chat/completions",
+  "apiKey": "<gateway-token>", "supportsToolCall": true,
+  "maxInputTokens": 128000, "maxOutputTokens": 16000 }] }
+```
+
 ## Directory Structure
 
 ```text
@@ -164,7 +283,7 @@ Version numbers are maintained by a single file, injected during build, and not 
 [`scripts/version.txt`](file:///Users/Neeke/data/www/SeasAGI/SeasAGI/SeasAGI-Client/scripts/version.txt) is the single version definition file:
 
 ```
-0.2.6
+0.2.7
 ```
 
 - Update the version by modifying this single file
@@ -183,7 +302,7 @@ Version numbers are maintained by a single file, injected during build, and not 
 The version badge is shown to the right of the logo in the upper-left corner of the client UI:
 
 ```
-[icon] SeasAGI  v0.2.6
+[icon] SeasAGI  v0.2.7
 ```
 
 Implementation location: [`Layout.tsx`](file:///Users/Neeke/data/www/SeasAGI/SeasAGI/SeasAGI-Client/src-app/frontend/src/components/Layout.tsx) renders it using `import.meta.env.VITE_APP_VERSION`.

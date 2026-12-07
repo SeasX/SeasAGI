@@ -579,8 +579,8 @@ func (a *App) GetOptimizationConfig() map[string]any {
 	}
 }
 
-// SetOptimizationConfig 支持部分更新：未传入的字段保留原值。
-// Wails 传入的 JSON 数字是 float64，必须用 numberToInt 转换，否则所有秒数会被写成 0。
+// SetOptimizationConfig supports partial updates: fields not provided keep their original value.
+// JSON numbers passed in by Wails are float64 and must be converted with numberToInt, otherwise all the second counts would be written as 0.
 func (a *App) SetOptimizationConfig(cfg map[string]any) error {
 	existing := a.configSvc.GetOptimizationConfig()
 	if v, ok := cfg["mode"]; ok {
@@ -636,7 +636,7 @@ func (a *App) SetOptimizationConfig(cfg map[string]any) error {
 	return a.configSvc.SetOptimizationConfig(existing)
 }
 
-// GetOptimizationScenarios 返回五种"组合优化"场景及其全局启用状态。
+// GetOptimizationScenarios returns the five "combo optimization" scenarios and their global enabled state.
 func (a *App) GetOptimizationScenarios() map[string]any {
 	active, scenarios := a.configSvc.GetOptimizationScenarios()
 	return map[string]any{
@@ -645,7 +645,7 @@ func (a *App) GetOptimizationScenarios() map[string]any {
 	}
 }
 
-// SetActiveOptimizationScenario 全局启用某个场景（空字符串表示停用）。
+// SetActiveOptimizationScenario globally enables a scenario (an empty string disables it).
 func (a *App) SetActiveOptimizationScenario(taskType string) (map[string]any, error) {
 	if err := a.configSvc.SetActiveOptimizationScenario(taskType); err != nil {
 		return nil, err
@@ -653,7 +653,7 @@ func (a *App) SetActiveOptimizationScenario(taskType string) (map[string]any, er
 	return a.GetOptimizationScenarios(), nil
 }
 
-// UpdateOptimizationScenario 更新某个场景绑定的模型组合与系统提示词。
+// UpdateOptimizationScenario updates the model combo and system prompt bound to a scenario.
 func (a *App) UpdateOptimizationScenario(taskType string, comboName string, systemPrompt string) (map[string]any, error) {
 	if _, err := a.configSvc.UpdateOptimizationScenario(config.OptimizationScenario{
 		TaskType:     taskType,
@@ -665,7 +665,7 @@ func (a *App) UpdateOptimizationScenario(taskType string, comboName string, syst
 	return a.GetOptimizationScenarios(), nil
 }
 
-// ResetOptimizationScenario 将某个场景恢复为出厂配置。
+// ResetOptimizationScenario restores a scenario to its factory configuration.
 func (a *App) ResetOptimizationScenario(taskType string) (map[string]any, error) {
 	if _, err := a.configSvc.ResetOptimizationScenario(taskType); err != nil {
 		return nil, err

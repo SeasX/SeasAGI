@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// newLimitedRouter 构造一个带身份注入与限流中间件的路由。
+// newLimitedRouter builds a router with identity injection and rate-limit middleware.
 func newLimitedRouter(l *Limiter, userID, deviceID string) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -45,13 +45,17 @@ func TestMiddlewareLimitsByUser(t *testing.T) {
 	}
 	var body struct {
 		Type       string `json:"type"`
+		Code       string `json:"code"`
 		LimitedKey string `json:"limited_key"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	if body.Type != "rate_limit_error" || body.LimitedKey != "user:u1" {
+	if body.Type != "rate_limit_error" || body.Code != "rate_limited" || body.LimitedKey != "user:u1" {
 		t.Fatalf("unexpected error body: %+v", body)
+	}
+	if w.Header().Get("Retry-After") == "" {
+		t.Fatal("429 response must include a Retry-After header")
 	}
 }
 
@@ -99,7 +103,7 @@ func TestMiddlewareFallsBackToClientIP(t *testing.T) {
 	}
 }
 
-// CleanupLoop 必须真实启动 ticker 并清理超过 5 分钟的桶。
+// CleanupLoop must really start the ticker and purge buckets older than 5 minutes.
 func TestCleanupLoopRemovesStaleBucket(t *testing.T) {
 	l := NewLimiter(60)
 	l.allow("stale")

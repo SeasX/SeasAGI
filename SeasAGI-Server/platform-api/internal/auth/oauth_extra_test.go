@@ -12,7 +12,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 )
 
-// withRandFailAfter 替换随机源：前 success 次成功，之后失败；测试结束还原。
+// withRandFailAfter replaces the random source: the first success calls succeed, later ones fail; restored when the test ends.
 func withRandFailAfter(t *testing.T, success int) {
 	t.Helper()
 	prev := randRead
@@ -30,7 +30,7 @@ func withRandFailAfter(t *testing.T, success int) {
 	t.Cleanup(func() { randRead = prev })
 }
 
-// stubOAuthCalls 替换 OAuth 外部调用，nil 表示保持真实实现。
+// stubOAuthCalls replaces the external OAuth calls; nil keeps the real implementation.
 func stubOAuthCalls(t *testing.T,
 	exchange func(*oauthProviderConfig, string, string, string) (string, error),
 	fetch func(*oauthProviderConfig, string) (*oauthUserInfo, error),
@@ -300,7 +300,7 @@ func TestOAuthCallbackSuccess(t *testing.T) {
 		t.Fatalf("unexpected body: %s", w.Body.String())
 	}
 
-	// 轮询应返回 completed + 平台 JWT
+	// Polling should return completed plus a platform JWT
 	w = performOAuthRequest(PollOAuth, http.MethodPost, "/api/v1/auth/oauth/poll",
 		strings.NewReader(`{"session_id":"`+sessionID+`"}`))
 	var poll struct {
@@ -317,12 +317,12 @@ func TestOAuthCallbackSuccess(t *testing.T) {
 }
 
 func TestExchangeAuthorizationCodeBranches(t *testing.T) {
-	// 非法 URL 导致构造请求失败
+	// An invalid URL makes request construction fail
 	if _, err := exchangeAuthorizationCode(&oauthProviderConfig{TokenURL: "://bad"}, "code", "uri", ""); err == nil {
 		t.Fatal("expected NewRequest error")
 	}
 
-	// 非法 JSON
+	// Invalid JSON
 	tsBad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("not-json"))
 	}))
@@ -331,7 +331,7 @@ func TestExchangeAuthorizationCodeBranches(t *testing.T) {
 		t.Fatal("expected json unmarshal error")
 	}
 
-	// 空 access_token
+	// Empty access_token
 	tsEmpty := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{}`))
 	}))

@@ -35,8 +35,8 @@ type Service struct {
 	oauthRunning bool
 }
 
-// UseEphemeralCredentials 让鉴权服务只使用进程内存中的凭证：不读取也不写入系统钥匙串。
-// 仅供无头/自动化进程隔离使用，避免测试读写用户真实凭证；生产桌面进程不会调用。
+// UseEphemeralCredentials makes the auth service use only in-process in-memory credentials: it neither reads nor writes the system keychain.
+// It is intended only for headless/automation process isolation, avoiding tests reading or writing the user's real credentials; the production desktop process never calls it.
 func UseEphemeralCredentials() {
 	getPlatformToken = func() (string, error) { return "", nil }
 	savePlatformToken = func(string) error { return nil }
@@ -213,15 +213,15 @@ func (s *Service) FetchFreeChannels(ctx context.Context) ([]map[string]interface
 	enterpriseURL := enterpriseAPIBaseURL()
 	if enterpriseURL != "" {
 		data, err := s.fetchFreeChannelsFrom(reqCtx, enterpriseURL)
-		// 企业端返回"空列表"也是有效结果（管理员尚未放行任何通道），不能因此回退到平台 API，
-		// 否则企业用户会看到平台的内置目录，与其审核结果不一致。
+		// An "empty list" returned by the enterprise side is also a valid result (the admin has not released any channel yet), and must not fall back to the platform API,
+		// otherwise enterprise users would see the platform's built-in catalog, inconsistent with their audit results.
 		if err == nil {
 			if data == nil {
 				data = []map[string]interface{}{}
 			}
 			return data, nil
 		}
-		// 企业端请求失败时才回退到平台 API。
+		// Fall back to the platform API only when the enterprise-side request fails.
 	}
 
 	// Fallback: fetch from the open-source platform API

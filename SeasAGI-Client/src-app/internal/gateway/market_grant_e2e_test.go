@@ -224,7 +224,7 @@ func TestMarketGrantFailureFailsClosed(t *testing.T) {
 	}
 }
 
-// R1-1：relay 的 402 grant_exhausted 必须原样透传给调用方，供前端做续费引导。
+// R1-1: the relay's 402 grant_exhausted must be passed through to the caller as-is, for the front end's renewal guidance.
 func TestMarketGrantExhaustedPropagatesCode(t *testing.T) {
 	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

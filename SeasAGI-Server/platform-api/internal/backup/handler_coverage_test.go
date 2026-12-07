@@ -49,7 +49,7 @@ func insertBackupRecord(t *testing.T, id, path, checksum string, size int64, exp
 	}
 }
 
-// CreateBackup 正常路径创建文件并写入记录；ListBackups 能列出该记录。
+// CreateBackup creates a file and writes a record on the happy path; ListBackups can list that record.
 func TestCreateBackupAndList(t *testing.T) {
 	initTestDB(t)
 	backupDir := t.TempDir()
@@ -77,7 +77,7 @@ func TestCreateBackupAndList(t *testing.T) {
 		t.Fatalf("backup written to %q, want under %q", filePath, backupDir)
 	}
 
-	// 追加一条同时带 expires_at 和 restored_at 的记录，覆盖非空分支。
+	// Append a record carrying both expires_at and restored_at to cover the non-empty branch.
 	insertBackupRecord(t, "with-times", filepath.Join(backupDir, "with-times.db"), "abc", 1,
 		"2026-01-01 00:00:00", "2026-01-02 00:00:00")
 
@@ -108,7 +108,7 @@ func TestCreateBackupAndList(t *testing.T) {
 	}
 }
 
-// backupDir 未显式配置时默认使用数据库目录下的 backups 子目录。
+// When backupDir is not configured explicitly it defaults to the backups subdirectory under the database directory.
 func TestBackupDirDefault(t *testing.T) {
 	dbPath := initTestDB(t)
 	t.Setenv("BACKUP_DIR", "")
@@ -123,7 +123,7 @@ func TestBackupDirDefault(t *testing.T) {
 	}
 }
 
-// 备份目录不可写（被同名文件占用）时 VACUUM INTO 失败，接口返回 500。
+// When the backup directory is not writable (occupied by a file with the same name) VACUUM INTO fails and the endpoint returns 500.
 func TestCreateBackupVacuumError(t *testing.T) {
 	initTestDB(t)
 	notDir := filepath.Join(t.TempDir(), "not-a-dir")
@@ -139,7 +139,7 @@ func TestCreateBackupVacuumError(t *testing.T) {
 	}
 }
 
-// 备份记录表缺失时写入失败，接口返回 500。
+// When the backup record table is missing the write fails and the endpoint returns 500.
 func TestCreateBackupInsertError(t *testing.T) {
 	initTestDB(t)
 	t.Setenv("BACKUP_DIR", t.TempDir())
@@ -154,7 +154,7 @@ func TestCreateBackupInsertError(t *testing.T) {
 	}
 }
 
-// 记录表缺失时 ListBackups 返回 500。
+// ListBackups returns 500 when the record table is missing.
 func TestListBackupsQueryError(t *testing.T) {
 	initTestDB(t)
 	if _, err := database.DB.Exec(`DROP TABLE seasagi_backups`); err != nil {
@@ -168,7 +168,7 @@ func TestListBackupsQueryError(t *testing.T) {
 	}
 }
 
-// GetBackup 正常/不存在两条路径。
+// GetBackup: the happy path and the not-found path.
 func TestGetBackup(t *testing.T) {
 	initTestDB(t)
 	insertBackupRecord(t, "get-1", filepath.Join(t.TempDir(), "g.db"), "sum", 5,
@@ -193,7 +193,7 @@ func TestGetBackup(t *testing.T) {
 	}
 }
 
-// DeleteBackup 正常删除文件与记录；不存在时返回 404。
+// DeleteBackup removes the file and the record normally and returns 404 when absent.
 func TestDeleteBackup(t *testing.T) {
 	initTestDB(t)
 	filePath := filepath.Join(t.TempDir(), "del.db")
@@ -217,7 +217,7 @@ func TestDeleteBackup(t *testing.T) {
 	}
 }
 
-// DeleteBackup 删除记录失败时返回 500（用触发器阻断 DELETE）。
+// DeleteBackup returns 500 when deleting the record fails (DELETE blocked by a trigger).
 func TestDeleteBackupDeleteError(t *testing.T) {
 	initTestDB(t)
 	filePath := filepath.Join(t.TempDir(), "blocked.db")
@@ -236,7 +236,7 @@ func TestDeleteBackupDeleteError(t *testing.T) {
 	}
 }
 
-// VerifyBackup: 校验通过、校验失败、文件不可访问、记录不存在。
+// VerifyBackup: verification success, verification failure, inaccessible file, and missing record.
 func TestVerifyBackup(t *testing.T) {
 	initTestDB(t)
 	dir := t.TempDir()
@@ -264,7 +264,7 @@ func TestVerifyBackup(t *testing.T) {
 		t.Fatalf("expected valid=true: %v", okBody)
 	}
 
-	// 篡改文件内容后校验应失败。
+	// Verification should fail after the file contents are tampered with.
 	if err := os.WriteFile(validPath, []byte("tampered"), 0644); err != nil {
 		t.Fatalf("rewrite file failed: %v", err)
 	}
@@ -288,7 +288,7 @@ func TestVerifyBackup(t *testing.T) {
 	}
 }
 
-// RestoreBackup: 记录不存在、备份文件不可访问两条错误路径。
+// RestoreBackup: two error paths, missing record and inaccessible backup file.
 func TestRestoreBackupErrorPaths(t *testing.T) {
 	initTestDB(t)
 	dir := t.TempDir()
@@ -307,12 +307,12 @@ func TestRestoreBackupErrorPaths(t *testing.T) {
 	}
 }
 
-// RestoreBackup: 备份内容无法通过迁移时 restoreDatabase 失败并回滚，接口返回 500。
+// RestoreBackup: when the backup cannot pass migrations restoreDatabase fails and rolls back, and the endpoint returns 500.
 func TestRestoreBackupFailsWhenRestoreDatabaseErrors(t *testing.T) {
 	dbPath := initTestDB(t)
 	insertUser(t, "user-keep", "keep@example.com")
 
-	// 构造一个「缺少某个迁移记录但列已存在」的备份库，重新初始化必然失败。
+	// Build a backup database that lacks a migration record while the columns already exist, so re-initialization must fail.
 	craftPath := filepath.Join(t.TempDir(), "craft.db")
 	if err := database.Init(craftPath); err != nil {
 		t.Fatalf("init craft db failed: %v", err)
@@ -334,7 +334,7 @@ func TestRestoreBackupFailsWhenRestoreDatabaseErrors(t *testing.T) {
 		t.Fatalf("checksum failed: %v", err)
 	}
 
-	// 恢复主数据库上下文。
+	// Restore the main database context.
 	if err := database.Init(dbPath); err != nil {
 		t.Fatalf("reinit main db failed: %v", err)
 	}
@@ -351,7 +351,7 @@ func TestRestoreBackupFailsWhenRestoreDatabaseErrors(t *testing.T) {
 	}
 }
 
-// restoreDatabase: WAL checkpoint 失败时仅记录警告，仍可完成恢复。
+// restoreDatabase: a failing WAL checkpoint only logs a warning and recovery still completes.
 func TestRestoreDatabaseCheckpointError(t *testing.T) {
 	dbPath := initTestDB(t)
 	insertUser(t, "keep-me", "keep@example.com")
@@ -361,7 +361,7 @@ func TestRestoreDatabaseCheckpointError(t *testing.T) {
 		t.Fatalf("create backup failed: %v", err)
 	}
 
-	// 关闭连接句柄但不置空 database.DB，使 Checkpoint 执行时报错。
+	// Close the connection handle without clearing database.DB so Checkpoint reports an error.
 	if err := database.DB.Close(); err != nil {
 		t.Fatalf("close db failed: %v", err)
 	}
@@ -376,7 +376,7 @@ func TestRestoreDatabaseCheckpointError(t *testing.T) {
 	}
 }
 
-// restoreDatabase: 原库重命名失败时应回滚并重新打开原库。
+// restoreDatabase: when renaming the original database fails it should roll back and reopen the original.
 func TestRestoreDatabaseRenameOriginalError(t *testing.T) {
 	dbPath := initTestDB(t)
 	insertUser(t, "survivor", "survivor@example.com")
@@ -386,7 +386,7 @@ func TestRestoreDatabaseRenameOriginalError(t *testing.T) {
 		t.Fatalf("write dummy backup failed: %v", err)
 	}
 
-	// 用非空目录占位 rollback 路径，令 os.Remove 与 os.Rename 均失败。
+	// Occupy the rollback path with a non-empty directory so both os.Remove and os.Rename fail.
 	rollbackDir := dbPath + ".restore.bak"
 	if err := os.MkdirAll(rollbackDir, 0755); err != nil {
 		t.Fatalf("mkdir rollback dir failed: %v", err)
@@ -406,16 +406,16 @@ func TestRestoreDatabaseRenameOriginalError(t *testing.T) {
 	}
 }
 
-// copyFileSync 的各类错误路径。
+// The various error paths of copyFileSync.
 func TestCopyFileSyncErrors(t *testing.T) {
 	dir := t.TempDir()
 
-	// 源文件不存在。
+	// Source file does not exist.
 	if err := copyFileSync(filepath.Join(dir, "absent"), filepath.Join(dir, "out1")); err == nil {
 		t.Fatal("expected error when source is missing")
 	}
 
-	// 目标为已存在的目录，无法以写方式打开。
+	// The destination is an existing directory and cannot be opened for writing.
 	src := filepath.Join(dir, "src")
 	if err := os.WriteFile(src, []byte("payload"), 0644); err != nil {
 		t.Fatalf("write src failed: %v", err)
@@ -424,7 +424,7 @@ func TestCopyFileSyncErrors(t *testing.T) {
 		t.Fatal("expected error when destination is a directory")
 	}
 
-	// 源为目录，读取时失败。
+	// The source is a directory, so reading fails.
 	if err := copyFileSync(t.TempDir(), filepath.Join(dir, "out2")); err == nil {
 		t.Fatal("expected error when source is a directory")
 	}

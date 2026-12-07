@@ -254,7 +254,7 @@ func (s *GatewayServer) handleJSONRPC(request map[string]interface{}) map[string
 			}
 		}
 
-		// 结构化结果必须序列化为合法 JSON：%v 会输出 Go map 文本（map[...]），MCP 客户端无法解析。
+		// The structured result must be serialized to valid JSON: %v outputs Go map text (map[...]), which an MCP client cannot parse.
 		payload, mErr := json.Marshal(result)
 		if mErr != nil {
 			payload = []byte(fmt.Sprintf(`{"error":%q}`, mErr.Error()))

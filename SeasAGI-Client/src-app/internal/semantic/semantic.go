@@ -1,9 +1,9 @@
-// Package semantic 在客户端本地实现「按语义选择模型」的轻量路由。
+// Package semantic implements lightweight "semantic model selection" routing locally on the client.
 //
-// 隐私与成本边界：
-//   - 默认关闭；只有显式启用且请求模型等于配置的别名（默认 auto）时才生效。
-//   - 只发送最后一条用户文本与候选清单，不发送 system/developer 指令、历史、工具、媒体或凭证。
-//   - 超时、低置信度、无文本、超长输入一律回退默认候选，不影响主链路。
+// Privacy and cost boundaries:
+//   - Disabled by default; it takes effect only when explicitly enabled and the request model equals the configured alias (default auto).
+//   - Only the last user text and the candidate list are sent; system/developer instructions, history, tools, media, and credentials are not sent.
+//   - On timeout, low confidence, no text, or overly long input, fall back to the default candidate, without affecting the main path.
 package semantic
 
 import (
@@ -26,14 +26,14 @@ const (
 	maxResponseBytes     = 64 << 10
 )
 
-// Candidate 是语义路由的候选模型。
+// Candidate is a candidate model for semantic routing.
 type Candidate struct {
 	ID          string
 	Model       string
 	Description string
 }
 
-// Policy 是一次语义路由的完整配置。
+// Policy is the complete config for one semantic routing.
 type Policy struct {
 	Enabled             bool
 	Alias               string
@@ -46,7 +46,7 @@ type Policy struct {
 	MaxInputBytes       int
 }
 
-// Resolution 是路由结果；Model 为空表示未应用。
+// Resolution is the routing result; an empty Model means it was not applied.
 type Resolution struct {
 	Model               string
 	CandidateID         string
@@ -56,7 +56,7 @@ type Resolution struct {
 	Reason              string
 }
 
-// Audit 生成可观测事件；不包含用户文本。
+// Audit generates an observable event; it contains no user text.
 func (r Resolution) Audit(alias string) map[string]any {
 	return map[string]any{
 		"event":                 "routing.semantic",
@@ -72,8 +72,8 @@ func (r Resolution) Audit(alias string) map[string]any {
 
 var classifierClient = &http.Client{Timeout: 5 * time.Second}
 
-// Resolve 判断是否应用语义路由并返回目标模型。
-// applied=false 表示请求模型不是语义别名，调用方应保持原有路由逻辑。
+// Resolve determines whether to apply semantic routing and returns the target model.
+// applied=false means the request model is not a semantic alias, and the caller should keep the original routing logic.
 func Resolve(ctx context.Context, p Policy, requestedModel string, messages []map[string]any) (Resolution, bool) {
 	if !p.Enabled {
 		return Resolution{}, false
@@ -145,7 +145,7 @@ func Resolve(ctx context.Context, p Policy, requestedModel string, messages []ma
 	}, true
 }
 
-// LastUserText 返回最后一条用户文本；多模态只取文本片段，图片/音频不发送。
+// LastUserText returns the last user text; for multimodal input only the text fragment is taken, and images/audio are not sent.
 func LastUserText(messages []map[string]any) string {
 	for i := len(messages) - 1; i >= 0; i-- {
 		role, _ := messages[i]["role"].(string)
@@ -205,7 +205,7 @@ func fallbackResolution(p Policy, reason string) Resolution {
 	if candidate, ok := findCandidate(p.Candidates, id); ok {
 		return Resolution{Model: candidate.Model, CandidateID: candidate.ID, Fallback: true, Reason: reason}
 	}
-	// 默认候选缺失或非法时使用第一个合法候选，避免配置错误导致请求失败。
+	// Use the first valid candidate when the default candidate is missing or invalid, avoiding request failures from a config error.
 	if len(p.Candidates) > 0 {
 		return Resolution{Model: p.Candidates[0].Model, CandidateID: p.Candidates[0].ID, Fallback: true, Reason: reason + "_default_fallback"}
 	}

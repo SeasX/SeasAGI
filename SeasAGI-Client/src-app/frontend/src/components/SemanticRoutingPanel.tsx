@@ -3,8 +3,8 @@ import * as cmd from "../utils/commands";
 import { useTranslation } from "../i18n";
 import type { SemanticRoutingConfig } from "../utils/types";
 
-// SemanticRoutingPanel 配置客户端本地语义路由（P1-2）。
-// 默认关闭；启用后仅在请求模型等于别名时调用分类器，失败回退默认候选。
+// SemanticRoutingPanel configures the client's local semantic routing (P1-2).
+// Off by default; when enabled, the classifier is called only when the requested model equals the alias, falling back to default candidates on failure.
 export function SemanticRoutingPanel() {
   const { t } = useTranslation();
   const [cfg, setCfg] = useState<SemanticRoutingConfig | null>(null);

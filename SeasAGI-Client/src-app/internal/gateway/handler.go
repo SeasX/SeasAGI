@@ -188,7 +188,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	var rawBody map[string]any
 	_ = json.Unmarshal(bodyBytes, &rawBody)
 
-	// P1-5 Responses：提前解析续接 id；background 请求进入本地后台任务队列。
+	// P1-5 Responses: resolve the continuation id early; background requests enter the local background task queue.
 	prevResponseID := ""
 	if forcedSourceFormat == protocol.FormatOpenAIResponses && rawBody != nil {
 		if prev, _ := rawBody["previous_response_id"].(string); strings.TrimSpace(prev) != "" {
@@ -247,8 +247,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
-	// 插件 onRequest Hook：在 DLP 之后、协议解析之前执行。
-	// 插件可以改写请求体（例如追加 system 提示），也可以直接阻断请求并返回自定义响应。
+	// Plugin onRequest Hook: runs after DLP and before protocol parsing.
+	// A plugin may rewrite the request body (e.g. append a system prompt) or block the request outright with a custom response.
 	if s.pluginRegistry != nil && rawBody != nil {
 		hookModel, _ := rawBody["model"].(string)
 		hookCtx := &plugin.PluginContext{
@@ -264,7 +264,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 				_ = json.NewEncoder(w).Encode(result.Response)
 				return
 			}
-			// 仅接受 map 形式的请求体改写；其他类型保持原请求，避免破坏协议解析。
+			// Only map-form body rewrites are accepted; any other type keeps the original request to avoid breaking protocol parsing.
 			if body, ok := result.Body.(map[string]any); ok && body != nil {
 				if remarshaled, mErr := json.Marshal(body); mErr == nil {
 					rawBody = body
@@ -308,7 +308,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(cached)
-			// 缓存命中同样写入请求日志与本地用量统计，避免排障时"请求消失"（命中不产生上游费用）。
+			// Cache hits are also written to the request log and local usage stats, so requests never "disappear" during troubleshooting (a hit incurs no upstream cost).
 			_ = s.logSvc.RecordLog(logs.RequestLog{
 				RequestID:        fmt.Sprintf("req_%d", time.Now().UnixNano()),
 				CreatedAt:        time.Now().UTC().Format(time.RFC3339),
@@ -366,13 +366,13 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
-	// Playground 直选订阅（R2-3）：请求头显式指定 Grant 时，等价于 MITM 命中一个订阅资产。
+	// Playground direct subscription (R2-3): a Grant explicitly set in the request header is equivalent to MITM hitting a subscription asset.
 	if gid := strings.TrimSpace(r.Header.Get(config.HeaderMarketGrant)); gid != "" && !mitm.Matched {
 		mitm = mitmDecision{Matched: true, GrantID: gid}
 	}
 
-	// P1-2 本地语义路由：仅当请求模型等于配置别名（默认 auto）时生效；
-	// 失败回退默认候选，不阻断主链路。MITM 显式规则优先级更高。
+	// P1-2 local semantic routing: applies only when the request model equals the configured alias (default auto);
+	// on failure it falls back to the default candidates without blocking the main path. Explicit MITM rules take higher priority.
 	semanticApplied := false
 	if !mitm.Matched && prevResponseID == "" {
 		if policy := s.configSvc.GetSemanticRouting(); policy.Enabled {
@@ -409,8 +409,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		req.Messages = rtk.ApplyPipelineToMessages(req.Messages, rtkPipeline)
 	}
 
-	// 组合优化场景（全局）：选中场景后，系统提示词注入所有请求与所有模型组合；
-	// 未指定模型 / auto 请求会路由到该场景绑定的模型组合。MITM 显式规则优先级更高。
+	// Combo optimization scenario (global): once a scenario is selected, its system prompt is injected into all requests and all model combos;
+	// requests without a model / auto requests are routed to the model combo bound to that scenario. Explicit MITM rules take higher priority.
 	if scenario, ok := config.ActiveOptimizationScenario(cfg.Optimizations); ok {
 		if !mitm.Matched && !semanticApplied && prevResponseID == "" && scenario.ComboName != "" &&
 			(requestedModel == "" || requestedModel == cfg.DefaultModel || strings.EqualFold(requestedModel, "auto")) {
@@ -499,7 +499,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
-	// P1-5 续接：存在本地绑定则固定原线路，不参与语义路由/默认 Combo。
+	// P1-5 continuation: if a local binding exists, pin the original route and skip semantic routing / default Combo.
 	var boundSteps []routing.PlanStep
 	if prevResponseID != "" && s.responseBindings != nil {
 		if binding, ok := s.responseBindings.Get(prevResponseID); ok {
@@ -642,7 +642,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			CostCenter:  costCenter,
 		})
 
-		// P1-5 成功响应登记续接绑定；只保存路由元数据，不保存正文。
+		// P1-5 register the continuation binding on a successful response; only routing metadata is stored, never the body.
 		if forcedSourceFormat == protocol.FormatOpenAIResponses && s.responseBindings != nil {
 			if httpStatus, _, _, _ := capture.usageSnapshot(); httpStatus < 400 {
 				if responseID := capture.ResponseID(); responseID != "" && selectedChannelID != "" {
@@ -677,8 +677,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		logging.Warningf("prompt injection detected: severity=%s model=%s", injection.Severity, req.Model)
 	}
 
-	// Combo strategy=fusion：并发调用面板模型，并用评审模型合成最终回答。
-	// Fusion 需要读取完整回答再合成，因此不支持流式请求（显式报错，避免悄悄降级为单模型）。
+	// Combo strategy=fusion: call panel models concurrently and synthesize the final answer with a judge model.
+	// Fusion must read the full response before synthesizing, so streaming is unsupported (an explicit error avoids silently degrading to a single model).
 	if combo, ok := s.configSvc.GetModelCombo(normalizedModel); ok && strings.EqualFold(combo.Strategy, "fusion") {
 		if req.Stream {
 			status = "failure"
@@ -758,7 +758,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	// MITM rule directly selects a subscription asset (market_asset): on a hit, forward that Grant directly through the enterprise relay.
 	if mitm.GrantID != "" {
 		relayURL := s.configSvc.GetSelectedGrantRelayURL()
-		// Playground 直选订阅时由 App 层解析并透传中转地址（R2-3）。
+		// For Playground direct subscription, the App layer resolves and passes through the relay address (R2-3).
 		if override := strings.TrimSpace(r.Header.Get(config.HeaderMarketRelay)); override != "" {
 			relayURL = override
 		}

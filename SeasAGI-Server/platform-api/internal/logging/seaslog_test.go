@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// resetLogging 清空全局日志状态，测试结束后再次清理，避免用例相互影响。
+// resetLogging clears the global logging state, cleaning up again after the test to keep cases independent.
 func resetLogging(t *testing.T) {
 	t.Helper()
 	cleanup := func() {
@@ -22,7 +22,7 @@ func resetLogging(t *testing.T) {
 	t.Cleanup(cleanup)
 }
 
-// readLogFile 读取当天日志文件内容。
+// readLogFile reads the content of the current day's log file.
 func readLogFile(t *testing.T, dir string) string {
 	t.Helper()
 	day := time.Now().UTC().Format("2006-01-02")
@@ -33,7 +33,7 @@ func readLogFile(t *testing.T, dir string) string {
 	return string(data)
 }
 
-// fileLogger 上的级别方法同样可用（历史公开 API 兼容）。
+// The level helpers on fileLogger work as well (legacy public API compatibility).
 func TestFileLoggerLevelMethods(t *testing.T) {
 	dir := t.TempDir()
 	resetLogging(t)
@@ -67,7 +67,7 @@ func TestFileLoggerLevelMethods(t *testing.T) {
 	}
 }
 
-// Init 必须建立日志目录，并且重复调用保持幂等。
+// Init must create the log directory, and repeated calls stay idempotent.
 func TestInitCreatesDirAndIsIdempotent(t *testing.T) {
 	dir := t.TempDir()
 	resetLogging(t)
@@ -90,7 +90,7 @@ func TestInitCreatesDirAndIsIdempotent(t *testing.T) {
 	}
 }
 
-// Init 在无法创建目录时必须返回错误。
+// Init must return an error when the directory cannot be created.
 func TestInitCreateDirError(t *testing.T) {
 	resetLogging(t)
 	blocker := filepath.Join(t.TempDir(), "not-a-dir")
@@ -105,7 +105,7 @@ func TestInitCreateDirError(t *testing.T) {
 	}
 }
 
-// 各级别日志写入当天文件，context 键按字典序输出。
+// Logs of every level go to the current day's file, with context keys emitted in lexicographic order.
 func TestLogLevelsWriteToDailyFile(t *testing.T) {
 	dir := t.TempDir()
 	resetLogging(t)
@@ -175,7 +175,7 @@ func TestLogLevelsWriteToDailyFile(t *testing.T) {
 	}
 }
 
-// 跨天时 rotate 关闭旧文件并重新打开当天的文件。
+// When the day rolls over, rotate closes the old file and reopens the current day's file.
 func TestRotateOnDayChange(t *testing.T) {
 	dir := t.TempDir()
 	resetLogging(t)
@@ -186,7 +186,7 @@ func TestRotateOnDayChange(t *testing.T) {
 		t.Fatalf("Info failed: %v", err)
 	}
 
-	// 删除当天文件并伪造过期的 day，下一次写入应重新创建文件。
+	// Delete the current day's file and fake an expired day; the next write should recreate the file.
 	todayFile := filepath.Join(dir, appName, time.Now().UTC().Format("2006-01-02")+".log")
 	if err := os.Remove(todayFile); err != nil {
 		t.Fatalf("remove current log failed: %v", err)
@@ -205,7 +205,7 @@ func TestRotateOnDayChange(t *testing.T) {
 	}
 }
 
-// rotate 无法打开新文件时 write 返回错误。
+// write returns an error when rotate cannot open the new file.
 func TestRotateOpenFileError(t *testing.T) {
 	dir := t.TempDir()
 	resetLogging(t)
@@ -231,7 +231,7 @@ func TestRotateOpenFileError(t *testing.T) {
 	}
 }
 
-// Close 在未初始化与重复调用时都安全返回 nil。
+// Close safely returns nil both before initialization and on repeated calls.
 func TestCloseWithoutInitAndTwice(t *testing.T) {
 	resetLogging(t)
 	if err := Close(); err != nil {
@@ -253,7 +253,7 @@ func TestCloseWithoutInitAndTwice(t *testing.T) {
 	}
 }
 
-// Fatal/Fatalf 以 EMERGENCY 级别记录后调用退出钩子。
+// Fatal/Fatalf log at EMERGENCY level and then invoke the exit hook.
 func TestFatalAndFatalf(t *testing.T) {
 	dir := t.TempDir()
 	resetLogging(t)

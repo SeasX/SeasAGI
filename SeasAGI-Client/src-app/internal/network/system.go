@@ -12,7 +12,7 @@ var (
 	onWakeCB       func()
 	onNetworkCB    func()
 
-	// 可测试性：探测周期抽成包级变量，默认值保持原有行为，测试可缩短以加速用例。
+	// Testability: the probe interval is extracted into a package-level variable; the default preserves the original behavior, and tests can shorten it to speed up cases.
 	sleepWakeInterval     = 2 * time.Second
 	networkChangeInterval = 5 * time.Second
 )

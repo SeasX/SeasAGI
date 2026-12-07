@@ -1,10 +1,10 @@
-// Package usage 负责把数据面的请求用量异步回传控制面，
-// 使平台侧的用户用量统计能够反映真实经过 relay 的流量。
+// Package usage reports data-plane request usage back to the control plane asynchronously,
+// so platform-side user usage statistics reflect the traffic that actually passed through the relay.
 //
-// 设计约束：
-//   - 上报是旁路：失败只记日志，绝不影响已经完成的转发响应。
-//   - request_id 复用 trace_id，天然幂等（平台侧 INSERT OR IGNORE）。
-//   - 社区版不解析上游响应体，token 数留 0；请求数、模型、状态码、时延仍准确。
+// Design constraints:
+//   - Reporting is a side channel: failures are only logged and never affect the already-completed forwarded response.
+//   - request_id reuses trace_id, making it naturally idempotent (platform-side INSERT OR IGNORE).
+//   - The community edition does not parse the upstream response body, so token counts stay 0; request counts, models, status codes, and latency remain accurate.
 package usage
 
 import (
@@ -18,12 +18,12 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 )
 
-// reportTimeout 是单次上报的超时；上报在独立 goroutine 中执行，不占用请求路径。
+// reportTimeout is the timeout for a single report; reporting runs in its own goroutine and is off the request path.
 const reportTimeout = 5 * time.Second
 
 var reportClient = &http.Client{Timeout: reportTimeout}
 
-// Event 是回传控制面的用量事件，字段对齐 platform-api 的 usage.UsageEvent。
+// Event is a usage event reported to the control plane, with fields aligned to platform-api's usage.UsageEvent.
 type Event struct {
 	RequestID   string `json:"request_id"`
 	UserID      string `json:"user_id"`
@@ -37,8 +37,8 @@ type Event struct {
 	StatusCode  int    `json:"status_code"`
 }
 
-// internalToken 与 policy 包保持同一解析顺序：优先 INTERNAL_API_TOKEN，
-// 回退 ADMIN_SECRET；两者皆空则 fail-closed 不上报。
+// internalToken follows the same resolution order as the policy package: INTERNAL_API_TOKEN first,
+// then ADMIN_SECRET; when both are empty it fails closed and reports nothing.
 func internalToken() string {
 	if token := strings.TrimSpace(os.Getenv("INTERNAL_API_TOKEN")); token != "" {
 		return token
@@ -46,7 +46,7 @@ func internalToken() string {
 	return strings.TrimSpace(os.Getenv("ADMIN_SECRET"))
 }
 
-// platformURL 返回控制面地址，未配置时回退本机默认端口。
+// platformURL returns the control-plane address, falling back to the local default port when unset.
 func platformURL() string {
 	if v := strings.TrimSpace(os.Getenv("PLATFORM_API_URL")); v != "" {
 		return strings.TrimRight(v, "/")
@@ -54,8 +54,8 @@ func platformURL() string {
 	return "http://127.0.0.1:9318"
 }
 
-// ReportAsync 在后台上报一条用量事件；必填字段不全或缺少内部令牌时静默跳过。
-// 已初始化持久化 outbox 时先落盘再由 worker 重投（P2-4），否则保持原 fire-and-forget。
+// ReportAsync reports one usage event in the background; it silently skips when required fields are missing or the internal token is absent.
+// Once the persistent outbox is initialized, events are persisted first and re-delivered by the worker (P2-4); otherwise it stays fire-and-forget.
 func ReportAsync(ev Event) {
 	token := internalToken()
 	if token == "" || !validEvent(ev) {
@@ -70,8 +70,8 @@ func ReportAsync(ev Event) {
 	}()
 }
 
-// postEvent 发送一条用量事件并返回是否已被平台接收。
-// 2xx 为接收；401/403/429/5xx 为可重试失败；其它 4xx 视为永久拒绝。
+// postEvent sends one usage event and reports whether the platform accepted it.
+// 2xx means accepted; 401/403/429/5xx are retryable failures; any other 4xx is a permanent rejection.
 func postEvent(ev Event, token string) bool {
 	body, err := json.Marshal(ev)
 	if err != nil {

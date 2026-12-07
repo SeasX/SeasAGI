@@ -10,8 +10,8 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// rawChatStatus 发送一次原始 chat 请求并返回状态码与响应体，不使用 t.Fatal，
-// 以便在 goroutine 中安全地发起「长请求」占住并发槽位。
+// rawChatStatus sends one raw chat request and returns the status code and body without using t.Fatal,
+// so a "long request" can safely hold a concurrency slot from a goroutine.
 func rawChatStatus(gatewayURL, token, bodyJSON string) (int, string) {
 	req, err := http.NewRequest(http.MethodPost, gatewayURL+"/v1/chat/completions", strings.NewReader(bodyJSON))
 	if err != nil {
@@ -28,8 +28,8 @@ func rawChatStatus(gatewayURL, token, bodyJSON string) (int, string) {
 	return resp.StatusCode, string(raw)
 }
 
-// TestClientStreamAbortMaps502 上游返回 200 后立即关闭、未写任何字节时，
-// 客户端应把「流在首包前结束」映射为 502，而不是把空流当成功透传。
+// TestClientStreamAbortMaps502 when the upstream returns 200 and closes immediately without writing any bytes,
+// the client should map "stream ended before the first packet" to 502 rather than passing the empty stream through as success.
 func TestClientStreamAbortMaps502(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -55,14 +55,14 @@ func TestClientStreamAbortMaps502(t *testing.T) {
 	}
 }
 
-// TestClientMaxConcurrent 全局并发限流：max_concurrent=1 时第二个请求 429，
-// 首个请求完成后并发槽位自动释放，后续请求恢复 200。
+// TestClientMaxConcurrent global concurrency limiting: with max_concurrent=1 the second request gets 429,
+// and the concurrency slot is released automatically after the first request completes so later requests recover to 200.
 func TestClientMaxConcurrent(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
 	}
 	up := harness.NewFakeUpstream(t)
-	// 拉长上游响应，稳定占住唯一并发槽位。
+	// Stretch the upstream response so it holds the only concurrency slot steadily.
 	up.SetDelay(600 * time.Millisecond)
 	env := harness.NewClientEnvWithConfig(t, map[string]any{
 		"rate_limit": map[string]any{
@@ -93,7 +93,7 @@ func TestClientMaxConcurrent(t *testing.T) {
 		ch <- result{status: status, raw: raw}
 	}()
 
-	// 等到上游真正收到业务请求：说明网关已占用并发槽位并处于转发等待中。
+	// Wait until the upstream really receives a business request: the gateway has taken the concurrency slot and is waiting while forwarding.
 	deadline := time.Now().Add(5 * time.Second)
 	for up.ChatCount() == 0 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
@@ -115,15 +115,15 @@ func TestClientMaxConcurrent(t *testing.T) {
 		t.Fatalf("首个长请求: 期望 200 实际 %d: %s", first.status, first.raw)
 	}
 
-	// 槽位已释放，后续请求应恢复。
+	// The slot has been released; later requests should recover.
 	third := gw.DoJSON(t, http.MethodPost, "/v1/chat/completions", body, env.Token)
 	if third.Status != http.StatusOK {
 		t.Fatalf("并发释放后请求: 期望 200 实际 %d: %s", third.Status, third.Raw)
 	}
 }
 
-// TestClientComboStickyRotation 组合轮询粘性：sticky_uses=2 时前两次落在同一渠道，
-// 第三次切换到另一渠道。不同请求使用不同 user 内容，规避会话级粘性干扰。
+// TestClientComboStickyRotation combo sticky round-robin: with sticky_uses=2 the first two land on the same channel,
+// and the third switches to another one. Different requests use different user content to avoid session-level stickiness interference.
 func TestClientComboStickyRotation(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")

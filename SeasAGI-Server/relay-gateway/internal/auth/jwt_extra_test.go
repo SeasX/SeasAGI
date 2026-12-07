@@ -2,11 +2,28 @@ package auth
 
 import (
 	"testing"
+	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// 未配置 JWT_SECRET 时 ValidateToken 必须直接报错，而不是用空密钥验签。
+// S5: JWT_TTL_HOURS controls token lifetime; invalid values fall back to 24h.
+func TestTokenTTLFromEnv(t *testing.T) {
+	t.Setenv("JWT_TTL_HOURS", "48")
+	if got := tokenTTL(); got != 48*time.Hour {
+		t.Fatalf("tokenTTL = %v, want 48h", got)
+	}
+	t.Setenv("JWT_TTL_HOURS", "not-a-number")
+	if got := tokenTTL(); got != 24*time.Hour {
+		t.Fatalf("tokenTTL fallback = %v, want 24h", got)
+	}
+	t.Setenv("JWT_TTL_HOURS", "")
+	if got := tokenTTL(); got != 24*time.Hour {
+		t.Fatalf("tokenTTL default = %v, want 24h", got)
+	}
+}
+
+// ValidateToken must fail outright when JWT_SECRET is unset instead of verifying with an empty key.
 func TestValidateTokenRequiresSecret(t *testing.T) {
 	token, err := GenerateToken("user-1", "channel-1")
 	if err != nil {
@@ -19,7 +36,7 @@ func TestValidateTokenRequiresSecret(t *testing.T) {
 	}
 }
 
-// GenerateToken 的 tenantID 为可选参数：传入时写入签名 claims。
+// tenantID is an optional argument to GenerateToken: when provided it is written into the signed claims.
 func TestGenerateTokenWithTenant(t *testing.T) {
 	t.Setenv("JWT_SECRET", testSecret)
 
@@ -37,7 +54,7 @@ func TestGenerateTokenWithTenant(t *testing.T) {
 	}
 }
 
-// 显式关闭签名校验流程之外的分支：用空的 JWT_SECRET 生成仍应成功（密钥由上游统一校验）。
+// Cover the branches outside the signature verification flow explicitly: generating with an empty JWT_SECRET should still succeed (the key is validated upstream).
 func TestGenerateTokenWithEmptySecret(t *testing.T) {
 	t.Setenv("JWT_SECRET", "")
 

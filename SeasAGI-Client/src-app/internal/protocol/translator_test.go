@@ -201,7 +201,7 @@ func TestToAnthropicMessages_systemRoleIsSkipped(t *testing.T) {
 
 	result := ToAnthropicMessages(messages)
 
-	// system 由适配器写进顶层 system 字段；消息列表里必须跳过，否则会重复注入 system 提示词。
+	// system is written to the top-level system field by the adapter; it must be skipped in the message list, otherwise the system prompt is injected twice.
 	if len(result) != 1 {
 		t.Fatalf("expected 1 message, got %d", len(result))
 	}

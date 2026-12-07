@@ -20,19 +20,19 @@ func TestGatewayServerGetTool(t *testing.T) {
 	}
 }
 
-// TestRegisterToolWithoutCatalog 覆盖 catalog 为 nil 时 RegisterTool 直接返回的分支。
+// TestRegisterToolWithoutCatalog covers the branch where RegisterTool returns directly when catalog is nil.
 func TestRegisterToolWithoutCatalog(t *testing.T) {
 	server := NewGatewayServer()
 	server.catalog = nil
 
-	// 不应 panic，也不应写入 catalog。
+	// It should not panic, nor write to the catalog.
 	server.RegisterTool(MCPTool{Name: "extra", Description: "x"})
 	if _, ok := server.GetTool("extra"); !ok {
 		t.Fatal("工具仍应被注册到 tools 表中")
 	}
 }
 
-// TestCallToolWithoutRouter 覆盖 router 为 nil 时的直连调用分支。
+// TestCallToolWithoutRouter covers the direct-call branch when router is nil.
 func TestCallToolWithoutRouter(t *testing.T) {
 	server := NewGatewayServer()
 	server.RegisterTool(MCPTool{
@@ -52,7 +52,7 @@ func TestCallToolWithoutRouter(t *testing.T) {
 	}
 }
 
-// TestAuditLogTrimsToMax 覆盖审计日志超过上限后的裁剪分支。
+// TestAuditLogTrimsToMax covers the trimming branch after the audit log exceeds the limit.
 func TestAuditLogTrimsToMax(t *testing.T) {
 	server := NewGatewayServer()
 	for i := 0; i < maxAuditLog+5; i++ {
@@ -64,7 +64,7 @@ func TestAuditLogTrimsToMax(t *testing.T) {
 	}
 }
 
-// TestHandleStdioSkipsDecodeErrors 覆盖非法 JSON 被跳过、随后正常处理的循环分支。
+// TestHandleStdioSkipsDecodeErrors covers the loop branch where invalid JSON is skipped and processing continues normally.
 func TestHandleStdioSkipsDecodeErrors(t *testing.T) {
 	server := NewGatewayServer()
 	input := strings.Join([]string{
@@ -86,7 +86,7 @@ type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
 
-// TestHandleStdioEncodeError 覆盖输出写入失败时返回错误的分支。
+// TestHandleStdioEncodeError covers the branch that returns an error when writing the output fails.
 func TestHandleStdioEncodeError(t *testing.T) {
 	server := NewGatewayServer()
 	input := `{"jsonrpc":"2.0","id":1,"method":"initialize"}` + "\n"
@@ -95,7 +95,7 @@ func TestHandleStdioEncodeError(t *testing.T) {
 	}
 }
 
-// TestHandleJSONRPCUnknownMethod 覆盖 method not found 分支。
+// TestHandleJSONRPCUnknownMethod covers the method not found branch.
 func TestHandleJSONRPCUnknownMethod(t *testing.T) {
 	server := NewGatewayServer()
 	resp := server.handleJSONRPC(map[string]interface{}{"id": 7, "method": "no/such"})
@@ -108,7 +108,7 @@ func TestHandleJSONRPCUnknownMethod(t *testing.T) {
 	}
 }
 
-// TestHandleJSONRPCToolsCallSuccess 覆盖 tools/call 的成功路径。
+// TestHandleJSONRPCToolsCallSuccess covers the success path of tools/call.
 func TestHandleJSONRPCToolsCallSuccess(t *testing.T) {
 	server := NewGatewayServer()
 	server.SetDataSource(&fakeDataSource{})
@@ -135,7 +135,7 @@ func TestHandleJSONRPCToolsCallSuccess(t *testing.T) {
 	}
 }
 
-// TestHandleJSONRPCToolsCallError 覆盖 tools/call 调用失败时的错误响应。
+// TestHandleJSONRPCToolsCallError covers the error response when tools/call fails.
 func TestHandleJSONRPCToolsCallError(t *testing.T) {
 	server := NewGatewayServer()
 	resp := server.handleJSONRPC(map[string]interface{}{
@@ -151,7 +151,7 @@ func TestHandleJSONRPCToolsCallError(t *testing.T) {
 	}
 }
 
-// TestHandleJSONRPCToolsCallMarshalError 覆盖结果无法序列化时回退为 JSON 错误文本的分支。
+// TestHandleJSONRPCToolsCallMarshalError covers the branch that falls back to JSON error text when the result cannot be serialized.
 func TestHandleJSONRPCToolsCallMarshalError(t *testing.T) {
 	server := NewGatewayServer()
 	server.RegisterTool(MCPTool{

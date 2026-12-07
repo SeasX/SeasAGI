@@ -13,8 +13,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// writeCatalogFile 在临时目录下写入 data/model-catalog.yaml，并把工作目录切到该目录，
-// 使 findCatalogFile 能定位到测试用目录。
+// writeCatalogFile writes data/model-catalog.yaml under a temp dir and switches the working directory there
+// so findCatalogFile can locate the test directory.
 func writeCatalogFile(t *testing.T, body string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -36,7 +36,7 @@ func newCatalogRouter() *gin.Engine {
 	return router
 }
 
-// brokenCatalogSchema 创建一个列数一致但类型错误的 model_catalog，用于触发 Scan 失败分支。
+// brokenCatalogSchema creates a model_catalog with a matching column count but wrong types, to trigger the Scan failure branch.
 const brokenCatalogSchema = `CREATE TABLE model_catalog (
 	model_id TEXT, display_name TEXT, description TEXT, category TEXT, family TEXT,
 	provider TEXT, modality TEXT, context_window TEXT, max_output_tokens TEXT,
@@ -48,7 +48,7 @@ const brokenCatalogSchema = `CREATE TABLE model_catalog (
 	input_modalities TEXT, output_modalities TEXT, supported_parameters TEXT, metadata TEXT,
 	status TEXT, source TEXT, deprecated_at TEXT, updated_at TEXT)`
 
-// breakCatalogTable 用类型不匹配的表替换 model_catalog，模拟读取时 Scan 失败。
+// breakCatalogTable replaces model_catalog with a type-mismatched table to simulate a Scan failure on read.
 func breakCatalogTable(t *testing.T) {
 	t.Helper()
 	if _, err := database.DB.Exec(`DROP TABLE model_catalog`); err != nil {
@@ -75,7 +75,7 @@ models:
     updated_at: "2026-11-18"
 `
 
-// 从磁盘加载并同步目录：普通模型写入数据库，admin 覆盖过的模型应被跳过。
+// Load and sync the catalog from disk: regular models are written to the database, while models overridden by admin should be skipped.
 func TestLoadAndSyncCatalogFromDisk(t *testing.T) {
 	initTestDB(t)
 	if _, err := database.DB.Exec(`INSERT INTO model_catalog (model_id, provider, input_price_micro_per_1m, output_price_micro_per_1m, source, updated_at)
@@ -95,7 +95,7 @@ func TestLoadAndSyncCatalogFromDisk(t *testing.T) {
 	}
 }
 
-// 目录文件缺失、YAML 非法、读取失败、admin 查询失败等场景都应返回错误。
+// Missing catalog file, invalid YAML, read failure, and admin query failure all should return errors.
 func TestLoadAndSyncCatalogErrors(t *testing.T) {
 	t.Run("missing file", func(t *testing.T) {
 		initTestDB(t)
@@ -136,7 +136,7 @@ func TestLoadAndSyncCatalogErrors(t *testing.T) {
 	})
 }
 
-// 单个模型写入失败时只记录日志并继续同步其余模型。
+// When a single model write fails it is only logged and syncing continues with the remaining models.
 func TestLoadAndSyncCatalogContinuesOnUpsertFailure(t *testing.T) {
 	initTestDB(t)
 	if _, err := database.DB.Exec(`CREATE TRIGGER reject_bad BEFORE INSERT ON model_catalog
@@ -170,7 +170,7 @@ models:
 	}
 }
 
-// admin 覆盖模型查询：正常返回集合，数据库不可用时返回错误。
+// Admin override query: returns the set normally and an error when the database is unavailable.
 func TestAdminOverriddenModels(t *testing.T) {
 	t.Run("normal", func(t *testing.T) {
 		initTestDB(t)
@@ -197,7 +197,7 @@ func TestAdminOverriddenModels(t *testing.T) {
 	})
 }
 
-// 列表/详情读取：数据库不可用或行扫描失败时应返回 500。
+// List/detail reads: return 500 when the database is unavailable or row scanning fails.
 func TestListAndGetModelErrorPaths(t *testing.T) {
 	t.Run("list query failure", func(t *testing.T) {
 		initTestDB(t)
@@ -256,7 +256,7 @@ func TestListAndGetModelErrorPaths(t *testing.T) {
 	})
 }
 
-// 管理端更新：非法 JSON、数据库不可用、更新后回读失败分别走不同分支。
+// Admin update: invalid JSON, unavailable database, and failing read-back after update each take a different branch.
 func TestUpdateModelExtraPaths(t *testing.T) {
 	t.Run("invalid json", func(t *testing.T) {
 		initTestDB(t)
@@ -302,7 +302,7 @@ func TestUpdateModelExtraPaths(t *testing.T) {
 	})
 }
 
-// upsertModel 在数据库不可用时应透传错误。
+// upsertModel should propagate the error when the database is unavailable.
 func TestUpsertModelExecError(t *testing.T) {
 	initTestDB(t)
 	if err := database.DB.Close(); err != nil {
@@ -313,7 +313,7 @@ func TestUpsertModelExecError(t *testing.T) {
 	}
 }
 
-// 管理端同步接口：成功 200，失败 500。
+// Admin sync endpoint: 200 on success, 500 on failure.
 func TestSyncCatalogHandler(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		initTestDB(t)

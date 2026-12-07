@@ -54,8 +54,8 @@ func defaultOptimizationConfig() OptimizationConfig {
 	}
 }
 
-// defaultOptimizationScenarios 为五种优化场景提供"确定组合 + 系统提示词"的出厂配置：
-// 用户选中场景后，提示词会全局注入所有请求；未指定模型/auto 请求会路由到绑定的组合。
+// defaultOptimizationScenarios provides the factory configuration of "fixed combo + system prompt" for the five optimization scenarios:
+// after the user selects a scenario, the prompt is injected into all requests globally; requests with no model/auto are routed to the bound combo.
 func defaultOptimizationScenarios() []OptimizationScenario {
 	return []OptimizationScenario{
 		{
@@ -98,7 +98,7 @@ func (s *Service) ensureOptimizationConfig() {
 		_ = s.saveLocked()
 		return
 	}
-	// 老配置缺少场景字段时补齐默认场景，保留用户已配置的模式与韧性参数。
+	// Fill in the default scenarios when an old config lacks the scenario field, preserving the user's configured mode and resilience parameters.
 	changed := false
 	if len(s.config.Optimizations.Scenarios) == 0 {
 		s.config.Optimizations.Scenarios = defaultOptimizationScenarios()

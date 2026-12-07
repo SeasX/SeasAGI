@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestNewServiceLoadsFromHomeDir 验证 NewService 会按 $HOME 定位日志文件，并能读取已持久化的记录。
+// TestNewServiceLoadsFromHomeDir verifies that NewService locates the log file under $HOME and can read already-persisted records.
 func TestNewServiceLoadsFromHomeDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -31,7 +31,7 @@ func TestNewServiceLoadsFromHomeDir(t *testing.T) {
 	}
 }
 
-// TestLoadFromDiskBackfillsUnsignedAppendLog 验证加载无哈希的追加日志时会回填哈希链。
+// TestLoadFromDiskBackfillsUnsignedAppendLog verifies that loading an append log without hashes backfills the hash chain.
 func TestLoadFromDiskBackfillsUnsignedAppendLog(t *testing.T) {
 	older, _ := json.Marshal(RequestLog{RequestID: "older"})
 	newer, _ := json.Marshal(RequestLog{RequestID: "newer"})
@@ -55,7 +55,7 @@ func TestLoadFromDiskBackfillsUnsignedAppendLog(t *testing.T) {
 	}
 }
 
-// TestPersistToDiskMkdirFailure 覆盖创建目录失败的分支（父路径是一个普通文件）。
+// TestPersistToDiskMkdirFailure covers the branch where directory creation fails (the parent path is a regular file).
 func TestPersistToDiskMkdirFailure(t *testing.T) {
 	base := t.TempDir()
 	blocker := filepath.Join(base, "blocker")
@@ -69,7 +69,7 @@ func TestPersistToDiskMkdirFailure(t *testing.T) {
 	}
 }
 
-// TestPersistToDiskWriteFailure 覆盖写临时文件失败的分支（临时文件路径被目录占用）。
+// TestPersistToDiskWriteFailure covers the branch where writing the temp file fails (the temp file path is occupied by a directory).
 func TestPersistToDiskWriteFailure(t *testing.T) {
 	dir := t.TempDir()
 	fp := filepath.Join(dir, "logs.json")
@@ -83,7 +83,7 @@ func TestPersistToDiskWriteFailure(t *testing.T) {
 	}
 }
 
-// TestPersistToDiskRenameFailure 覆盖重命名失败的分支（目标路径被目录占用）。
+// TestPersistToDiskRenameFailure covers the branch where rename fails (the target path is occupied by a directory).
 func TestPersistToDiskRenameFailure(t *testing.T) {
 	dir := t.TempDir()
 	fp := filepath.Join(dir, "logs.json")
@@ -98,7 +98,7 @@ func TestPersistToDiskRenameFailure(t *testing.T) {
 	}
 }
 
-// TestAppendLogToDiskMkdirFailure 覆盖追加写时创建目录失败的分支。
+// TestAppendLogToDiskMkdirFailure covers the branch where directory creation fails during append writing.
 func TestAppendLogToDiskMkdirFailure(t *testing.T) {
 	base := t.TempDir()
 	blocker := filepath.Join(base, "blocker")
@@ -111,7 +111,7 @@ func TestAppendLogToDiskMkdirFailure(t *testing.T) {
 	}
 }
 
-// TestAppendLogToDiskOpenFailure 覆盖追加写时打开文件失败的分支（路径是一个目录）。
+// TestAppendLogToDiskOpenFailure covers the branch where opening the file fails during append writing (the path is a directory).
 func TestAppendLogToDiskOpenFailure(t *testing.T) {
 	dir := t.TempDir()
 	fp := filepath.Join(dir, "logs.json")
@@ -124,7 +124,7 @@ func TestAppendLogToDiskOpenFailure(t *testing.T) {
 	}
 }
 
-// TestListLogsFilteredNegativeOffset 验证负 offset 会被归零。
+// TestListLogsFilteredNegativeOffset verifies that a negative offset is clamped to zero.
 func TestListLogsFilteredNegativeOffset(t *testing.T) {
 	s := newTestService(t)
 	_ = s.RecordLog(RequestLog{RequestID: "r1"})
@@ -138,7 +138,7 @@ func TestListLogsFilteredNegativeOffset(t *testing.T) {
 	}
 }
 
-// TestFilterByTimeRangeInvalidAndUpperBound 覆盖时间过滤中的非法时间戳与上界分支。
+// TestFilterByTimeRangeInvalidAndUpperBound covers the invalid-timestamp and upper-bound branches in time filtering.
 func TestFilterByTimeRangeInvalidAndUpperBound(t *testing.T) {
 	s := newTestService(t)
 	_ = s.RecordLog(RequestLog{RequestID: "bad", CreatedAt: "not-a-time"})
@@ -155,7 +155,7 @@ func TestFilterByTimeRangeInvalidAndUpperBound(t *testing.T) {
 	}
 }
 
-// TestVerifyIntegrityDetectsBrokenLink 覆盖 PrevHash 与上一条记录哈希不匹配的相邻链接校验分支。
+// TestVerifyIntegrityDetectsBrokenLink covers the adjacent-link validation branch where PrevHash does not match the previous record's hash.
 func TestVerifyIntegrityDetectsBrokenLink(t *testing.T) {
 	older := RequestLog{RequestID: "older", Status: "ok"}
 	older.PrevHash = genesisHash

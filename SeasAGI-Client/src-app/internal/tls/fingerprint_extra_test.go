@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// TestFingerprintSetProxyAndClient 覆盖 SetProxy + NewHTTPClient 的代理解析分支。
+// TestFingerprintSetProxyAndClient covers the proxy resolution branch of SetProxy + NewHTTPClient.
 func TestFingerprintSetProxyAndClient(t *testing.T) {
 	mgr := NewFingerprintManager(Chrome124)
 	mgr.SetProxy("http://127.0.0.1:8080")
@@ -27,7 +27,7 @@ func TestFingerprintSetProxyAndClient(t *testing.T) {
 	}
 }
 
-// TestFingerprintNewHTTPClientInvalidProxy 覆盖代理地址解析失败时跳过配置的分支。
+// TestFingerprintNewHTTPClientInvalidProxy covers the branch that skips configuration when proxy address parsing fails.
 func TestFingerprintNewHTTPClientInvalidProxy(t *testing.T) {
 	mgr := NewFingerprintManager(Firefox120)
 	mgr.SetProxy("://bad-url")
@@ -42,7 +42,7 @@ func TestFingerprintNewHTTPClientInvalidProxy(t *testing.T) {
 	}
 }
 
-// TestFingerprintRecordSuccessAndBreakerState 覆盖 RecordSuccess / BreakerState。
+// TestFingerprintRecordSuccessAndBreakerState covers RecordSuccess / BreakerState.
 func TestFingerprintRecordSuccessAndBreakerState(t *testing.T) {
 	mgr := NewFingerprintManager(Chrome124)
 	if got := mgr.BreakerState(); got != "closed" {

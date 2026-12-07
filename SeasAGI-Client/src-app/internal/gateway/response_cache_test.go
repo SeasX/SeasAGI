@@ -140,8 +140,8 @@ func TestCacheKeyV2StableAcrossIdenticalRequests(t *testing.T) {
 	}
 }
 
-// MAG-8 / 统一安全门槛：缓存命中必须与调用方凭证、租户、用户严格隔离，
-// 跨租户或跨用户的相同请求不得复用他人响应。
+// MAG-8 / unified security threshold: cache hits must be strictly isolated by caller credential, tenant, and user,
+// and an identical request across tenants or users must not reuse another party's response.
 func TestCacheDoesNotCrossTenantsOrUsers(t *testing.T) {
 	s := newCacheTestService(t, true)
 	base := &protocol.CanonicalRequest{

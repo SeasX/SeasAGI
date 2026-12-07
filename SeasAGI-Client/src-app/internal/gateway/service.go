@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -85,7 +86,7 @@ type Service struct {
 	// Three-dimension cache-hit accounting (MAG-8): request +1, quota/cost 0,
 	// tokens retained for audit only.
 	cacheHitAccount CacheHitAccount
-	// P1-5 Responses 本地续接绑定与后台任务
+	// P1-5 Responses local continuation bindings and background tasks
 	responseBindings *responses.BindingStore
 	responseJobs     *responses.JobStore
 	responseJobOnce  sync.Once
@@ -94,11 +95,11 @@ type Service struct {
 	// ENH-9 T1: upstream MCP tool injection (returns OpenAI tool definitions).
 	mcpToolProvider func() []map[string]any
 	mcpMu           sync.RWMutex
-	// 进程级插件注册表：onRequest Hook 在转发前执行，可改写请求体或直接阻断。
+	// Process-level plugin registry: onRequest Hooks run before forwarding and may rewrite the body or block outright.
 	pluginRegistry *plugin.Registry
 }
 
-// SetPluginRegistry 注册插件表（由 App 注入，与插件管理页共用同一实例）。
+// SetPluginRegistry installs the plugin table (injected by the App, sharing the same instance as the plugin management page).
 func (s *Service) SetPluginRegistry(registry *plugin.Registry) {
 	s.mcpMu.Lock()
 	s.pluginRegistry = registry
@@ -210,7 +211,7 @@ func NewService(
 		svc.stopAutoSave = stateStore.StartAutoSave(penaltyMgr, cooldownMgr, 30*time.Second)
 	}
 
-	// P1-5：本地续接绑定与后台任务存储（0600），并启动后台 worker。
+	// P1-5: local continuation bindings and background task storage (0600), and start the background worker.
 	homeDir, _ := os.UserHomeDir()
 	baseDir := filepath.Join(homeDir, ".seasagi")
 	svc.responseBindings = responses.NewBindingStore(filepath.Join(baseDir, "response_bindings.json"))
@@ -259,8 +260,8 @@ func healthChannelInfos(channels []config.Channel) []providers.HealthChannelInfo
 				}
 			}
 		}
-		// 需要 API Key/OAuth/Cookie 的通道无法用 listModels 探活；noauth 免费通道可以无认证探测，
-		// 因此只跳过"声明了凭证但当前无密钥"的通道。
+		// Channels that need API Key/OAuth/Cookie cannot be probed with listModels; noauth free channels can be probed without auth,
+		// so only skip channels that "declare credentials but currently have no key".
 		if apiKey == "" && channelNeedsCredential(ch) {
 			continue
 		}
@@ -278,14 +279,56 @@ func healthChannelInfos(channels []config.Channel) []providers.HealthChannelInfo
 }
 
 func (s *Service) Start(ctx context.Context) error {
-	s.mu.Lock()
-	if s.running {
-		s.mu.Unlock()
+	if s.IsRunning() {
 		return nil
 	}
-	s.mu.Unlock()
+	ln, err := s.listen()
+	if err != nil {
+		return err
+	}
+	server := s.newHTTPServer()
+	s.begin(ctx, server)
+	if err := server.Serve(ln); err != http.ErrServerClosed {
+		s.markStopped()
+		return err
+	}
+	return nil
+}
 
+// StartAsync binds the loopback listener synchronously so bind failures (e.g. a port already in
+// use) are returned to the caller instead of being swallowed by a background goroutine (C9).
+// Once it returns nil the listener is bound and IsRunning() is true.
+func (s *Service) StartAsync(ctx context.Context) error {
+	if s.IsRunning() {
+		return nil
+	}
+	ln, err := s.listen()
+	if err != nil {
+		return err
+	}
+	server := s.newHTTPServer()
+	s.begin(ctx, server)
+	go func() {
+		if err := server.Serve(ln); err != http.ErrServerClosed {
+			s.markStopped()
+		}
+	}()
+	return nil
+}
+
+// listen binds the loopback address up front so the caller sees a real error on port conflicts.
+func (s *Service) listen() (net.Listener, error) {
+	addr := fmt.Sprintf("127.0.0.1:%d", s.GetListenPort())
+	return net.Listen("tcp", addr)
+}
+
+// newHTTPServer builds the routing table and hardened HTTP server. It does not bind a port.
+func (s *Service) newHTTPServer() *http.Server {
 	mux := http.NewServeMux()
+	// Human-readable landing page and liveness probe: opening the gateway root in
+	// a browser should never be a bare 404.
+	mux.HandleFunc("/health", s.handleHealth)
+	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/v1/models", s.handleListModels)
 	mux.HandleFunc("/v1/chat/completions", s.handleChatCompletions)
 	mux.HandleFunc("/v1/messages", s.handleAnthropicMessages)
@@ -310,14 +353,17 @@ func (s *Service) Start(ctx context.Context) error {
 	mux.HandleFunc("/node/", s.NodeProxy)
 	mux.HandleFunc("/node", s.NodeProxy)
 
-	server := &http.Server{
-		Addr:              fmt.Sprintf("127.0.0.1:%d", s.listenPort),
+	return &http.Server{
+		Addr:              fmt.Sprintf("127.0.0.1:%d", s.GetListenPort()),
 		Handler:           s.nativePassthroughGate(endpointCapabilityGate(mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 20,
 	}
+}
 
+// begin marks the service as running for an already-bound listener and starts background workers.
+func (s *Service) begin(ctx context.Context, server *http.Server) {
 	s.mu.Lock()
 	s.server = server
 	s.running = true
@@ -330,33 +376,42 @@ func (s *Service) Start(ctx context.Context) error {
 		<-ctx.Done()
 		server.Close()
 	}()
-
-	if err := server.ListenAndServe(); err != http.ErrServerClosed {
-		s.mu.Lock()
-		s.running = false
-		s.mu.Unlock()
-		return err
-	}
-
-	return nil
 }
 
+func (s *Service) markStopped() {
+	s.mu.Lock()
+	s.running = false
+	s.mu.Unlock()
+}
+
+// Stop is idempotent: repeated calls (e.g. UI stop followed by app shutdown) must not panic.
 func (s *Service) Stop() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.server != nil {
-		s.server.Close()
+	server := s.server
+	s.server = nil
+	healthCancel := s.healthCancel
+	s.healthCancel = nil
+	// Detach one-shot stoppers so a second Stop cannot close an already-closed channel.
+	stopAutoSave := s.stopAutoSave
+	s.stopAutoSave = nil
+	stateStore := s.stateStore
+	s.stateStore = nil
+	s.running = false
+	s.mu.Unlock()
+
+	if server != nil {
+		server.Close()
 	}
-	if s.healthCancel != nil {
-		s.healthCancel()
+	if healthCancel != nil {
+		healthCancel()
 	}
 	// Stop auto-save and persist final state
-	if s.stopAutoSave != nil {
-		s.stopAutoSave()
+	if stopAutoSave != nil {
+		stopAutoSave()
 	}
-	if s.stateStore != nil {
-		_ = s.stateStore.SaveAll(s.penaltyMgr, s.cooldownMgr)
-		_ = s.stateStore.Close()
+	if stateStore != nil {
+		_ = stateStore.SaveAll(s.penaltyMgr, s.cooldownMgr)
+		_ = stateStore.Close()
 	}
 	if s.cooldownMgr != nil {
 		s.cooldownMgr.Stop()
@@ -365,7 +420,6 @@ func (s *Service) Stop() {
 	if s.oauthRefresher != nil {
 		// Nothing to persist — tokens are runtime-only
 	}
-	s.running = false
 }
 
 func (s *Service) IsRunning() bool {
@@ -380,15 +434,28 @@ func (s *Service) GetListenPort() int {
 	return s.listenPort
 }
 
-// CircuitBreakerSnapshot 是本地网关某个通道熔断器的快照。
+// SetListenPort changes the port used on the next start. It is a no-op while running so the
+// reported port always matches the live listener; call it before Start/StartAsync (C11).
+func (s *Service) SetListenPort(port int) {
+	if port <= 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.running {
+		s.listenPort = port
+	}
+}
+
+// CircuitBreakerSnapshot is a snapshot of the local gateway's circuit breaker for a single channel.
 type CircuitBreakerSnapshot struct {
 	ChannelID   string `json:"channel_id"`
 	State       string `json:"state"`
 	CooldownSec int64  `json:"cooldown_sec"`
 }
 
-// GetCircuitBreakerSnapshot 返回本地网关所有非 closed 状态的通道熔断器，
-// 供诊断页展示真实的本地熔断状态（此前只展示服务端下发的 provider 健康指标）。
+// GetCircuitBreakerSnapshot returns the circuit breakers of all channels in the local gateway that are not closed,
+// so the diagnostics page shows the real local breaker state (previously it only showed server-issued provider health metrics).
 func (s *Service) GetCircuitBreakerSnapshot() []CircuitBreakerSnapshot {
 	s.cbMu.RLock()
 	defer s.cbMu.RUnlock()
@@ -407,7 +474,7 @@ func (s *Service) GetCircuitBreakerSnapshot() []CircuitBreakerSnapshot {
 	return out
 }
 
-// GetHealthSnapshot 返回自动健康检查器持有的通道状态（供诊断页展示最近一次探测结果）。
+// GetHealthSnapshot returns the channel states held by the automatic health checker (for the diagnostics page to show the latest probe result).
 func (s *Service) GetHealthSnapshot() []providers.HealthStateSnapshot {
 	if s.healthChecker == nil {
 		return nil

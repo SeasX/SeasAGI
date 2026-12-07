@@ -1,9 +1,9 @@
-// Package entitlement 负责获取、验签与缓存企业端签发的客户端能力授权。
+// Package entitlement fetches, verifies, and caches the client capability entitlement issued by the enterprise side.
 //
-// 设计边界：
-//   - 离线优先：未登录或拉取失败时使用本地默认能力，客户端核心功能不因断网不可用。
-//   - 最小信任：只有 Ed25519 验签通过的令牌才写缓存；明文能力仅当前会话内使用，不落盘。
-//   - 授权是增量：服务端下发的额外能力叠加在本地默认能力之上，不会取走开源功能。
+// Design boundaries:
+//   - Offline first: when not logged in or when fetching fails, use the local default capabilities, so core client features remain available without network.
+//   - Minimal trust: only tokens that pass Ed25519 verification are written to the cache; plaintext capabilities are used only within the current session and not persisted.
+//   - Entitlement is incremental: extra capabilities delivered by the server are layered on top of the local defaults and never remove open-source features.
 package entitlement
 
 import (
@@ -24,14 +24,14 @@ import (
 )
 
 const (
-	// TokenPrefix 必须与服务端 licensegate.ClientTokenPrefix 保持一致。
+	// TokenPrefix must stay consistent with the server's licensegate.ClientTokenPrefix.
 	TokenPrefix = "seas-cli-v1."
-	// PublicKeyEnv 允许在生产/自建部署中覆盖内嵌公钥。
+	// PublicKeyEnv allows overriding the embedded public key in production/self-hosted deployments.
 	PublicKeyEnv = "SEASAGI_CLIENT_LICENSE_PUBLIC_KEY"
 	cacheVersion = 1
 )
 
-// EmbeddedPublicKey 由构建参数注入（-ldflags -X），公钥可公开，不含私钥。
+// EmbeddedPublicKey is injected via build flags (-ldflags -X); the public key is public and contains no private key.
 var EmbeddedPublicKey string
 
 var (
@@ -42,11 +42,11 @@ var (
 	ErrInvalidSignature = errors.New("entitlement: license signature is invalid")
 )
 
-// localCapabilities 是开源客户端的本地默认能力：不依赖企业授权即可使用。
-// 企业授权只在此基础上追加，避免"未登录即降级成不可用"。
+// localCapabilities are the open-source client's local default capabilities: usable without enterprise entitlement.
+// Enterprise entitlement only adds on top of these, avoiding "unusable as soon as not logged in".
 var localCapabilities = []string{"chat", "combo", "playground", "mitm", "market_browse"}
 
-// Claims 是服务端签发的客户端授权声明。
+// Claims are the client entitlement claims issued by the server.
 type Claims struct {
 	Version      int      `json:"v"`
 	LicenseID    string   `json:"lid"`
@@ -58,7 +58,7 @@ type Claims struct {
 	IssuedAt     int64    `json:"iat"`
 }
 
-// Snapshot 是客户端当前生效的授权视图。
+// Snapshot is the currently effective entitlement view on the client.
 type Snapshot struct {
 	UserID       string   `json:"user_id,omitempty"`
 	TenantID     string   `json:"tenant_id,omitempty"`
@@ -72,7 +72,7 @@ type Snapshot struct {
 	UpdatedAt    string   `json:"updated_at"`
 }
 
-// Has 判断当前授权是否包含某个能力。
+// Has reports whether the current entitlement includes a capability.
 func (s Snapshot) Has(capability string) bool {
 	for _, c := range s.Capabilities {
 		if c == capability {
@@ -99,7 +99,7 @@ type cacheEnvelope struct {
 	Snapshot   Snapshot `json:"snapshot"`
 }
 
-// Service 维护授权快照；并发安全，可在任意 goroutine 读取。
+// Service maintains the entitlement snapshot; it is concurrency-safe and readable from any goroutine.
 type Service struct {
 	mu        sync.RWMutex
 	snap      Snapshot
@@ -108,7 +108,7 @@ type Service struct {
 	fetch     func(context.Context) ([]byte, error)
 }
 
-// NewService 创建授权服务；cachePath 为空表示不落盘。
+// NewService creates the entitlement service; an empty cachePath means no persistence.
 func NewService(cachePath string) *Service {
 	return &Service{
 		snap:      LocalSnapshot(),
@@ -117,7 +117,7 @@ func NewService(cachePath string) *Service {
 	}
 }
 
-// LocalSnapshot 返回不含任何企业授权的本地默认快照。
+// LocalSnapshot returns the local default snapshot without any enterprise entitlement.
 func LocalSnapshot() Snapshot {
 	return Snapshot{
 		PlanID:       "free",
@@ -126,21 +126,21 @@ func LocalSnapshot() Snapshot {
 	}
 }
 
-// SetFetcher 注入平台请求函数，返回 /license/entitlement 的响应体。
+// SetFetcher injects the platform request function, which returns the /license/entitlement response body.
 func (s *Service) SetFetcher(f func(context.Context) ([]byte, error)) {
 	s.mu.Lock()
 	s.fetch = f
 	s.mu.Unlock()
 }
 
-// SetPublicKey 覆盖验签公钥（测试或自建部署使用）。
+// SetPublicKey overrides the verification public key (used by tests or self-hosted deployments).
 func (s *Service) SetPublicKey(pub ed25519.PublicKey) {
 	s.mu.Lock()
 	s.pubkey = pub
 	s.mu.Unlock()
 }
 
-// Snapshot 返回当前快照的副本。
+// Snapshot returns a copy of the current snapshot.
 func (s *Service) Snapshot() Snapshot {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -150,12 +150,12 @@ func (s *Service) Snapshot() Snapshot {
 	return out
 }
 
-// Has 判断当前授权是否包含某个能力。
+// Has reports whether the current entitlement includes a capability.
 func (s *Service) Has(capability string) bool {
 	return s.Snapshot().Has(capability)
 }
 
-// Refresh 拉取并应用最新授权；失败时保留当前快照。
+// Refresh fetches and applies the latest entitlement; keeps the current snapshot on failure.
 func (s *Service) Refresh(ctx context.Context) (Snapshot, error) {
 	s.mu.RLock()
 	fetch := s.fetch
@@ -192,7 +192,7 @@ func (s *Service) applyRemote(body []byte) (Snapshot, error) {
 	}
 
 	if !remote.Signed || remote.LicenseKey == "" {
-		// 明文授权只在当前会话生效，不写缓存。
+		// Plaintext entitlement is effective only for the current session and is not written to the cache.
 		snap.Verified = false
 		s.set(snap)
 		return s.Snapshot(), nil
@@ -200,7 +200,7 @@ func (s *Service) applyRemote(body []byte) (Snapshot, error) {
 
 	claims, err := s.verify(remote.LicenseKey)
 	if errors.Is(err, ErrNotVerified) {
-		// 未配置公钥时无法验签：仍允许当前会话使用明文能力，但不落盘。
+		// Without a configured public key verification is impossible: still allow the current session to use plaintext capabilities, but do not persist.
 		snap.Verified = false
 		snap.Source = "remote-unverified"
 		s.set(snap)
@@ -227,7 +227,7 @@ func (s *Service) applyRemote(body []byte) (Snapshot, error) {
 	return s.Snapshot(), nil
 }
 
-// LoadCache 从磁盘恢复已验签授权；成功返回 true。
+// LoadCache restores the signature-verified entitlement from disk; returns true on success.
 func (s *Service) LoadCache() bool {
 	s.mu.RLock()
 	cachePath := s.cachePath
@@ -267,7 +267,7 @@ func (s *Service) LoadCache() bool {
 	return true
 }
 
-// Reset 清空为企业授权之外的本地默认状态。
+// Reset clears to the local default state, excluding enterprise entitlement.
 func (s *Service) Reset() {
 	s.set(LocalSnapshot())
 }

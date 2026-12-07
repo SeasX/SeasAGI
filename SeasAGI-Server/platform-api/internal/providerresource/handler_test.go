@@ -17,14 +17,14 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	// secure.EncryptString 不再有内置默认密钥，测试注入固定密钥。
+	// secure.EncryptString no longer has a built-in default key, so the test injects a fixed one.
 	if os.Getenv("SEASAGI_DATA_KEY") == "" {
 		os.Setenv("SEASAGI_DATA_KEY", "test-only-seasagi-data-key-32bytes!")
 	}
 	os.Exit(m.Run())
 }
 
-// initProviderDB 为每个用例准备独立的临时 SQLite 库。
+// initProviderDB prepares an isolated temporary SQLite database for each case.
 func initProviderDB(t *testing.T) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -35,7 +35,7 @@ func initProviderDB(t *testing.T) {
 	t.Cleanup(database.Close)
 }
 
-// callProvider 构造 gin.TestContext 直接调用处理器，避免依赖真实路由。
+// callProvider builds a gin.TestContext and invokes the handler directly, avoiding real routes.
 func callProvider(handler gin.HandlerFunc, method, body string, params gin.Params) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
@@ -69,7 +69,7 @@ func decodeResource(t *testing.T, w *httptest.ResponseRecorder) ProviderResource
 	return r
 }
 
-// insertResource 直接写入一条资源记录，便于构造各查询场景。
+// insertResource writes a single resource row to make the various query scenarios easy to set up.
 func insertResource(t *testing.T, resourceID, channelID, name, encrypted string, enabled, healthy int) {
 	t.Helper()
 	if _, err := database.DB.Exec(
@@ -84,7 +84,7 @@ func insertResource(t *testing.T, resourceID, channelID, name, encrypted string,
 	}
 }
 
-// 创建资源时保存加密后的 API Key 并返回完整字段。
+// Creating a resource stores the encrypted API Key and returns all fields.
 func TestCreateResource(t *testing.T) {
 	initProviderDB(t)
 
@@ -116,7 +116,7 @@ func TestCreateResource(t *testing.T) {
 	}
 }
 
-// 未提供环境、权重与 API Key 时使用默认值。
+// Defaults are used when environment, weight, and API Key are omitted.
 func TestCreateResourceDefaults(t *testing.T) {
 	initProviderDB(t)
 
@@ -136,7 +136,7 @@ func TestCreateResourceDefaults(t *testing.T) {
 	}
 }
 
-// 非法请求体与非法数值参数分别返回 400。
+// An invalid request body and invalid numeric parameters both return 400.
 func TestCreateResourceValidationErrors(t *testing.T) {
 	initProviderDB(t)
 
@@ -151,7 +151,7 @@ func TestCreateResourceValidationErrors(t *testing.T) {
 	}
 }
 
-// 数据键不可用时加密失败，返回 500。
+// Encryption fails when the data key is unavailable, returning 500.
 func TestCreateResourceEncryptFailure(t *testing.T) {
 	initProviderDB(t)
 	t.Setenv("SEASAGI_DATA_KEY", "")
@@ -162,7 +162,7 @@ func TestCreateResourceEncryptFailure(t *testing.T) {
 	}
 }
 
-// 插入失败时返回 500。
+// A failing insert returns 500.
 func TestCreateResourceDatabaseError(t *testing.T) {
 	initProviderDB(t)
 	if _, err := database.DB.Exec(`CREATE TRIGGER fail_insert BEFORE INSERT ON provider_resources BEGIN SELECT RAISE(ABORT, 'boom'); END;`); err != nil {
@@ -175,7 +175,7 @@ func TestCreateResourceDatabaseError(t *testing.T) {
 	}
 }
 
-// 列表按优先级升序、权重降序返回渠道下的资源。
+// The list returns a channel's resources ordered by ascending priority and descending weight.
 func TestListResources(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-low-priority", "ch-list", "low", "", 1, 1)
@@ -202,7 +202,7 @@ func TestListResources(t *testing.T) {
 		t.Fatalf("expected priority 0 first, got %q", payload.Data[0].ResourceID)
 	}
 
-	// 不存在的渠道返回空数组而非 null。
+	// A non-existent channel returns an empty array rather than null.
 	w = callProvider(ListResources, http.MethodGet, "", channelParams("ch-empty"))
 	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode empty list failed: %v", err)
@@ -212,7 +212,7 @@ func TestListResources(t *testing.T) {
 	}
 }
 
-// 查询失败时列表返回 500。
+// A failing query makes the list return 500.
 func TestListResourcesDatabaseError(t *testing.T) {
 	initProviderDB(t)
 	if _, err := database.DB.Exec(`DROP TABLE provider_resources`); err != nil {
@@ -225,7 +225,7 @@ func TestListResourcesDatabaseError(t *testing.T) {
 	}
 }
 
-// 查询单条资源命中返回 200，未命中返回 404。
+// Fetching a single resource returns 200 on a hit and 404 on a miss.
 func TestGetResource(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-get", "ch-get", "one", "", 1, 1)
@@ -244,7 +244,7 @@ func TestGetResource(t *testing.T) {
 	}
 }
 
-// 更新资源时可保留原 API Key 与默认字段。
+// Updating a resource can keep the original API Key and default fields.
 func TestUpdateResourceKeepsExistingFields(t *testing.T) {
 	initProviderDB(t)
 	origCipher, err := secure.EncryptString("sk-orig")
@@ -271,7 +271,7 @@ func TestUpdateResourceKeepsExistingFields(t *testing.T) {
 	}
 }
 
-// 更新时提供 API Key 会重新加密。
+// Providing an API Key on update re-encrypts it.
 func TestUpdateResourceRotatesAPIKey(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-rotate", "ch-rotate", "orig", "", 1, 1)
@@ -287,7 +287,7 @@ func TestUpdateResourceRotatesAPIKey(t *testing.T) {
 	}
 }
 
-// 更新不存在的资源返回 404。
+// Updating a non-existent resource returns 404.
 func TestUpdateResourceNotFound(t *testing.T) {
 	initProviderDB(t)
 
@@ -297,7 +297,7 @@ func TestUpdateResourceNotFound(t *testing.T) {
 	}
 }
 
-// 更新请求体非法或数值参数非法时返回 400。
+// An invalid update body or invalid numeric parameters return 400.
 func TestUpdateResourceValidationErrors(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-bad", "ch-bad", "orig", "", 1, 1)
@@ -313,7 +313,7 @@ func TestUpdateResourceValidationErrors(t *testing.T) {
 	}
 }
 
-// 更新时加密失败返回 500。
+// An encryption failure on update returns 500.
 func TestUpdateResourceEncryptFailure(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-enc", "ch-enc", "orig", "", 1, 1)
@@ -325,7 +325,7 @@ func TestUpdateResourceEncryptFailure(t *testing.T) {
 	}
 }
 
-// 更新语句执行失败时返回 500。
+// A failing update statement returns 500.
 func TestUpdateResourceDatabaseError(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-dberr", "ch-dberr", "orig", "", 1, 1)
@@ -339,7 +339,7 @@ func TestUpdateResourceDatabaseError(t *testing.T) {
 	}
 }
 
-// 删除资源返回 deleted=true 并移除记录。
+// Deleting a resource returns deleted=true and removes the record.
 func TestDeleteResource(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-del", "ch-del", "one", "", 1, 1)
@@ -364,7 +364,7 @@ func TestDeleteResource(t *testing.T) {
 	}
 }
 
-// 删除语句执行失败时返回 500。
+// A failing delete statement returns 500.
 func TestDeleteResourceDatabaseError(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-delfail", "ch-delfail", "one", "", 1, 1)
@@ -378,7 +378,7 @@ func TestDeleteResourceDatabaseError(t *testing.T) {
 	}
 }
 
-// 可用的健康资源会被解析并解密 API Key。
+// Healthy usable resources are parsed and their API Key decrypted.
 func TestResolveResource(t *testing.T) {
 	initProviderDB(t)
 	cipher, err := secure.EncryptString("sk-resolve")
@@ -400,7 +400,7 @@ func TestResolveResource(t *testing.T) {
 	}
 }
 
-// 冷却结束且已检查过的资源会带回时间字段。
+// A resource whose cooldown has ended and that has been checked carries its time fields.
 func TestResolveResourceWithTimestamps(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-ts", "ch-ts", "one", "", 1, 1)
@@ -423,17 +423,17 @@ func TestResolveResourceWithTimestamps(t *testing.T) {
 	}
 }
 
-// 冷却中、被禁用或不可用的资源不会入选。
+// Resources in cooldown, disabled, or unavailable are not selected.
 func TestResolveResourceNoAvailable(t *testing.T) {
 	initProviderDB(t)
 
-	// 空表
+	// Empty table
 	w := callProvider(ResolveResource, http.MethodGet, "", channelParams("ch-none"))
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("empty table status = %d, want 404: %s", w.Code, w.Body.String())
 	}
 
-	// 冷却中
+	// In cooldown
 	insertResource(t, "res-cooldown", "ch-cooldown", "one", "", 1, 1)
 	if _, err := database.DB.Exec(
 		`UPDATE provider_resources SET cooldown_until = datetime('now','+1 hour') WHERE resource_id = 'res-cooldown'`,
@@ -445,7 +445,7 @@ func TestResolveResourceNoAvailable(t *testing.T) {
 		t.Fatalf("cooldown status = %d, want 404: %s", w.Code, w.Body.String())
 	}
 
-	// 被禁用
+	// Disabled
 	insertResource(t, "res-disabled", "ch-disabled", "one", "", 0, 1)
 	w = callProvider(ResolveResource, http.MethodGet, "", channelParams("ch-disabled"))
 	if w.Code != http.StatusNotFound {
@@ -453,7 +453,7 @@ func TestResolveResourceNoAvailable(t *testing.T) {
 	}
 }
 
-// API Key 无法解密时仍返回资源，但不输出明文。
+// When the API Key cannot be decrypted the resource is still returned, but without plaintext.
 func TestResolveResourceDecryptFailure(t *testing.T) {
 	initProviderDB(t)
 	insertResource(t, "res-badkey", "ch-badkey", "one", "not-valid-cipher", 1, 1)
@@ -467,7 +467,7 @@ func TestResolveResourceDecryptFailure(t *testing.T) {
 	}
 }
 
-// 数值参数校验：任意负数都应被拒绝。
+// Numeric parameter validation: any negative number should be rejected.
 func TestValidateLimits(t *testing.T) {
 	if err := validateLimits(CreateResourceRequest{}); err != nil {
 		t.Fatalf("zero request should be valid: %v", err)
@@ -485,7 +485,7 @@ func TestValidateLimits(t *testing.T) {
 	}
 }
 
-// generateID 返回 32 位十六进制且互不相同。
+// generateID returns 32 hex characters and never repeats.
 func TestGenerateID(t *testing.T) {
 	a, b := generateID(), generateID()
 	if len(a) != 32 || len(b) != 32 {

@@ -22,7 +22,7 @@ type FusionTarget struct {
 	ChannelID string `json:"channel_id"`
 }
 
-// FusionPanelResult 是单个面板模型的执行结果（供网关写入链路观测数据）。
+// FusionPanelResult is the execution result of a single panel model (for the gateway to write trace observation data).
 type FusionPanelResult struct {
 	Model     string
 	ChannelID string
@@ -42,7 +42,7 @@ func ExecuteFusion(ctx context.Context, cfg FusionConfig, messages []map[string]
 	return text, err
 }
 
-// ExecuteFusionDetailed 与 ExecuteFusion 行为一致，额外返回每个面板模型的执行结果。
+// ExecuteFusionDetailed behaves the same as ExecuteFusion but additionally returns each panel model's execution result.
 func ExecuteFusionDetailed(ctx context.Context, cfg FusionConfig, messages []map[string]any, executor FusionExecutor) (string, []FusionPanelResult, error) {
 	if len(cfg.PanelTargets) == 0 {
 		return "", nil, fmt.Errorf("no panel targets")
@@ -98,7 +98,7 @@ func ExecuteFusionDetailed(ctx context.Context, cfg FusionConfig, messages []map
 	}
 
 	// If only one succeeded and there is no judge model, return it directly.
-	// 注意必须返回「成功的那一个」，而不是 results[0]（第一个目标可能已经失败）。
+	// Note it must return "the one that succeeded", not results[0] (the first target may have already failed).
 	if len(responses) == 1 && cfg.JudgeModel == "" {
 		return results[firstSuccess].Response, results, nil
 	}

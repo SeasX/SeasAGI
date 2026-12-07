@@ -58,7 +58,7 @@ type RouteStep struct {
 	Error         string `json:"error,omitempty"`
 	StepRole      string `json:"step_role,omitempty"`      // primary / backup / last_resort
 	WithinStep    bool   `json:"within_step,omitempty"`    // true when this is a provider-fallback within the same logical step
-	LatencyMs     int64  `json:"latency_ms,omitempty"`     // 本次尝试的总耗时（含多 Key 轮换），供诊断页面展示
+	LatencyMs     int64  `json:"latency_ms,omitempty"`     // total elapsed time of this attempt (including multi-Key rotation), for the diagnostics page
 	MaxPrice      *int   `json:"max_price,omitempty"`      // effective max_price constraint for this attempt
 	MaxLatencyMs  *int   `json:"max_latency_ms,omitempty"` // effective max_latency_ms constraint
 }
@@ -186,6 +186,11 @@ func backfillHashes(logs []RequestLog) {
 		logs[i].PrevHash = prev
 		logs[i].Hash = computeLogHash(prev, logs[i])
 	}
+}
+
+// Dir returns the directory that holds the persisted request log file.
+func (s *Service) Dir() string {
+	return filepath.Dir(s.filePath)
 }
 
 // persistToDisk fully rewrites the log file (JSONL, ordered oldest to newest).

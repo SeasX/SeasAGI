@@ -94,8 +94,8 @@ func (s *Service) SaveServer(server MCPServer) error {
 	return nil
 }
 
-// validateServerTarget 校验 HTTP/SSE 型 MCP Server 的地址：
-// 必须为 http/https，且拒绝链路本地与云元数据地址（本地 loopback 的 MCP Server 是常见用法，予以保留）。
+// validateServerTarget validates the address of an HTTP/SSE-type MCP Server:
+// it must be http/https, and link-local and cloud metadata addresses are rejected (a local loopback MCP Server is a common use case and is allowed).
 func validateServerTarget(server MCPServer) error {
 	transport := strings.ToLower(strings.TrimSpace(server.Transport))
 	if transport == "stdio" || (transport == "" && strings.TrimSpace(server.Command) != "") {

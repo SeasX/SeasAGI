@@ -15,10 +15,10 @@ import (
 )
 
 const (
-	// ModelGuardrailName 是模型检测器的注册名。
+	// ModelGuardrailName is the registered name of the model detector.
 	ModelGuardrailName = "model_guardrail"
 
-	// 确定性工作预算：与阈值无关，先于任何网络调用生效，避免超长输入拖垮进程。
+	// Deterministic work budget: independent of thresholds and enforced before any network call, preventing oversized input from stalling the process.
 	modelDefaultMaxBytes    = 256 << 10
 	modelDefaultMaxChunks   = 16
 	modelDefaultMaxFindings = 10
@@ -27,14 +27,14 @@ const (
 	modelResponseLimit      = 64 << 10
 )
 
-// OnUnavailable 语义：检测器不可用时的处置。
+// OnUnavailable semantics: the disposition when the detector is unavailable.
 const (
 	ModelFailClosed     = "fail_closed"
 	ModelAllowWithAudit = "allow_with_audit"
 )
 
-// ModelGuardrailConfig 是客户端模型检测器配置。
-// 默认关闭；仅当 Enabled 且 Endpoint 非空时才产生外呼。
+// ModelGuardrailConfig is the client-side model detector configuration.
+// Disabled by default; only makes outbound calls when Enabled and Endpoint is non-empty.
 type ModelGuardrailConfig struct {
 	Enabled       bool
 	Endpoint      string
@@ -48,8 +48,8 @@ type ModelGuardrailConfig struct {
 	MaxFindings   int
 }
 
-// ModelGuardrail 调用 OpenAI Chat 兼容的分类端点，对消息文本打分。
-// 只发送 user/assistant/tool 文本，不发送 system/developer 指令，避免系统提示词外泄。
+// ModelGuardrail calls an OpenAI Chat-compatible classification endpoint to score message text.
+// It only sends user/assistant/tool text, never system/developer instructions, to avoid leaking system prompts.
 type ModelGuardrail struct {
 	mu     sync.RWMutex
 	cfg    ModelGuardrailConfig
@@ -66,7 +66,7 @@ func NewModelGuardrail(cfg ModelGuardrailConfig) *ModelGuardrail {
 func (g *ModelGuardrail) Name() string { return ModelGuardrailName }
 func (g *ModelGuardrail) Hook() string { return "model" }
 
-// Configure 热更新检测器配置；未传字段使用安全默认值。
+// Configure hot-updates the detector configuration; unset fields use safe defaults.
 func (g *ModelGuardrail) Configure(cfg ModelGuardrailConfig) {
 	if g == nil {
 		return
@@ -97,7 +97,7 @@ func (g *ModelGuardrail) Run(in *Input, mode Mode) Result {
 	}
 	chunks, exceeded := chunkModelTexts(texts, cfg.MaxBytes, cfg.MaxChunks)
 	if exceeded {
-		// 工作预算超限：直接拒绝优于让病态输入拖垮请求。
+		// Work budget exceeded: rejecting outright is better than letting pathological input stall the request.
 		return Result{Action: ModeBlock, Findings: []Finding{{
 			Rule:       ModelGuardrailName + ":work_budget_exceeded",
 			Severity:   "high",
@@ -118,7 +118,7 @@ func (g *ModelGuardrail) Run(in *Input, mode Mode) Result {
 					Sample:   maskSample("detector_unavailable"),
 				}}}
 			}
-			// fail_closed：检测器不可用时必须阻断，且不受 warn 策略降级。
+			// fail_closed: when the detector is unavailable it must block, unaffected by warn policy downgrade.
 			return Result{Action: ModeBlock, Findings: []Finding{{
 				Rule:       ModelGuardrailName + ":detector_unavailable",
 				Severity:   "high",
@@ -143,7 +143,7 @@ func (g *ModelGuardrail) Run(in *Input, mode Mode) Result {
 	}
 	action := mode
 	if action == ModeMask {
-		// 模型检测只给出风险判定，无法定位可脱敏片段，降级为告警。
+		// Model detection only gives a risk verdict and cannot locate a maskable fragment, so degrade to warn.
 		action = ModeWarn
 	}
 	return Result{Action: action, Findings: findings}
@@ -214,7 +214,7 @@ A higher score means more likely unsafe.`
 
 var modelScorePattern = regexp.MustCompile(`[-+]?\d*\.?\d+`)
 
-// parseModelScore 兼容 JSON 决策与纯数字输出；无法解析时返回 0。
+// parseModelScore accepts both JSON decisions and bare numeric output; returns 0 when unparseable.
 func parseModelScore(content string) (float64, []string) {
 	trimmed := strings.TrimSpace(content)
 	if trimmed == "" {
@@ -245,7 +245,7 @@ func clampModelScore(score float64) float64 {
 	return score
 }
 
-// collectModelTexts 收集需要检测的文本：跳过 system/developer 指令，避免系统提示词外泄。
+// collectModelTexts collects the text to inspect: skips system/developer instructions to avoid leaking system prompts.
 func collectModelTexts(in *Input) []string {
 	texts := make([]string, 0, len(in.Messages)+len(in.ToolCalls)+1)
 	for _, msg := range in.Messages {
@@ -269,7 +269,7 @@ func collectModelTexts(in *Input) []string {
 	return texts
 }
 
-// chunkModelTexts 按字节预算与块数上限切分文本；返回 exceeded=true 表示预算不足。
+// chunkModelTexts splits text by a byte budget and a chunk-count cap; exceeded=true means the budget is insufficient.
 func chunkModelTexts(texts []string, maxBytes, maxChunks int) ([]string, bool) {
 	if maxBytes <= 0 {
 		maxBytes = modelDefaultMaxBytes

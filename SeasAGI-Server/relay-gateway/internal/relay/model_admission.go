@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// endpointForPath 把上游路径映射为目录声明的端点名，用于别名能力准入。
+// endpointForPath maps an upstream path to the endpoint name declared in the catalog, for alias capability admission.
 func endpointForPath(path string) string {
 	switch {
 	case strings.Contains(path, "/chat/completions"):
@@ -36,8 +36,8 @@ func endpointForPath(path string) string {
 	return ""
 }
 
-// requestFeatures 从请求体提取准入所需的最小特征：输入模态与显式参数。
-// 只识别会显著影响上游兼容性的参数，避免误伤 temperature 等通用字段。
+// requestFeatures extracts the minimal admission features from the request body: input modality and explicit parameters.
+// Only parameters that significantly affect upstream compatibility are recognized, so generic fields such as temperature are not affected.
 func requestFeatures(body []byte) channel.RequestFeatures {
 	var f channel.RequestFeatures
 	var probe struct {
@@ -59,7 +59,7 @@ func requestFeatures(body []byte) channel.RequestFeatures {
 		add("reasoning", probe.Reasoning)
 		add("reasoning_effort", probe.ReasoningEffort)
 	}
-	// 按 JSON 键检测多模态输入；提示词中出现的同名字符串会被转义，不会误判。
+	// Multimodal input is detected by JSON key; a same-named string inside the prompt is escaped and cannot be misdetected.
 	if bytes.Contains(body, []byte(`"image_url"`)) || bytes.Contains(body, []byte(`"input_image"`)) {
 		f.InputModalities = append(f.InputModalities, "image")
 	}
@@ -69,7 +69,7 @@ func requestFeatures(body []byte) channel.RequestFeatures {
 	return f
 }
 
-// rejectModelAdmission 把准入失败写成 OpenAI 风格 400，附带字段与允许值。
+// rejectModelAdmission writes an admission failure as an OpenAI-style 400 with the field and allowed values.
 func rejectModelAdmission(c *gin.Context, err error) {
 	payload := gin.H{
 		"error": err.Error(),
@@ -86,7 +86,7 @@ func rejectModelAdmission(c *gin.Context, err error) {
 	c.JSON(http.StatusBadRequest, payload)
 }
 
-// routeTargetModels 返回请求模型对应的上游候选模型序列；未声明别名时原样返回。
+// routeTargetModels returns the upstream candidate model sequence for the requested model; undeclared aliases are returned as-is.
 func routeTargetModels(model string) []string {
 	if channelStore == nil {
 		return []string{model}
@@ -98,7 +98,7 @@ func routeTargetModels(model string) []string {
 	return targets
 }
 
-// primaryRouteModel 返回显式别名的主目标模型；未声明别名时返回原模型名。
+// primaryRouteModel returns the primary target model of an explicit alias, or the original model name when the alias is undeclared.
 func primaryRouteModel(model string) string {
 	if channelStore == nil {
 		return model
@@ -109,8 +109,8 @@ func primaryRouteModel(model string) string {
 	return model
 }
 
-// appendRouteAliases 把可路由的显式别名追加到 /v1/models 列表，
-// 让客户端能发现「对外别名」而不是只能看到库存模型名。
+// appendRouteAliases appends routable explicit aliases to the /v1/models list
+// so clients can discover the outward aliases instead of only the inventory model names.
 func appendRouteAliases(models []map[string]interface{}, seen map[string]bool) []map[string]interface{} {
 	if channelStore == nil {
 		return models
@@ -142,7 +142,7 @@ func appendRouteAliases(models []map[string]interface{}, seen map[string]bool) [
 	return models
 }
 
-// rewriteModel 把请求体中的 model 字段替换为上游模型名。
+// rewriteModel replaces the model field in the request body with the upstream model name.
 func rewriteModel(body []byte, model string) []byte {
 	var m map[string]any
 	if err := json.Unmarshal(body, &m); err != nil {

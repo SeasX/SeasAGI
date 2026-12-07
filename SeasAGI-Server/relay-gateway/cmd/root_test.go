@@ -1,10 +1,12 @@
 package cmd
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/auth"
 	"github.com/gin-gonic/gin"
 )
 
@@ -88,5 +90,70 @@ func TestBodyLimitMiddlewareRejectsOversizedBody(t *testing.T) {
 
 	if recorder.Code != 413 {
 		t.Fatalf("status = %d, want 413", recorder.Code)
+	}
+}
+
+// S3: the data plane must be reachable under /v1/* and accept x-api-key credentials.
+func TestRelayV1AliasAndXAPIKeyAuth(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("ADMIN_SECRET", "relay-v1-alias-admin-secret")
+	t.Setenv("JWT_SECRET", "relay-v1-alias-jwt-secret-0123456789")
+
+	router, err := BuildRouter()
+	if err != nil {
+		t.Fatalf("BuildRouter failed: %v", err)
+	}
+	t.Cleanup(func() {
+		if routerStore != nil {
+			_ = routerStore.Close()
+		}
+	})
+
+	routes := make(map[string]bool)
+	for _, route := range router.Routes() {
+		routes[route.Method+" "+route.Path] = true
+	}
+	for _, want := range []string{
+		"POST /v1/chat/completions",
+		"POST /v1/messages",
+		"GET /v1/models",
+		"POST /relay/messages",
+	} {
+		if !routes[want] {
+			t.Errorf("missing route %s", want)
+		}
+	}
+
+	token, err := auth.GenerateToken("user-1", "")
+	if err != nil {
+		t.Fatalf("GenerateToken: %v", err)
+	}
+
+	// A valid x-api-key must pass auth; with no matching channel the handler answers 400, not 401.
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/v1/messages", strings.NewReader(`{"model":"claude-3-5-sonnet","messages":[]}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-api-key", token)
+	req.Header.Set("anthropic-version", "2023-06-01")
+	router.ServeHTTP(rec, req)
+	if rec.Code == http.StatusUnauthorized {
+		t.Fatalf("valid x-api-key should not be rejected: %s", rec.Body.String())
+	}
+
+	// Authorization: Bearer still works for OpenAI-style clients.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest("GET", "/v1/models", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	router.ServeHTTP(rec, req)
+	if rec.Code == http.StatusUnauthorized {
+		t.Fatalf("valid bearer token should not be rejected: %s", rec.Body.String())
+	}
+
+	// Missing credentials are rejected regardless of route alias.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest("GET", "/v1/models", nil)
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
 	}
 }

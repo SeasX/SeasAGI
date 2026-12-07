@@ -12,9 +12,9 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 )
 
-// startHeadlessControl 启动仅回环、仅 Bearer 授权的控制接口，供自动化驱动平台侧能力。
-// 只有在显式设置 SEASAGI_HEADLESS_CONTROL_PORT 时才启用；令牌复用 SEASAGI_HEADLESS_TOKEN。
-// 该接口不暴露任何本地模型密钥，只代理平台登录/资料/用量/免费通道这几类公开契约。
+// startHeadlessControl starts a loopback-only, Bearer-authorized control endpoint for automation to drive platform-side capabilities.
+// It is enabled only when SEASAGI_HEADLESS_CONTROL_PORT is explicitly set; the token reuses SEASAGI_HEADLESS_TOKEN.
+// The endpoint exposes no local model secrets and only proxies the public contracts of platform login/profile/usage/free channels.
 func startHeadlessControl(port, token string, authSvc *auth.Service) (*http.Server, error) {
 	mux := http.NewServeMux()
 

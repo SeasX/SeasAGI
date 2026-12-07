@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestBuiltinToolHandlersAllSucceed 覆盖全部 19 个内置工具在注入数据源后的成功路径。
+// TestBuiltinToolHandlersAllSucceed covers the success path of all 19 built-in tools after the data source is injected.
 func TestBuiltinToolHandlersAllSucceed(t *testing.T) {
 	server := NewGatewayServer()
 	server.SetDataSource(&fakeDataSource{})
@@ -40,7 +40,7 @@ func TestBuiltinToolHandlersAllSucceed(t *testing.T) {
 	}
 }
 
-// TestWebSearchRequiresQuery 覆盖 web_search 缺少 query 的参数校验分支。
+// TestWebSearchRequiresQuery covers the parameter validation branch where web_search lacks query.
 func TestWebSearchRequiresQuery(t *testing.T) {
 	server := NewGatewayServer()
 	_, err := server.CallTool("web_search", map[string]interface{}{})
@@ -49,7 +49,7 @@ func TestWebSearchRequiresQuery(t *testing.T) {
 	}
 }
 
-// TestSwitchComboPropagatesDataSourceError 覆盖 switch_combo 在数据源返回错误时透传错误的分支。
+// TestSwitchComboPropagatesDataSourceError covers the branch where switch_combo propagates the error when the data source returns one.
 func TestSwitchComboPropagatesDataSourceError(t *testing.T) {
 	server := NewGatewayServer()
 	server.SetDataSource(&errorDataSource{})
@@ -58,7 +58,7 @@ func TestSwitchComboPropagatesDataSourceError(t *testing.T) {
 	}
 }
 
-// TestRouteRequestRequiresModel 覆盖 route_request 缺少 model 的参数校验分支。
+// TestRouteRequestRequiresModel covers the parameter validation branch where route_request lacks model.
 func TestRouteRequestRequiresModel(t *testing.T) {
 	server := NewGatewayServer()
 	server.SetDataSource(&fakeDataSource{})
@@ -68,7 +68,7 @@ func TestRouteRequestRequiresModel(t *testing.T) {
 	}
 }
 
-// TestTestComboRequiresComboID 覆盖 test_combo 缺少 combo_id 的参数校验分支。
+// TestTestComboRequiresComboID covers the parameter validation branch where test_combo lacks combo_id.
 func TestTestComboRequiresComboID(t *testing.T) {
 	server := NewGatewayServer()
 	server.SetDataSource(&fakeDataSource{})
@@ -78,7 +78,7 @@ func TestTestComboRequiresComboID(t *testing.T) {
 	}
 }
 
-// TestBuiltinToolsRequireDataSource 覆盖各数据源工具在未注入数据源时返回错误的路径。
+// TestBuiltinToolsRequireDataSource covers the paths where each data source tool returns an error when no data source is injected.
 func TestBuiltinToolsRequireDataSource(t *testing.T) {
 	server := NewGatewayServer()
 	names := []string{
@@ -96,7 +96,7 @@ func TestBuiltinToolsRequireDataSource(t *testing.T) {
 	}
 }
 
-// errorDataSource 仅覆盖需要返回错误的分支，其余方法直接 panic 以避免被意外调用。
+// errorDataSource covers only the branches that need to return an error; the other methods panic directly to avoid being called unexpectedly.
 type errorDataSource struct {
 	fakeDataSource
 }

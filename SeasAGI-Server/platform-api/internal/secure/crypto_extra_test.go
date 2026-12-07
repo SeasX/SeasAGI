@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// encryptWithLegacyKey 按旧派生方式生成无前缀密文，用于验证升级兼容路径。
+// encryptWithLegacyKey produces prefix-less ciphertext using the old derivation, to verify the upgrade compatibility path.
 func encryptWithLegacyKey(plain, rawKey string) (string, error) {
 	key, err := legacyDataKey(rawKey)
 	if err != nil {
@@ -30,7 +30,7 @@ func encryptWithLegacyKey(plain, rawKey string) (string, error) {
 	return base64.StdEncoding.EncodeToString(gcm.Seal(iv, iv, []byte(plain), nil)), nil
 }
 
-// 密钥过短时加密必须在派生前失败，避免使用弱密钥。
+// With a too-short key, encryption must fail before derivation to avoid using a weak key.
 func TestEncryptString_RejectsShortKey(t *testing.T) {
 	t.Setenv("SEASAGI_DATA_KEY", "short")
 	if _, err := EncryptString("data"); err == nil {
@@ -38,7 +38,7 @@ func TestEncryptString_RejectsShortKey(t *testing.T) {
 	}
 }
 
-// v2 密文在密钥过短时应返回派生错误。
+// v2 ciphertext should return a derivation error when the key is too short.
 func TestDecryptString_RejectsShortKeyForV2(t *testing.T) {
 	t.Setenv("SEASAGI_DATA_KEY", "short")
 	value := ciphertextV2Prefix + base64.StdEncoding.EncodeToString(make([]byte, 40))
@@ -47,7 +47,7 @@ func TestDecryptString_RejectsShortKeyForV2(t *testing.T) {
 	}
 }
 
-// 旧格式密文（无前缀）使用旧派生方式，密钥过短时同样返回错误。
+// Legacy ciphertext (no prefix) uses the old derivation and likewise fails when the key is too short.
 func TestDecryptString_RejectsShortKeyForLegacy(t *testing.T) {
 	t.Setenv("SEASAGI_DATA_KEY", "short")
 	value := base64.StdEncoding.EncodeToString(make([]byte, 40))
@@ -56,7 +56,7 @@ func TestDecryptString_RejectsShortKeyForLegacy(t *testing.T) {
 	}
 }
 
-// 密文长度小于 nonce 长度时应返回固定的 invalid cipher text 错误。
+// Ciphertext shorter than the nonce length should return the fixed invalid cipher text error.
 func TestDecryptString_TooShortCiphertext(t *testing.T) {
 	value := ciphertextV2Prefix + base64.StdEncoding.EncodeToString([]byte{1, 2, 3})
 	_, err := DecryptString(value)
@@ -68,14 +68,14 @@ func TestDecryptString_TooShortCiphertext(t *testing.T) {
 	}
 }
 
-// legacyDataKey 对空密钥必须拒绝。
+// legacyDataKey must reject an empty key.
 func TestLegacyDataKey_EmptyRejected(t *testing.T) {
 	if _, err := legacyDataKey(""); err == nil {
 		t.Fatal("empty legacy key must be rejected")
 	}
 }
 
-// 旧格式密文无法被 v2 密钥解开时应返回错误（而非明文）。
+// Legacy ciphertext that a v2 key cannot decrypt should return an error (not plaintext).
 func TestDecryptString_LegacyCiphertextWrongKey(t *testing.T) {
 	t.Setenv("SEASAGI_DATA_KEY", "key-1111111111111111111111111111111")
 	legacy, err := encryptWithLegacyKey("legacy payload", os.Getenv("SEASAGI_DATA_KEY"))

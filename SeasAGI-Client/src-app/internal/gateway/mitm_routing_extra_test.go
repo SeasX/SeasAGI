@@ -1,6 +1,6 @@
 package gateway
 
-// mitm_routing.go 补测：覆盖企业规则合并与各类 action 的写入结果。
+// mitm_routing.go supplemental tests: covers enterprise rule merging and the write results of each action type.
 
 import (
 	"testing"
@@ -41,7 +41,7 @@ func TestEffectiveMITMRoutingMergesEnterpriseLast(t *testing.T) {
 	if len(got.Rules) != 2 || got.Rules[0].ID != "local-1" || got.Rules[1].ID != "ent-1" {
 		t.Fatalf("unexpected merge order: %+v", got.Rules)
 	}
-	// 合并不得修改调用方传入的规则切片
+	// Merging must not modify the rule slice passed in by the caller
 	if len(cfg.Rules) != 1 {
 		t.Fatalf("input config rules must not be mutated, got %d rules", len(cfg.Rules))
 	}

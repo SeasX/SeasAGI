@@ -11,11 +11,11 @@
 > 一键接管多种Agent背后的LLM API，无需手动配置。
 > 使用 Token 市场共享闲置订阅额度；多个免费通道集成利用。
 
-## 下载 — v0.2.6
+## 下载 — v0.2.7
 
-**[下载 SeasAGI v0.2.6（macOS / Linux / Windows）](https://github.com/SeasX/SeasAGI/releases)**
+**[下载 SeasAGI v0.2.7（macOS / Linux / Windows）](https://github.com/SeasX/SeasAGI/releases)**
 
-最新版本：v0.2.6（2026-11-23）— 对齐 LiteLLM v1.112，强化守卫与预算治理。
+最新版本：v0.2.7（2026-12-06）— 11 种编码工具一键接入，客户端与服务端易用性全面加固。
 
 桌面客户端**可以独立运行** —— 所有本地网关功能无需服务端即可使用。服务端是可选的，用于远程渠道、用量同步与团队治理。
 
@@ -27,6 +27,17 @@
 4. 在客户端使用网关的本地 Key（而不是 Provider Key）—— 完成。可以先用内置 **Playground** 试一下。
 
 就这样。没有环境变量、不用生成密钥、客户端也无需部署服务端。
+
+## 11 种编码工具一键接入
+
+打开客户端的**客户端接入**页：可以直接为你写入配置（自动备份、漂移检测、可还原），也可以复制精确参数粘贴到工具里。
+
+- **一键写入（7 种）**：Claude Code、Codex CLI、OpenCode、GitHub Copilot、Hermes Agent、OpenClaw、WorkBuddy
+- **引导复制（4 种）**：Cursor、Trae、Cline、Qoder（配置由 GUI 或加密库管理，SeasAGI 不写盘）
+
+Claude Code 填网关根地址 `http://127.0.0.1:4318`（SDK 自行追加 `/v1/messages`）；OpenAI 兼容工具填 `http://127.0.0.1:4318/v1`。完整矩阵与逐工具片段：[编码工具接入](SeasAGI-Client/README.zh-CN.md#一键接入编码工具11-种)。
+
+网关启动失败时，客户端会明确告诉你原因（例如端口已被占用），而不是静默离线。
 
 ## 30 秒内你能获得什么
 

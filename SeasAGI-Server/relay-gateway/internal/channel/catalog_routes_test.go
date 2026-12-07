@@ -52,7 +52,7 @@ func findRoute(t *testing.T, routes []ModelRoute, alias string) ModelRoute {
 	return ModelRoute{}
 }
 
-// 别名层按权重排序目标，并从主目标继承未声明的能力声明。
+// The alias layer sorts targets by weight and inherits undeclared capability declarations from the primary target.
 func TestNormalizeCatalogRoutesInheritsAndSorts(t *testing.T) {
 	routes := normalizeCatalogRoutes(routeFixture())
 
@@ -66,7 +66,7 @@ func TestNormalizeCatalogRoutesInheritsAndSorts(t *testing.T) {
 	if got := fast.TargetModels(); len(got) != 2 || got[0] != "gpt-4o-mini" || got[1] != "qwen-turbo" {
 		t.Fatalf("unexpected target order: %v", got)
 	}
-	// 显式收窄的输入模态优先，其余声明从主目标继承。
+	// An explicitly narrowed input modality wins; other declarations are inherited from the primary target.
 	if len(fast.InputModalities) != 1 || fast.InputModalities[0] != "text" {
 		t.Fatalf("explicit modalities must win: %v", fast.InputModalities)
 	}
@@ -74,14 +74,14 @@ func TestNormalizeCatalogRoutesInheritsAndSorts(t *testing.T) {
 		t.Fatalf("declarations not inherited: %+v", fast)
 	}
 
-	// 旧目录即使没有 routes，也必须能派生出同名路由。
+	// Even without routes, an old catalog must be able to derive same-name routes.
 	derived := findRoute(t, routes, "gpt-4o-mini")
 	if !derived.Derived || derived.PrimaryModel() != "gpt-4o-mini" {
 		t.Fatalf("unexpected derived route: %+v", derived)
 	}
 }
 
-// 只有显式别名参与准入；派生路由与未声明模型保持原有行为。
+// Only explicit aliases take part in admission; derived routes and undeclared models keep their previous behavior.
 func TestCheckModelAdmission(t *testing.T) {
 	s := &Store{}
 	s.SetRoutes(normalizeCatalogRoutes(routeFixture()))
@@ -125,7 +125,7 @@ func TestCheckModelAdmission(t *testing.T) {
 	}
 }
 
-// 未声明的模型保持「模型名即上游模型名」，显式别名返回全部候选目标。
+// Undeclared models keep "model name is the upstream model name"; explicit aliases return all candidate targets.
 func TestRouteTargetModelsFallback(t *testing.T) {
 	s := &Store{}
 	s.SetRoutes(normalizeCatalogRoutes(routeFixture()))

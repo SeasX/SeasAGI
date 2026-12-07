@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// resetExporterForTest 清除 sync.Once 与单例，便于在不同配置下重新初始化。
+// resetExporterForTest clears sync.Once and the singleton so it can be re-initialized under different configurations.
 func resetExporterForTest() {
 	once = sync.Once{}
 	instance = nil
@@ -106,7 +106,7 @@ func TestExportWhenDisabled(t *testing.T) {
 	resetExporterForTest()
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
 
-	// 禁用状态下导出必须立即返回且不产生副作用。
+	// While disabled, exporting must return immediately with no side effects.
 	Export(Span{TraceID: "trace-disabled"})
 }
 
@@ -116,7 +116,7 @@ func TestExportSkipsWhenSampledOut(t *testing.T) {
 	if !Enabled() {
 		t.Fatal("期望导出器被启用")
 	}
-	// 负采样率确保 rand 采样分支一定命中跳过逻辑。
+	// A negative sampling rate guarantees the rand sampling branch hits the skip logic.
 	instance.sampleRate = -1
 	Export(Span{TraceID: "trace-sampled-out"})
 }
@@ -180,7 +180,7 @@ func TestExportPostsSpan(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("未收到 OTLP 导出请求")
 	}
-	// 等待后台日志分支执行完毕。
+	// Wait for the background log branch to finish.
 	time.Sleep(50 * time.Millisecond)
 }
 
@@ -242,7 +242,7 @@ func TestExportInvalidEndpoint(t *testing.T) {
 	if !Enabled() {
 		t.Fatal("期望导出器被启用")
 	}
-	// 非法 URL 让 http.NewRequest 失败，覆盖构造请求失败的早退分支。
+	// An invalid URL makes http.NewRequest fail, covering the early-return branch for request construction failures.
 	instance.endpoint = "://bad-endpoint"
 
 	Export(Span{TraceID: "trace-invalid-endpoint"})

@@ -19,7 +19,7 @@ import (
 // the gateway pulls tool lists and injects them into chat requests under the server__tool namespace,
 // recording server/tool/duration/success for each tools/call for logging and usage observability.
 
-// mcpCallTimeout 是单次工具调用的上限，避免子进程或上游无响应时永久挂起。
+// mcpCallTimeout is the upper bound of a single tool call, preventing a permanent hang when the subprocess or upstream is unresponsive.
 const mcpCallTimeout = 30 * time.Second
 
 // UpstreamTool is a tool exposed by an upstream MCP Server.
@@ -66,7 +66,7 @@ func NewManager() *Manager {
 		maxLog:    200,
 		client: &http.Client{
 			Timeout: 20 * time.Second,
-			// 不跟随重定向：MCP Server 地址来自用户配置，避免 30x 把请求带到其他主机。
+			// Do not follow redirects: the MCP Server address comes from user config, avoiding 30x taking the request to another host.
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
@@ -99,7 +99,7 @@ func (m *Manager) SetClientCapabilities(caps ClientCapabilities) {
 func (m *Manager) SetServers(servers []MCPServer) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	// 配置未变化时保留工具缓存：原先每次请求注入前都会清空，导致频繁重复 tools/list。
+	// Keep the tool cache when the config is unchanged: it was previously cleared before every request injection, causing frequent repeated tools/list.
 	if a, err1 := json.Marshal(m.servers); err1 == nil {
 		if b, err2 := json.Marshal(servers); err2 == nil && bytes.Equal(a, b) {
 			return
@@ -147,7 +147,7 @@ func (m *Manager) CallTool(ctx context.Context, qualified string, args json.RawM
 	if serverName == "" || toolName == "" {
 		return nil, fmt.Errorf("invalid tool name %q, expected server__tool", qualified)
 	}
-	// 统一加调用超时：stdio 路径原先用 context.Background()，子进程不输出会永久阻塞。
+	// Add a call timeout uniformly: the stdio path previously used context.Background(), so a subprocess producing no output blocked forever.
 	ctx, cancel := context.WithTimeout(ctx, mcpCallTimeout)
 	defer cancel()
 	var target *MCPServer

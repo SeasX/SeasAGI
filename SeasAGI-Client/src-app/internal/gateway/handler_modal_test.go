@@ -17,7 +17,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 )
 
-// newJSONUpstream 返回一个对所有路径都回 200 JSON 的假上游，用于模态端点转发测试。
+// newJSONUpstream returns a fake upstream that replies 200 JSON to every path, used for modality endpoint forwarding tests.
 func newJSONUpstream(t *testing.T, body string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +29,7 @@ func newJSONUpstream(t *testing.T, body string) *httptest.Server {
 	return srv
 }
 
-// modalChannel 构造一个声明了模态/模型的 byok 通道（byok 类型不读 keychain）。
+// modalChannel builds a byok channel that declares modalities/models (the byok type does not read the keychain).
 func modalChannel(id, upstreamURL string, modalities, models []string) map[string]any {
 	return map[string]any{
 		"channel_id":           id,
@@ -45,7 +45,7 @@ func modalChannel(id, upstreamURL string, modalities, models []string) map[strin
 	}
 }
 
-// writeChannelState 把通道与附加配置写入临时配置文件。
+// writeChannelState writes the channels and additional config into a temporary config file.
 func writeChannelState(t *testing.T, channels []map[string]any, cfgExtra map[string]any) string {
 	t.Helper()
 	cfg := map[string]any{}
@@ -64,7 +64,7 @@ func writeChannelState(t *testing.T, channels []map[string]any, cfgExtra map[str
 	return path
 }
 
-// newChannelGateway 用给定通道构造一个真实网关 Service。
+// newChannelGateway builds a real gateway Service with the given channels.
 func newChannelGateway(t *testing.T, channels []map[string]any, cfgExtra map[string]any) *Service {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
@@ -72,7 +72,7 @@ func newChannelGateway(t *testing.T, channels []map[string]any, cfgExtra map[str
 	return NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
 }
 
-// modalPost 用合法 token 直接调用给定 handler。
+// modalPost calls the given handler directly with a valid token.
 func modalPost(t *testing.T, svc *Service, path, contentType, body string, handler http.HandlerFunc) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
@@ -91,26 +91,26 @@ func TestHandleEmbeddings(t *testing.T) {
 		modalChannel("emb", upstream.URL, []string{"embeddings"}, []string{"embed-model"}),
 	}, nil)
 
-	// 正常请求
+	// Normal request
 	rec := modalPost(t, svc, "/v1/embeddings", "application/json",
 		`{"model":"embed-model","input":"hello"}`, svc.handleEmbeddings)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("embeddings: got %d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 非法 JSON
+	// Invalid JSON
 	rec = modalPost(t, svc, "/v1/embeddings", "application/json", `not-json`, svc.handleEmbeddings)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid json: got %d", rec.Code)
 	}
 
-	// 缺少 model
+	// Missing model
 	rec = modalPost(t, svc, "/v1/embeddings", "application/json", `{"input":"x"}`, svc.handleEmbeddings)
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "model is required") {
 		t.Fatalf("missing model: got %d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 未授权
+	// Unauthorized
 	rec = httptest.NewRecorder()
 	badReq := httptest.NewRequest(http.MethodPost, "/v1/embeddings", strings.NewReader(`{"model":"embed-model"}`))
 	svc.handleEmbeddings(rec, badReq)
@@ -119,7 +119,7 @@ func TestHandleEmbeddings(t *testing.T) {
 	}
 }
 
-// TestHandleEmbeddingsUnsupportedModel: 没有对应模态且无 chat 通道时返回 unsupported_endpoint。
+// TestHandleEmbeddingsUnsupportedModel: returns unsupported_endpoint when there is no matching modality and no chat channel.
 func TestHandleEmbeddingsUnsupportedModel(t *testing.T) {
 	upstream := newJSONUpstream(t, `{}`)
 	svc := newChannelGateway(t, []map[string]any{
@@ -142,21 +142,21 @@ func TestHandleImageGenerations(t *testing.T) {
 		modalChannel("img", upstream.URL, []string{"image"}, []string{"dall-e-3"}),
 	}, nil)
 
-	// 未带 model -> 默认 dall-e-3
+	// No model -> default dall-e-3
 	rec := modalPost(t, svc, "/v1/images/generations", "application/json",
 		`{"prompt":"a cat"}`, svc.handleImageGenerations)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("image default model: got %d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 指定 model
+	// Explicit model
 	rec = modalPost(t, svc, "/v1/images/generations", "application/json",
 		`{"model":"dall-e-3","prompt":"a dog"}`, svc.handleImageGenerations)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("image explicit model: got %d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 非法 JSON
+	// Invalid JSON
 	rec = modalPost(t, svc, "/v1/images/generations", "application/json", `{`, svc.handleImageGenerations)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("image invalid json: got %d", rec.Code)
@@ -193,14 +193,14 @@ func TestHandleSTTJSON(t *testing.T) {
 		modalChannel("stt", upstream.URL, []string{"stt"}, []string{"whisper-1"}),
 	}, nil)
 
-	// JSON 体，未带 model -> whisper-1
+	// JSON body, no model -> whisper-1
 	rec := modalPost(t, svc, "/v1/audio/transcriptions", "application/json",
 		`{"prompt":"hi"}`, svc.handleSTT)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("stt json: got %d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 指定 model
+	// Explicit model
 	rec = modalPost(t, svc, "/v1/audio/transcriptions", "application/json",
 		`{"model":"whisper-1"}`, svc.handleSTT)
 	if rec.Code != http.StatusOK {
@@ -238,7 +238,7 @@ func TestHandleSTTMultipart(t *testing.T) {
 	}
 }
 
-// TestHandleSTTMultipartMissingFile: 缺少 file 字段返回 400。
+// TestHandleSTTMultipartMissingFile: returns 400 when the file field is missing.
 func TestHandleSTTMultipartMissingFile(t *testing.T) {
 	upstream := newJSONUpstream(t, `{"text":"x"}`)
 	svc := newChannelGateway(t, []map[string]any{
@@ -273,13 +273,13 @@ func TestHandleRerank(t *testing.T) {
 		t.Fatalf("rerank: got %d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 缺少 model
+	// Missing model
 	rec = modalPost(t, svc, "/v1/rerank", "application/json", `{"query":"q"}`, svc.handleRerank)
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "model is required") {
 		t.Fatalf("rerank missing model: got %d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 非法 JSON
+	// Invalid JSON
 	rec = modalPost(t, svc, "/v1/rerank", "application/json", `{`, svc.handleRerank)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("rerank invalid json: got %d", rec.Code)
@@ -293,19 +293,19 @@ func TestFindChannelForModalityAndHasModality(t *testing.T) {
 		modalChannel("chat", upstream.URL, []string{"chat"}, []string{"chat-model"}),
 	}, nil)
 
-	// 精确模型匹配
+	// Exact model match
 	ch, err := svc.findChannelForModality("embed-model", "embeddings")
 	if err != nil || ch.ChannelID != "emb" {
 		t.Fatalf("exact model match failed: ch=%+v err=%v", ch, err)
 	}
 
-	// 无精确模型 -> 回退到同模态/chat 通道
+	// No exact model -> fall back to a same-modality/chat channel
 	ch, err = svc.findChannelForModality("unknown-model", "embeddings")
 	if err != nil || ch.ChannelID != "emb" {
 		t.Fatalf("modality fallback failed: ch=%+v err=%v", ch, err)
 	}
 
-	// chat 通道可作为任意模态的回退
+	// A chat channel can serve as the fallback for any modality
 	ch, err = svc.findChannelForModality("unknown", "tts")
 	if err != nil || ch.ChannelID != "chat" {
 		t.Fatalf("chat fallback failed: ch=%+v err=%v", ch, err)
@@ -319,7 +319,7 @@ func TestFindChannelForModalityAndHasModality(t *testing.T) {
 	}
 }
 
-// TestFindChannelForModalityNotFound: 既无目标模态也无 chat 通道时报错。
+// TestFindChannelForModalityNotFound: returns an error when there is neither a target modality nor a chat channel.
 func TestFindChannelForModalityNotFound(t *testing.T) {
 	upstream := newJSONUpstream(t, `{}`)
 	svc := newChannelGateway(t, []map[string]any{
@@ -331,7 +331,7 @@ func TestFindChannelForModalityNotFound(t *testing.T) {
 }
 
 func TestGovernExplicitTextFields(t *testing.T) {
-	// nil security -> 透传
+	// nil security -> pass through
 	bare := &Service{}
 	body, ok := bare.governExplicitTextFields(httptest.NewRecorder(), []byte("x"), map[string]any{"input": "y"}, "input")
 	if !ok || string(body) != "x" {
@@ -342,12 +342,12 @@ func TestGovernExplicitTextFields(t *testing.T) {
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, filepath.Join(t.TempDir(), "config.json"))
 	svc := &Service{configSvc: cfgSvc, security: newSecurityGuard()}
 
-	// nil raw -> 透传
+	// nil raw -> pass through
 	if _, ok := svc.governExplicitTextFields(httptest.NewRecorder(), nil, nil, "input"); !ok {
 		t.Fatal("nil rawBody must pass through")
 	}
 
-	// block 策略
+	// block policy
 	if err := cfgSvc.SetSecurityConfig(config.SecurityConfig{PromptInjectionAction: config.PromptInjectionBlock}); err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +360,7 @@ func TestGovernExplicitTextFields(t *testing.T) {
 		t.Fatalf("block status = %d", rec.Code)
 	}
 
-	// mask 策略：PII 被改写
+	// mask policy: PII is rewritten
 	if err := cfgSvc.SetSecurityConfig(config.SecurityConfig{PIIMaskingEnabled: true, PromptInjectionAction: config.PromptInjectionOff}); err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +396,7 @@ func TestHandleListModelsModalitiesAndFilter(t *testing.T) {
 		modalChannel("multi", upstream.URL, []string{"chat", "embeddings", "rerank"}, []string{"gpt-4o", "embed-model"}),
 	}, nil)
 
-	// 全量列表
+	// Full list
 	req := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 	req.Header.Set("Authorization", "Bearer "+integrationAccessToken)
 	rec := httptest.NewRecorder()
@@ -414,7 +414,7 @@ func TestHandleListModelsModalitiesAndFilter(t *testing.T) {
 		t.Fatalf("expected 2 models, got %d", len(list.Data))
 	}
 
-	// 端点过滤：仅保留支持 /v1/embeddings 的模型
+	// Endpoint filter: keep only models supporting /v1/embeddings
 	req = httptest.NewRequest(http.MethodGet, "/v1/models?endpoint=/v1/embeddings", nil)
 	req.Header.Set("Authorization", "Bearer "+integrationAccessToken)
 	rec = httptest.NewRecorder()
@@ -426,7 +426,7 @@ func TestHandleListModelsModalitiesAndFilter(t *testing.T) {
 		t.Fatalf("all models share channel endpoints, got %d", len(list.Data))
 	}
 
-	// 未授权
+	// Unauthorized
 	rec = httptest.NewRecorder()
 	svc.handleListModels(rec, httptest.NewRequest(http.MethodGet, "/v1/models", nil))
 	if rec.Code != http.StatusUnauthorized {

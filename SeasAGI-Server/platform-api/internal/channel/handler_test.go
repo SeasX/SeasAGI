@@ -14,7 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// initChannelDB 为每个用例准备独立的临时 SQLite 库。
+// initChannelDB prepares an isolated temporary SQLite database for each case.
 func initChannelDB(t *testing.T) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -31,7 +31,7 @@ type channelCall struct {
 	params gin.Params
 }
 
-// callHandler 构造 gin.TestContext 直接调用处理器，避免依赖真实路由。
+// callHandler builds a gin.TestContext and invokes the handler directly, avoiding real routes.
 func callHandler(handler gin.HandlerFunc, call channelCall) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
@@ -71,7 +71,7 @@ func decodeChannels(t *testing.T, w *httptest.ResponseRecorder) []Channel {
 	return resp.Data
 }
 
-// 免费渠道种子数据必须完整可用，且 ListFreeChannels 原样返回。
+// The free channel seed data must be complete and usable, and ListFreeChannels returns it unchanged.
 func TestListFreeChannels(t *testing.T) {
 	seeds := freeChannelSeeds()
 	if len(seeds) == 0 {
@@ -140,7 +140,7 @@ func TestCreateChannelValidation(t *testing.T) {
 		})
 	}
 
-	// 同一 channel_id 重复创建返回 409。
+	// Creating the same channel_id twice returns 409.
 	body := `{"channel_id":"dup","provider_type":"openai","display_name":"D","base_url":"https://x"}`
 	if w := callHandler(CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusCreated {
 		t.Fatalf("first create status = %d: %s", w.Code, w.Body.String())
@@ -178,7 +178,7 @@ func TestCreateChannelDefaultsAndModels(t *testing.T) {
 		t.Fatalf("unexpected capabilities: %+v", capabilities)
 	}
 
-	// 再次创建同名模型应被 INSERT OR IGNORE 忽略，列表仍为主数据。
+	// Re-creating a model with the same name is ignored by INSERT OR IGNORE and the list keeps the existing rows.
 	w = callHandler(ListChannels, channelCall{method: http.MethodGet, target: "/channels"})
 	list := decodeChannels(t, w)
 	if len(list) != 1 || len(list[0].Models) != 2 {
@@ -210,7 +210,7 @@ func TestCreateChannelAPIKeyEncryption(t *testing.T) {
 		t.Fatalf("decrypt api key failed: plain=%q err=%v", plain, err)
 	}
 
-	// 密钥缺失时加密失败，仅保存渠道本体，不写入凭据。
+	// Encryption fails when the key is missing, so only the channel itself is saved and no credentials are written.
 	t.Setenv("SEASAGI_DATA_KEY", "too-short")
 	body = `{"channel_id":"c-nokey","provider_type":"openai","display_name":"D","base_url":"https://x","api_key":"sk-secret"}`
 	if w := callHandler(CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusCreated {
@@ -260,7 +260,7 @@ func TestUpdateChannel(t *testing.T) {
 	mustExecChannel(t, `INSERT INTO channel_models (channel_id, model_id, model_name, capability)
 		VALUES ('c1', 'm1', 'M1', 'chat')`)
 
-	// 非法 JSON / 不存在。
+	// Invalid JSON / not found.
 	if w := callHandler(UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/c1", body: `{`, params: channelParam("c1")}); w.Code != http.StatusBadRequest {
 		t.Fatalf("bad json status = %d, want 400", w.Code)
 	}
@@ -268,7 +268,7 @@ func TestUpdateChannel(t *testing.T) {
 		t.Fatalf("missing status = %d, want 404", w.Code)
 	}
 
-	// 部分更新：只改 display_name 与 enabled，模型与其余字段保持不变。
+	// Partial update: only display_name and enabled change; models and other fields stay intact.
 	w := callHandler(UpdateChannel, channelCall{
 		method: http.MethodPut, target: "/channels/c1", body: `{"display_name":"Renamed","enabled":false}`,
 		params: channelParam("c1"),
@@ -284,7 +284,7 @@ func TestUpdateChannel(t *testing.T) {
 		t.Fatalf("unexpected partial update: %+v", ch)
 	}
 
-	// 全量更新：替换模型并更新 API Key。
+	// Full update: replace the models and update the API Key.
 	t.Setenv("SEASAGI_DATA_KEY", "test-only-seasagi-data-key-32bytes!")
 	w = callHandler(UpdateChannel, channelCall{
 		method: http.MethodPut, target: "/channels/c1",
@@ -313,7 +313,7 @@ func TestUpdateChannel(t *testing.T) {
 		t.Fatalf("updated api key not decryptable: plain=%q err=%v", plain, err)
 	}
 
-	// 清空模型列表（显式传 [] 时删除全部模型）。
+	// Clearing the model list (an explicit [] deletes all models).
 	w = callHandler(UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/c1", body: `{"models":[]}`, params: channelParam("c1")})
 	if w.Code != http.StatusOK {
 		t.Fatalf("clear models status = %d: %s", w.Code, w.Body.String())
@@ -361,7 +361,7 @@ func TestDeleteChannel(t *testing.T) {
 		t.Fatalf("second delete status = %d, want 404", w.Code)
 	}
 
-	// 数据库不可用时返回 500。
+	// Returns 500 when the database is unavailable.
 	_ = database.DB.Close()
 	if w := callHandler(DeleteChannel, channelCall{method: http.MethodDelete, target: "/channels/c1", params: channelParam("c1")}); w.Code != http.StatusInternalServerError {
 		t.Fatalf("closed db status = %d, want 500", w.Code)
@@ -385,7 +385,7 @@ func TestListChannelsWithStrategy(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("expected 2 channels, got %d", len(list))
 	}
-	// 排序：c2 的 priority=0，c1 无策略时回退 sort_order=5。
+	// Ordering: c2 has priority=0, while c1 falls back to sort_order=5 when it has no policy.
 	if list[0].ChannelID != "c2" || list[1].ChannelID != "c1" {
 		t.Fatalf("unexpected order: %s, %s", list[0].ChannelID, list[1].ChannelID)
 	}
@@ -454,7 +454,7 @@ func TestInternalChannelSnapshot(t *testing.T) {
 	}
 }
 
-// 关闭数据库后，内部查询函数需要正确返回错误而不是 panic。
+// After the database is closed, the internal query helpers must return errors instead of panicking.
 func TestFetchHelpersDatabaseError(t *testing.T) {
 	initChannelDB(t)
 	_ = database.DB.Close()

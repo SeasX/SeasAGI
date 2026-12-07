@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// 出站凭据来源（P2-6）：订阅型账户优先用 OAuth，失败时可降级到 API Key。
+// Outbound credential source (P2-6): subscription accounts prefer OAuth and can fall back to an API Key on failure.
 const (
 	CredentialModeOAuth  = "oauth"
 	CredentialModeAPIKey = "api_key"
@@ -26,7 +26,7 @@ type OAuthTokenInfo struct {
 	LastRefreshAt time.Time
 }
 
-// OAuthTokenStatus 是可安全展示给 UI 的令牌状态快照：只含时间与错误摘要，不含任何令牌/密钥明文。
+// OAuthTokenStatus is a token status snapshot safe to show in the UI: it contains only timestamps and error summaries, never token or secret plaintext.
 type OAuthTokenStatus struct {
 	ChannelID     string     `json:"channel_id"`
 	Mode          string     `json:"mode"`
@@ -39,8 +39,8 @@ type OAuthTokenStatus struct {
 	LastError     string     `json:"last_error,omitempty"`
 }
 
-// SubscriptionCredentials 是订阅型账户通道的凭据组合（P2-6）。
-// APIKeyFallback 用于刷新失败时的降级；为空时刷新失败会明确报错而不是静默发出无认证请求。
+// SubscriptionCredentials is the credential bundle for subscription-account channels (P2-6).
+// APIKeyFallback is used to degrade on refresh failure; when empty, a refresh failure returns an explicit error instead of silently sending unauthenticated requests.
 type SubscriptionCredentials struct {
 	ChannelID      string
 	RefreshToken   string
@@ -50,7 +50,7 @@ type SubscriptionCredentials struct {
 	APIKeyFallback string
 }
 
-// tokenStatus 记录最近一次刷新的时间与错误摘要，用于 UI 展示。
+// tokenStatus records the time and error summary of the last refresh, for UI display.
 type tokenStatus struct {
 	lastAttemptAt time.Time
 	lastRefreshAt time.Time
@@ -83,7 +83,7 @@ type OAuthTokenRefresher struct {
 	// persistFn writes a rotated refresh token back to persistent storage (keychain).
 	persistFn func(channelID, refreshToken string) error
 
-	// status 记录每个通道最近一次刷新结果（P2-6），只用于状态展示，不保存令牌本身。
+	// status records the latest refresh result per channel (P2-6); used only for status display and never stores the token itself.
 	status map[string]tokenStatus
 }
 
@@ -161,7 +161,7 @@ func (r *OAuthTokenRefresher) EnsureValidToken(channelID, refreshToken, clientID
 
 	newToken, err := r.refreshShared(channelID, refreshToken, clientID, clientSecret, tokenURL)
 	if err != nil {
-		// 刷新失败时保留旧令牌的既有行为（调用方可能仍想尝试，或已有降级策略）。
+		// On refresh failure, keep the existing behavior of retaining the old token (the caller may still want to try, or already has a fallback strategy).
 		if cached != nil {
 			return cached.AccessToken, nil
 		}
@@ -170,7 +170,7 @@ func (r *OAuthTokenRefresher) EnsureValidToken(channelID, refreshToken, clientID
 	return newToken.AccessToken, nil
 }
 
-// RefreshNow 忽略缓存立即刷新一次（供 UI「立即刷新」按钮与排障使用）。
+// RefreshNow ignores the cache and refreshes immediately (used by the UI "refresh now" button and for troubleshooting).
 func (r *OAuthTokenRefresher) RefreshNow(channelID, refreshToken, clientID, clientSecret, tokenURL string) (*OAuthTokenInfo, error) {
 	if refreshToken == "" || tokenURL == "" {
 		return nil, fmt.Errorf("channel %s 未配置 refresh_token 或 token endpoint", channelID)
@@ -178,10 +178,10 @@ func (r *OAuthTokenRefresher) RefreshNow(channelID, refreshToken, clientID, clie
 	return r.refreshShared(channelID, refreshToken, clientID, clientSecret, tokenURL)
 }
 
-// ResolveCredentials 按「订阅账户优先、API Key 兜底」解析出站凭据（P2-6）：
-//   - 未配置 OAuth 时直接返回 API Key（或 none）；
-//   - 缓存令牌仍有效时直接复用，避免每次请求都打 token 端点；
-//   - 刷新失败且没有可降级 API Key 时返回明确错误，避免静默发出无认证请求。
+// ResolveCredentials resolves outbound credentials following "subscription account first, API Key as fallback" (P2-6):
+//   - return the API Key directly (or none) when OAuth is not configured;
+//   - reuse a still-valid cached token to avoid hitting the token endpoint on every request;
+//   - return an explicit error when refresh fails and there is no API Key to fall back to, avoiding silently sending unauthenticated requests.
 func (r *OAuthTokenRefresher) ResolveCredentials(cfg SubscriptionCredentials) (credential, mode string, err error) {
 	if cfg.RefreshToken == "" || cfg.TokenURL == "" {
 		if cfg.APIKeyFallback != "" {
@@ -207,7 +207,7 @@ func (r *OAuthTokenRefresher) ResolveCredentials(cfg SubscriptionCredentials) (c
 	return "", CredentialModeOAuth, fmt.Errorf("订阅账户令牌刷新失败，且未配置可降级的 API Key：%w", refreshErr)
 }
 
-// Status 返回通道的令牌状态快照（不含令牌明文）。mode 由调用方按通道配置补齐。
+// Status returns a token status snapshot for the channel (without token plaintext). The caller fills in mode based on the channel config.
 func (r *OAuthTokenRefresher) Status(channelID string) OAuthTokenStatus {
 	status := OAuthTokenStatus{ChannelID: channelID}
 	if token := r.GetToken(channelID); token != nil {
@@ -240,8 +240,8 @@ func (r *OAuthTokenRefresher) Status(channelID string) OAuthTokenStatus {
 	return status
 }
 
-// refreshShared 对同一通道的并发刷新做 singleflight 合并，避免 refresh token 被并发复用后被上游吊销（CL-11）。
-// 失败时统一返回错误，是否回退旧令牌由调用方决定。
+// refreshShared singleflights concurrent refreshes for the same channel to avoid the refresh token being reused concurrently and revoked by the provider (CL-11).
+// On failure it returns the error uniformly; whether to fall back to the old token is left to the caller.
 func (r *OAuthTokenRefresher) refreshShared(channelID, refreshToken, clientID, clientSecret, tokenURL string) (*OAuthTokenInfo, error) {
 	r.refreshMu.Lock()
 	if call, ok := r.refreshing[channelID]; ok {
@@ -289,7 +289,7 @@ func (r *OAuthTokenRefresher) refreshToken(channelID, refreshToken, clientID, cl
 	return info, nil
 }
 
-// recordStatus 记录刷新尝试时间与错误摘要，供 UI 展示（不保存令牌明文）。
+// recordStatus records the refresh attempt time and error summary for UI display (never stores token plaintext).
 func (r *OAuthTokenRefresher) recordStatus(channelID string, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -304,7 +304,7 @@ func (r *OAuthTokenRefresher) recordStatus(channelID string, err error) {
 	r.status[channelID] = state
 }
 
-// exchangeRefreshToken 执行一次 RFC 6749 §6 refresh_token 交换。
+// exchangeRefreshToken performs an RFC 6749 §6 refresh_token exchange.
 func (r *OAuthTokenRefresher) exchangeRefreshToken(refreshToken, clientID, clientSecret, tokenURL string) (*OAuthTokenInfo, error) {
 	form := url.Values{
 		"grant_type":    {"refresh_token"},

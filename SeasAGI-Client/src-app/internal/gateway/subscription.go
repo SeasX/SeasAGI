@@ -8,12 +8,12 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 )
 
-// hasSubscriptionOAuth 判断通道是否以订阅账户（OAuth/refresh_token）方式接入。
+// hasSubscriptionOAuth reports whether the channel is accessed via a subscription account (OAuth/refresh_token).
 func hasSubscriptionOAuth(channel config.Channel) bool {
 	return strings.TrimSpace(channel.OAuthRefreshToken) != "" && strings.TrimSpace(channel.OAuthTokenURL) != ""
 }
 
-// SubscriptionStatus 返回通道的订阅凭据状态（P2-6）：只含时间与错误摘要，不含任何令牌/密钥。
+// SubscriptionStatus returns the channel's subscription credential status (P2-6): only timestamps and error summaries, never any token/secret.
 func (s *Service) SubscriptionStatus(channel config.Channel) providers.OAuthTokenStatus {
 	status := s.oauthRefresher.Status(channel.ChannelID)
 	switch {
@@ -27,7 +27,7 @@ func (s *Service) SubscriptionStatus(channel config.Channel) providers.OAuthToke
 	return status
 }
 
-// RefreshSubscriptionToken 强制刷新订阅账户令牌（供 UI「立即刷新」按钮与排障使用）。
+// RefreshSubscriptionToken forces a refresh of the subscription account token (used by the UI "refresh now" button and for troubleshooting).
 func (s *Service) RefreshSubscriptionToken(channel config.Channel) (providers.OAuthTokenStatus, error) {
 	if !hasSubscriptionOAuth(channel) {
 		return s.SubscriptionStatus(channel), fmt.Errorf("通道 %s 未配置订阅账户（OAuth）凭据", channel.ChannelID)

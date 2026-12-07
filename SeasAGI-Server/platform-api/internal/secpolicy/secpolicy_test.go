@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// stubOutput 替换日志、随机数与退出钩子，返回记录器供断言，并在用例结束时还原。
+// stubOutput replaces the logger, random source, and exit hook, returns a recorder for assertions, and restores everything when the case ends.
 type stubOutput struct {
 	warnings []string
 	errors   []string
@@ -33,7 +33,7 @@ func stubOutputHooks(t *testing.T) *stubOutput {
 	return s
 }
 
-// clearRequiredSecrets 清空所有必填密钥环境变量（t.Setenv 自动还原）。
+// clearRequiredSecrets clears all required secret env vars (t.Setenv restores them automatically).
 func clearRequiredSecrets(t *testing.T) {
 	t.Helper()
 	for _, name := range requiredSecrets {
@@ -41,12 +41,12 @@ func clearRequiredSecrets(t *testing.T) {
 	}
 }
 
-// strongSecret 返回一个满足长度且不含弱模式的密钥。
+// strongSecret returns a secret that satisfies the length rule and contains no weak patterns.
 func strongSecret(seed string) string {
 	return seed + "-0123456789abcdef0123456789abcdef"
 }
 
-// 仅当 GIN_MODE=debug 或 SEASAGI_ALLOW_DEV_SECRETS=1 时才视为开发模式。
+// Development mode is assumed only when GIN_MODE=debug or SEASAGI_ALLOW_DEV_SECRETS=1.
 func TestDevMode(t *testing.T) {
 	t.Setenv("GIN_MODE", "release")
 	t.Setenv("SEASAGI_ALLOW_DEV_SECRETS", "")
@@ -66,7 +66,7 @@ func TestDevMode(t *testing.T) {
 	}
 }
 
-// 生产模式下强度足够的密钥应通过校验且不产生任何日志。
+// In production a strong enough secret should pass validation without any log output.
 func TestValidateStartupProductionStrongSecrets(t *testing.T) {
 	stub := stubOutputHooks(t)
 	t.Setenv("GIN_MODE", "release")
@@ -82,7 +82,7 @@ func TestValidateStartupProductionStrongSecrets(t *testing.T) {
 	}
 }
 
-// 生产模式缺少或弱密钥时必须记录错误并中止启动。
+// In production a missing or weak secret must log an error and abort startup.
 func TestValidateStartupProductionMissingAndWeak(t *testing.T) {
 	stub := stubOutputHooks(t)
 	t.Setenv("GIN_MODE", "release")
@@ -101,7 +101,7 @@ func TestValidateStartupProductionMissingAndWeak(t *testing.T) {
 	}
 }
 
-// 生产模式全部缺失时只记录 missing 错误，不做自动填充。
+// In production, when everything is missing, only the missing error is logged and nothing is auto-filled.
 func TestValidateStartupProductionAllMissing(t *testing.T) {
 	stub := stubOutputHooks(t)
 	t.Setenv("GIN_MODE", "release")
@@ -120,7 +120,7 @@ func TestValidateStartupProductionAllMissing(t *testing.T) {
 	}
 }
 
-// 开发模式缺失密钥时自动生成随机值并继续启动。
+// In development a missing secret is auto-generated and startup continues.
 func TestValidateStartupDevAutoGenerate(t *testing.T) {
 	stub := stubOutputHooks(t)
 	t.Setenv("GIN_MODE", "debug")
@@ -138,7 +138,7 @@ func TestValidateStartupDevAutoGenerate(t *testing.T) {
 	}
 }
 
-// 开发模式随机数生成失败时跳过该密钥并告警，仍不中止。
+// In development, a failing random source skips that secret with a warning and still does not abort.
 func TestValidateStartupDevRandFailure(t *testing.T) {
 	stub := stubOutputHooks(t)
 	randRead = func([]byte) (int, error) { return 0, errors.New("no entropy") }
@@ -160,7 +160,7 @@ func TestValidateStartupDevRandFailure(t *testing.T) {
 	}
 }
 
-// 开发模式存在弱密钥时仅告警，不中止。
+// In development a weak secret only produces a warning and does not abort.
 func TestValidateStartupDevWeakSecrets(t *testing.T) {
 	stub := stubOutputHooks(t)
 	t.Setenv("GIN_MODE", "release")
@@ -179,7 +179,7 @@ func TestValidateStartupDevWeakSecrets(t *testing.T) {
 	}
 }
 
-// weakSecretReason 覆盖空值、过短、弱模式与强密钥。
+// weakSecretReason covers empty, too short, weak patterns, and strong secrets.
 func TestWeakSecretReason(t *testing.T) {
 	if reason := weakSecretReason("X", ""); reason == "" {
 		t.Fatal("empty secret must be reported weak")
@@ -193,7 +193,7 @@ func TestWeakSecretReason(t *testing.T) {
 			t.Fatalf("pattern %q should be reported weak", pattern)
 		}
 	}
-	// 大小写不敏感
+	// Case insensitive
 	if reason := weakSecretReason("X", "DEFAULT"+strings.Repeat("b", 40)); reason == "" {
 		t.Fatal("weak pattern match should be case-insensitive")
 	}

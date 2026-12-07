@@ -11,7 +11,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/timeutil"
 )
 
-// closedConn 返回一个已经关闭的 *sql.DB，用于模拟连接不可用的错误路径。
+// closedConn returns a closed *sql.DB used to simulate the unavailable-connection error path.
 func closedConn(t *testing.T) *sql.DB {
 	t.Helper()
 	h, err := openSQLite(filepath.Join(t.TempDir(), "closed.db"))
@@ -24,7 +24,7 @@ func closedConn(t *testing.T) *sql.DB {
 	return h
 }
 
-// Path/Reader 必须返回当前数据库路径，并在读连接池缺失时回退到主连接。
+// Path/Reader must return the current database path and fall back to the main connection when the read pool is missing.
 func TestPathAndReader(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "path.db")
 	if err := Init(p); err != nil {
@@ -47,7 +47,7 @@ func TestPathAndReader(t *testing.T) {
 	ReadDB = saved
 }
 
-// Init 传入空路径时应回退到用户主目录下的 .seasagi 目录。
+// Init falls back to the .seasagi directory under the user home when given an empty path.
 func TestInitEmptyPathUsesHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -63,7 +63,7 @@ func TestInitEmptyPathUsesHome(t *testing.T) {
 	}
 }
 
-// 读取迁移列表：正常路径按时间排序，查询失败时返回错误。
+// Read the migration list: the happy path returns rows sorted by time, and a failing query returns an error.
 func TestListMigrations(t *testing.T) {
 	initTempDB(t)
 
@@ -80,7 +80,7 @@ func TestListMigrations(t *testing.T) {
 		}
 	}
 
-	// 查询错误分支：用一个已关闭的连接替换全局 DB。
+	// Query error branch: replace the global DB with an already closed connection.
 	saved := DB
 	DB = closedConn(t)
 	if _, err := ListMigrations(); err == nil {
@@ -89,7 +89,7 @@ func TestListMigrations(t *testing.T) {
 	DB = saved
 }
 
-// Checkpoint 在 DB 为 nil 时直接返回，在正常连接上可成功执行。
+// Checkpoint returns immediately when DB is nil and succeeds on a healthy connection.
 func TestCheckpoint(t *testing.T) {
 	saved := DB
 	DB = nil
@@ -104,7 +104,7 @@ func TestCheckpoint(t *testing.T) {
 	}
 }
 
-// PurgeTraceRecordsBefore 在 DB 为 nil 时返回 0，在执行失败时返回错误。
+// PurgeTraceRecordsBefore returns 0 when DB is nil and an error when execution fails.
 func TestPurgeTraceRecordsBeforeNilAndError(t *testing.T) {
 	saved := DB
 	DB = nil
@@ -119,12 +119,12 @@ func TestPurgeTraceRecordsBeforeNilAndError(t *testing.T) {
 	DB = saved
 }
 
-// Init 打开连接失败时的错误路径（写连接池 / 读连接池）。
+// Error paths for connection failures in Init (write pool / read pool).
 func TestInitOpenErrors(t *testing.T) {
 	orig := openSQLiteFunc
 	t.Cleanup(func() { openSQLiteFunc = orig })
 
-	// 写连接池打开失败。
+	// The write pool fails to open.
 	openSQLiteFunc = func(string) (*sql.DB, error) {
 		return nil, errors.New("open boom")
 	}
@@ -132,7 +132,7 @@ func TestInitOpenErrors(t *testing.T) {
 		t.Fatal("expected init to fail when write pool cannot open")
 	}
 
-	// 写连接池成功、读连接池打开失败。
+	// The write pool opens but the read pool fails to open.
 	calls := 0
 	openSQLiteFunc = func(p string) (*sql.DB, error) {
 		calls++
@@ -147,7 +147,7 @@ func TestInitOpenErrors(t *testing.T) {
 	t.Cleanup(Close)
 }
 
-// 迁移失败时 Init 返回错误（预置一个与迁移不兼容的 usage_records 表）。
+// Init returns an error when a migration fails (with a pre-created usage_records table incompatible with the migration).
 func TestInitMigrateError(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "bad.db")
 	h, err := openSQLite(p)
@@ -166,7 +166,7 @@ func TestInitMigrateError(t *testing.T) {
 	t.Cleanup(Close)
 }
 
-// 再次迁移应是幂等的：所有迁移已应用时走 continue 分支。
+// Re-running migrations is idempotent: when all migrations are applied the continue branch is taken.
 func TestMigrateIdempotent(t *testing.T) {
 	initTempDB(t)
 	if err := migrate(); err != nil {
@@ -174,10 +174,10 @@ func TestMigrateIdempotent(t *testing.T) {
 	}
 }
 
-// 迁移语句执行失败时返回错误，并触发事务回滚。
+// A failing migration statement returns an error and triggers a transaction rollback.
 func TestMigrateStatementFailure(t *testing.T) {
 	initTempDB(t)
-	// 删除某个已应用版本，让它的 ALTER ... ADD COLUMN 再次执行并因重复列而失败。
+	// Delete an applied version so its ALTER ... ADD COLUMN runs again and fails on the duplicate column.
 	if _, err := DB.Exec(`DELETE FROM schema_migrations WHERE version = ?`, "2026-11-15-030-usage-idempotency"); err != nil {
 		t.Fatalf("delete migration record failed: %v", err)
 	}
@@ -186,7 +186,7 @@ func TestMigrateStatementFailure(t *testing.T) {
 	}
 }
 
-// migrate 创建 schema_migrations 表失败时的错误路径。
+// Error path when migrate fails to create the schema_migrations table.
 func TestMigrateCreateTableError(t *testing.T) {
 	initTempDB(t)
 	saved := DB
@@ -198,7 +198,7 @@ func TestMigrateCreateTableError(t *testing.T) {
 	DB = saved
 }
 
-// 写入迁移版本记录失败时的错误路径（schema_migrations 带额外 NOT NULL 列）。
+// Error path when writing a migration version record fails (schema_migrations has an extra NOT NULL column).
 func TestMigrateInsertVersionError(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "insert.db")
 	h, err := openSQLite(p)
@@ -221,11 +221,11 @@ func TestMigrateInsertVersionError(t *testing.T) {
 	t.Cleanup(Close)
 }
 
-// ensureQueryIndexes 的查询失败与建索引失败路径。
+// Query and index-creation failure paths for ensureQueryIndexes.
 func TestEnsureQueryIndexesErrors(t *testing.T) {
 	initTempDB(t)
 
-	// 建索引失败：invoices 表缺少索引所需列。
+	// Index creation fails: the invoices table lacks a column the index needs.
 	if _, err := DB.Exec(`CREATE TABLE invoices (invoice_id TEXT PRIMARY KEY)`); err != nil {
 		t.Fatalf("create invoices failed: %v", err)
 	}
@@ -233,19 +233,19 @@ func TestEnsureQueryIndexesErrors(t *testing.T) {
 		t.Fatal("expected create index to fail on incomplete invoices table")
 	}
 
-	// 查询失败：使用已关闭的连接。
+	// Query failure: use a closed connection.
 	if err := ensureQueryIndexes(closedConn(t)); err == nil {
 		t.Fatal("expected query error on closed connection")
 	}
 }
 
-// 关闭清理应能安全处理 nil 连接。
+// Cleanup on close must handle a nil connection safely.
 func TestCloseNil(t *testing.T) {
 	Close()
 	Close()
 }
 
-// StartTraceRetention: 未启用或保留期非正时直接返回。
+// StartTraceRetention: returns immediately when disabled or when the retention period is non-positive.
 func TestStartTraceRetentionDisabled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -254,7 +254,7 @@ func TestStartTraceRetentionDisabled(t *testing.T) {
 	StartTraceRetention(ctx, TraceRetentionConfig{Enabled: true, Retention: 0})
 }
 
-// StartTraceRetention: Interval<=0 时使用默认间隔，启用后立即清理并可在取消后退出。
+// StartTraceRetention: uses the default interval when Interval<=0, purges immediately once enabled, and exits after cancellation.
 func TestStartTraceRetentionDefaultIntervalPurgesAndStops(t *testing.T) {
 	initTempDB(t)
 
@@ -278,7 +278,7 @@ func TestStartTraceRetentionDefaultIntervalPurgesAndStops(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 }
 
-// StartTraceRetention: 定时器分支。
+// StartTraceRetention: the ticker branch.
 func TestStartTraceRetentionTickerBranch(t *testing.T) {
 	initTempDB(t)
 
@@ -289,7 +289,7 @@ func TestStartTraceRetentionTickerBranch(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 }
 
-// StartTraceRetention: 清理失败时记录错误但不退出。
+// StartTraceRetention: purge failures are logged but do not stop the loop.
 func TestStartTraceRetentionPurgeErrorBranch(t *testing.T) {
 	initTempDB(t)
 	saved := DB

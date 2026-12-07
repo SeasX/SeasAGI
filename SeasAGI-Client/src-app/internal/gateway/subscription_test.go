@@ -10,7 +10,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 )
 
-// P2-6：订阅型通道的状态展示与手动刷新。
+// P2-6: status display and manual refresh for subscription channels.
 func TestSubscriptionStatusAndRefresh(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -37,7 +37,7 @@ func TestSubscriptionStatusAndRefresh(t *testing.T) {
 		t.Fatalf("unexpected status: %+v", status)
 	}
 
-	// 非订阅通道：刷新应明确报错，状态按 API Key 展示。
+	// Non-subscription channel: refresh must return an explicit error, and status is shown per API Key.
 	apiKeyChannel := config.Channel{ChannelID: "ch-key", APIKey: "sk"}
 	if _, err := svc.RefreshSubscriptionToken(apiKeyChannel); err == nil {
 		t.Fatal("expected error for non-subscription channel")
@@ -47,7 +47,7 @@ func TestSubscriptionStatusAndRefresh(t *testing.T) {
 	}
 }
 
-// P2-6：刷新失败时状态里应带错误摘要，便于前端提示失效原因。
+// P2-6: on refresh failure the status should carry an error summary, so the front end can indicate why it failed.
 func TestRefreshSubscriptionTokenFailureRecorded(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid_grant", http.StatusBadRequest)

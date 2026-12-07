@@ -6,10 +6,10 @@ import (
 	"time"
 )
 
-// maxAuditEntries 限制审计日志长度，避免长时间运行后无界增长。
+// maxAuditEntries limits the audit log length, avoiding unbounded growth after long-running operation.
 const maxAuditEntries = 200
 
-// AuditEntry 是插件运行期审计条目（注册、启用、禁用、卸载）。
+// AuditEntry is a plugin runtime audit entry (register, enable, disable, uninstall).
 type AuditEntry struct {
 	Plugin    string `json:"plugin"`
 	Action    string `json:"action"`
@@ -25,7 +25,7 @@ type Registry struct {
 	audit       []AuditEntry
 }
 
-// addAuditLocked 追加审计条目（调用方必须已持有写锁）。
+// addAuditLocked appends an audit entry (the caller must already hold the write lock).
 func (r *Registry) addAuditLocked(pluginName, action string) {
 	r.audit = append(r.audit, AuditEntry{
 		Plugin:    pluginName,
@@ -37,7 +37,7 @@ func (r *Registry) addAuditLocked(pluginName, action string) {
 	}
 }
 
-// GetAuditLog 返回审计日志快照（按时间正序）。
+// GetAuditLog returns a snapshot of the audit log (in chronological order).
 func (r *Registry) GetAuditLog() []AuditEntry {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

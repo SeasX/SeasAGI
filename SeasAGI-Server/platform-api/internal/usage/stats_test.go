@@ -13,7 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// execUsageSQL 执行一条 SQL 并断言成功，供统计类测试直接构造 usage_records 数据。
+// execUsageSQL runs a SQL statement and asserts success, letting statistics tests build usage_records data directly.
 func execUsageSQL(t *testing.T, query string, args ...any) {
 	t.Helper()
 	if _, err := database.DB.Exec(query, args...); err != nil {
@@ -21,7 +21,7 @@ func execUsageSQL(t *testing.T, query string, args ...any) {
 	}
 }
 
-// newUsageUserRouter 构造一个注入了 user_id 的测试路由。
+// newUsageUserRouter builds a test router with user_id injected.
 func newUsageUserRouter(method, path, userID string, handler gin.HandlerFunc) *gin.Engine {
 	router := gin.New()
 	router.Handle(method, path, func(c *gin.Context) {
@@ -31,7 +31,7 @@ func newUsageUserRouter(method, path, userID string, handler gin.HandlerFunc) *g
 	return router
 }
 
-// serveUsage 执行一次请求并返回 recorder。
+// serveUsage performs one request and returns the recorder.
 func serveUsage(router *gin.Engine, method, path string, body string) *httptest.ResponseRecorder {
 	recorder := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -49,7 +49,7 @@ func decodeUsageJSON[T any](t *testing.T, body []byte) T {
 	return out
 }
 
-// GetUserUsage 必须按周期聚合并区分未定价请求。
+// GetUserUsage must aggregate by period and separate unpriced requests.
 func TestGetUserUsageAggregatesPeriod(t *testing.T) {
 	initTestDB(t)
 
@@ -86,7 +86,7 @@ func TestGetUserUsageAggregatesPeriod(t *testing.T) {
 		t.Errorf("unpriced = %d/%d, want 1/7", summary.UnpricedRequests, summary.UnpricedTokens)
 	}
 
-	// 不带 period 时默认按 month 聚合。
+	// Without a period it aggregates by month by default.
 	recorder = serveUsage(router, http.MethodGet, "/usage", "")
 	summary = decodeUsageJSON[UsageSummary](t, recorder.Body.Bytes())
 	if summary.Period != "month" {
@@ -94,7 +94,7 @@ func TestGetUserUsageAggregatesPeriod(t *testing.T) {
 	}
 }
 
-// 查询失败时应返回空汇总而不是 500。
+// A failing query should return an empty summary rather than 500.
 func TestGetUserUsageHandlesQueryError(t *testing.T) {
 	initTestDB(t)
 	execUsageSQL(t, `DROP TABLE usage_records`)
@@ -110,7 +110,7 @@ func TestGetUserUsageHandlesQueryError(t *testing.T) {
 	}
 }
 
-// GetUserModelUsage 按 model/capability 分组并按请求数倒序。
+// GetUserModelUsage groups by model/capability and orders by request count descending.
 func TestGetUserModelUsageGroupsByModel(t *testing.T) {
 	initTestDB(t)
 
@@ -140,7 +140,7 @@ func TestGetUserModelUsageGroupsByModel(t *testing.T) {
 		t.Errorf("model-a tokens = %d/%d, want 4/6", payload.Data[0].TotalInputTok, payload.Data[0].TotalOutputTok)
 	}
 
-	// 无数据用户应返回空数组而非 null。
+	// A user without data should get an empty array rather than null.
 	recorder = serveUsage(newUsageUserRouter(http.MethodGet, "/usage/models", "u-none", GetUserModelUsage), http.MethodGet, "/usage/models?period=day", "")
 	if !strings.Contains(recorder.Body.String(), `"data":[]`) {
 		t.Errorf("empty model usage = %s, want empty data array", recorder.Body.String())
@@ -158,7 +158,7 @@ func TestGetUserModelUsageQueryError(t *testing.T) {
 	}
 }
 
-// GetErrorDistribution 只统计错误请求并按分类计数。
+// GetErrorDistribution counts only failed requests, grouped by category.
 func TestGetErrorDistributionCountsCategories(t *testing.T) {
 	initTestDB(t)
 
@@ -203,7 +203,7 @@ func TestGetErrorDistributionQueryError(t *testing.T) {
 	}
 }
 
-// GetUsageTimeline 按小时/天分桶并计算成功率。
+// GetUsageTimeline buckets by hour/day and computes the success rate.
 func TestGetUsageTimelineBuckets(t *testing.T) {
 	initTestDB(t)
 
@@ -230,7 +230,7 @@ func TestGetUsageTimelineBuckets(t *testing.T) {
 		t.Errorf("success rate = %v, want 50", point.SuccessRate)
 	}
 
-	// 天级分桶与 7d/30d 周期都应正常返回。
+	// Both day-level bucketing and the 7d/30d periods should work.
 	for _, query := range []string{"/usage/timeline?period=7d&interval=day", "/usage/timeline?period=30d&interval=day"} {
 		recorder = serveUsage(router, http.MethodGet, query, "")
 		if recorder.Code != http.StatusOK {
@@ -256,12 +256,12 @@ func TestGetUsageTimelineQueryError(t *testing.T) {
 	}
 }
 
-// failingReader 用于模拟读取请求体失败。
+// failingReader simulates a failure while reading the request body.
 type failingReader struct{}
 
 func (failingReader) Read([]byte) (int, error) { return 0, errors.New("read failed") }
 
-// 非法 JSON 与读取失败都应返回 400。
+// Invalid JSON and a read failure both return 400.
 func TestIngestUsageRejectsBadRequestBody(t *testing.T) {
 	initTestDB(t)
 	router := gin.New()
@@ -280,7 +280,7 @@ func TestIngestUsageRejectsBadRequestBody(t *testing.T) {
 	}
 }
 
-// 批量中任意一条缺字段都应整批拒绝，并返回出错下标。
+// If any item in a batch is missing a field the whole batch is rejected and the failing index is returned.
 func TestIngestUsageRejectsBatchMissingFields(t *testing.T) {
 	initTestDB(t)
 	router := gin.New()
@@ -300,7 +300,7 @@ func TestIngestUsageRejectsBatchMissingFields(t *testing.T) {
 	}
 }
 
-// 单条写入失败时记录日志并继续，响应仍为 200 且 ingested 为 0。
+// A failing single write is logged and skipped; the response is still 200 with ingested 0.
 func TestIngestUsageSkipsDatabaseFailures(t *testing.T) {
 	initTestDB(t)
 	execUsageSQL(t, `DROP TABLE usage_records`)
@@ -321,7 +321,7 @@ func TestIngestUsageSkipsDatabaseFailures(t *testing.T) {
 	}
 }
 
-// InternalAuth 在 INTERNAL_API_TOKEN 缺失时回退到 ADMIN_SECRET，并支持 X-Internal-Token 头。
+// InternalAuth falls back to ADMIN_SECRET when INTERNAL_API_TOKEN is unset and accepts the X-Internal-Token header.
 func TestInternalAuthFallsBackToAdminSecret(t *testing.T) {
 	cases := []struct {
 		name       string

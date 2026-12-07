@@ -15,7 +15,7 @@ import (
 // redactedValue is the placeholder that replaces sensitive values on export.
 const redactedValue = "[REDACTED]"
 
-// userHomeDir 默认指向标准库实现，测试中可替换以覆盖 HOME 解析失败分支。
+// userHomeDir defaults to the standard library implementation; tests can replace it to cover the HOME resolution failure branch.
 var userHomeDir = os.UserHomeDir
 
 type ExportData struct {

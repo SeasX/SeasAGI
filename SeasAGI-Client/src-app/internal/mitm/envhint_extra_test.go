@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestDetectShellTypeShAndEmpty 覆盖 detectShellType 的 sh 分支与空 SHELL 回退分支。
+// TestDetectShellTypeShAndEmpty covers detectShellType's sh branch and the empty SHELL fallback branch.
 func TestDetectShellTypeShAndEmpty(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("non-windows only")
@@ -20,7 +20,7 @@ func TestDetectShellTypeShAndEmpty(t *testing.T) {
 		t.Errorf("空 SHELL 应回退 bash，实际 %q", got)
 	}
 
-	// 通过 DetectShellEnv 驱动默认（POSIX）分支，确认 sh 输出
+	// Drive the default (POSIX) branch via DetectShellEnv and confirm the sh output
 	t.Setenv("SHELL", "/bin/sh")
 	hint := DetectShellEnv("127.0.0.1:8080")
 	if hint.Shell != "sh" {

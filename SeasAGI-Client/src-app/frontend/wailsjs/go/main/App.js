@@ -166,10 +166,6 @@ export function FetchModelsFromURL(arg1, arg2) {
   return window['go']['main']['App']['FetchModelsFromURL'](arg1, arg2);
 }
 
-export function GetAgentOnboardingConfigs() {
-  return window['go']['main']['App']['GetAgentOnboardingConfigs']();
-}
-
 export function GetAgentUsage() {
   return window['go']['main']['App']['GetAgentUsage']();
 }
@@ -660,6 +656,10 @@ export function SetByokPolicy(arg1) {
 
 export function SetDefaultComboName(arg1) {
   return window['go']['main']['App']['SetDefaultComboName'](arg1);
+}
+
+export function SetGatewayPort(arg1) {
+  return window['go']['main']['App']['SetGatewayPort'](arg1);
 }
 
 export function SetGrantFallbackToBYOK(arg1) {

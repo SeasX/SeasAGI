@@ -79,7 +79,7 @@ export function DiagnosticsPage() {
     runDiag();
   }, []);
 
-  // 切换出站 TLS 指纹档位：保存后立即重跑诊断，确保展示的是真实生效状态。
+  // Switch the outbound TLS fingerprint profile: rerun diagnostics immediately after saving so the displayed state reflects what's actually in effect.
   const changeTLSProfile = async (profile: string) => {
     setTlsSaving(true);
     setError('');
@@ -293,7 +293,7 @@ export function DiagnosticsPage() {
             )}
           </section>
 
-          {/* 自动健康检查状态：最近一次探测结果与连续失败次数 */}
+          {/* Automatic health check status: latest probe result and consecutive failure count */}
           <section className="diag-section">
             <h2>{t('diagnostics.healthChecks')}</h2>
             {result.health_checks?.length > 0 ? (

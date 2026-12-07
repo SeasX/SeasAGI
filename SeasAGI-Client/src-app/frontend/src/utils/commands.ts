@@ -2,7 +2,7 @@ import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, Ap
 
 export type LocalTokenStatus = { present: boolean; masked: string };
 
-// ChannelSubscriptionStatus 是订阅型账户的令牌状态（P2-6）：只含时间与错误摘要，不含任何令牌/密钥。
+// ChannelSubscriptionStatus is the token status for subscription accounts (P2-6): timestamps and error summary only, never tokens/keys.
 export interface ChannelSubscriptionStatus {
   channel_id: string;
   mode: "oauth" | "api_key" | "none";
@@ -15,8 +15,24 @@ export interface ChannelSubscriptionStatus {
   last_error?: string;
 }
 
-// EntitlementSnapshot 是客户端当前生效的能力授权：
-// 服务端 /license/entitlement 下发的能力会与本地默认能力合并，verified=true 表示已通过 Ed25519 验签。
+// CodingToolStatus is the tool status for the "Coding Tools" page. It contains only redacted snippets (Token replaced with placeholders);
+// the real Token is written to the clipboard by the backend and never passes through the renderer (CL-S5).
+export interface CodingToolStatus {
+  tool: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "trae" | "cline" | "qoder" | "hermes" | "openclaw" | "workbuddy";
+  strategy: "json" | "toml" | "yaml" | "guided";
+  writable: boolean;
+  configPath: string;
+  exists: boolean;
+  connected: boolean;
+  drifted: boolean;
+  backupPath?: string;
+  language: "json" | "toml" | "yaml" | "text";
+  configSnippet: string;
+  envSnippet?: string;
+}
+
+// EntitlementSnapshot is the capability entitlement currently in effect on the client:
+// capabilities issued by /license/entitlement are merged with local defaults; verified=true means Ed25519 signature verification passed.
 export interface EntitlementSnapshot {
   user_id?: string;
   tenant_id?: string;
@@ -30,8 +46,8 @@ export interface EntitlementSnapshot {
   updated_at?: string;
 }
 
-// ActiveGrant 是 Token 市场订阅授权（R3-4：替换 Record<string, any>，字段拼写错误编译期可见）。
-// 索引签名保留，兼容既有按 Record<string, any> 消费的调用点。
+// ActiveGrant is a Token Market subscription grant (R3-4: replaces Record<string, any> so field typos are caught at compile time).
+// The index signature is kept for existing call sites that consume it as Record<string, any>.
 export interface ActiveGrantModel {
   model_id: string;
   wire_protocol?: string;
@@ -59,6 +75,7 @@ export interface ActiveGrant {
 type WailsAppApi = {
   StartLocalGateway(): Promise<void>;
   StopLocalGateway(): Promise<void>;
+  SetGatewayPort(port: number): Promise<void>;
   GetRuntimeStatus(): Promise<RuntimeStatus>;
   Login(email: string, password: string): Promise<void>;
   Logout(): Promise<void>;
@@ -116,6 +133,11 @@ type WailsAppApi = {
   GetLocalAccessTokenStatus(): Promise<LocalTokenStatus>;
   CopyLocalAccessToken(): Promise<void>;
   CopyGatewaySnippet(): Promise<void>;
+  GetCodingToolSetups(): Promise<CodingToolStatus[]>;
+  ApplyCodingToolSetup(tool: string): Promise<CodingToolStatus>;
+  RevertCodingToolSetup(tool: string): Promise<void>;
+  CopyCodingToolSnippet(tool: string): Promise<void>;
+  OpenLogsDirectory(): Promise<void>;
   ResetLocalAccessToken(): Promise<LocalTokenStatus>;
   SetAutoLaunch(enabled: boolean): Promise<void>;
   UpdateRoutingSettings(strategy: string, stickyUses: number): Promise<void>;
@@ -251,6 +273,10 @@ export async function stopLocalGateway(): Promise<void> {
   return getAppApi().StopLocalGateway();
 }
 
+export async function setGatewayPort(port: number): Promise<void> {
+  return getAppApi().SetGatewayPort(port);
+}
+
 export async function getRuntimeStatus(): Promise<RuntimeStatus> {
   return getAppApi().GetRuntimeStatus();
 }
@@ -299,7 +325,7 @@ export async function testChannelDirect(channelId: string): Promise<Record<strin
   return getAppApi().TestChannelDirect(channelId);
 }
 
-// P2-6：订阅型账户（OAuth）令牌状态与手动刷新。
+// P2-6: subscription (OAuth) token status and manual refresh.
 export async function getChannelSubscriptionStatus(channelId: string): Promise<ChannelSubscriptionStatus> {
   return getAppApi().GetChannelSubscriptionStatus(channelId);
 }
@@ -343,14 +369,14 @@ export async function chatCompletionForChannel(channelId: string, messages: Reco
   return getAppApi().ChatCompletionForChannel(channelId, messages, model);
 }
 
-// Playground 流式请求的可选参数；零值表示使用上游默认。
+// Optional parameters for Playground streaming requests; zero values use upstream defaults.
 export interface PlaygroundRequestOptions {
   system_prompt?: string;
   temperature?: number;
   max_tokens?: number;
 }
 
-// 发起流式对话，返回 request_id；增量内容通过 playground:stream 事件推送。
+// Start a streaming chat and return request_id; incremental content is pushed via the playground:stream event.
 export async function chatCompletionStream(
   messages: Record<string, any>[],
   model: string,
@@ -360,7 +386,7 @@ export async function chatCompletionStream(
   return getAppApi().ChatCompletionStream(messages, model, channelId, options);
 }
 
-// 停止进行中的流式请求。
+// Stop the in-flight streaming request.
 export async function cancelChatCompletion(requestId: string): Promise<void> {
   return getAppApi().CancelChatCompletion(requestId);
 }
@@ -517,6 +543,26 @@ export async function copyLocalAccessToken(): Promise<void> {
 
 export async function copyGatewaySnippet(): Promise<void> {
   return getAppApi().CopyGatewaySnippet();
+}
+
+export async function getCodingToolSetups(): Promise<CodingToolStatus[]> {
+  return getAppApi().GetCodingToolSetups();
+}
+
+export async function applyCodingToolSetup(tool: string): Promise<CodingToolStatus> {
+  return getAppApi().ApplyCodingToolSetup(tool);
+}
+
+export async function revertCodingToolSetup(tool: string): Promise<void> {
+  return getAppApi().RevertCodingToolSetup(tool);
+}
+
+export async function copyCodingToolSnippet(tool: string): Promise<void> {
+  return getAppApi().CopyCodingToolSnippet(tool);
+}
+
+export async function openLogsDirectory(): Promise<void> {
+  return getAppApi().OpenLogsDirectory();
 }
 
 export async function resetLocalAccessToken(): Promise<LocalTokenStatus> {
@@ -973,7 +1019,7 @@ export async function getCloudSyncStatus(): Promise<Record<string, any>> {
   return getAppApi().GetCloudSyncStatus();
 }
 
-// FreeChannelsResponse 区分未登录 / 拉取失败 / 空列表三种情况。
+// FreeChannelsResponse distinguishes not signed in / fetch failed / empty list.
 export interface FreeChannelsResponse {
   logged_in: boolean;
   channels: Record<string, any>[];

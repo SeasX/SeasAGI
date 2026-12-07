@@ -15,7 +15,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// initAuthHandlerDB 初始化带完整表结构的临时 SQLite。
+// initAuthHandlerDB initializes a temporary SQLite database with the full schema.
 func initAuthHandlerDB(t *testing.T) *sql.DB {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -26,7 +26,7 @@ func initAuthHandlerDB(t *testing.T) *sql.DB {
 	return database.DB
 }
 
-// openAuthBareDB 打开一个不经过 database.Init 的裸库。
+// openAuthBareDB opens a bare database without going through database.Init.
 func openAuthBareDB(t *testing.T, schema string) *sql.DB {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "auth-bare.db")
@@ -51,7 +51,7 @@ func openAuthBareDB(t *testing.T, schema string) *sql.DB {
 	return nil
 }
 
-// useAuthBareDB 把全局数据库替换为裸库，测试结束还原。
+// useAuthBareDB swaps the global database for a bare one and restores it when the test ends.
 func useAuthBareDB(t *testing.T, schema string) {
 	t.Helper()
 	db := openAuthBareDB(t, schema)
@@ -75,7 +75,7 @@ func resetRegisterLimiter() {
 	registerLimiter.mu.Unlock()
 }
 
-// callAuthHandler 直接调用 handler，适用于无需路由参数的场景。
+// callAuthHandler invokes the handler directly, which suits cases without route parameters.
 func callAuthHandler(t *testing.T, h gin.HandlerFunc, method, target, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -122,13 +122,13 @@ func TestAttemptLimiterAllowAndCleanup(t *testing.T) {
 		t.Fatal("third attempt should be limited")
 	}
 
-	// 过期窗口后重置
+	// Reset after the expiry window
 	l.entries["b"] = &attemptEntry{count: 2, resetAt: time.Now().Add(-time.Minute)}
 	if !l.Allow("b") {
 		t.Fatal("expired window should reset")
 	}
 
-	// 超过 1024 条时清理过期项
+	// Purge expired entries once above 1024
 	l2 := newAttemptLimiter(100, time.Minute)
 	for i := 0; i < 1024; i++ {
 		l2.entries[string(rune(i))] = &attemptEntry{count: 1, resetAt: time.Now().Add(-time.Minute)}
@@ -297,7 +297,7 @@ func TestRegisterSuccessAndDuplicate(t *testing.T) {
 		t.Fatalf("registered user not found: %v", err)
 	}
 
-	// 重复注册
+	// Duplicate registration
 	w = callAuthHandler(t, Register, http.MethodPost, "/api/v1/auth/register",
 		`{"email":"new@example.com","password":"Secret123"}`)
 	if w.Code != http.StatusConflict {
@@ -358,12 +358,12 @@ func callLogout(t *testing.T, userID string) *httptest.ResponseRecorder {
 }
 
 func TestLogoutWithoutUserOrDB(t *testing.T) {
-	// 无 user_id
+	// No user_id
 	if w := callLogout(t, ""); w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 
-	// 数据库不可用
+	// Database unavailable
 	prev := database.DB
 	database.DB = nil
 	if w := callLogout(t, "u-x"); w.Code != http.StatusOK {

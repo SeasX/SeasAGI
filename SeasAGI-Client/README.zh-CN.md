@@ -12,6 +12,125 @@
 
 客户端子项目，保留桌面端主线源码与客户端构建脚本。
 
+## 一键接入编码工具（11 种）
+
+> **这是从编码工具使用 SeasAGI 最快的方式。** 启动客户端，打开左侧「客户端接入」：写入型点「一键写入」，引导型点「复制参数」。SeasAGI 会写入正确配置、备份原文件，并可随时「还原」。不需要代理，不需要改环境变量。
+
+### 60 秒上手
+
+1. 启动 SeasAGI，并至少启用一个渠道。
+2. 保持本地网关运行（默认 `http://127.0.0.1:4318`）。浏览器打开该地址可查看端点速查与 `/health`。
+3. 打开「客户端接入」；工具需要 Token 时，从「访问令牌」页复制。
+4. 选择工具后点「一键写入」或「复制参数」：
+
+| 工具 | 模式 | 配置文件 / 入口 | 关键点 |
+|---|---|---|---|
+| Claude Code | 写入 | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL` 用网关**根地址**（不带 `/v1`） |
+| Codex CLI | 写入 | `~/.codex/config.toml` | 受管块 + `model_provider = "seasagi"` + `wire_api = "chat"` |
+| OpenCode | 写入 | `~/.config/opencode/opencode.json` | `@ai-sdk/openai-compatible`；`baseURL` 带 `/v1` |
+| GitHub Copilot | 写入 | VS Code `User/chatLanguageModels.json` + CLI 环境变量 | Custom Endpoint / `COPILOT_PROVIDER_*` |
+| Hermes Agent | 写入 | `~/.hermes/config.yaml` | 简单 `model:` 块，`provider: openai-api` |
+| OpenClaw | 写入 | `~/.openclaw/openclaw.json` | `models.providers.seasagi` + 默认模型 ref |
+| WorkBuddy | 写入 | `~/.workbuddy-ai/models.json` | 完整 `/v1/chat/completions` 地址 |
+| Cursor | 引导 | Settings → Models → Override OpenAI Base URL | 把参数填入 GUI |
+| Trae | 引导 | Settings → Models → Add Model → Custom | 选 OpenAI Chat Completions |
+| Cline | 引导 | Cline 设置 → API Provider → OpenAI Compatible | 复制 Base URL + Key |
+| Qoder | 引导 | Settings → Models → Add model → Custom | OpenAI Compatible → Chat Completions API |
+
+引导型工具的模型配置由应用 GUI 或加密存储管理，SeasAGI 不写文件，但会把 Base URL、Key、模型名一次性复制给你。
+
+### 写入规则
+
+- **合并而非覆盖**：保留已有 JSON 字段与其它 provider；Codex 使用 `# >>> SeasAGI >>>` / `# <<< SeasAGI <<<` 受管块；Hermes 仅替换简单的顶层 `model:` 块，复杂 YAML 会拒绝。
+- **自动备份**：写入前把原文件复制为 `<file>.seasagi.bak`。
+- **安全还原**：若你在写入后又改过文件，「还原」会拒绝覆盖。
+- **凭据**：含 Token 的文件按 `0600` 写入；Token 不会回传到界面。
+
+### 手动配置
+
+Claude Code（`~/.claude/settings.json`）：
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:4318",
+    "ANTHROPIC_AUTH_TOKEN": "<gateway-token>"
+  }
+}
+```
+
+Codex CLI（`~/.codex/config.toml`），随后执行 `export SEASAGI_API_KEY=<gateway-token>`：
+
+```toml
+model = "gpt-4o-mini"
+model_provider = "seasagi"
+
+[model_providers.seasagi]
+name = "SeasAGI"
+base_url = "http://127.0.0.1:4318/v1"
+env_key = "SEASAGI_API_KEY"
+wire_api = "chat"
+```
+
+OpenCode（`~/.config/opencode/opencode.json`）：
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "seasagi": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "SeasAGI",
+      "options": { "baseURL": "http://127.0.0.1:4318/v1", "apiKey": "<gateway-token>" },
+      "models": { "gpt-4o-mini": { "name": "gpt-4o-mini" } }
+    }
+  }
+}
+```
+
+### 其它写入型工具
+
+GitHub Copilot CLI：
+
+```bash
+export COPILOT_PROVIDER_TYPE=openai
+export COPILOT_PROVIDER_BASE_URL=http://127.0.0.1:4318/v1
+export COPILOT_PROVIDER_API_KEY=<gateway-token>
+export COPILOT_MODEL=gpt-4o-mini
+export COPILOT_PROVIDER_WIRE_API=completions
+```
+
+Hermes Agent（`~/.hermes/config.yaml`）：
+
+```yaml
+model:
+  provider: "openai-api"
+  default: "gpt-4o-mini"
+  base_url: "http://127.0.0.1:4318/v1"
+  api_mode: "chat_completions"
+  api_key: "<gateway-token>"
+```
+
+OpenClaw（`~/.openclaw/openclaw.json`）：
+
+```json
+{ "models": { "providers": { "seasagi": {
+    "baseUrl": "http://127.0.0.1:4318/v1", "apiKey": "<gateway-token>",
+    "api": "openai-completions",
+    "models": [{ "id": "gpt-4o-mini", "name": "gpt-4o-mini" }] } } },
+  "agents": { "defaults": { "model": { "primary": "seasagi/gpt-4o-mini" } } } }
+```
+
+WorkBuddy（`~/.workbuddy-ai/models.json`）：
+
+```json
+{ "models": [{ "id": "seasagi-gpt-4o-mini", "name": "SeasAGI · gpt-4o-mini",
+  "vendor": "local", "provider": "openai",
+  "url": "http://127.0.0.1:4318/v1/chat/completions",
+  "apiKey": "<gateway-token>", "supportsToolCall": true,
+  "maxInputTokens": 128000, "maxOutputTokens": 16000 }] }
+```
+
 ## 目录
 
 ```text
@@ -162,7 +281,7 @@ SeasAGI-Client/
 [`scripts/version.txt`](scripts/version.txt) 是唯一的版本号定义文件：
 
 ```
-0.2.6
+0.2.7
 ```
 
 - 更新版本号只需修改此文件
@@ -181,7 +300,7 @@ SeasAGI-Client/
 客户端界面左上角 Logo 右侧显示版本号徽标：
 
 ```
-[icon] SeasAGI  v0.2.6
+[icon] SeasAGI  v0.2.7
 ```
 
 实现位置：[`Layout.tsx`](src-app/frontend/src/components/Layout.tsx) 中使用 `import.meta.env.VITE_APP_VERSION` 渲染。

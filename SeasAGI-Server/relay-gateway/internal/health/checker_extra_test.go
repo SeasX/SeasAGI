@@ -10,14 +10,14 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 )
 
-// newIsolatedStore 把 HOME 指向临时目录，避免健康检查用例污染真实通道库。
+// newIsolatedStore points HOME at a temp directory so health-check cases do not pollute the real channel store.
 func newIsolatedStore(t *testing.T) *channel.Store {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	return channel.NewStore()
 }
 
-// checkOne 需要覆盖 anthropic / gemini / 默认三种探针构造，以及失败与限流分支。
+// checkOne must cover the anthropic / gemini / default probe shapes, plus the failure and rate-limit branches.
 func TestCheckOneProviderProbes(t *testing.T) {
 	t.Run("anthropic sends x-api-key and version", func(t *testing.T) {
 		var gotPath, gotKey, gotVersion, gotAuth string
@@ -171,7 +171,7 @@ func TestCheckOneProviderProbes(t *testing.T) {
 	})
 }
 
-// checkAll 需要在连续 3 次失败后才标记不健康，并跳过未启用的通道。
+// checkAll marks a channel unhealthy only after three consecutive failures and skips disabled channels.
 func TestCheckAllTracksConsecutiveFailures(t *testing.T) {
 	store := newIsolatedStore(t)
 	defer store.Close()
@@ -229,7 +229,7 @@ func TestCheckAllTracksConsecutiveFailures(t *testing.T) {
 	}
 }
 
-// 启动循环后也应执行一次探测。
+// The loop should also run one probe right after being started.
 func TestStartRunsChecks(t *testing.T) {
 	store := newIsolatedStore(t)
 	defer store.Close()

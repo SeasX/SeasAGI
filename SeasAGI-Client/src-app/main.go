@@ -65,10 +65,10 @@ func main() {
 	runDesktop()
 }
 
-// runHeadless 启动无界面本地网关：只装配配置/鉴权/日志/网关，不启动 Wails 窗口、托盘、MITM。
-// 供自动化与 E2E 使用。访问令牌必须由 SEASAGI_HEADLESS_TOKEN 显式注入：不读写系统钥匙串，
-// 避免自动化污染用户真实凭证；未提供令牌时直接退出（fail-closed），
-// 不会以无鉴权状态把 127.0.0.1 网关暴露给本机其他进程。
+// runHeadless starts the headless local gateway: it only wires up config/auth/logging/gateway and does not start the Wails window, tray, or MITM.
+// Intended for automation and E2E. The access token must be injected explicitly via SEASAGI_HEADLESS_TOKEN: it never reads or writes the system keychain,
+// avoiding automation polluting the user's real credentials; when no token is provided it exits immediately (fail-closed),
+// so the 127.0.0.1 gateway is never exposed to other local processes without authentication.
 func runHeadless() {
 	token := strings.TrimSpace(os.Getenv("SEASAGI_HEADLESS_TOKEN"))
 	if token == "" {
@@ -77,7 +77,7 @@ func runHeadless() {
 	}
 
 	cfg, _ := config.LoadOrDefault()
-	// 无头进程只使用内存凭证，不读写系统钥匙串；平台地址由隔离配置指定。
+	// The headless process uses only in-memory credentials and never reads or writes the system keychain; the platform URL is specified by the isolated config.
 	auth.UseEphemeralCredentials()
 	authSvc := auth.NewService()
 	configSvc := config.NewService(cfg)
@@ -223,7 +223,7 @@ func runDesktop() {
 		}
 		trayMgr.Notify("SeasAGI 已接管 "+name, host)
 	})
-	// R1-2: 订阅到期/耗尽时通过托盘提醒用户及时续费。
+	// R1-2: Remind the user to renew in time via the tray when the subscription expires or is exhausted.
 	app.SetGrantStatusNotifier(trayMgr.Notify)
 
 	shutdownDeps := func() {
@@ -297,7 +297,7 @@ func runDesktop() {
 			if authSvc.IsLoggedIn() {
 				go gatewaySvc.Start(lifecycleCtx)
 			}
-			// R1-2: 周期刷新订阅状态（路由健康度 + 到期/耗尽提醒）。
+			// R1-2: Periodically refresh the subscription status (routing health + expiry/exhaustion reminders).
 			go app.StartMarketGrantWatcher(lifecycleCtx)
 			go network.WatchSystemEvents(lifecycleCtx)
 		},
@@ -350,16 +350,23 @@ func runDesktop() {
 func buildAppMenu(app *App, gw *gateway.Service) *menu.Menu {
 	appMenu := menu.NewMenu()
 
+	port := gw.GetListenPort()
+	if port <= 0 {
+		port = 4318
+	}
+	gatewayURL := fmt.Sprintf("http://127.0.0.1:%d/v1", port)
+
 	fileMenu := appMenu.AddSubmenu("SeasAGI")
 	fileMenu.AddText("关于 SeasAGI", keys.CmdOrCtrl(""), func(_ *menu.CallbackData) {
 		runtime.MessageDialog(app.ctx, runtime.MessageDialogOptions{
 			Type:    runtime.InfoDialog,
 			Title:   "关于 SeasAGI",
-			Message: "SeasAGI v" + buildinfo.Version + "\n本地大模型通道切换客户端\n\n本地网关: http://127.0.0.1:4318/v1",
+			Message: "SeasAGI v" + buildinfo.Version + "\n本地大模型通道切换客户端\n\n本地网关: " + gatewayURL,
 		})
 	})
 	fileMenu.AddSeparator()
-	fileMenu.AddText("复制网关地址", keys.CmdOrCtrl("c"), func(_ *menu.CallbackData) {
+	// Must not occupy Cmd/Ctrl+C: that combination is the system-level copy and must be left to "Edit -> Copy" below.
+	fileMenu.AddText("复制网关地址", keys.CmdOrCtrl("shift+c"), func(_ *menu.CallbackData) {
 		// Plaintext tokens are assembled in the backend and written straight to the clipboard, bypassing the rendering layer (CL-S5).
 		_ = app.CopyGatewaySnippet()
 	})

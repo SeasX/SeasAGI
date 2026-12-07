@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// makeCheckpointItems 构造 EnsureCheckpoints 需要的匿名结构切片。
+// makeCheckpointItems builds the anonymous struct slice required by EnsureCheckpoints.
 func makeCheckpointItems(lineNumbers ...int) []struct {
 	LineNumber int
 	CustomID   string
@@ -25,7 +25,7 @@ func makeCheckpointItems(lineNumbers ...int) []struct {
 	return items
 }
 
-// TestBatchCreateMkdirError 覆盖数据目录本身是文件时的建目录错误。
+// TestBatchCreateMkdirError covers the directory-creation error when the data directory itself is a file.
 func TestBatchCreateMkdirError(t *testing.T) {
 	tmpDir := t.TempDir()
 	dataFile := filepath.Join(tmpDir, "data-as-file")
@@ -39,7 +39,7 @@ func TestBatchCreateMkdirError(t *testing.T) {
 	}
 }
 
-// TestBatchCreateMarshalError 覆盖 metadata 含不可序列化值时的保存错误。
+// TestBatchCreateMarshalError covers the save error when metadata contains a non-serializable value.
 func TestBatchCreateMarshalError(t *testing.T) {
 	store := NewStore(t.TempDir())
 	_, err := store.CreateBatch("/v1/chat", "24h", "f1", "k1", "gpt-4",
@@ -49,7 +49,7 @@ func TestBatchCreateMarshalError(t *testing.T) {
 	}
 }
 
-// TestBatchGetBatchCorrupt 覆盖读取坏 JSON 与不存在记录的路径。
+// TestBatchGetBatchCorrupt covers the paths of reading corrupt JSON and non-existent records.
 func TestBatchGetBatchCorrupt(t *testing.T) {
 	tmpDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(tmpDir, "batch-bad.json"), []byte("{"), 0o600); err != nil {
@@ -71,7 +71,7 @@ func TestBatchGetBatchCorrupt(t *testing.T) {
 	}
 }
 
-// TestBatchUpdateRequestCounts 覆盖更新请求计数的成功路径。
+// TestBatchUpdateRequestCounts covers the success path of updating request counts.
 func TestBatchUpdateRequestCounts(t *testing.T) {
 	store := NewStore(t.TempDir())
 	record, err := store.CreateBatch("/v1/chat", "24h", "f1", "k1", "gpt-4", nil)
@@ -91,7 +91,7 @@ func TestBatchUpdateRequestCounts(t *testing.T) {
 	}
 }
 
-// TestBatchStatusTimestampFields 覆盖 failed / cancelling / cancelled 的时间戳分支。
+// TestBatchStatusTimestampFields covers the timestamp branches for failed / cancelling / cancelled.
 func TestBatchStatusTimestampFields(t *testing.T) {
 	store := NewStore(t.TempDir())
 
@@ -135,7 +135,7 @@ func TestBatchStatusTimestampFields(t *testing.T) {
 	}
 }
 
-// TestBatchDeleteBatch 覆盖删除 batch 及其检查点，以及重复删除报错。
+// TestBatchDeleteBatch covers deleting a batch and its checkpoints, plus the error on deleting twice.
 func TestBatchDeleteBatch(t *testing.T) {
 	store := NewStore(t.TempDir())
 	record, err := store.CreateBatch("/v1/chat", "24h", "f1", "k1", "gpt-4", nil)
@@ -161,7 +161,7 @@ func TestBatchDeleteBatch(t *testing.T) {
 	}
 }
 
-// TestBatchListBatchesEdgeCases 覆盖目录不可用、坏文件、默认 limit 与游标未命中。
+// TestBatchListBatchesEdgeCases covers unavailable directories, corrupt files, the default limit, and cursor misses.
 func TestBatchListBatchesEdgeCases(t *testing.T) {
 	tmpDir := t.TempDir()
 	dataFile := filepath.Join(tmpDir, "data-as-file")
@@ -179,7 +179,7 @@ func TestBatchListBatchesEdgeCases(t *testing.T) {
 		t.Fatalf("创建 batch 失败: %v", err)
 	}
 
-	// 坏 JSON、非 batch 文件、batch 前缀的目录都应被跳过
+	// Corrupt JSON, non-batch files, and directories with the batch prefix should all be skipped
 	if err := os.WriteFile(filepath.Join(dir, "batch-corrupt.json"), []byte("{"), 0o600); err != nil {
 		t.Fatalf("准备坏文件失败: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestBatchListBatchesEdgeCases(t *testing.T) {
 		t.Fatalf("准备 batch 目录失败: %v", err)
 	}
 
-	// limit <= 0 时使用默认值
+	// Use the default value when limit <= 0
 	page, err := store.ListBatches("", 0, "")
 	if err != nil {
 		t.Fatalf("ListBatches 失败: %v", err)
@@ -199,7 +199,7 @@ func TestBatchListBatchesEdgeCases(t *testing.T) {
 		t.Fatalf("应只返回 1 条有效记录，实际 %+v", page.Items)
 	}
 
-	// 游标未命中时从头开始
+	// Start from the beginning when the cursor does not match
 	pageUnknown, err := store.ListBatches("", 10, "not-exist")
 	if err != nil {
 		t.Fatalf("ListBatches 失败: %v", err)
@@ -208,7 +208,7 @@ func TestBatchListBatchesEdgeCases(t *testing.T) {
 		t.Fatalf("游标未命中应从 0 开始，实际 %d", len(pageUnknown.Items))
 	}
 
-	// 游标命中最后一条后无更多数据
+	// No more data after the cursor hits the last item
 	pageAfter, err := store.ListBatches("", 10, valid.ID)
 	if err != nil {
 		t.Fatalf("ListBatches 失败: %v", err)
@@ -218,7 +218,7 @@ func TestBatchListBatchesEdgeCases(t *testing.T) {
 	}
 }
 
-// TestBatchDeleteCompletedBatchesEdgeCases 覆盖目录不可用、坏文件跳过与检查点清理。
+// TestBatchDeleteCompletedBatchesEdgeCases covers unavailable directories, skipping corrupt files, and checkpoint cleanup.
 func TestBatchDeleteCompletedBatchesEdgeCases(t *testing.T) {
 	tmpDir := t.TempDir()
 	dataFile := filepath.Join(tmpDir, "data-as-file")
@@ -259,7 +259,7 @@ func TestBatchDeleteCompletedBatchesEdgeCases(t *testing.T) {
 	}
 }
 
-// TestBatchEnsureCheckpointsLoadError 覆盖检查点文件损坏时的加载错误。
+// TestBatchEnsureCheckpointsLoadError covers the load error when the checkpoint file is corrupted.
 func TestBatchEnsureCheckpointsLoadError(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "checkpoints-b1.json"), []byte("{"), 0o600); err != nil {
@@ -271,7 +271,7 @@ func TestBatchEnsureCheckpointsLoadError(t *testing.T) {
 	}
 }
 
-// TestBatchCheckpointLoadErrors 覆盖损坏与缺失的检查点文件。
+// TestBatchCheckpointLoadErrors covers corrupted and missing checkpoint files.
 func TestBatchCheckpointLoadErrors(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "checkpoints-bad.json"), []byte("{"), 0o600); err != nil {
@@ -290,11 +290,11 @@ func TestBatchCheckpointLoadErrors(t *testing.T) {
 	}
 }
 
-// TestBatchApplyCheckpointUpdatesProcessingUpsert 覆盖 processing 允许 upsert、customID 覆盖及结果/错误清理。
+// TestBatchApplyCheckpointUpdatesProcessingUpsert covers processing allowing upsert, customID override, and result/error cleanup.
 func TestBatchApplyCheckpointUpdatesProcessingUpsert(t *testing.T) {
 	store := NewStore(t.TempDir())
 
-	// processing 允许为不存在的行号创建检查点
+	// processing allows creating a checkpoint for a non-existent row number
 	if err := store.ApplyCheckpointUpdates("b1", []CheckpointUpdate{
 		{LineNumber: 5, CustomID: "c5", Status: CheckpointProcessing},
 	}); err != nil {
@@ -308,7 +308,7 @@ func TestBatchApplyCheckpointUpdatesProcessingUpsert(t *testing.T) {
 		t.Fatalf("upsert 结果不匹配: %+v", all)
 	}
 
-	// completed：写入结果、覆盖 customID
+	// completed: write the result, override customID
 	if err := store.ApplyCheckpointUpdates("b1", []CheckpointUpdate{
 		{LineNumber: 5, CustomID: "c5b", Status: CheckpointCompleted, Result: "ok"},
 	}); err != nil {
@@ -319,7 +319,7 @@ func TestBatchApplyCheckpointUpdatesProcessingUpsert(t *testing.T) {
 		t.Fatalf("completed 结果不匹配: %+v", all[0])
 	}
 
-	// errored：写入错误并清空结果
+	// errored: write the error and clear the result
 	if err := store.ApplyCheckpointUpdates("b1", []CheckpointUpdate{
 		{LineNumber: 5, Status: CheckpointErrored, Error: "boom"},
 	}); err != nil {
@@ -330,13 +330,13 @@ func TestBatchApplyCheckpointUpdatesProcessingUpsert(t *testing.T) {
 		t.Fatalf("errored 结果不匹配: %+v", all[0])
 	}
 
-	// 空更新直接返回
+	// Empty update returns directly
 	if err := store.ApplyCheckpointUpdates("b1", nil); err != nil {
 		t.Fatalf("空更新不应返回错误: %v", err)
 	}
 }
 
-// TestBatchApplyCheckpointUpdatesMarshalError 覆盖结果含不可序列化值时保存失败。
+// TestBatchApplyCheckpointUpdatesMarshalError covers the save failure when the result contains a non-serializable value.
 func TestBatchApplyCheckpointUpdatesMarshalError(t *testing.T) {
 	store := NewStore(t.TempDir())
 	if err := store.EnsureCheckpoints("b1", makeCheckpointItems(1)); err != nil {
@@ -350,7 +350,7 @@ func TestBatchApplyCheckpointUpdatesMarshalError(t *testing.T) {
 	}
 }
 
-// TestBatchIsValidTransition 覆盖合法、终态与未知来源状态。
+// TestBatchIsValidTransition covers valid, terminal, and unknown source states.
 func TestBatchIsValidTransition(t *testing.T) {
 	if !IsValidTransition(StatusValidating, StatusValidating) {
 		t.Fatal("相同状态应合法")

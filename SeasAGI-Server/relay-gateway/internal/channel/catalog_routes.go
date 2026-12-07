@@ -8,7 +8,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// catalogRouteTarget 是 model-catalog.yaml 中别名的一个上游目标。
+// catalogRouteTarget is one upstream target of an alias in model-catalog.yaml.
 type catalogRouteTarget struct {
 	Model     string   `yaml:"model"`
 	Provider  string   `yaml:"provider"`
@@ -16,7 +16,7 @@ type catalogRouteTarget struct {
 	Endpoints []string `yaml:"endpoints"`
 }
 
-// catalogRoute 是 model-catalog.yaml 的别名层原始声明。
+// catalogRoute is the raw alias-layer declaration from model-catalog.yaml.
 type catalogRoute struct {
 	Alias               string               `yaml:"alias"`
 	DisplayName         string               `yaml:"display_name"`
@@ -32,8 +32,8 @@ type catalogRoute struct {
 	Targets             []catalogRouteTarget `yaml:"targets"`
 }
 
-// ModelRoute 是解析后的对外别名：目标按权重降序排列，声明字段已从主目标继承补全。
-// Derived=true 表示由库存模型名/模型级 aliases 自动派生，不参与准入强制。
+// ModelRoute is a parsed outward alias: targets sorted by descending weight, with declared fields filled in from the primary target.
+// Derived=true means it is auto-derived from an inventory model name or model-level aliases and is not enforced during admission.
 type ModelRoute struct {
 	Alias               string
 	DisplayName         string
@@ -50,7 +50,7 @@ type ModelRoute struct {
 	Derived             bool
 }
 
-// PrimaryModel 返回权重最高的目标模型名。
+// PrimaryModel returns the target model name with the highest weight.
 func (r ModelRoute) PrimaryModel() string {
 	if len(r.Targets) == 0 {
 		return ""
@@ -58,7 +58,7 @@ func (r ModelRoute) PrimaryModel() string {
 	return r.Targets[0].Model
 }
 
-// TargetModels 按优先级返回全部目标模型名。
+// TargetModels returns all target model names in priority order.
 func (r ModelRoute) TargetModels() []string {
 	out := make([]string, 0, len(r.Targets))
 	for _, t := range r.Targets {
@@ -69,10 +69,10 @@ func (r ModelRoute) TargetModels() []string {
 	return out
 }
 
-// normalizeCatalogRoutes 归一别名层：
-//  1. 权重缺省 100 并按降序稳定排序；
-//  2. 未声明的能力/模态/参数/上下文从主目标库存条目继承；
-//  3. 为未显式声明的模型名与模型级 aliases 派生路由，旧目录无需改写。
+// normalizeCatalogRoutes normalizes the alias layer:
+//  1. weight defaults to 100 and targets are stably sorted by descending weight;
+//  2. undeclared capabilities/modalities/parameters/context are inherited from the primary target's inventory entry;
+//  3. routes are derived for model names and model-level aliases that were not declared explicitly, without rewriting old catalogs.
 func normalizeCatalogRoutes(cat catalogFile) []ModelRoute {
 	inventory := make(map[string]catalogModel, len(cat.Models))
 	for _, m := range cat.Models {
@@ -142,7 +142,7 @@ func normalizeCatalogRoutes(cat catalogFile) []ModelRoute {
 	return routes
 }
 
-// inheritRouteDeclarations 用主目标库存条目补全别名层未声明的字段。
+// inheritRouteDeclarations fills the alias layer's undeclared fields from the primary target's inventory entry.
 func inheritRouteDeclarations(r *ModelRoute, m catalogModel) {
 	r.Endpoints = nonNil(r.Endpoints)
 	r.Capabilities = nonNil(r.Capabilities)
@@ -188,7 +188,7 @@ func nonNil(v []string) []string {
 	return v
 }
 
-// SetRoutes 用最新目录替换内存中的别名表。
+// SetRoutes replaces the in-memory alias table with the latest catalog.
 func (s *Store) SetRoutes(routes []ModelRoute) {
 	index := make(map[string]ModelRoute, len(routes))
 	for _, r := range routes {
@@ -201,7 +201,7 @@ func (s *Store) SetRoutes(routes []ModelRoute) {
 	s.mu.Unlock()
 }
 
-// ResolveRoute 按别名查找路由（含派生路由）。
+// ResolveRoute looks up a route by alias (derived routes included).
 func (s *Store) ResolveRoute(alias string) (ModelRoute, bool) {
 	if s == nil || alias == "" {
 		return ModelRoute{}, false
@@ -212,8 +212,8 @@ func (s *Store) ResolveRoute(alias string) (ModelRoute, bool) {
 	return r, ok
 }
 
-// RouteTargetModels 返回别名的目标模型序列；未声明的模型原样返回，
-// 让 legacy 请求保持「模型名即上游模型名」的行为。
+// RouteTargetModels returns the target model sequence for an alias; undeclared models are returned as-is,
+// keeping legacy requests on the "model name is the upstream model name" behavior.
 func (s *Store) RouteTargetModels(model string) []string {
 	if model == "" {
 		return nil
@@ -224,7 +224,7 @@ func (s *Store) RouteTargetModels(model string) []string {
 	return []string{model}
 }
 
-// PrimaryRouteModel 返回显式别名的主目标模型；未声明时返回空串。
+// PrimaryRouteModel returns the primary target model of an explicit alias, or an empty string when undeclared.
 func (s *Store) PrimaryRouteModel(model string) string {
 	r, ok := s.ResolveRoute(model)
 	if !ok || r.Derived {
@@ -233,7 +233,7 @@ func (s *Store) PrimaryRouteModel(model string) string {
 	return r.PrimaryModel()
 }
 
-// ListDeclaredRoutes 返回目录中显式声明的别名（不含派生路由）。
+// ListDeclaredRoutes returns the aliases declared explicitly in the catalog (derived routes excluded).
 func (s *Store) ListDeclaredRoutes() []ModelRoute {
 	if s == nil {
 		return nil
@@ -250,7 +250,7 @@ func (s *Store) ListDeclaredRoutes() []ModelRoute {
 	return out
 }
 
-// ParseCatalogRoutes 解析目录 YAML 的别名层，供加载与测试复用。
+// ParseCatalogRoutes parses the alias layer of the catalog YAML, shared by loading and tests.
 func ParseCatalogRoutes(data []byte) ([]ModelRoute, error) {
 	var cat catalogFile
 	if err := yaml.Unmarshal(data, &cat); err != nil {
@@ -259,13 +259,13 @@ func ParseCatalogRoutes(data []byte) ([]ModelRoute, error) {
 	return normalizeCatalogRoutes(cat), nil
 }
 
-// RequestFeatures 是准入检查需要的请求特征：输入模态与显式参数。
+// RequestFeatures holds the request features admission needs: input modality and explicit parameters.
 type RequestFeatures struct {
 	InputModalities []string
 	Parameters      []string
 }
 
-// AdmissionError 表示请求超出了别名声明的能力范围。
+// AdmissionError means the request exceeded the capabilities declared by the alias.
 type AdmissionError struct {
 	Alias   string
 	Field   string
@@ -281,10 +281,10 @@ func (e *AdmissionError) Error() string {
 		e.Alias, e.Field, e.Value, strings.Join(e.Allowed, ", "))
 }
 
-// CheckModelAdmission 用目录中的显式能力声明做准入：
-//   - 只在显式别名上生效，派生路由与未声明模型保持原行为；
-//   - 声明为空表示「不限制」，避免旧目录升级后误伤流量；
-//   - 末端点、输入模态、显式参数任一超出声明即拒绝。
+// CheckModelAdmission enforces admission using the catalog's explicit capability declarations:
+//   - only explicit aliases are affected; derived routes and undeclared models keep their previous behavior;
+//   - an empty declaration means "no restriction", so upgrading an old catalog does not break traffic;
+//   - the request is rejected if the endpoint, input modality, or explicit parameters exceed the declaration.
 func (s *Store) CheckModelAdmission(model, endpoint string, features RequestFeatures) error {
 	r, ok := s.ResolveRoute(model)
 	if !ok || r.Derived {

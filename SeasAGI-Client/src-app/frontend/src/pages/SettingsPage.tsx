@@ -29,8 +29,15 @@ export function SettingsPage() {
   const [mitmToggling, setMitmToggling] = useState(false);
   const [mitmDomainTests, setMitmDomainTests] = useState<Record<string, { loading: boolean; result: Record<string, any> | null }>>({});
   const [rtkMaxCharsInput, setRtkMaxCharsInput] = useState("");
+  const [gatewayPort, setGatewayPort] = useState(String(appConfig?.listen_port ?? 4318));
+  const [gatewayPortError, setGatewayPortError] = useState("");
+  const [gatewayPortNotice, setGatewayPortNotice] = useState("");
 
-  // 把持久化的单次工具输出上限同步到输入框（配置加载完成或保存成功时刷新）。
+  useEffect(() => {
+    setGatewayPort(String(appConfig?.listen_port ?? 4318));
+  }, [appConfig?.listen_port]);
+
+  // Sync the persisted per-call tool output limit to the input (refresh after config loads or saves successfully).
   useEffect(() => {
     setRtkMaxCharsInput(String(appConfig?.rtk_max_output_chars || 8000));
   }, [appConfig?.rtk_max_output_chars]);
@@ -100,6 +107,26 @@ export function SettingsPage() {
     }
   };
 
+  const handleSaveGatewayPort = async () => {
+    const parsed = Number.parseInt(gatewayPort, 10);
+    if (!Number.isFinite(parsed) || parsed < 1024 || parsed > 65535) {
+      setGatewayPortNotice("");
+      setGatewayPortError(t("settings.gatewayPortInvalid"));
+      return;
+    }
+    try {
+      setGatewayPortError("");
+      await cmd.setGatewayPort(parsed);
+      if (appConfig) {
+        setAppConfig({ ...appConfig, listen_port: parsed });
+      }
+      setGatewayPortNotice(t("settings.gatewayPortSaved"));
+      window.setTimeout(() => setGatewayPortNotice(""), 3000);
+    } catch (e) {
+      setGatewayPortError(getErrorMessage(e, t("settings.saveFailed")));
+    }
+  };
+
   const rtkEnabled = appConfig?.rtk_enabled ?? true;
   const cavemanEnabled = appConfig?.caveman_enabled ?? false;
 
@@ -121,7 +148,7 @@ export function SettingsPage() {
     }
   };
 
-  // 提交工具输出上限：过小的值会失去压缩意义，低于 200 时回退为原值。
+  // Submit the tool output limit: too small a value loses the compression benefit; values below 200 fall back to the original.
   const commitRtkMaxChars = () => {
     const parsed = Number.parseInt(rtkMaxCharsInput, 10);
     if (!Number.isFinite(parsed) || parsed < 200) {
@@ -219,7 +246,7 @@ export function SettingsPage() {
                     setPlatformApiError("");
                     const current = appConfig?.platform_api_base_url || "";
                     if (platformApiURL !== current) {
-                      // 平台令牌会随请求发往该地址；自定义地址需二次确认，避免被诱导泄露凭据（A-P1-4）。
+                      // The platform token is sent to this address with requests; custom addresses require confirmation to avoid credential phishing (A-P1-4).
                       const ok = window.confirm(
                         "Your platform login token will be sent to this address. Only use a server you trust. Continue?"
                       );
@@ -240,6 +267,39 @@ export function SettingsPage() {
               </button>
             </div>
             {platformApiError && <p className="error-msg" style={{ marginTop: 8 }}>{platformApiError}</p>}
+          </div>
+
+          <div className="tab-content section-card">
+            <div className="section-heading">
+              <h2>{t("settings.gatewayPort")}</h2>
+              <p className="hint">{t("settings.gatewayPortHint")}</p>
+            </div>
+            <div className="form-row">
+              <div className="form-group" style={{ marginBottom: 0, flex: 1 }}>
+                <input
+                  type="number"
+                  min={1024}
+                  max={65535}
+                  value={gatewayPort}
+                  onChange={(e) => setGatewayPort(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleSaveGatewayPort();
+                    }
+                  }}
+                />
+              </div>
+              <button
+                onClick={() => void handleSaveGatewayPort()}
+                className="btn-primary"
+                style={{ height: 40, alignSelf: "flex-end" }}
+              >
+                {t("settings.gatewayPortSave")}
+              </button>
+            </div>
+            {gatewayPortError && <p className="error-msg" style={{ marginTop: 8 }}>{gatewayPortError}</p>}
+            {gatewayPortNotice && <p className="form-success" style={{ marginTop: 8 }}>{gatewayPortNotice}</p>}
           </div>
 
           <div className="tab-content section-card">

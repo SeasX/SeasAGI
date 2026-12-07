@@ -91,8 +91,8 @@ export function TokenMySubscriptionsPage() {
     }
   };
 
-  // R4-3：只读聚合概览（订阅数 / 剩余额度合计 / 最近到期）。
-  // 明确「各订阅额度独立」，不做合并可用额度，避免误导为可共享。
+  // R4-3: read-only aggregate overview (subscription count / total remaining quota / nearest expiry).
+  // Make it explicit that "each subscription's quota is independent"; do not merge available quota, which would wrongly imply sharing.
   const activeItems = items.filter((s) => s.status === "active" || s.status === "past_due");
   const totalRemaining = activeItems.reduce((sum, s) => sum + (Number(s.remaining_usd) || 0), 0);
   const nextExpiry = activeItems

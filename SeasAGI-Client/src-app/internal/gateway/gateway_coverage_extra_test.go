@@ -1,8 +1,8 @@
 package gateway
 
-// 本文件为「请求处理与转发」相关文件的补充单元测试：
-// 覆盖 handler.go / forward.go / fusion.go 中纯函数级、可直接构造的分支，
-// 复杂的端到端分支见 gateway_chat_extra_test.go 与 gateway_modal_extra_test.go。
+// This file contains supplemental unit tests for the "request handling and forwarding" files:
+// it covers the pure-function, directly-constructible branches of handler.go / forward.go / fusion.go,
+// while complex end-to-end branches are covered in gateway_chat_extra_test.go and gateway_modal_extra_test.go.
 
 import (
 	"context"
@@ -20,7 +20,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 )
 
-// stubChannelKeyProvider 替换包级密钥读取函数，测试结束后还原。
+// stubChannelKeyProvider replaces the package-level key reader and restores it after the test.
 func stubChannelKeyProvider(t *testing.T, fn func(string) (string, error)) {
 	t.Helper()
 	orig := channelKeyProvider
@@ -29,7 +29,7 @@ func stubChannelKeyProvider(t *testing.T, fn func(string) (string, error)) {
 }
 
 func TestEndpointHelpersCoverage(t *testing.T) {
-	// endpointsForModalities：覆盖 image / tts / stt / chat 全部模态分支
+	// endpointsForModalities: covers all image / tts / stt / chat modality branches
 	mods := []string{"chat", "embeddings", "image", "tts", "stt", "rerank", "unknown"}
 	eps := endpointsForModalities(mods)
 	for _, want := range []string{
@@ -42,7 +42,7 @@ func TestEndpointHelpersCoverage(t *testing.T) {
 		}
 	}
 
-	// appendUnique：已存在时不重复追加，新值追加
+	// appendUnique: no duplicate append when it already exists, new value is appended
 	list := []string{"a"}
 	if got := appendUnique(list, "a"); len(got) != 1 {
 		t.Fatalf("appendUnique duplicate should not grow: %v", got)
@@ -51,7 +51,7 @@ func TestEndpointHelpersCoverage(t *testing.T) {
 		t.Fatalf("appendUnique new value: %v", got)
 	}
 
-	// containsString 命中与未命中
+	// containsString hit and miss
 	if !containsString([]string{"x", "y"}, "y") || containsString([]string{"x"}, "z") {
 		t.Fatal("containsString mismatch")
 	}
@@ -59,7 +59,7 @@ func TestEndpointHelpersCoverage(t *testing.T) {
 
 func TestHandleListModelsDefaultEndpointAndMismatch(t *testing.T) {
 	upstream := newJSONUpstream(t, `{}`)
-	// 无 supported_modalities 的通道：模型 endpoint 为空时回退到 /v1/chat/completions
+	// A channel without supported_modalities: when the model endpoint is empty, fall back to /v1/chat/completions
 	ch := modalChannel("bare", upstream.URL, nil, []string{"bare-model"})
 	svc := newChannelGateway(t, []map[string]any{ch}, nil)
 
@@ -74,7 +74,7 @@ func TestHandleListModelsDefaultEndpointAndMismatch(t *testing.T) {
 		t.Fatalf("default endpoint missing: %s", rec.Body.String())
 	}
 
-	// 端点过滤不匹配：模型被跳过
+	// Endpoint filter mismatch: the model is skipped
 	req = httptest.NewRequest(http.MethodGet, "/v1/models?endpoint=/v1/rerank", nil)
 	req.Header.Set("Authorization", "Bearer "+integrationAccessToken)
 	rec = httptest.NewRecorder()
@@ -94,13 +94,13 @@ func TestInjectDebugKeys(t *testing.T) {
 		t.Fatalf("debug keys not injected: %s", text)
 	}
 
-	// 非法 JSON 原样返回
+	// Invalid JSON is returned as-is
 	raw := []byte(`not-json`)
 	if got := injectDebugKeys(raw, steps, intent); string(got) != string(raw) {
 		t.Fatalf("invalid json should pass through: %s", got)
 	}
 
-	// 无链路/无 intent 时不注入额外字段
+	// No chain/no intent: no extra fields injected
 	out = injectDebugKeys([]byte(`{"id":"x"}`), nil, nil)
 	if strings.Contains(string(out), "_combo_steps") || strings.Contains(string(out), "_intent") {
 		t.Fatalf("unexpected debug keys: %s", out)
@@ -124,7 +124,7 @@ func TestMessagesWithReasoningPlaceholder(t *testing.T) {
 		t.Fatal("copy should carry reasoning_content placeholder")
 	}
 
-	// 末条不是 assistant 时不注入，但也不能 panic
+	// No injection when the last entry is not assistant, but it must not panic either
 	userLast := []map[string]any{{"role": "user", "content": "hi"}}
 	_ = messagesWithReasoningPlaceholder(userLast)
 }
@@ -153,11 +153,11 @@ func TestFlattenMessagesContent(t *testing.T) {
 			out := flattenMessagesContent(tc.in)
 			got := out[0]["content"]
 			if _, isArray := got.([]any); isArray {
-				// 未折叠的数组保持原样
+				// The un-collapsed array is kept as-is
 				if _, ok := tc.want.([]any); ok {
 					return
 				}
-				// image 分支保持数组不变
+				// The image branch keeps the array unchanged
 				if tc.name == "has non-text" {
 					return
 				}
@@ -228,20 +228,20 @@ func TestChannelNeedsCredential(t *testing.T) {
 func TestProviderConfigForChannelBranches(t *testing.T) {
 	svc := newChannelGateway(t, nil, nil)
 
-	// byok + APIKey：直接使用
+	// byok + APIKey: use directly
 	cfg, err := svc.providerConfigForChannel(config.Channel{ChannelID: "c1", ChannelType: "byok", APIKey: "k"})
 	if err != nil || cfg.APIKey != "k" {
 		t.Fatalf("byok key: cfg=%+v err=%v", cfg, err)
 	}
 
-	// custom + keychain 成功
+	// custom + keychain success
 	stubChannelKeyProvider(t, func(string) (string, error) { return "from-keychain", nil })
 	cfg, err = svc.providerConfigForChannel(config.Channel{ChannelID: "c2", ChannelType: "custom"})
 	if err != nil || cfg.APIKey != "from-keychain" {
 		t.Fatalf("keychain success: cfg=%+v err=%v", cfg, err)
 	}
 
-	// custom + 需要凭证但读取失败：返回配置错误
+	// custom + needs credentials but read fails: return a config error
 	stubChannelKeyProvider(t, func(string) (string, error) { return "", errors.New("keychain down") })
 	_, err = svc.providerConfigForChannel(config.Channel{
 		ChannelID:              "c3",
@@ -252,13 +252,13 @@ func TestProviderConfigForChannelBranches(t *testing.T) {
 		t.Fatal("expected configuration error when credential is required")
 	}
 
-	// custom + noauth 通道读取失败：容忍并继续
+	// custom + noauth channel read fails: tolerate and continue
 	cfg, err = svc.providerConfigForChannel(config.Channel{ChannelID: "c4", ChannelType: "custom"})
 	if err != nil || cfg.APIKey != "" {
 		t.Fatalf("noauth should tolerate missing key: cfg=%+v err=%v", cfg, err)
 	}
 
-	// OAuth 刷新：使用进程内假 token 端点
+	// OAuth refresh: use an in-process fake token endpoint
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		w.Header().Set("Content-Type", "application/json")
@@ -363,12 +363,12 @@ func TestForwardViaGrantDirect(t *testing.T) {
 func TestForwardViaGrantErrors(t *testing.T) {
 	svc := newChannelGateway(t, nil, nil)
 
-	// 非法 relay URL -> NewRequest 失败
+	// Invalid relay URL -> NewRequest fails
 	if _, err := svc.forwardViaGrant(context.Background(), "http://[::1", "g", protocol.FormatOpenAIChat, "", "", nil); err == nil {
 		t.Fatal("expected request construction error")
 	}
 
-	// 连接失败 -> client.Do 错误
+	// Connection failure -> client.Do error
 	dead := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	deadURL := dead.URL
 	dead.Close()
@@ -376,7 +376,7 @@ func TestForwardViaGrantErrors(t *testing.T) {
 		t.Fatal("expected network error")
 	}
 
-	// relay 返回 4xx 结构化错误 -> grantRelayError
+	// Relay returns a 4xx structured error -> grantRelayError
 	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusPaymentRequired)
 		_, _ = io.WriteString(w, `{"error":"quota exhausted","code":"grant_exhausted"}`)
@@ -425,7 +425,7 @@ func TestPenaltyHelpers(t *testing.T) {
 		t.Fatal("rate limit should record a penalty")
 	}
 
-	// 单元素列表直接返回
+	// A single-element list is returned directly
 	single := []routing.PlanStep{step}
 	if got := svc.sortCandidatesByPenalty(single); len(got) != 1 {
 		t.Fatalf("single candidate should pass through: %v", got)
@@ -456,7 +456,7 @@ func TestEstimateMessagesTokens(t *testing.T) {
 	if got := estimateMessagesTokens(msgs); got <= 0 {
 		t.Fatalf("expected positive token estimate, got %d", got)
 	}
-	// 不可序列化的值 -> 返回 0
+	// A non-serializable value -> returns 0
 	bad := []map[string]any{{"role": "user", "content": make(chan int)}}
 	if got := estimateMessagesTokens(bad); got != 0 {
 		t.Fatalf("unserializable messages should return 0, got %d", got)
@@ -464,13 +464,13 @@ func TestEstimateMessagesTokens(t *testing.T) {
 }
 
 func TestFusionExecutorExecuteBranches(t *testing.T) {
-	// 未解析的通道/模型
+	// Unresolved channel/model
 	exec := &fusionStepExecutor{svc: &Service{}, steps: map[string]routing.PlanStep{}}
 	if _, err := exec.Execute(context.Background(), "m", "c", nil); err == nil {
 		t.Fatal("unresolved step should error")
 	}
 
-	// 通道配置错误
+	// Channel config error
 	stubChannelKeyProvider(t, func(string) (string, error) { return "", errors.New("no key") })
 	step := routing.PlanStep{Channel: config.Channel{
 		ChannelID:              "c1",
@@ -482,7 +482,7 @@ func TestFusionExecutorExecuteBranches(t *testing.T) {
 		t.Fatal("provider config error should propagate")
 	}
 
-	// 成功：假上游返回 assistant 文本
+	// Success: the fake upstream returns assistant text
 	upstream := newJSONUpstream(t, `{"choices":[{"message":{"content":"panel-text"}}]}`)
 	svc := newChannelGateway(t, nil, nil)
 	step = routing.PlanStep{Channel: config.Channel{
@@ -494,7 +494,7 @@ func TestFusionExecutorExecuteBranches(t *testing.T) {
 		t.Fatalf("execute success = %q err=%v", text, err)
 	}
 
-	// 空响应 -> 错误
+	// Empty response -> error
 	empty := newJSONUpstream(t, `{"choices":[]}`)
 	step = routing.PlanStep{Channel: config.Channel{
 		ChannelID: "c3", ChannelType: "byok", ProviderType: "openai", BaseURL: empty.URL,
@@ -509,7 +509,7 @@ func TestExecuteFusionPanelLimitAndDedup(t *testing.T) {
 	upstream := newJSONUpstream(t, `{"choices":[{"message":{"content":"answer"}}]}`)
 	svc := newChannelGateway(t, nil, nil)
 
-	// 超过 maxFusionPanelSize 时截断到 8 个面板
+	// Truncate to 8 panels when exceeding maxFusionPanelSize
 	plan := make([]routing.PlanStep, 0, maxFusionPanelSize+2)
 	for i := 0; i < maxFusionPanelSize+2; i++ {
 		plan = append(plan, routing.PlanStep{
@@ -525,7 +525,7 @@ func TestExecuteFusionPanelLimitAndDedup(t *testing.T) {
 		t.Fatalf("expected %d panel steps, got %d", maxFusionPanelSize, len(steps))
 	}
 
-	// 相同通道+模型去重
+	// Deduplicate identical channel+model
 	dup := []routing.PlanStep{
 		{Channel: config.Channel{ChannelID: "c", ChannelType: "byok", ProviderType: "openai", BaseURL: upstream.URL}, UpstreamModel: "m"},
 		{Channel: config.Channel{ChannelID: "c", ChannelType: "byok", ProviderType: "openai", BaseURL: upstream.URL}, UpstreamModel: "m"},

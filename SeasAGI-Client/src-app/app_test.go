@@ -100,8 +100,8 @@ func TestCurlCommandUsesCredentialPlaceholders(t *testing.T) {
 	}
 }
 
-// TestPlaygroundPostKeepsStatusOnNonJSON 验证上游返回纯文本（如网关 404）时，
-// Playground 仍能拿到真实状态码与错误摘要，而不是只看到 "failed to parse response"。
+// TestPlaygroundPostKeepsStatusOnNonJSON verifies that when the upstream returns plain text (e.g. a gateway 404),
+// Playground still gets the real status code and error summary instead of only seeing "failed to parse response".
 func TestPlaygroundPostKeepsStatusOnNonJSON(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)

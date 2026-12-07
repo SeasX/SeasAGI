@@ -14,15 +14,15 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 )
 
-// maxFusionPanelSize 限制 Fusion 面板大小：Combo 步骤可能很多，全部扇出会放大成本与延迟。
+// maxFusionPanelSize caps the Fusion panel size: a Combo may have many steps, and fanning all of them out multiplies cost and latency.
 const maxFusionPanelSize = 8
 
-// fusionStepKey 是面板执行器的查找键，避免同一通道上的不同模型混用。
+// fusionStepKey is the lookup key for the panel executor, preventing different models on the same channel from being mixed up.
 func fusionStepKey(channelID, model string) string {
 	return channelID + "\x00" + model
 }
 
-// fusionStepExecutor 把 Fusion 面板/评审调用落到具体通道（直接调用上游执行器，不回流网关）。
+// fusionStepExecutor lands Fusion panel/judge calls on a concrete channel (calls the upstream executor directly, without looping back through the gateway).
 type fusionStepExecutor struct {
 	svc   *Service
 	steps map[string]routing.PlanStep
@@ -58,7 +58,7 @@ func (e *fusionStepExecutor) Execute(ctx context.Context, model, channelID strin
 	return text, nil
 }
 
-// extractAssistantText 从 OpenAI 兼容响应中取出首条 assistant 文本。
+// extractAssistantText extracts the first assistant text from an OpenAI-compatible response.
 func extractAssistantText(data []byte) (string, bool) {
 	var payload struct {
 		Choices []struct {
@@ -74,8 +74,8 @@ func extractAssistantText(data []byte) (string, bool) {
 	return content, content != ""
 }
 
-// executeFusion 按 Combo 的 fusion 配置并发调用面板模型，并可选地用评审模型合成。
-// 返回合成文本与逐面板的链路记录（用于请求日志的分步路由展示）。
+// executeFusion calls the panel models concurrently per the Combo's fusion config, optionally synthesizing with a judge model.
+// It returns the synthesized text and a per-panel trace (for step-by-step routing display in the request log).
 func (s *Service) executeFusion(ctx context.Context, plan []routing.PlanStep, combo config.ModelCombo, messages []map[string]any) (string, []logs.RouteStep, error) {
 	steps := make(map[string]routing.PlanStep, len(plan))
 	targets := make([]routing.FusionTarget, 0, len(plan))
@@ -85,7 +85,7 @@ func (s *Service) executeFusion(ctx context.Context, plan []routing.PlanStep, co
 		if len(targets) >= maxFusionPanelSize {
 			break
 		}
-		// Token 市场 Grant 需要走企业 relay 的 /relay/* 协议，不在面板执行器的能力范围内。
+		// Token market Grant must go through the enterprise relay's /relay/* protocol, which is beyond the panel executor's capability.
 		if config.IsMarketGrantChannelID(step.Channel.ChannelID) {
 			continue
 		}
@@ -114,7 +114,7 @@ func (s *Service) executeFusion(ctx context.Context, plan []routing.PlanStep, co
 			key := fusionStepKey(judge.Channel.ChannelID, judgeModel)
 			steps[key] = routing.PlanStep{Channel: judge.Channel, UpstreamModel: judgeModel, StepRole: "fusion_judge"}
 		} else {
-			// 评审模型不可用时退回「拼接所有面板回答」，避免整个请求失败。
+			// When the judge model is unavailable, fall back to concatenating all panel answers to avoid failing the whole request.
 			judgeModel = ""
 		}
 	}
@@ -155,7 +155,7 @@ func (s *Service) executeFusion(ctx context.Context, plan []routing.PlanStep, co
 	return text, routeSteps, err
 }
 
-// estimateMessagesTokens 粗略估算消息列表的 token 数（Fusion 响应没有上游 usage，只能本地估算）。
+// estimateMessagesTokens roughly estimates the token count of a message list (Fusion responses have no upstream usage, so it can only be estimated locally).
 func estimateMessagesTokens(messages []map[string]any) int64 {
 	data, err := json.Marshal(messages)
 	if err != nil {

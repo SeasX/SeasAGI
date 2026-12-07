@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// 环境变量契约校验：代码里读取的每个环境变量都必须能在 deploy/.env.example 配置，
-// 并出现在 README 的环境变量表中（与 check-env-docs.mjs 互补）。
+// Environment variable contract check: every env var read in code must be configurable in deploy/.env.example
+// and documented in README's environment variable table (complementary to check-env-docs.mjs).
 //
-// 规则：
-//   1. 扫描 platform-api / relay-gateway 的非测试 Go 源码，提取 os.Getenv / os.LookupEnv 的键；
-//   2. 键必须存在于 deploy/.env.example（运行环境内部变量走 allowlist）；
-//   3. 键必须出现在 README 环境变量表中。
-// 任一不满足即失败，避免「新增 env 只在代码里生效、部署模板没有」。
+// Rules:
+//   1. Scan non-test Go sources under platform-api / relay-gateway and extract os.Getenv / os.LookupEnv keys;
+//   2. Each key must exist in deploy/.env.example (runtime-internal vars go through the allowlist);
+//   3. Each key must appear in README's environment variable table.
+// Fail if any of the above is unmet, so a new env var can't work in code while missing from the deploy template.
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
@@ -19,11 +19,11 @@ const readmePath = resolve(rootDir, "README.md");
 const SCAN_DIRS = ["platform-api", "relay-gateway"];
 const SKIP_DIRS = new Set(["vendor", "node_modules", "testdata", "admin_dist", "dist"]);
 
-// 代码内部使用、不写进部署模板的变量：
-//   - 进程运行环境与测试注入；
-//   - 仅文档可选项（与 check-env-docs.mjs 的 DOC_ONLY_ALLOWLIST 一致）；
-//   - 标准 OTEL SDK 变量，由运维按需注入；
-//   - 旧版兼容别名（legacy CORS_ALLOW_ORIGIN，新配置用 CORS_ALLOWED_ORIGINS）。
+// Variables used internally by the code and not written into the deploy template:
+//   - process runtime environment and test injection;
+//   - documentation-only options (aligned with DOC_ONLY_ALLOWLIST in check-env-docs.mjs);
+//   - standard OTEL SDK variables, injected by operators as needed;
+//   - legacy compatibility alias (CORS_ALLOW_ORIGIN; new configs use CORS_ALLOWED_ORIGINS).
 const INTERNAL_ALLOWLIST = new Set([
   "GIN_MODE",
   "HOME",
@@ -98,7 +98,7 @@ function main() {
   const envKeys = readEnvKeys(readFileSync(envPath, "utf8"));
   const docKeys = readDocKeys(readFileSync(readmePath, "utf8"));
 
-  const sources = new Map(); // key -> 首个引用位置
+  const sources = new Map(); // key -> first reference location
   for (const dir of SCAN_DIRS) {
     const abs = resolve(rootDir, dir);
     if (!existsSync(abs)) continue;

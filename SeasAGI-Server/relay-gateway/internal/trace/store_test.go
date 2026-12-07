@@ -108,7 +108,7 @@ func TestMultipleRecordsAndQueryRecent(t *testing.T) {
 		testStore.Insert(rec)
 	}
 
-	// 共享测试库中已积累其它用例的记录；使用足够大的上限，避免被全局 LIMIT 100 截断。
+	// The shared test database already holds records from other cases; use a high enough limit so they are not truncated by the global LIMIT 100.
 	results, err := testStore.QueryRecent(10000)
 	if err != nil {
 		t.Fatalf("expected no error: %v", err)

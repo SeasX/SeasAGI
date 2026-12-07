@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,9 +21,44 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/urlguard"
 )
 
+// ErrGatewayPortInUse lets the renderer turn a bind conflict into a localized hint (C9).
+var ErrGatewayPortInUse = errors.New("gateway port already in use")
+
 func (a *App) StartLocalGateway() error {
-	go a.gatewaySvc.Start(a.ctx)
+	if a.gatewaySvc.IsRunning() {
+		return nil
+	}
+	// Pick up any port changed in Settings before binding, so the value takes effect on start.
+	a.gatewaySvc.SetListenPort(a.configSvc.GetConfig().ListenPort)
+	port := a.gatewaySvc.GetListenPort()
+	if err := a.gatewaySvc.StartAsync(a.ctx); err != nil {
+		if isAddrInUse(err) {
+			return fmt.Errorf("%w: %d", ErrGatewayPortInUse, port)
+		}
+		return fmt.Errorf("gateway failed to start on port %d: %w", port, err)
+	}
 	return nil
+}
+
+// SetGatewayPort persists the local gateway port. It takes effect on the next gateway start
+// (or app restart) and never touches a live listener (C11).
+func (a *App) SetGatewayPort(port int) error {
+	if port < 1024 || port > 65535 {
+		return fmt.Errorf("gateway port must be between 1024 and 65535")
+	}
+	if err := a.configSvc.UpdateSetting("listen_port", port); err != nil {
+		return err
+	}
+	if !a.gatewaySvc.IsRunning() {
+		a.gatewaySvc.SetListenPort(port)
+	}
+	return nil
+}
+
+func isAddrInUse(err error) bool {
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "address already in use") ||
+		strings.Contains(msg, "only one usage of each socket address")
 }
 
 func (a *App) StopLocalGateway() error {
@@ -121,17 +157,17 @@ func (a *App) SetAutoLaunch(enabled bool) error {
 	return a.configSvc.SetAutoLaunch(enabled)
 }
 
-// playgroundHTTPClient 是 Playground 即时测试统一使用的 HTTP 客户端。
-// 之前使用 http.DefaultClient：没有超时，上游挂起时 Playground 会永久 loading；
-// 也没有重定向策略，携带凭据的请求可能被 30x 带到其他主机。这里统一收紧。
+// playgroundHTTPClient is the HTTP client uniformly used for Playground instant tests.
+// It previously used http.DefaultClient: no timeout, so Playground would load forever when the upstream hung;
+// and no redirect policy, so requests carrying credentials could be 30x-redirected to another host. This tightens it uniformly.
 var playgroundHTTPClient = &http.Client{
 	Timeout:       120 * time.Second,
 	CheckRedirect: urlguard.SecureRedirect,
 }
 
-// playgroundPost 统一发起 Playground 请求，返回解析后的 JSON 与 HTTP 状态码。
-// 上游返回非 JSON（例如网关 404 文本、HTML 错误页）时不再抛出 "failed to parse response" 而丢掉状态码，
-// 而是把状态码与响应体摘要放进 error.message，让用户看到真实原因。
+// playgroundPost issues Playground requests uniformly, returning the parsed JSON and the HTTP status code.
+// When the upstream returns non-JSON (e.g. a gateway 404 text or an HTML error page), it no longer throws "failed to parse response" and
+// loses the status code; instead it puts the status code and a response body summary into error.message so the user sees the real cause.
 func playgroundPost(ctx context.Context, targetURL string, headers map[string]string, body []byte) (map[string]any, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewReader(body))
 	if err != nil {
@@ -167,8 +203,8 @@ func playgroundPost(ctx context.Context, targetURL string, headers map[string]st
 	return result, resp.StatusCode, nil
 }
 
-// validateChannelURL 对直连通道地址做与 FetchModelsFromURL 相同的校验（CL-S19），
-// 防止自定义 BaseURL 把渠道 Key 发往内网或链路本地地址。
+// validateChannelURL applies the same validation to a direct channel URL as FetchModelsFromURL (CL-S19),
+// preventing a custom BaseURL from sending the channel Key to intranet or link-local addresses.
 func validateChannelURL(raw string) error {
 	if err := urlguard.ValidateSecureURL(raw, true); err != nil {
 		return err
@@ -180,7 +216,7 @@ func validateChannelURL(raw string) error {
 	return urlguard.RejectLinkLocalHost(u.Host)
 }
 
-// channelAPIKey 取通道的第一枚可用 Key（与转发链路一致：优先 APIKeys）。
+// channelAPIKey takes the channel's first usable Key (consistent with the forwarding path: APIKeys take priority).
 func channelAPIKey(ch config.Channel) string {
 	if len(ch.APIKeys) > 0 {
 		return ch.APIKeys[0]
@@ -188,28 +224,28 @@ func channelAPIKey(ch config.Channel) string {
 	return ch.APIKey
 }
 
-// PlaygroundOptions 是 Playground 可选请求参数；零值表示使用上游默认。
+// PlaygroundOptions holds optional Playground request parameters; the zero value means use the upstream defaults.
 type PlaygroundOptions struct {
 	SystemPrompt string  `json:"system_prompt,omitempty"`
 	Temperature  float64 `json:"temperature,omitempty"`
 	MaxTokens    int     `json:"max_tokens,omitempty"`
 }
 
-// streamHTTPClient 用于流式请求：不设整体 Timeout（长回答会被 120s 截断），
-// 取消依赖前端调用 CancelChatCompletion 取消 context。
+// streamHTTPClient is used for streaming requests: no overall Timeout (long answers would be cut off at 120s),
+// cancellation relies on the frontend calling CancelChatCompletion to cancel the context.
 var streamHTTPClient = &http.Client{
 	CheckRedirect: urlguard.SecureRedirect,
 }
 
-// playgroundStreamEvent 是推送给前端的流式事件负载。
+// playgroundStreamEvent is the streaming event payload pushed to the frontend.
 type playgroundStreamEvent struct {
 	RequestID string `json:"request_id"`
 	Delta     string `json:"delta,omitempty"`
 	Done      bool   `json:"done,omitempty"`
 	Error     string `json:"error,omitempty"`
-	// Code 是网关返回的结构化错误码（如 grant_exhausted），前端据此给出续费引导（R1-1）。
+	// Code is the structured error code returned by the gateway (e.g. grant_exhausted), on which the frontend bases renewal guidance (R1-1).
 	Code string `json:"code,omitempty"`
-	Curl string `json:"curl,omitempty"` // done 事件附带复现命令，凭证为环境变量占位符
+	Curl string `json:"curl,omitempty"` // the done event carries a reproduction command, with credentials as environment-variable placeholders
 }
 
 var (
@@ -219,9 +255,9 @@ var (
 
 const playgroundStreamEventName = "playground:stream"
 
-// ChatCompletionStream 发起流式对话：增量内容通过 playground:stream 事件推送，
-// 返回 request_id 供前端调用 CancelChatCompletion 停止。
-// channelID 为空表示走本地网关（含 Combo 与 Token 市场 Grant 路由），否则直连该通道。
+// ChatCompletionStream starts a streaming chat: incremental content is pushed via the playground:stream event,
+// and the request_id is returned for the frontend to call CancelChatCompletion to stop it.
+// An empty channelID means routing through the local gateway (including Combo and Token market Grant routing); otherwise connect to that channel directly.
 func (a *App) ChatCompletionStream(messages []map[string]any, model string, channelID string, options PlaygroundOptions) (string, error) {
 	var targetURL string
 	headers := map[string]string{}
@@ -238,8 +274,8 @@ func (a *App) ChatCompletionStream(messages []map[string]any, model string, chan
 		targetURL = fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", gatewayPort)
 		headers["Authorization"] = "Bearer " + token
 	} else if config.IsMarketGrantChannelID(channelID) {
-		// Playground 直选订阅（R2-3）：仍经本地网关转发，用请求头指定 Grant 与中转地址，
-		// 复用与 Combo grant 步骤完全一致的 market-first 转发链路。
+		// Playground direct-select subscription (R2-3): still forwarded through the local gateway, specifying the Grant and relay address via request headers,
+		// reusing the exact same market-first forwarding path as the Combo grant step.
 		gatewayPort := a.gatewaySvc.GetListenPort()
 		if gatewayPort == 0 {
 			return "", fmt.Errorf("local gateway is not running")
@@ -276,7 +312,7 @@ func (a *App) ChatCompletionStream(messages []map[string]any, model string, chan
 		headers["Authorization"] = "Bearer " + apiKey
 	}
 
-	// 注入 system prompt 与采样参数
+	// Inject the system prompt and sampling parameters
 	outgoing := make([]map[string]any, 0, len(messages)+1)
 	if strings.TrimSpace(options.SystemPrompt) != "" {
 		outgoing = append(outgoing, map[string]any{"role": "system", "content": options.SystemPrompt})
@@ -305,7 +341,7 @@ func (a *App) ChatCompletionStream(messages []map[string]any, model string, chan
 	playgroundStreams[reqID] = cancel
 	playgroundStreamsMu.Unlock()
 
-	// 复现命令：凭证一律为环境变量占位符，便于用户排查但不泄露密钥。
+	// Reproduction command: credentials are always environment-variable placeholders, so users can troubleshoot without leaking keys.
 	curlHeader := curlLocalTokenAuthHeader
 	if channelID != "" {
 		curlHeader = curlChannelKeyAuthHeader
@@ -316,8 +352,8 @@ func (a *App) ChatCompletionStream(messages []map[string]any, model string, chan
 	return reqID, nil
 }
 
-// parsePlaygroundError 解析网关错误响应，保留结构化错误码，供前端做续费引导（R1-1）。
-// 兼容两种形态：{"error":{"message","code"}} 与 {"error":"...","code":"..."}。
+// parsePlaygroundError parses the gateway error response, preserving the structured error code for the frontend's renewal guidance (R1-1).
+// It supports two shapes: {"error":{"message","code"}} and {"error":"...","code":"..."}.
 func parsePlaygroundError(reqID string, status int, body []byte) playgroundStreamEvent {
 	text := strings.TrimSpace(string(body))
 	evt := playgroundStreamEvent{RequestID: reqID, Error: text}
@@ -345,7 +381,7 @@ func parsePlaygroundError(reqID string, status int, body []byte) playgroundStrea
 	return evt
 }
 
-// runPlaygroundStream 在后台读取 SSE 并推送事件；无论成功、失败还是取消，最后都会发送 done 事件。
+// runPlaygroundStream reads SSE in the background and pushes events; regardless of success, failure, or cancellation, it always emits a done event at the end.
 func (a *App) runPlaygroundStream(ctx context.Context, reqID, targetURL string, headers map[string]string, body []byte, curlCmd string) {
 	defer func() {
 		playgroundStreamsMu.Lock()
@@ -371,7 +407,7 @@ func (a *App) runPlaygroundStream(ctx context.Context, reqID, targetURL string, 
 	resp, err := streamHTTPClient.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return // 用户主动取消，不再报错
+			return // User-initiated cancellation; do not report an error
 		}
 		runtime.EventsEmit(a.ctx, playgroundStreamEventName, playgroundStreamEvent{RequestID: reqID, Error: "upstream request failed: " + err.Error()})
 		return
@@ -420,7 +456,7 @@ func (a *App) runPlaygroundStream(ctx context.Context, reqID, targetURL string, 
 	}
 }
 
-// CancelChatCompletion 停止进行中的流式请求。
+// CancelChatCompletion stops an in-progress streaming request.
 func (a *App) CancelChatCompletion(requestID string) error {
 	playgroundStreamsMu.Lock()
 	cancel, ok := playgroundStreams[requestID]
@@ -435,8 +471,8 @@ func (a *App) CancelChatCompletion(requestID string) error {
 }
 
 func (a *App) ChatCompletion(messages []map[string]any, model string) (map[string]any, error) {
-	// 契约与本地网关 forwardViaGrant 保持一致：/relay/* 路径 + Bearer 平台令牌 + X-Grant-Id，
-	// 并且不携带 _seasagi_debug（该字段只由本地网关识别）。
+	// Keep the contract consistent with the local gateway's forwardViaGrant: /relay/* path + Bearer platform token + X-Grant-Id,
+	// and do not carry _seasagi_debug (that field is recognized only by the local gateway).
 	grantID := a.configSvc.GetSelectedGrantID()
 	grantRelayURL := a.configSvc.GetSelectedGrantRelayURL()
 	if grantID != "" && grantRelayURL != "" {
@@ -540,7 +576,7 @@ func (a *App) ChatCompletionForChannel(channelID string, messages []map[string]a
 	if apiKey == "" {
 		return nil, fmt.Errorf("no API key configured for channel %s", channelID)
 	}
-	// 直连只实现了 OpenAI Chat 线协议；Anthropic/Gemini 直连会得到 404 而让用户一头雾水，这里直接说明原因。
+	// Direct connections implement only the OpenAI Chat wire protocol; Anthropic/Gemini direct connections return 404 and confuse the user, so state the reason upfront.
 	if proto := wireProtocolForChannel(ch); proto != "openai-chat" {
 		return nil, fmt.Errorf("channel %s speaks %s protocol; direct testing supports OpenAI Chat only — switch the channel selector to auto (gateway routing)", channelID, proto)
 	}

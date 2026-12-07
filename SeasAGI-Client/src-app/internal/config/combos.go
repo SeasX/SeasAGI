@@ -295,9 +295,9 @@ func modelTier(model string) int {
 	if tier, ok := modelTierMap[model]; ok {
 		return tier
 	}
-	// 前缀匹配必须选「最长前缀」：map 遍历顺序随机，若直接返回首个命中，
-	// 同一模型（如 gpt-4o-mini-2024-xx）会在 gpt-4o(10) 与 gpt-4o-mini(5) 之间随机取值，
-	// 导致按智能度排序的结果不稳定。
+	// Prefix matching must choose the "longest prefix": map iteration order is random, and if the first hit is returned directly,
+	// the same model (e.g. gpt-4o-mini-2024-xx) would randomly take a value between gpt-4o(10) and gpt-4o-mini(5),
+	// making the intelligence-sorted results unstable.
 	best := 5
 	bestLen := -1
 	for k, v := range modelTierMap {

@@ -12,9 +12,9 @@ import (
 	"testing"
 )
 
-// --- 辅助工具 ---
+// --- Helper utilities ---
 
-// newFixedServer 返回一个总是以固定状态码与响应体应答的 httptest 服务。
+// newFixedServer returns an httptest server that always replies with a fixed status code and body.
 func newFixedServer(t *testing.T, body string, status int) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -25,7 +25,7 @@ func newFixedServer(t *testing.T, body string, status int) *httptest.Server {
 	return srv
 }
 
-// fakeScheduler 是 PluginScheduler 的测试实现。
+// fakeScheduler is the test implementation of PluginScheduler.
 type fakeScheduler struct {
 	id string
 }
@@ -34,7 +34,7 @@ func (f *fakeScheduler) SelectChannel(model string, candidates []map[string]any)
 	return f.id, 0
 }
 
-// fakeInterceptor 是 RequestInterceptor 的测试实现。
+// fakeInterceptor is the test implementation of RequestInterceptor.
 type fakeInterceptor struct {
 	modify  bool
 	headers map[string]string
@@ -57,7 +57,7 @@ func (f *fakeInterceptor) Intercept(ctx *PluginContext, body map[string]any, cha
 	return out, f.headers, f.blocked, nil
 }
 
-// --- SDK 信息 ---
+// --- SDK info ---
 
 func TestSDKInfoValues(t *testing.T) {
 	info := SDKInfo()
@@ -69,7 +69,7 @@ func TestSDKInfoValues(t *testing.T) {
 	}
 }
 
-// --- 翻译钩子注册表 ---
+// --- Translation hook registry ---
 
 func TestTranslationHookRegistryOrderAndPropagation(t *testing.T) {
 	reg := NewTranslationHookRegistry()
@@ -89,7 +89,7 @@ func TestTranslationHookRegistryOrderAndPropagation(t *testing.T) {
 		return body, false, nil
 	}
 
-	// 故意先注册高优先级数值（后执行）
+	// Deliberately register high priority values first (executed later)
 	reg.RegisterTranslationHook(HookTranslateRequest, "p2", h2, 20)
 	reg.RegisterTranslationHook(HookTranslateRequest, "p1", h1, 10)
 
@@ -165,7 +165,7 @@ func TestTranslationHookErrorWrapped(t *testing.T) {
 	}
 }
 
-// --- 调度器注册表 ---
+// --- Scheduler registry ---
 
 func TestSchedulerRegistry(t *testing.T) {
 	reg := NewSchedulerRegistry()
@@ -185,12 +185,12 @@ func TestSchedulerRegistry(t *testing.T) {
 	}
 }
 
-// --- 请求拦截器注册表 ---
+// --- Request interceptor registry ---
 
 func TestInterceptorRegistryRun(t *testing.T) {
 	reg := NewInterceptorRegistry()
 	reg.RegisterInterceptor(&fakeInterceptor{modify: true, headers: map[string]string{"X-A": "1"}})
-	reg.RegisterInterceptor(&fakeInterceptor{}) // 返回 nil body/headers，不改变状态
+	reg.RegisterInterceptor(&fakeInterceptor{}) // returns nil body/headers, does not change state
 
 	out, headers, blocked, err := reg.RunInterceptors(&PluginContext{}, map[string]any{"orig": true}, "c", "m")
 	if err != nil {
@@ -253,7 +253,7 @@ func TestInterceptorRegistryError(t *testing.T) {
 	}
 }
 
-// --- 插件仓库：本地安装/卸载 ---
+// --- Plugin repository: local install/uninstall ---
 
 func TestPluginStoreInstallFromLocalAndUninstall(t *testing.T) {
 	store := NewPluginStore(t.TempDir())
@@ -276,12 +276,12 @@ func TestPluginStoreInstallFromLocalAndUninstall(t *testing.T) {
 		t.Fatalf("应有 1 个已安装插件，实际 %d", len(store.ListInstalled()))
 	}
 
-	// 缺少 plugin.json
+	// missing plugin.json
 	if err := store.InstallFromLocal(t.TempDir()); err == nil {
 		t.Fatal("缺少清单应报错")
 	}
 
-	// 非法 JSON
+	// invalid JSON
 	badDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(badDir, "plugin.json"), []byte("not-json"), 0o644); err != nil {
 		t.Fatal(err)
@@ -290,12 +290,12 @@ func TestPluginStoreInstallFromLocalAndUninstall(t *testing.T) {
 		t.Fatal("非法 JSON 应报错")
 	}
 
-	// 卸载不存在的插件
+	// uninstall a non-existent plugin
 	if err := store.Uninstall("nope"); err == nil {
 		t.Fatal("卸载不存在插件应报错")
 	}
 
-	// 卸载本地插件
+	// uninstall a local plugin
 	if err := store.Uninstall("local-plugin"); err != nil {
 		t.Fatalf("卸载本地插件应成功：%v", err)
 	}
@@ -304,7 +304,7 @@ func TestPluginStoreInstallFromLocalAndUninstall(t *testing.T) {
 	}
 }
 
-// --- 插件仓库：默认目录 ---
+// --- Plugin repository: default directory ---
 
 func TestPluginStoreDefaultBaseDir(t *testing.T) {
 	home := t.TempDir()
@@ -334,7 +334,7 @@ func TestPluginStoreDefaultBaseDir(t *testing.T) {
 	}
 }
 
-// --- 插件仓库：GitHub 安装 ---
+// --- Plugin repository: GitHub install ---
 
 func TestPluginStoreInstallFromGitHub(t *testing.T) {
 	store := NewPluginStore(t.TempDir())
@@ -366,7 +366,7 @@ func TestPluginStoreInstallFromGitHub(t *testing.T) {
 
 func TestPluginStoreInstallFromGitHubVersionPath(t *testing.T) {
 	store := NewPluginStore(t.TempDir())
-	// 非空 version 走 defaultBranch 的 else 分支
+	// A non-empty version goes to the else branch of defaultBranch
 	srv := newFixedServer(t, `{"name":"gh-versioned","version":"1.0.0"}`, http.StatusOK)
 	if err := store.InstallFromGitHub(srv.URL, "v1"); err != nil {
 		t.Fatalf("按版本安装应成功：%v", err)
@@ -379,31 +379,31 @@ func TestPluginStoreInstallFromGitHubVersionPath(t *testing.T) {
 func TestPluginStoreInstallFromGitHubErrors(t *testing.T) {
 	store := NewPluginStore(t.TempDir())
 
-	// 非 200
+	// non-200
 	srv500 := newFixedServer(t, `{"name":"x"}`, http.StatusInternalServerError)
 	if err := store.InstallFromGitHub(srv500.URL, ""); err == nil {
 		t.Fatal("非 200 应报错")
 	}
 
-	// 清单解析失败
+	// manifest parse failure
 	srvBad := newFixedServer(t, `{invalid`, http.StatusOK)
 	if err := store.InstallFromGitHub(srvBad.URL, ""); err == nil {
 		t.Fatal("非法清单应报错")
 	}
 
-	// 缺少名称
+	// missing name
 	srvNoName := newFixedServer(t, `{"version":"1.0.0"}`, http.StatusOK)
 	if err := store.InstallFromGitHub(srvNoName.URL, ""); err == nil {
 		t.Fatal("缺少名称应报错")
 	}
 
-	// 非法名称（含路径分隔符）
+	// invalid name (contains a path separator)
 	srvBadName := newFixedServer(t, `{"name":"bad/name","version":"1.0.0"}`, http.StatusOK)
 	if err := store.InstallFromGitHub(srvBadName.URL, ""); err == nil {
 		t.Fatal("非法名称应报错")
 	}
 
-	// 网络错误：指向已关闭的服务
+	// network error: points to a closed server
 	closed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	closedURL := closed.URL
 	closed.Close()
@@ -412,17 +412,17 @@ func TestPluginStoreInstallFromGitHubErrors(t *testing.T) {
 	}
 }
 
-// --- 插件仓库：检查更新 ---
+// --- Plugin repository: check for updates ---
 
 func TestPluginStoreCheckUpdate(t *testing.T) {
 	store := NewPluginStore(t.TempDir())
 
-	// 未安装
+	// not installed
 	if _, _, err := store.CheckUpdate("missing"); err == nil {
 		t.Fatal("未安装插件应报错")
 	}
 
-	// 本地来源：不检查更新
+	// local source: do not check for updates
 	localDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(localDir, "plugin.json"), []byte(`{"name":"local-up","version":"1.0.0"}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -434,42 +434,42 @@ func TestPluginStoreCheckUpdate(t *testing.T) {
 		t.Fatalf("本地插件不应检查更新：v=%q avail=%v err=%v", v, avail, err)
 	}
 
-	// 安装一个 1.0.0 的 GitHub 插件
+	// install a GitHub plugin at 1.0.0
 	installSrv := newFixedServer(t, `{"name":"gh-up","version":"1.0.0"}`, http.StatusOK)
 	if err := store.InstallFromGitHub(installSrv.URL, ""); err != nil {
 		t.Fatal(err)
 	}
 	p := store.GetInstalled("gh-up")
 
-	// 有新版本
+	// a new version exists
 	newerSrv := newFixedServer(t, `{"name":"gh-up","version":"1.1.0"}`, http.StatusOK)
 	p.SourceURL = newerSrv.URL
 	if v, avail, err := store.CheckUpdate("gh-up"); err != nil || !avail || v != "1.1.0" {
 		t.Fatalf("应检测到新版本：v=%q avail=%v err=%v", v, avail, err)
 	}
 
-	// 版本相同
+	// same version
 	sameSrv := newFixedServer(t, `{"name":"gh-up","version":"1.0.0"}`, http.StatusOK)
 	p.SourceURL = sameSrv.URL
 	if v, avail, err := store.CheckUpdate("gh-up"); err != nil || avail || v != "1.0.0" {
 		t.Fatalf("版本相同不应更新：v=%q avail=%v err=%v", v, avail, err)
 	}
 
-	// 清单解析失败
+	// manifest parse failure
 	badSrv := newFixedServer(t, `{bad`, http.StatusOK)
 	p.SourceURL = badSrv.URL
 	if _, _, err := store.CheckUpdate("gh-up"); err == nil {
 		t.Fatal("非法清单应报错")
 	}
 
-	// 非 200：静默返回无更新
+	// non-200: silently return no update
 	notFoundSrv := newFixedServer(t, `{}`, http.StatusNotFound)
 	p.SourceURL = notFoundSrv.URL
 	if v, avail, err := store.CheckUpdate("gh-up"); err != nil || avail || v != "" {
 		t.Fatalf("非 200 应返回无更新：v=%q avail=%v err=%v", v, avail, err)
 	}
 
-	// 网络错误
+	// network error
 	closed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	closedURL := closed.URL
 	closed.Close()
@@ -479,7 +479,7 @@ func TestPluginStoreCheckUpdate(t *testing.T) {
 	}
 }
 
-// --- 注册表：审计日志与列表 ---
+// --- Registry: audit log and listing ---
 
 func TestRegistryAuditAndLists(t *testing.T) {
 	reg := NewRegistry()
@@ -524,13 +524,13 @@ func TestRegistryAuditCap(t *testing.T) {
 	}
 }
 
-// --- 注册表：边界分支 ---
+// --- Registry: boundary branches ---
 
 func TestRegistryEdgeCases(t *testing.T) {
 	reg := NewRegistry()
 	defer reg.Reset()
 
-	// 空名称注册被忽略
+	// empty-name registration is ignored
 	reg.Register(&Plugin{Name: ""})
 	if len(reg.ListPlugins()) != 0 {
 		t.Fatal("空名称插件不应被注册")
@@ -539,7 +539,7 @@ func TestRegistryEdgeCases(t *testing.T) {
 		t.Fatal("空名称插件不应产生审计日志")
 	}
 
-	// 未知插件的启停/查询
+	// enable/disable/query of an unknown plugin
 	if reg.Enable("nope") {
 		t.Fatal("启用未知插件应返回 false")
 	}
@@ -550,7 +550,7 @@ func TestRegistryEdgeCases(t *testing.T) {
 		t.Fatal("未知插件应为未启用")
 	}
 
-	// 重复启用不会重复注册 hook
+	// repeated enable does not register hooks again
 	noop := func(ctx *PluginContext) *BlockingResult { return nil }
 	reg.Register(&Plugin{Name: "dup", Enabled: true, OnRequest: noop})
 	reg.Enable("dup")
@@ -588,7 +588,7 @@ func TestRegistryFilteringKeepsOthers(t *testing.T) {
 	}
 }
 
-// --- hooks：panic 隔离与限流 ---
+// --- hooks: panic isolation and rate limiting ---
 
 func TestSafeHookPanicIsolation(t *testing.T) {
 	reg := NewRegistry()
@@ -655,7 +655,7 @@ func TestRunOnResponseNilAndRateLimit(t *testing.T) {
 	for i := 0; i < 150; i++ {
 		reg.RunOnResponse(&PluginContext{}, orig)
 	}
-	// 第一轮未计数，后续 150 次中只有前 100 次未被限流（窗口内计数含首轮 1 次）
+	// The first round is not counted; of the following 150 calls only the first 100 are not rate-limited (the in-window count includes the first round's 1 call)
 	if count != 100 {
 		t.Fatalf("响应钩子应被限流到 100 次，实际执行 %d 次", count)
 	}

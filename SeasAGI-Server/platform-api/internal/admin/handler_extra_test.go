@@ -15,7 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// initAdminHandlerDB 初始化一个带完整表结构的临时 SQLite 库。
+// initAdminHandlerDB initializes a temporary SQLite database with the full schema.
 func initAdminHandlerDB(t *testing.T) *sql.DB {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -26,7 +26,7 @@ func initAdminHandlerDB(t *testing.T) *sql.DB {
 	return database.DB
 }
 
-// openBareDB 打开一个临时 SQLite 库并可选地执行建表语句，不经过 database.Init。
+// openBareDB opens a temporary SQLite database, optionally running DDL, without going through database.Init.
 func openBareDB(t *testing.T, schema string) *sql.DB {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "bare.db")
@@ -51,7 +51,7 @@ func openBareDB(t *testing.T, schema string) *sql.DB {
 	return nil
 }
 
-// useBareDB 把全局数据库替换成裸库（读写都指向它），测试结束还原。
+// useBareDB swaps the global database for a bare one (both reads and writes point at it) and restores it when the test ends.
 func useBareDB(t *testing.T, schema string) {
 	t.Helper()
 	db := openBareDB(t, schema)
@@ -65,7 +65,7 @@ func useBareDB(t *testing.T, schema string) {
 	})
 }
 
-// callAdminHandler 直接调用 handler，适用于无路由参数的场景。
+// callAdminHandler invokes the handler directly, which suits cases without route parameters.
 func callAdminHandler(t *testing.T, h gin.HandlerFunc, method, target, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -230,7 +230,7 @@ func TestSeedChannelVariants(t *testing.T) {
 	r := gin.New()
 	r.POST("/channels", SeedChannel)
 
-	// enabled 缺省 + channel_type 缺省
+	// enabled omitted + channel_type omitted
 	w := serveAdmin(r, http.MethodPost, "/channels",
 		`{"channel_id":"c1","provider_type":"openai","display_name":"C1","base_url":"http://x"}`)
 	if w.Code != http.StatusCreated {
@@ -258,7 +258,7 @@ func TestSeedChannelVariants(t *testing.T) {
 		t.Fatalf("expected disabled channel, got enabled=%d", enabled)
 	}
 
-	// 非法 JSON
+	// Invalid JSON
 	w = serveAdmin(r, http.MethodPost, "/channels", `{`)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", w.Code)
@@ -298,7 +298,7 @@ func TestSeedChannelModelsVariants(t *testing.T) {
 		t.Fatalf("expected default capability chat, got %q", capability)
 	}
 
-	// 空模型列表
+	// Empty model list
 	w = serveAdmin(r, http.MethodPost, "/channels/c1/models", `{"models":[]}`)
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d", w.Code)
@@ -311,7 +311,7 @@ func TestSeedChannelModelsVariants(t *testing.T) {
 		t.Fatalf("expected models cleared, got %d", count)
 	}
 
-	// 非法 JSON
+	// Invalid JSON
 	w = serveAdmin(r, http.MethodPost, "/channels/c1/models", `{`)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", w.Code)
@@ -331,7 +331,7 @@ func TestGetUsageStatsFilters(t *testing.T) {
 	r := gin.New()
 	r.GET("/usage", GetUsageStats)
 
-	// 指定用户 + day
+	// Explicit user + day
 	w := serveAdmin(r, http.MethodGet, "/usage?user_id=u1&period=day", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
@@ -341,7 +341,7 @@ func TestGetUsageStatsFilters(t *testing.T) {
 		t.Fatalf("unexpected user stats: %s", w.Body.String())
 	}
 
-	// 不指定用户 + week（旧记录应被排除）
+	// No user + week (older records should be excluded)
 	w = serveAdmin(r, http.MethodGet, "/usage?period=week", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d", w.Code)
@@ -351,7 +351,7 @@ func TestGetUsageStatsFilters(t *testing.T) {
 		t.Fatalf("unexpected global stats: %s", w.Body.String())
 	}
 
-	// 默认 month
+	// Default month
 	w = serveAdmin(r, http.MethodGet, "/usage", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d", w.Code)
@@ -381,7 +381,7 @@ func TestListAllUsage(t *testing.T) {
 		t.Fatalf("unexpected data: %s", w.Body.String())
 	}
 
-	// 空库返回空数组
+	// Empty database returns an empty array
 	if _, err := db.Exec(`DELETE FROM usage_records`); err != nil {
 		t.Fatalf("clear usage failed: %v", err)
 	}
@@ -444,7 +444,7 @@ func TestListUserCustomChannels(t *testing.T) {
 }
 
 func TestListUserCustomChannelsMissingUserID(t *testing.T) {
-	// 直接调用 handler，不经过路由（Param("id") 为空）
+	// Call the handler directly, bypassing the router (Param("id") is empty)
 	w := callAdminHandler(t, ListUserCustomChannels, http.MethodGet, "/users//channels", "")
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", w.Code)
@@ -462,8 +462,8 @@ func TestListUserCustomChannelsQueryError(t *testing.T) {
 }
 
 func TestPeriodStartUTC(t *testing.T) {
-	monday := time.Date(2026, 11, 30, 15, 30, 0, 0, time.UTC) // 周一
-	sunday := time.Date(2026, 11, 29, 15, 30, 0, 0, time.UTC) // 周日
+	monday := time.Date(2026, 11, 30, 15, 30, 0, 0, time.UTC) // Monday
+	sunday := time.Date(2026, 11, 29, 15, 30, 0, 0, time.UTC) // Sunday
 
 	cases := []struct {
 		name   string

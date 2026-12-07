@@ -13,11 +13,11 @@
 
 <!-- TODO: add a 30-second demo GIF here showing install → add a key → Base URL change → first request in Cursor / Claude Code. No demo image exists in the repo yet, so don't link one until it's recorded. -->
 
-## Download — v0.2.6
+## Download — v0.2.7
 
-**[Download SeasAGI v0.2.6 for macOS, Linux, and Windows](https://github.com/SeasX/SeasAGI/releases)**
+**[Download SeasAGI v0.2.7 for macOS, Linux, and Windows](https://github.com/SeasX/SeasAGI/releases)**
 
-Latest release: v0.2.6 (2026-11-23) — LiteLLM v1.112 Parity & Guardrail / Budget Hardening.
+Latest release: v0.2.7 (2026-12-06) — One-click setup for 11 coding tools, plus client and server usability hardening.
 
 The desktop client **runs on its own** — all local gateway features work without a server. The server is optional, for remote channels, usage sync, and team governance.
 
@@ -29,6 +29,17 @@ The desktop client **runs on its own** — all local gateway features work witho
 4. Use your gateway's local key in the client, not a provider key — and you're done. Try it in the built-in **Playground** first.
 
 That's it. No environment variables, no secrets to generate, no server to deploy for the client.
+
+## One-click setup for 11 coding tools
+
+Open **Coding Tools** in the client: it writes the config for you (with backup, drift detection, and revert) or gives you the exact parameters to paste.
+
+- **Written automatically (7):** Claude Code, Codex CLI, OpenCode, GitHub Copilot, Hermes Agent, OpenClaw, WorkBuddy
+- **Guided — copy the parameters (4):** Cursor, Trae, Cline, Qoder (their configs live in a GUI or encrypted store, so SeasAGI never writes them)
+
+Claude Code uses the gateway root `http://127.0.0.1:4318` (the SDK appends `/v1/messages`); OpenAI-compatible tools use `http://127.0.0.1:4318/v1`. Full matrix and per-tool snippets: [Coding tools setup](SeasAGI-Client/README.md#one-click-coding-tool-setup-11-tools).
+
+If the gateway fails to start, the client now says why — for example, the port is already in use — instead of silently staying offline.
 
 ## What you get in 30 seconds
 

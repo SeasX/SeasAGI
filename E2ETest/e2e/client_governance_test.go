@@ -8,7 +8,7 @@ import (
 	"seasagi/e2etest/harness"
 )
 
-// TestClientComboFallback 组合路由：主步骤上游 500 时自动回退到备用步骤。
+// TestClientComboFallback combo routing: when the primary step's upstream returns 500 it falls back to the standby step automatically.
 func TestClientComboFallback(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -53,7 +53,7 @@ func TestClientComboFallback(t *testing.T) {
 	}
 }
 
-// TestClientRateLimit 本地限流：default_rpm=2 时第 3 个请求被 429 拒绝。
+// TestClientRateLimit local rate limiting: with default_rpm=2 the third request is rejected with 429.
 func TestClientRateLimit(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")
@@ -86,7 +86,7 @@ func TestClientRateLimit(t *testing.T) {
 	}
 }
 
-// TestClientPIIMasking 本地 DLP：开启 PII 脱敏后，上游只能看到占位符。
+// TestClientPIIMasking local DLP: with PII masking enabled the upstream only sees placeholders.
 func TestClientPIIMasking(t *testing.T) {
 	if testing.Short() {
 		t.Skip("E2E 需要编译并拉起真实进程，跳过 -short")

@@ -267,7 +267,7 @@ func TestResponsesCompletedEvent(t *testing.T) {
 	}
 }
 
-// Responses 对象的 id 必须是 resp_ 前缀，不能复用上游 chatcmpl-*，否则无法用于本地续接绑定。
+// The Response object id must have the resp_ prefix and must not reuse the upstream chatcmpl-*, otherwise local continuation binding cannot be used.
 func TestTranslateFromChatCompletionsForcesRespID(t *testing.T) {
 	resp, err := TranslateFromChatCompletions(map[string]any{
 		"id":      "chatcmpl-123",
@@ -282,7 +282,7 @@ func TestTranslateFromChatCompletionsForcesRespID(t *testing.T) {
 	}
 }
 
-// 流式 Responses 的 created/completed 事件必须携带同一个 resp_ id，供续接绑定使用。
+// The streaming Response's created/completed events must carry the same resp_ id, for continuation binding.
 func TestResponsesStreamEventsCarrySharedID(t *testing.T) {
 	sse := "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\ndata: [DONE]\n"
 	out, err := io.ReadAll(ConvertStreamToSource(strings.NewReader(sse), FormatOpenAIResponses, "gpt-4o"))
@@ -300,7 +300,7 @@ func TestResponsesStreamEventsCarrySharedID(t *testing.T) {
 	}
 }
 
-// extractEventResponseID 从指定类型的 SSE 事件中解析 response.id。
+// extractEventResponseID parses response.id from the SSE event of the specified type.
 func extractEventResponseID(t *testing.T, stream, eventType string) string {
 	t.Helper()
 	for _, line := range strings.Split(stream, "\n") {

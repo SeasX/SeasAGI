@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVER_DIR="$SCRIPT_DIR/SeasAGI-Server"
 E2E_DIR="$SCRIPT_DIR/E2ETest"
-# 企业版仓库可能与本仓库同级（工作区根）或内嵌，两种布局都兼容。
+# The enterprise repo may be alongside this repo (workspace root) or nested; both layouts are supported.
 ENTERPRISE_DIR="$SCRIPT_DIR/SeasAGI-Server-Enterprise"
 if [ ! -d "$ENTERPRISE_DIR" ] && [ -d "$SCRIPT_DIR/../SeasAGI-Server-Enterprise" ]; then
   ENTERPRISE_DIR="$(cd "$SCRIPT_DIR/../SeasAGI-Server-Enterprise" && pwd)"
@@ -104,7 +104,7 @@ else
   echo "  skipped (not found)"
 fi
 
-# ── E2E: 社区版/企业版黑盒用例（真实编译并拉起 platform-api / relay-gateway）──
+# ── E2E: community/enterprise black-box cases (compile and launch real platform-api / relay-gateway) ──
 echo ""
 echo "[5/5] E2E — community + enterprise ..."
 if [ -d "$E2E_DIR" ]; then

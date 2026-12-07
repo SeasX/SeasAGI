@@ -2,11 +2,11 @@ package gateway
 
 import "strings"
 
-// injectScenarioSystemPrompt 把"组合优化"场景的系统提示词合并进消息列表：
-//   - 已有 system 消息：提示词前插到其内容之前，保留用户原有的 system 约束在后；
-//   - 没有 system 消息：新增一条 system 消息放在最前面。
+// injectScenarioSystemPrompt merges the "combo optimization" scenario's system prompt into the message list:
+//   - if a system message already exists: prepend the prompt to its content, keeping the user's own system constraints after it;
+//   - if there is no system message: add a new system message at the very front.
 //
-// 该函数只修改 canonical messages，调用方负责在写回 rawBody 之前执行。
+// This function only modifies canonical messages; the caller is responsible for writing them back to rawBody.
 func injectScenarioSystemPrompt(messages []map[string]any, prompt string) []map[string]any {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {

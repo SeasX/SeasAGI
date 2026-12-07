@@ -2,7 +2,7 @@ package deeplink
 
 import "testing"
 
-// TestHandleParseError 覆盖 Handle 在 URL 解析失败时直接返回错误的路径。
+// TestHandleParseError covers the path where Handle returns an error directly when URL parsing fails.
 func TestHandleParseError(t *testing.T) {
 	m := NewManager()
 	if err := m.Handle("https://example.com/import-provider"); err == nil {
@@ -10,8 +10,8 @@ func TestHandleParseError(t *testing.T) {
 	}
 }
 
-// TestRegisterURLSchemeDispatch 覆盖 RegisterURLScheme 在所有平台分支上的分发。
-// 通过临时替换 runtimeGOOS 触发各分支，其默认值即真实 runtime.GOOS，属行为不变的测试钩子。
+// TestRegisterURLSchemeDispatch covers RegisterURLScheme's dispatch across all platform branches.
+// Each branch is triggered by temporarily replacing runtimeGOOS, whose default is the real runtime.GOOS; this is a behavior-preserving test hook.
 func TestRegisterURLSchemeDispatch(t *testing.T) {
 	orig := runtimeGOOS
 	t.Cleanup(func() { runtimeGOOS = orig })

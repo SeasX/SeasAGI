@@ -157,7 +157,7 @@ export function OptimizationPage({
     (async () => {
       setLoading(true);
       try {
-        // 先读配置拿到保存的 mode，再用同一 mode 生成计划，避免「UI 模式与计划内容不一致」。
+        // Read the config to get the saved mode first, then generate the plan with the same mode to avoid "UI mode and plan content mismatch".
         const [cfg, b, scenarioState, comboList] = await Promise.all([
           getOptimizationConfig(),
           getCloudBilling().catch(() => null),
@@ -178,7 +178,7 @@ export function OptimizationPage({
     })();
   }, [taskType]);
 
-  // 场景切换或配置保存后，同步编辑表单内容。
+  // Sync the edit form after a scenario switch or config save.
   useEffect(() => {
     const sc = scenarios.find((item) => item.task_type === taskType);
     setScenarioCombo(sc?.combo_name || "");
@@ -202,7 +202,7 @@ export function OptimizationPage({
     }
   };
 
-  // enableScenarioFor 供场景卡片点击使用：切换并全局启用目标场景。
+  // enableScenarioFor is used by scenario card clicks: switch and globally enable the target scenario.
   const enableScenarioFor = async (target: TaskProfile["task_type"]) => {
     setScenarioSaving(true);
     setScenarioMsg(null);
@@ -727,8 +727,8 @@ export function OptimizationPage({
                   if (!toModel) return;
                   setApplyingPreview(toModel);
                   try {
-                    // preset 只接受 intelligence/speed/budget；这里传用户配置的排序预设，
-                    // 之前误传 activeMode（value_first 等）会导致后端报错但 Combo 已落盘。
+                    // preset only accepts intelligence/speed/budget; pass the user-configured sort preset here,
+                    // previously passing activeMode (value_first, etc.) caused backend errors after the Combo was already persisted.
                     await applyComboOptimization(toModel, config?.default_preset || "budget", true);
                     setAppliedRecs(prev => new Set(prev).add(toModel));
                     setShowPreview(false);

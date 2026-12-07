@@ -72,7 +72,7 @@ func TestApplyPipelineToMessagesNonStringContent(t *testing.T) {
 	}
 }
 
-// TestApplyPipelineToMessagesAnthropicToolResult 验证 Anthropic 原生 tool_result 内容块也会被压缩。
+// TestApplyPipelineToMessagesAnthropicToolResult verifies that Anthropic-native tool_result content blocks are also compressed.
 func TestApplyPipelineToMessagesAnthropicToolResult(t *testing.T) {
 	p := NewPipeline(true, 1000)
 	original := bigToolOutput()
@@ -94,7 +94,7 @@ func TestApplyPipelineToMessagesAnthropicToolResult(t *testing.T) {
 	}
 }
 
-// TestApplyPipelineToMessagesAnthropicNestedTextBlocks 验证 tool_result 内部 text 块数组也会被压缩。
+// TestApplyPipelineToMessagesAnthropicNestedTextBlocks verifies that the text block array inside tool_result is also compressed.
 func TestApplyPipelineToMessagesAnthropicNestedTextBlocks(t *testing.T) {
 	p := NewPipeline(true, 1000)
 	original := bigToolOutput()
@@ -114,7 +114,7 @@ func TestApplyPipelineToMessagesAnthropicNestedTextBlocks(t *testing.T) {
 	}
 }
 
-// TestApplyPipelineToMessagesGeminiFunctionResponse 验证 Gemini functionResponse 的字符串输出会被压缩。
+// TestApplyPipelineToMessagesGeminiFunctionResponse verifies that Gemini functionResponse string output is compressed.
 func TestApplyPipelineToMessagesGeminiFunctionResponse(t *testing.T) {
 	p := NewPipeline(true, 1000)
 	original := bigToolOutput()

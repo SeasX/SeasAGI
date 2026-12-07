@@ -4,9 +4,10 @@ import * as cmd from "../utils/commands";
 import type { ChannelSubscriptionStatus } from "../utils/commands";
 import type { Channel } from "../utils/types";
 import { useTranslation } from "../i18n";
+import { getErrorMessage } from "../utils/errors";
 import { validateForm, channelFormSchema } from "../utils/validation";
 
-// formatTokenTTL 把剩余秒数格式化为便于阅读的倒计时（P2-6 订阅账户状态展示）。
+// formatTokenTTL formats remaining seconds into a readable countdown (P2-6 subscription account status display).
 const formatTokenTTL = (sec: number) => {
   if (sec <= 0) return "0s";
   if (sec >= 3600) return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
@@ -34,6 +35,7 @@ export function ChannelPage() {
   const [editing, setEditing] = useState<Channel | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [expandedError, setExpandedError] = useState<string | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ channelId: string; success: boolean; message: string } | null>(null);
@@ -43,7 +45,7 @@ export function ChannelPage() {
 
   const [showAPIKey, setShowAPIKey] = useState(false);
   const [modelCatalog, setModelCatalog] = useState<Record<string, any>[]>([]);
-  // P2-6：订阅型账户（OAuth）令牌状态，只含时间与错误摘要，不含令牌明文。
+  // P2-6: subscription (OAuth) token status containing only timestamps and an error summary, never plaintext tokens.
   const [subStatus, setSubStatus] = useState<Record<string, ChannelSubscriptionStatus>>({});
   const [refreshingSub, setRefreshingSub] = useState<string | null>(null);
   const [subMessage, setSubMessage] = useState<{ channelId: string; ok: boolean; message: string } | null>(null);
@@ -131,7 +133,7 @@ export function ChannelPage() {
 
   const platformChannels = channels.filter((ch) => ch.channel_type === "platform");
   const customChannels = channels.filter((ch) => ch.channel_type !== "platform");
-  // 订阅型账户模式：显式 auth_type 优先，旧数据按 token 端点推断（P2-6）。
+  // Subscription account mode: explicit auth_type wins; legacy data is inferred from the token endpoint (P2-6).
   const editingAuthType: "api_key" | "oauth" =
     editing && (editing.auth_type === "oauth" || (!editing.auth_type && !!editing.oauth_token_url)) ? "oauth" : "api_key";
 
@@ -154,12 +156,13 @@ export function ChannelPage() {
   const handleSync = async () => {
     if (!auth.is_logged_in) return;
     setSyncing(true);
+    setActionError(null);
     try {
       await cmd.syncPlatformChannels();
       const refreshed = await cmd.listChannels();
       setChannels(refreshed);
     } catch (e) {
-      console.error(e);
+      setActionError(getErrorMessage(e, t("channel.error")));
     }
     setSyncing(false);
   };
@@ -167,6 +170,7 @@ export function ChannelPage() {
   const handleSyncCustomToCloud = async () => {
     if (!auth.is_logged_in) return;
     setSyncingCustom(true);
+    setActionError(null);
     try {
       const customChs = channels.filter((ch: Channel) => ch.channel_type !== "platform");
       const result = await cmd.syncCustomChannelsToCloud(customChs.map((ch: Channel) => ({
@@ -179,17 +183,18 @@ export function ChannelPage() {
       })));
       console.log("Custom channels synced to cloud:", result);
     } catch (e) {
-      console.error("Failed to sync custom channels to cloud:", e);
+      setActionError(getErrorMessage(e, t("channel.error")));
     }
     setSyncingCustom(false);
   };
 
   const handleDelete = async (ch: Channel) => {
+    setActionError(null);
     try {
       await cmd.deleteCustomChannel(ch.channel_id);
       setChannels(channels.filter((c) => c.channel_id !== ch.channel_id));
     } catch (e) {
-      console.error(e);
+      setActionError(getErrorMessage(e, t("channel.error")));
     }
   };
 
@@ -391,6 +396,8 @@ export function ChannelPage() {
         </div>
       </div>
 
+      {actionError && <div className="error-msg" role="alert">{actionError}</div>}
+
       {platformChannels.length > 0 && (
         <div className="channel-group section-card">
           <div className="section-heading">
@@ -449,7 +456,7 @@ export function ChannelPage() {
                   if (mode === "oauth") {
                     setEditing({ ...editing, auth_type: "oauth" });
                   } else {
-                    // 切回 API Key 时清空 OAuth 字段：显式模式会阻止后端从钥匙串恢复旧订阅凭据。
+                    // Clear OAuth fields when switching back to API Key: explicit mode prevents the backend from restoring old subscription credentials from the keychain.
                     setEditing({
                       ...editing,
                       auth_type: "api_key",
@@ -629,7 +636,7 @@ export function ChannelPage() {
                         setEditing({ ...editing, models: result.models });
                       }
                     } catch (e) {
-                      console.error("Failed to fetch models:", e);
+                      setValidationError(getErrorMessage(e, t("channel.error")));
                     }
                   }}
                   style={{ whiteSpace: "nowrap" }}

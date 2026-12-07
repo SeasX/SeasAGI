@@ -35,7 +35,7 @@ type securityGuard struct {
 func newSecurityGuard() *securityGuard {
 	engine := security.NewEngine()
 	security.RegisterBuiltinGuardrails(engine)
-	// 模型检测器默认关闭（Endpoint 为空）：注册但不产生任何外呼。
+	// The model detector is disabled by default (empty Endpoint): registered but makes no outbound calls.
 	modelGuardrail := security.NewModelGuardrail(security.ModelGuardrailConfig{})
 	engine.Register(modelGuardrail)
 	return &securityGuard{
@@ -82,7 +82,7 @@ func policyMap(cfg config.SecurityConfig) map[string]security.Mode {
 		"pii_dlp":      piiDefault,
 		"response_pii": security.ModeWarn,
 	}
-	// 模型检测器：默认关闭；开启后只允许 warn 或 block（无法定位可脱敏片段）。
+	// Model detector: disabled by default; once enabled it only allows warn or block (it cannot locate a maskable fragment).
 	modelMode := security.ModeOff
 	if cfg.ModelGuardrailEnabled {
 		modelMode = security.ModeFromString(cfg.ModelGuardrailAction, security.ModeBlock)
@@ -109,7 +109,7 @@ func (g *securityGuard) configure(cfg config.SecurityConfig) {
 			Enabled:  cfg.ModelGuardrailEnabled,
 			Endpoint: cfg.ModelGuardrailEndpoint,
 			Model:    cfg.ModelGuardrailModel,
-			// API Key 只从环境变量读取，避免写入明文配置或导出文件。
+			// The API Key is read only from an environment variable, avoiding plaintext in config or export files.
 			APIKey:        strings.TrimSpace(os.Getenv("SEASAGI_MODEL_GUARDRAIL_API_KEY")),
 			Threshold:     cfg.ModelGuardrailThreshold,
 			OnUnavailable: cfg.ModelGuardrailOnUnavailable,
@@ -203,7 +203,7 @@ func (g *securityGuard) runPreCall(cfg config.SecurityConfig, msgs []map[string]
 		case strings.HasPrefix(f.Rule, "model_guardrail"):
 			finding.Detected = true
 			finding.Severity = f.Severity
-			// 只回填规则名，不回填任何原文片段。
+			// Only the rule name is backfilled, never any raw text fragment.
 			finding.Pattern = f.Rule
 			if f.Mode == security.ModeBlock {
 				finding.Block = true

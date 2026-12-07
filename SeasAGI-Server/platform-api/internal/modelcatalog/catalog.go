@@ -10,20 +10,20 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// MicroPerUSD 是一美元包含的微美元数量；目录价格全部以整数微美元/1M token 存储。
+// MicroPerUSD is the number of micro-dollars in one US dollar; catalog prices are always stored as integer micro-dollars per 1M tokens.
 const MicroPerUSD = 1_000_000
 
 // Catalog is the YAML representation of data/model-catalog.yaml.
-// 目录分三层：models 是上游库存，routes 是对外别名与路由，模型级 aliases 作为
-// 兼容入口在解析时自动升级为派生路由。
+// The catalog has three layers: models are upstream inventory, routes are the client-facing aliases and routing, and model-level aliases act as
+// compatibility entry points that are automatically upgraded to derived routes during parsing.
 type Catalog struct {
 	Version string       `yaml:"version" json:"version"`
 	Routes  []Route      `yaml:"routes" json:"routes"`
 	Models  []ModelEntry `yaml:"models" json:"models"`
 }
 
-// Pricing 是模型价格的多维结构。所有字段都是整数微美元/1M token，
-// 缺失的缓存/多模态维度在计费侧回退到 input/output 比例。
+// Pricing is the multi-dimensional price structure for a model. Every field is an integer number of micro-dollars per 1M tokens,
+// and missing cache/multimodal dimensions fall back to the input/output ratio on the billing side.
 type Pricing struct {
 	InputMicroPer1M        int64 `yaml:"input_micro_per_1m" json:"input_micro_per_1m"`
 	OutputMicroPer1M       int64 `yaml:"output_micro_per_1m" json:"output_micro_per_1m"`
@@ -36,17 +36,17 @@ type Pricing struct {
 	RequestFixedMicro      int64 `yaml:"request_fixed_micro" json:"request_fixed_micro"`
 }
 
-// IsZero 表示该条目没有任何微单位价格字段。
+// IsZero reports whether the entry has no micro-unit price fields at all.
 func (p Pricing) IsZero() bool {
 	return p == Pricing{}
 }
 
-// USDPer1M 把微单位价格换算为美元单价，仅用于展示与兼容旧 API。
+// USDPer1M converts a micro-unit price to a dollar price; used only for display and legacy API compatibility.
 func USDPer1M(micro int64) float64 {
 	return float64(micro) / MicroPerUSD
 }
 
-// USDToMicro 把美元单价换算为整数微单位（四舍五入，负数归零）。
+// USDToMicro converts a dollar price to integer micro-units (rounded, negatives clamped to zero).
 func USDToMicro(usd float64) int64 {
 	if usd <= 0 {
 		return 0
@@ -78,12 +78,12 @@ type ModelEntry struct {
 	DeprecatedAt string   `yaml:"deprecated_at" json:"deprecated_at"`
 	Aliases      []string `yaml:"aliases" json:"aliases"`
 
-	// 旧版目录只有美元单价；保留字段用于兼容读取，归一后不再写入。
+	// Older catalogs only had dollar prices; the field is kept for compatible reads and is no longer written after normalization.
 	InputPriceUSDPer1M  float64 `yaml:"input_price_usd_per_1m" json:"input_price_usd_per_1m,omitempty"`
 	OutputPriceUSDPer1M float64 `yaml:"output_price_usd_per_1m" json:"output_price_usd_per_1m,omitempty"`
 }
 
-// SupportedEndpoints 是目录允许声明的端点白名单。未列出的端点必须先扩展这里。
+// SupportedEndpoints is the whitelist of endpoints a catalog may declare. Any new endpoint must be added here first.
 var SupportedEndpoints = map[string]bool{
 	"chat/completions":     true,
 	"responses":            true,
@@ -99,8 +99,8 @@ var SupportedEndpoints = map[string]bool{
 	"audio/translations":   true,
 }
 
-// RouteTarget 是别名背后的一个上游库存目标；Weight 越大越优先。
-// Endpoints 留空表示继承目标模型声明的端点。
+// RouteTarget is one upstream inventory target behind an alias; a larger Weight wins.
+// An empty Endpoints inherits the endpoints declared by the target model.
 type RouteTarget struct {
 	Model     string   `yaml:"model" json:"model"`
 	Provider  string   `yaml:"provider" json:"provider"`
@@ -108,9 +108,9 @@ type RouteTarget struct {
 	Endpoints []string `yaml:"endpoints" json:"endpoints"`
 }
 
-// Route 是面向客户端的别名层。声明字段留空时从主目标的上游库存条目继承，
-// 因此库存升级后别名会自动跟随，无需重复维护能力清单。
-// Derived=true 表示由模型名/模型级 aliases 自动派生，不参与准入强制。
+// Route is the client-facing alias layer. When a declaration is left empty it is inherited from the upstream inventory entry of the primary target,
+// so aliases follow inventory upgrades automatically without maintaining the capability list again.
+// Derived=true means the route is auto-derived from a model name or model-level aliases and is not enforced during admission.
 type Route struct {
 	Alias               string        `yaml:"alias" json:"alias"`
 	DisplayName         string        `yaml:"display_name" json:"display_name"`
@@ -127,7 +127,7 @@ type Route struct {
 	Derived             bool          `yaml:"-" json:"derived"`
 }
 
-// PrimaryModel 返回权重最高的目标模型名；目标为空时返回空串。
+// PrimaryModel returns the target model name with the highest weight, or an empty string when there are no targets.
 func (r Route) PrimaryModel() string {
 	if len(r.Targets) == 0 {
 		return ""
@@ -135,7 +135,7 @@ func (r Route) PrimaryModel() string {
 	return r.Targets[0].Model
 }
 
-// TargetModels 按优先级返回全部目标模型名。
+// TargetModels returns all target model names in priority order.
 func (r Route) TargetModels() []string {
 	out := make([]string, 0, len(r.Targets))
 	for _, t := range r.Targets {
@@ -146,7 +146,7 @@ func (r Route) TargetModels() []string {
 	return out
 }
 
-// ResolveRoute 按别名查找路由（含派生路由）。
+// ResolveRoute looks up a route by alias (derived routes included).
 func (c *Catalog) ResolveRoute(alias string) (Route, bool) {
 	if c == nil || alias == "" {
 		return Route{}, false
@@ -159,7 +159,7 @@ func (c *Catalog) ResolveRoute(alias string) (Route, bool) {
 	return Route{}, false
 }
 
-// ValidationError 汇总目录中的所有问题，启动时一次性暴露而不是逐条失败。
+// ValidationError aggregates every problem in the catalog so they surface at startup instead of failing one by one.
 type ValidationError struct {
 	Problems []string
 }
@@ -168,8 +168,8 @@ func (e *ValidationError) Error() string {
 	return "invalid model catalog: " + strings.Join(e.Problems, "; ")
 }
 
-// ParseCatalog 解析并归一目录 YAML：旧格式的美元单价、metadata 内的 endpoints
-// 都会转换成新结构，然后执行完整校验。
+// ParseCatalog parses and normalizes the catalog YAML: legacy dollar prices and endpoints inside metadata
+// are converted to the new shape, then full validation runs.
 func ParseCatalog(data []byte) (*Catalog, error) {
 	var catalog Catalog
 	if err := yaml.Unmarshal(data, &catalog); err != nil {
@@ -185,10 +185,10 @@ func ParseCatalog(data []byte) (*Catalog, error) {
 	return &catalog, nil
 }
 
-// normalizeRoutes 归一别名层：
-//  1. 目标权重缺省为 100，并按权重降序稳定排序，保证主目标确定；
-//  2. 未声明的端点/能力/模态/参数/上下文从主目标库存条目继承；
-//  3. 为未显式声明的模型名与模型级 aliases 派生路由，旧目录无需改写即可三层化。
+// normalizeRoutes normalizes the alias layer:
+//  1. target weight defaults to 100 and targets are stably sorted by descending weight so the primary target is deterministic;
+//  2. undeclared endpoints/capabilities/modalities/parameters/context are inherited from the primary target's inventory entry;
+//  3. routes are derived for model names and model-level aliases that were not declared explicitly, making old catalogs three-layered without edits.
 func normalizeRoutes(catalog *Catalog) {
 	inventory := make(map[string]ModelEntry, len(catalog.Models))
 	for _, m := range catalog.Models {
@@ -218,7 +218,7 @@ func normalizeRoutes(catalog *Catalog) {
 		declared[r.Alias] = true
 	}
 
-	// 派生路由：别名与库存模型同名，或来自模型级 aliases 的兼容声明。
+	// Derived route: the alias matches an inventory model name, or comes from a compatibility declaration in model-level aliases.
 	for _, m := range catalog.Models {
 		names := append([]string{m.Name}, m.Aliases...)
 		for _, name := range names {
@@ -245,7 +245,7 @@ func normalizeRoutes(catalog *Catalog) {
 	}
 }
 
-// inheritRouteDeclarations 用主目标库存条目补全别名层未声明的字段。
+// inheritRouteDeclarations fills the alias layer's undeclared fields from the primary target's inventory entry.
 func inheritRouteDeclarations(r *Route, m ModelEntry) {
 	r.Endpoints = nonNilStrings(r.Endpoints)
 	r.Capabilities = nonNilStrings(r.Capabilities)
@@ -284,9 +284,9 @@ func inheritRouteDeclarations(r *Route, m ModelEntry) {
 	}
 }
 
-// normalizeEntry 把旧字段补进新结构：pricing 优先，缺失时回退到美元单价；
-// endpoints/source 缺失时从 metadata 兼容读取。同时把空列表/空 map 归一为
-// 非 nil 值，避免写入数据库后变成 JSON null。
+// normalizeEntry folds legacy fields into the new structure: pricing wins, otherwise it falls back to the dollar price;
+// missing endpoints/source are read from metadata for compatibility. Empty lists/maps are also normalized to
+// non-nil values so they do not become JSON null after being written to the database.
 func normalizeEntry(m *ModelEntry) {
 	if m.Metadata == nil {
 		m.Metadata = map[string]string{}
@@ -318,8 +318,8 @@ func normalizeEntry(m *ModelEntry) {
 	}
 }
 
-// ValidateCatalog 校验唯一性、价格、端点与日期。任何一条不合法都会让加载失败，
-// 与 secpolicy 的「配置错误即启动失败」风格保持一致。
+// ValidateCatalog validates uniqueness, prices, endpoints, and dates. Any violation makes loading fail,
+// matching secpolicy's "a config error is a startup failure" style.
 func ValidateCatalog(catalog *Catalog) error {
 	if catalog == nil {
 		return &ValidationError{Problems: []string{"catalog is nil"}}
@@ -373,7 +373,7 @@ func ValidateCatalog(catalog *Catalog) error {
 		}
 	}
 
-	// alias 不得与任何已有 model name 冲突（两个方向都要检查）。
+	// An alias must not conflict with any existing model name (checked in both directions).
 	for alias, owner := range seenAliases {
 		if seenNames[alias] && alias != owner {
 			problems = append(problems, fmt.Sprintf("alias %q collides with an existing model name", alias))
@@ -384,8 +384,8 @@ func ValidateCatalog(catalog *Catalog) error {
 	for _, m := range catalog.Models {
 		inventory[m.Name] = m
 	}
-	// 别名层校验：目标必须存在于库存，别名唯一，声明不能超出目标能力。
-	// 声明是子集时允许（别名可以有意识地收窄能力），超集视为配置错误。
+	// Alias layer validation: targets must exist in the inventory, aliases must be unique, and declarations cannot exceed the target's capabilities.
+	// A subset declaration is allowed (an alias may intentionally narrow capabilities); a superset is a config error.
 	seenRouteAliases := make(map[string]bool, len(catalog.Routes))
 	for i, r := range catalog.Routes {
 		where := fmt.Sprintf("routes[%d]", i)
@@ -449,8 +449,8 @@ func ValidateCatalog(catalog *Catalog) error {
 	return nil
 }
 
-// subsetProblems 校验 alias 层声明没有超出主目标库存的能力声明。
-// 库存侧声明为空表示「未声明」，此时不做限制以兼容旧目录。
+// subsetProblems checks that alias-layer declarations do not exceed the primary target's inventory capability declarations.
+// An empty declaration on the inventory side means "undeclared"; no restriction is applied so old catalogs keep working.
 func subsetProblems(where, label string, declared, available []string) []string {
 	if len(declared) == 0 || len(available) == 0 {
 		return nil

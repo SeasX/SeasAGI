@@ -198,8 +198,8 @@ func TestFusionJudgeFailureFallback(t *testing.T) {
 	}
 }
 
-// TestFusionSingleSuccessSkipsFailedFirstTarget 覆盖回归：第一个面板失败、仅后面一个成功时，
-// 必须返回成功目标的回答，而不是 results[0]（空字符串）。
+// TestFusionSingleSuccessSkipsFailedFirstTarget covers a regression: when the first panel fails and only a later one succeeds,
+// it must return the successful target's answer rather than results[0] (an empty string).
 func TestFusionSingleSuccessSkipsFailedFirstTarget(t *testing.T) {
 	cfg := FusionConfig{
 		PanelTargets: []FusionTarget{
@@ -222,7 +222,7 @@ func TestFusionSingleSuccessSkipsFailedFirstTarget(t *testing.T) {
 	}
 }
 
-// TestFusionDetailedResultsCarryLatencyAndErrors 验证详细结果包含每个面板的耗时与错误，供链路日志展示。
+// TestFusionDetailedResultsCarryLatencyAndErrors verifies that detailed results include each panel's latency and error, for the trace log.
 func TestFusionDetailedResultsCarryLatencyAndErrors(t *testing.T) {
 	cfg := FusionConfig{
 		PanelTargets: []FusionTarget{
