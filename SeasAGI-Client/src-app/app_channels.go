@@ -35,19 +35,18 @@ type FreeChannelsResult struct {
 	Error    string           `json:"error,omitempty"`
 }
 
-// FetchFreeChannels pulls the free channel seed list from the enterprise server (preferred) or the platform API for display in the Token market.
+// FetchFreeChannels pulls the free channel list from the enterprise server (preferred) or the platform API.
+// Guests receive locked entries (no usable base_url) so the Token market can show what is available and prompt sign-in.
 func (a *App) FetchFreeChannels() FreeChannelsResult {
-	if !a.authSvc.IsLoggedIn() {
-		return FreeChannelsResult{LoggedIn: false, Channels: []map[string]any{}}
-	}
+	loggedIn := a.authSvc.IsLoggedIn()
 	seeds, err := a.authSvc.FetchFreeChannels(a.ctx)
 	if err != nil {
-		return FreeChannelsResult{LoggedIn: true, Channels: []map[string]any{}, Error: err.Error()}
+		return FreeChannelsResult{LoggedIn: loggedIn, Channels: []map[string]any{}, Error: err.Error()}
 	}
 	if seeds == nil {
 		seeds = []map[string]any{}
 	}
-	return FreeChannelsResult{LoggedIn: true, Channels: seeds}
+	return FreeChannelsResult{LoggedIn: loggedIn, Channels: seeds}
 }
 
 // FetchEnterpriseChannels pulls the channel list from the enterprise server, including provider_type, base_url, and models.

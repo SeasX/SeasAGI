@@ -9,6 +9,8 @@ const CATEGORIES = [
   { value: "reasoning", key: "modelIndex.tab.reasoning" },
   { value: "knowledge", key: "modelIndex.tab.knowledge" },
   { value: "professional", key: "modelIndex.tab.professional" },
+  { value: "vision", key: "modelIndex.tab.vision" },
+  { value: "multilingual", key: "modelIndex.tab.multilingual" },
 ] as const;
 
 type SortMode = "score" | "input_price" | "output_price";
@@ -53,6 +55,7 @@ export function ModelIndexPage() {
         setData({
           category,
           updated_at: typeof raw?.updated_at === "string" ? raw.updated_at : "",
+          count: typeof raw?.count === "number" ? raw.count : undefined,
           entries: normalizeEntries(raw),
         });
       } catch (e) {
@@ -82,11 +85,29 @@ export function ModelIndexPage() {
     const list = data?.entries ?? [];
     const providers = new Set(list.map((e) => e.provider).filter(Boolean));
     return {
-      models: list.length,
+      models: data?.count ?? list.length,
       providers: providers.size,
       updated: fmtDate(data?.updated_at ?? ""),
     };
   }, [data]);
+
+  // Switching category must drop the previous category's data immediately, otherwise the
+  // statistics cards keep showing stale counts while the new request is in flight.
+  const switchCategory = (next: string) => {
+    if (next === category) return;
+    setCategory(next);
+    setData(null);
+  };
+
+  const evidenceClass = (v: string) =>
+    v === "sufficient" ? "status-active" : v === "sensitive" ? "status-error" : "status-pending";
+
+  // Localize known server responses; anything else (DNS/timeout/…) is reported as a network issue.
+  const errorText = (message: string) => {
+    if (message.includes("invalid category")) return t("modelIndex.error.invalidCategory");
+    if (message.includes("failed to query")) return t("modelIndex.error.server");
+    return t("modelIndex.error.network");
+  };
 
   const evidenceLabel = (v: string) =>
     v === "sufficient"
@@ -138,11 +159,16 @@ export function ModelIndexPage() {
           <button
             key={c.value}
             className={`free-tab ${category === c.value ? "active" : ""}`}
-            onClick={() => setCategory(c.value)}
+            onClick={() => switchCategory(c.value)}
           >
             {t(c.key)}
           </button>
         ))}
+        {!loading && !error && (
+          <span className="token-market-mini-label" style={{ marginLeft: "auto", alignSelf: "center" }}>
+            {t("modelIndex.totalCount", { count: stats.models })}
+          </span>
+        )}
       </div>
 
       <div className="token-market-filters" style={{ display: "flex", gap: "12px", alignItems: "center", marginBottom: "12px" }}>
@@ -166,7 +192,7 @@ export function ModelIndexPage() {
       </div>
 
       {loading && <div className="loading-state">{t("common.loading")}</div>}
-      {error && <div className="form-error">{t("modelIndex.loadFailed")}: {error}</div>}
+      {error && <div className="form-error">{t("modelIndex.loadFailed")}: {errorText(error)}</div>}
 
       {!loading && !error && entries.length === 0 && (
         <div className="empty-state">
@@ -217,14 +243,24 @@ export function ModelIndexPage() {
                         />
                       ) : null}
                       <div>
-                        <div style={{ fontWeight: 600 }}>{e.model_name}</div>
+                        <div style={{ fontWeight: 600 }}>
+                          {e.detail_url ? (
+                            <a href={e.detail_url} target="_blank" rel="noreferrer" className="mi-model-link">
+                              {e.model_name}
+                            </a>
+                          ) : (
+                            e.model_name
+                          )}
+                        </div>
                         <div style={{ fontSize: "12px", opacity: 0.65 }}>{e.provider || "-"}</div>
                       </div>
                     </div>
                   </td>
                   <td>{fmtDate(e.release_date)}</td>
                   <td>
-                    <span className="status-badge status-active">{evidenceLabel(e.evidence_status)}</span>
+                    <span className={`status-badge ${evidenceClass(e.evidence_status)}`}>
+                      {evidenceLabel(e.evidence_status)}
+                    </span>
                   </td>
                   <td>{fmtPrice(e.input_price)}</td>
                   <td>{fmtPrice(e.output_price)}</td>

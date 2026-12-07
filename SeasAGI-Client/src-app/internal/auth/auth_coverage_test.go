@@ -314,13 +314,30 @@ func TestFetchPlatformChannels(t *testing.T) {
 }
 
 func TestFetchFreeChannels(t *testing.T) {
-	if data, err := (&Service{}).FetchFreeChannels(context.Background()); data != nil || err != nil {
-		t.Fatalf("expected nil,nil when not logged in, got %v,%v", data, err)
+	// Not signed in and no enterprise server: returns an empty list, never an error.
+	if data, err := (&Service{}).FetchFreeChannels(context.Background()); err != nil || data == nil || len(data) != 0 {
+		t.Fatalf("expected empty list,nil when not logged in, got %v,%v", data, err)
 	}
+
+	t.Run("anonymous guest can browse enterprise public list", func(t *testing.T) {
+		withEnterpriseServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/public/free-channels" {
+				t.Errorf("unexpected path %s", r.URL.Path)
+			}
+			if got := r.Header.Get("Authorization"); got != "" {
+				t.Errorf("anonymous request must not send Authorization, got %q", got)
+			}
+			_, _ = w.Write([]byte(`{"data":[{"provider_id":"g1","locked":true,"base_url":""}]}`))
+		}))
+		data, err := (&Service{}).FetchFreeChannels(context.Background())
+		if err != nil || len(data) != 1 || data[0]["provider_id"] != "g1" {
+			t.Fatalf("got %v,%v", data, err)
+		}
+	})
 
 	t.Run("enterprise success", func(t *testing.T) {
 		withEnterpriseServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != "/free-channels" {
+			if r.URL.Path != "/public/free-channels" {
 				t.Errorf("unexpected path %s", r.URL.Path)
 			}
 			_, _ = w.Write([]byte(`{"data":[{"id":"e1"}]}`))

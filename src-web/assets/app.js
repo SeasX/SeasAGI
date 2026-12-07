@@ -78,7 +78,25 @@ if(entForm){entForm.addEventListener("submit",function(e){e.preventDefault();sub
   var emptyBox=document.getElementById("miEmpty");
   function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
   function langs(m){var f=document.createDocumentFragment();var o=["en","zh","ja","ko"];for(var i=0;i<o.length;i++){f.appendChild(el("span","lang-"+o[i]+"-i",m[o[i]]))}return f}
-  function showEmpty(){if(dataBox)dataBox.hidden=true;if(emptyBox)emptyBox.hidden=false;}
+  // Distinguish a missing endpoint (404), a failing service (5xx) and a network outage, so visitors
+  // get an actionable message instead of the generic "syncing" placeholder.
+  var MI_ERRORS={
+    notfound:{en:"The index API is not available on this deployment.",zh:"当前部署未开放指数接口。",ja:"このデプロイでは指数 API が利用できません。",ko:"현재 배포에서는 지수 API를 제공하지 않습니다."},
+    server:{en:"The index service is temporarily unavailable. Please try again later.",zh:"指数服务暂时不可用，请稍后重试。",ja:"指数サービスは一時的に利用できません。しばらくしてから再試行してください。",ko:"지수 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요."},
+    offline:{en:"Network unavailable. Check your connection and retry.",zh:"网络连接失败，请检查网络后重试。",ja:"ネットワークに接続できません。接続を確認して再試行してください。",ko:"네트워크에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요."}
+  };
+  function showEmpty(kind){
+    if(dataBox)dataBox.hidden=true;
+    if(emptyBox)emptyBox.hidden=false;
+    var syncing=document.getElementById("miSyncing");
+    var errBox=document.getElementById("miError");
+    if(syncing)syncing.hidden=!!kind;
+    if(errBox){
+      errBox.hidden=!kind;
+      errBox.innerHTML="";
+      if(kind)errBox.appendChild(langs(MI_ERRORS[kind]||MI_ERRORS.server));
+    }
+  }
   function showData(){if(dataBox)dataBox.hidden=false;if(emptyBox)emptyBox.hidden=true;}
   var EV={sufficient:{en:"Sufficient",zh:"较充分",ja:"十分",ko:"충분"},accumulating:{en:"Accumulating",zh:"持续积累",ja:"蓄積中",ko:"축적 중"},sensitive:{en:"Sensitive",zh:"证据敏感",ja:"センシティブ",ko:"민감"}};
   function price(v){return v>0?("¥"+v):"–"}
@@ -105,9 +123,22 @@ if(entForm){entForm.addEventListener("submit",function(e){e.preventDefault();sub
   }
   function render(entries,data){
     var provs={};for(var i=0;i<entries.length;i++){if(entries[i].provider)provs[entries[i].provider]=1}
-    document.getElementById("miStatModels").textContent=entries.length;
+    var total=(typeof data.count==="number")?data.count:entries.length;
+    document.getElementById("miStatModels").textContent=total;
     document.getElementById("miStatProviders").textContent=Object.keys(provs).length;
     document.getElementById("miStatUpdated").textContent=(String(data.updated_at||"").slice(0,10))||"–";
+    // The table is intentionally capped at 15 rows; state that up front so the stat card total is not
+    // mistaken for the number of visible rows.
+    var topNote=document.getElementById("miTopNote");
+    if(topNote){
+      topNote.innerHTML="";
+      topNote.appendChild(langs({
+        en:"Showing consensus TOP 15 of "+total+" models",
+        zh:"展示共识指数 TOP 15，共 "+total+" 个模型",
+        ja:"コンセンサス指数 TOP 15 を表示（全 "+total+" モデル）",
+        ko:"컨센서스 지수 TOP 15 표시 (총 "+total+"개 모델)"
+      }));
+    }
     var body=document.getElementById("miBody");
     body.innerHTML="";
     entries.slice(0,15).forEach(function(e){
@@ -135,13 +166,19 @@ if(entForm){entForm.addEventListener("submit",function(e){e.preventDefault();sub
   }
   function load(cat){
     setActive(cat);
-    fetch('/api/v1/model-index?category='+encodeURIComponent(cat)).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(function(d){
+    fetch('/api/v1/model-index?category='+encodeURIComponent(cat)).then(function(r){
+      if(!r.ok){var err=new Error("HTTP "+r.status);err.status=r.status;throw err}
+      return r.json()
+    }).then(function(d){
       var data=d&&d.data?d.data:{};
       var entries=data.entries||[];
       if(!entries.length){showEmpty();return}
       render(entries,data);
       showData();
-    }).catch(function(){showEmpty()});
+    }).catch(function(err){
+      var kind=err&&err.status===404?"notfound":(err&&err.status?"server":"offline");
+      showEmpty(kind);
+    });
   }
   renderTabs();
   load("overall");

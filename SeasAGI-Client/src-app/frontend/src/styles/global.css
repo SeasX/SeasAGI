@@ -1444,6 +1444,28 @@ body[data-theme="light"] .token-market-stat-card {
   padding: 14px;
 }
 
+/* Locked free channels: guests and lower tiers still see the entry, but cannot import it. */
+.free-card-locked {
+  opacity: 0.82;
+  border-style: dashed;
+}
+
+.token-market-free-guest {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-subtle, rgba(148, 163, 184, 0.4));
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.token-market-free-window {
+  margin: 6px 0 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 .token-market-free-card-top,
 .token-market-listing-top,
 .token-market-price-row,
@@ -3976,6 +3998,18 @@ body[data-theme="light"] .modal {
 :root[data-theme="light"] .mi-rank-badge,
 body[data-theme="light"] .mi-rank-badge {
   border: 1px solid rgba(15, 23, 42, 0.18);
+}
+
+/* Model name links out to the upstream evidence page when the entry has a detail_url */
+.mi-model-link {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.5);
+}
+
+.mi-model-link:hover {
+  color: var(--accent, #3b82f6);
+  border-bottom-color: currentColor;
 }
 
 :root[data-theme="light"] .model-index-page .token-market-table td,

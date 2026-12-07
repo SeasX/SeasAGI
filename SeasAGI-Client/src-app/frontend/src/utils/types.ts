@@ -616,7 +616,8 @@ export interface QuickStrategy {
 
 // MITM proxy status
 export interface ModelIndexEntry {
-  id: number;
+  // Server-side ids are opaque strings; keeping them typed as string avoids precision loss.
+  id: string;
   category: string;
   rank: number;
   model_name: string;
@@ -636,6 +637,7 @@ export interface ModelIndexEntry {
 export interface ModelIndexData {
   category: string;
   updated_at: string;
+  count?: number;
   entries: ModelIndexEntry[];
 }
 

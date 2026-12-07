@@ -53,7 +53,7 @@ const navEntries: NavEntry[] = [
   { kind: "group", id: "budget-control", label: "nav.budgetControl", icon: "subscription", children: [
     { to: "/subscription", label: "nav.subscription", icon: "subscription", paidOnly: true },
     { to: "/usage", label: "nav.usage", icon: "usage" },
-    { to: "/token-market", label: "nav.tokenMarket", icon: "store", cloudOnly: true, paidOnly: true },
+    { to: "/token-market", label: "nav.tokenMarket", icon: "store", paidOnly: true },
   ]},
   { kind: "group", id: "audit-governance", label: "nav.auditGovernance", icon: "logs", children: [
     { to: "/plugins", label: "nav.plugins", icon: "plugin" },

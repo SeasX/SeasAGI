@@ -197,11 +197,9 @@ func (s *Service) FetchPlatformChannels(ctx context.Context) ([]map[string]inter
 }
 
 // FetchFreeChannels fetches the free channel seed list from the enterprise server (preferred) or the platform API.
-// The enterprise server is preferred when ENTERPRISE_API_BASE_URL is configured, falling back to the open-source platform API.
+// The enterprise server is preferred when ENTERPRISE_API_BASE_URL is configured; its public endpoint also serves
+// anonymous guests so they can see which channels exist before signing in.
 func (s *Service) FetchFreeChannels(ctx context.Context) ([]map[string]interface{}, error) {
-	if !s.IsLoggedIn() {
-		return nil, nil
-	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -209,10 +207,11 @@ func (s *Service) FetchFreeChannels(ctx context.Context) ([]map[string]interface
 	reqCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 
-	// Prefer fetching from the enterprise server
+	// Prefer fetching from the enterprise server. The public endpoint accepts anonymous callers and returns
+	// locked entries (empty base_url) for channels above the caller's access tier, so guests can browse.
 	enterpriseURL := enterpriseAPIBaseURL()
 	if enterpriseURL != "" {
-		data, err := s.fetchFreeChannelsFrom(reqCtx, enterpriseURL)
+		data, err := s.fetchFreeChannelsFromPath(reqCtx, enterpriseURL, "/public/free-channels")
 		// An "empty list" returned by the enterprise side is also a valid result (the admin has not released any channel yet), and must not fall back to the platform API,
 		// otherwise enterprise users would see the platform's built-in catalog, inconsistent with their audit results.
 		if err == nil {
@@ -224,7 +223,10 @@ func (s *Service) FetchFreeChannels(ctx context.Context) ([]map[string]interface
 		// Fall back to the platform API only when the enterprise-side request fails.
 	}
 
-	// Fallback: fetch from the open-source platform API
+	// The open-source platform endpoint requires a signed-in user.
+	if !s.IsLoggedIn() {
+		return []map[string]interface{}{}, nil
+	}
 	return s.fetchFreeChannelsFrom(reqCtx, platformAPIBaseURL())
 }
 
@@ -275,11 +277,19 @@ func (s *Service) FetchEnterpriseChannels(ctx context.Context) ([]map[string]int
 
 // fetchFreeChannelsFrom fetches the free channel seed list from the given base URL.
 func (s *Service) fetchFreeChannelsFrom(ctx context.Context, baseURL string) ([]map[string]interface{}, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/free-channels", nil)
+	return s.fetchFreeChannelsFromPath(ctx, baseURL, "/free-channels")
+}
+
+// fetchFreeChannelsFromPath fetches the free channel list from baseURL+path.
+// The token is attached only when present, so the enterprise public endpoint also works for anonymous guests.
+func (s *Service) fetchFreeChannelsFromPath(ctx context.Context, baseURL, path string) ([]map[string]interface{}, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(baseURL, "/")+path, nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+s.GetPlatformToken())
+	if token := s.GetPlatformToken(); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

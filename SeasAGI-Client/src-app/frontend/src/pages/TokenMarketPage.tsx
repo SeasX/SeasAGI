@@ -25,6 +25,13 @@ interface FreeChannel {
   description: string;
   region?: string;
   tags?: string;
+  // Server-side access gating: locked entries carry no usable base_url.
+  locked?: boolean;
+  access_state?: "open" | "login_required" | "upgrade_required" | "not_started" | "ended" | string;
+  access_tier?: string;
+  open_from?: string;
+  open_until?: string;
+  access_note?: string;
 }
 
 type MarketViewMode = "card" | "list";
@@ -37,8 +44,8 @@ const normalizeFreeType = (v: unknown): FreeFilterTab | "all" => {
 
 const normalizeBaseURL = (v: unknown): string => String(v || "").trim().replace(/\/+$/, "");
 
-// Normalize free channel data: drop dirty entries missing provider/base_url, fill in defaults, and
-// dedupe by provider_id + base_url to avoid React key collisions and duplicate cards.
+// Normalize free channel data: drop dirty entries, fill in defaults, and dedupe by provider_id + base_url.
+// Locked entries are kept on purpose: guests should see what exists, they just cannot import it.
 const normalizeFreeChannels = (data: unknown): FreeChannel[] => {
   if (!Array.isArray(data)) return [];
   const seen = new Set<string>();
@@ -48,7 +55,9 @@ const normalizeFreeChannels = (data: unknown): FreeChannel[] => {
     const ch = raw as FreeChannel;
     const providerId = String(ch.provider_id || "").trim();
     const baseUrl = normalizeBaseURL(ch.base_url);
-    if (!providerId || !baseUrl) continue;
+    const locked = !!ch.locked;
+    if (!providerId) continue;
+    if (!baseUrl && !locked) continue;
     const key = `${providerId}|${baseUrl.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -67,6 +76,8 @@ const normalizeFreeChannels = (data: unknown): FreeChannel[] => {
       base_url: baseUrl,
       auth_type: String(ch.auth_type || "noauth"),
       free_type: normalizeFreeType(ch.free_type),
+      locked,
+      access_state: String(ch.access_state || (locked ? "login_required" : "open")),
       models,
     });
   }
@@ -198,9 +209,10 @@ export function TokenMarketPage() {
     setFreeError(null);
     const now = Date.now();
     const cacheAge = now - (freeChannelsCacheTime ?? 0);
-    if (!force && freeChannelsCache && freeChannelsCache.length > 0 && cacheAge < 5 * 60 * 1000) {
+    // Guests must never reuse a signed-in cache: it may contain usable base_urls obtained earlier.
+    if (isLoggedIn && !force && freeChannelsCache && freeChannelsCache.length > 0 && cacheAge < 5 * 60 * 1000) {
       setFreeChannels(normalizeFreeChannels(freeChannelsCache));
-      setFreeLoggedIn(true);
+      setFreeLoggedIn(isLoggedIn);
       setFreeLoading(false);
       return;
     }
@@ -214,7 +226,8 @@ export function TokenMarketPage() {
       }
       const normalized = normalizeFreeChannels(result.channels);
       setFreeChannels(normalized);
-      if (normalized.length > 0) {
+      // Only signed-in results are cacheable; guest responses are always locked and context-dependent.
+      if (isLoggedIn && normalized.length > 0) {
         setFreeChannelsCache(normalized);
       } else {
         setFreeChannelsCache([]);
@@ -228,14 +241,17 @@ export function TokenMarketPage() {
   };
 
   useEffect(() => {
-    fetchListings(1, false);
-    fetchAccount();
-    fetchNotice();
-    loadFreeChannels();
+    // Guests may browse the free channel section, but market listings and balances require sign-in.
     if (isLoggedIn) {
+      fetchListings(1, false);
+      fetchAccount();
+      fetchNotice();
       // Sync local channels to mark "imported" and allow model updates on re-import.
       listChannels().then((list) => setChannels(list)).catch(() => undefined);
+    } else {
+      setLoading(false);
     }
+    loadFreeChannels();
   }, [filterKey, isLoggedIn]);
 
   const handleSearch = () => {
@@ -288,7 +304,25 @@ export function TokenMarketPage() {
   }, [channels]);
 
   const isImported = (ch: FreeChannel) =>
-    importedKeys.has(`${ch.provider_id.toLowerCase()}|${ch.base_url.toLowerCase()}`);
+    !!ch.base_url && importedKeys.has(`${ch.provider_id.toLowerCase()}|${ch.base_url.toLowerCase()}`);
+
+  // Server-decided access label; locked entries never expose a usable base_url.
+  const lockedLabel = (ch: FreeChannel): string => {
+    switch (ch.access_state) {
+      case "upgrade_required":
+        return t("tokenMarket.freeLockUpgrade");
+      case "not_started":
+        return t("tokenMarket.freeLockNotStarted");
+      case "ended":
+        return t("tokenMarket.freeLockEnded");
+      default:
+        return t("tokenMarket.freeLockLogin");
+    }
+  };
+
+  const handleLockedClick = (ch: FreeChannel) => {
+    navigate(ch.access_state === "upgrade_required" ? "/subscription" : "/auth");
+  };
 
   // Free channel import: create a local custom channel; noauth channels are enabled on import,
   // channels requiring credentials stay disabled until the user adds a Key in Channel Management,
@@ -296,6 +330,11 @@ export function TokenMarketPage() {
   const handleImportFreeChannel = async (ch: FreeChannel) => {
     if (importingId) return;
     setImportMsg(null);
+    // Never import a locked entry: the server intentionally withholds its base_url.
+    if (ch.locked || !ch.base_url) {
+      setImportMsg({ ok: false, text: lockedLabel(ch) });
+      return;
+    }
     setImportingId(ch.provider_id);
     try {
       const current = await listChannels();
@@ -463,25 +502,38 @@ export function TokenMarketPage() {
               {t("tokenMarket.freeRetry")}
             </button>
           </div>
-        ) : !freeLoggedIn ? (
-          <div className="empty-state">{t("tokenMarket.freeLoginRequired")}</div>
         ) : freeChannels.length === 0 ? (
-          <div className="empty-state">{t("tokenMarket.freeEmpty")}</div>
+          <div className="empty-state">{freeLoggedIn ? t("tokenMarket.freeEmpty") : t("tokenMarket.freeLoginRequired")}</div>
         ) : filteredFreeChannels.length === 0 ? (
           <div className="empty-state">{t("tokenMarket.freeEmpty")}</div>
         ) : (
-          <div className="token-market-free-grid">
+          <>
+            {!freeLoggedIn && (
+              <div className="token-market-free-guest">{t("tokenMarket.freeGuestBanner")}</div>
+            )}
+            <div className="token-market-free-grid">
             {filteredFreeChannels.map((ch) => {
               const imported = isImported(ch);
+              const locked = !!ch.locked;
               return (
-                <div key={`${ch.provider_id}|${ch.base_url}`} className="token-market-free-card">
+                <div
+                  key={`${ch.provider_id}|${ch.base_url}`}
+                  className={`token-market-free-card${locked ? " free-card-locked" : ""}`}
+                >
                   <div className="token-market-free-card-top">
                     <div>
                       <div className="token-market-free-title">
                         {ch.display_name}
+                        {locked && (
+                          <span className="status-badge badge-yellow" style={{ marginLeft: 8 }}>
+                            {lockedLabel(ch)}
+                          </span>
+                        )}
                         {imported && <span className="status-badge badge-green" style={{ marginLeft: 8 }}>{t("tokenMarket.freeChannelImported")}</span>}
                       </div>
-                      <div className="token-market-free-url">{ch.base_url}</div>
+                      <div className="token-market-free-url">
+                        {locked ? (ch.access_note || t("tokenMarket.freeLockedHint")) : ch.base_url}
+                      </div>
                     </div>
                     <span className={`status-badge auth-${ch.auth_type === "api_key" ? "apikey" : ch.auth_type === "none" ? "noauth" : ch.auth_type === "web-cookie" ? "webcookie" : ch.auth_type}`}>
                       {ch.auth_type === "noauth" || ch.auth_type === "none"
@@ -506,28 +558,42 @@ export function TokenMarketPage() {
                     </div>
                   )}
                   {ch.description && <p className="token-market-free-desc">{ch.description}</p>}
+                  {ch.open_until && (
+                    <div className="token-market-free-window">
+                      {t("tokenMarket.freeOpenUntil")}: {ch.open_until.slice(0, 10)}
+                    </div>
+                  )}
                   <div className="action-bar" style={{ gap: 8 }}>
-                    <button
-                      className="btn btn-sm btn-outline free-import-btn"
-                      onClick={() => handleImportFreeChannel(ch)}
-                      disabled={importingId === ch.provider_id}
-                    >
-                      {importingId === ch.provider_id
-                        ? t("tokenMarket.importing")
-                        : imported
-                          ? t("tokenMarket.importUpdated", { name: ch.display_name })
-                          : t("tokenMarket.importAsChannel")}
-                    </button>
-                    {imported && (
-                      <button className="btn btn-sm btn-ghost" onClick={() => navigate("/channels")}>
-                        {t("tokenMarket.freeGoToChannels")}
+                    {locked ? (
+                      <button className="btn btn-sm btn-outline free-import-btn" onClick={() => handleLockedClick(ch)}>
+                        {lockedLabel(ch)}
                       </button>
+                    ) : (
+                      <>
+                        <button
+                          className="btn btn-sm btn-outline free-import-btn"
+                          onClick={() => handleImportFreeChannel(ch)}
+                          disabled={importingId === ch.provider_id}
+                        >
+                          {importingId === ch.provider_id
+                            ? t("tokenMarket.importing")
+                            : imported
+                              ? t("tokenMarket.importUpdated", { name: ch.display_name })
+                              : t("tokenMarket.importAsChannel")}
+                        </button>
+                        {imported && (
+                          <button className="btn btn-sm btn-ghost" onClick={() => navigate("/channels")}>
+                            {t("tokenMarket.freeGoToChannels")}
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
               );
             })}
-          </div>
+            </div>
+          </>
         )}
       </div>
 
