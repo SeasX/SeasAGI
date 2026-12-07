@@ -1,0 +1,207 @@
+# SeasAGI — AppVeyor CI (repository root)
+#
+# One AppVeyor project builds both components of this repo:
+#   COMPONENT=client  -> SeasAGI-Client (Wails desktop app)
+#   COMPONENT=server  -> SeasAGI-Server (community edition)
+# Matrix: 3 images x 2 components = 6 jobs.
+#
+# Build logic lives in the repo's own scripts and is NOT duplicated here:
+#   client: SeasAGI-Client/scripts/build.sh  (auto-detects OS/arch)
+#   server: SeasAGI-Server/scripts/build.sh  (admin frontend + both binaries)
+# This file only prepares the toolchain (Go 1.25, platform deps, Wails CLI)
+# and collects artifacts.
+#
+# If you prefer two separate AppVeyor projects instead, point each project's
+# "Alternative appveyor.yml location" (Settings -> General) at
+# SeasAGI-Client/appveyor.yml or SeasAGI-Server/appveyor.yml.
+# Do not run both setups at once — every push would build twice.
+
+version: '{build}'
+
+# Tag pushes do not trigger builds (previous behaviour, kept on purpose).
+# Remove this line if tagged releases should build automatically.
+skip_tags: true
+
+branches:
+  only:
+    - main
+    - master
+
+image:
+  - Visual Studio 2022
+  - Ubuntu2204
+  - macos-sonoma
+
+environment:
+  GO_VERSION: '1.25.3'
+  WAILS_VERSION: 'v2.15.0'
+  CGO_ENABLED: '1'
+  matrix:
+    - COMPONENT: client
+    - COMPONENT: server
+
+cache:
+  - SeasAGI-Client/src-app/frontend/node_modules -> SeasAGI-Client/src-app/frontend/package-lock.json
+  - SeasAGI-Server/src-admin/node_modules -> SeasAGI-Server/src-admin/package-lock.json
+
+install:
+  # ---------------- Linux / macOS ----------------
+  - sh: |
+      set -e
+      # go.mod requires Go 1.25. AppVeyor images ship several Go versions;
+      # if the default `go` is not 1.25.x, install the pinned release into
+      # /usr/local/go so later steps pick it up through the default PATH
+      # (AppVeyor does not carry $PATH exports between steps).
+      if ! go version 2>/dev/null | grep -q 'go1\.25'; then
+        ARCH=$(uname -m)
+        [ "$ARCH" = "x86_64" ] && ARCH=amd64
+        [ "$ARCH" = "aarch64" ] && ARCH=arm64
+        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+        curl -sSL "https://go.dev/dl/go${GO_VERSION}.${OS}-${ARCH}.tar.gz" -o /tmp/go.tar.gz
+        sudo rm -rf /usr/local/go
+        sudo tar -C /usr/local -xzf /tmp/go.tar.gz
+      fi
+      export PATH=/usr/local/go/bin:$PATH
+      go version
+      node --version
+      npm --version
+  - sh: |
+      # Linux system packages: the client needs GTK/WebKit for Wails,
+      # both components need a C toolchain for CGO/SQLite.
+      if [ "$(uname -s)" = "Linux" ]; then
+        sudo apt-get update -qq
+        if [ "$COMPONENT" = "client" ]; then
+          sudo apt-get install -y -qq build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev
+        else
+          sudo apt-get install -y -qq build-essential
+        fi
+      fi
+  - sh: |
+      # Wails CLI (client only), pinned to the wails library version in
+      # SeasAGI-Client/src-app/go.mod. The build scripts locate it via
+      # $(go env GOPATH)/bin, so no PATH change has to survive this step.
+      if [ "$COMPONENT" = "client" ]; then
+        export PATH=/usr/local/go/bin:$PATH
+        go install github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}
+      fi
+  # ---------------- Windows ----------------
+  - ps: |
+      # Go 1.25: install the pinned release to C:\go1.25 (side by side with
+      # the preinstalled versions) and put it first in PATH. Later steps
+      # repeat the PATH line — AppVeyor does not carry $env changes
+      # between steps.
+      if (-not (Test-Path C:\go1.25\bin\go.exe)) {
+        $zip = "$env:TEMP\go$env:GO_VERSION.zip"
+        Invoke-WebRequest "https://go.dev/dl/go$env:GO_VERSION.windows-amd64.zip" -OutFile $zip
+        Expand-Archive $zip -DestinationPath "$env:TEMP\goextract" -Force
+        Move-Item "$env:TEMP\goextract\go" C:\go1.25
+      }
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      go version
+      node --version
+      npm --version
+  - ps: |
+      # A C compiler is required for CGO (Wails, go-sqlite3). MSYS2/MinGW
+      # ships with the Visual Studio 2022 image; fall back to Chocolatey.
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+        if (Test-Path $p) { $env:Path = "$p;$env:Path" }
+      }
+      if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
+        choco install mingw -y --no-progress
+        if (Test-Path "C:\ProgramData\mingw64\mingw64\bin") { $env:Path = "C:\ProgramData\mingw64\mingw64\bin;$env:Path" }
+      }
+      gcc --version | Select-Object -First 1
+      if ($env:COMPONENT -eq "client") {
+        go install github.com/wailsapp/wails/v2/cmd/wails@$env:WAILS_VERSION
+      }
+
+build_script:
+  - sh: |
+      set -e
+      export PATH=/usr/local/go/bin:$PATH
+      if [ "$COMPONENT" = "client" ]; then
+        cd SeasAGI-Client && bash scripts/build.sh
+      else
+        cd SeasAGI-Server && bash scripts/build.sh
+      fi
+  - ps: |
+      # Run the repo's bash build scripts under Git Bash (ships with the
+      # VS 2022 image). The MinGW PATH set above is inherited by bash, so
+      # gcc stays visible inside the scripts.
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+        if (Test-Path $p) { $env:Path = "$p;$env:Path" }
+      }
+      $bash = "C:\Program Files\Git\bin\bash.exe"
+      if (-not (Test-Path $bash)) { $bash = "bash" }
+      $root = $env:APPVEYOR_BUILD_FOLDER -replace '\\', '/'
+      if ($env:COMPONENT -eq "client") {
+        & $bash -lc "cd '$root/SeasAGI-Client' && bash scripts/build.sh"
+      } else {
+        & $bash -lc "cd '$root/SeasAGI-Server' && bash scripts/build.sh"
+      }
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+test_script:
+  - sh: |
+      set -e
+      export PATH=/usr/local/go/bin:$PATH
+      if [ "$COMPONENT" = "client" ]; then
+        cd SeasAGI-Client/src-app && go test ./... -timeout 300s
+      else
+        (cd SeasAGI-Server/platform-api && go test ./... -timeout 300s)
+        (cd SeasAGI-Server/relay-gateway && go test ./... -timeout 300s)
+      fi
+  - ps: |
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+        if (Test-Path $p) { $env:Path = "$p;$env:Path" }
+      }
+      if ($env:COMPONENT -eq "client") {
+        cd SeasAGI-Client\src-app
+        go test ./... -timeout 300s
+      } else {
+        cd SeasAGI-Server\platform-api
+        go test ./... -timeout 300s
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        cd ..\relay-gateway
+        go test ./... -timeout 300s
+      }
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+after_test:
+  - sh: |
+      mkdir -p artifacts
+      if [ "$COMPONENT" = "client" ]; then
+        cp SeasAGI-Client/build/*.dmg artifacts/ 2>/dev/null || true
+        cp SeasAGI-Client/build/SeasAGI artifacts/ 2>/dev/null || true
+        cp -R SeasAGI-Client/src-app/build/bin/*.app artifacts/ 2>/dev/null || true
+        cp SeasAGI-Client/src-app/build/bin/SeasAGI artifacts/ 2>/dev/null || true
+      else
+        cp SeasAGI-Server/build/platform-api artifacts/ 2>/dev/null || true
+        cp SeasAGI-Server/build/relay-gateway artifacts/ 2>/dev/null || true
+      fi
+      ls -la artifacts/
+  - ps: |
+      if (-not (Test-Path artifacts)) { New-Item -ItemType Directory artifacts | Out-Null }
+      if ($env:COMPONENT -eq "client") {
+        Copy-Item SeasAGI-Client\src-app\build\bin\SeasAGI.exe artifacts\ -ErrorAction SilentlyContinue
+        Copy-Item SeasAGI-Client\build\SeasAGI.exe artifacts\ -ErrorAction SilentlyContinue
+      } else {
+        Copy-Item SeasAGI-Server\build\platform-api.exe artifacts\ -ErrorAction SilentlyContinue
+        Copy-Item SeasAGI-Server\build\relay-gateway.exe artifacts\ -ErrorAction SilentlyContinue
+      }
+      Get-ChildItem artifacts
+
+artifacts:
+  - path: artifacts/**
+    name: SeasAGI-$(COMPONENT)-$(APPVEYOR_BUILD_WORKER_IMAGE)
+
+notifications:
+  - provider: Email
+    to:
+      - $(APPVEYOR_REPO_COMMIT_AUTHOR_EMAIL)
+    on_build_success: false
+    on_build_failure: true
+    on_build_status_changed: true

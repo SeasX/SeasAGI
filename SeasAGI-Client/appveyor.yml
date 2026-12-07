@@ -1,180 +1,150 @@
-version: '0.1.{build}'
+# SeasAGI-Client — AppVeyor CI (standalone project variant)
+#
+# This file is only used when a separate AppVeyor project points its
+# "Alternative appveyor.yml location" (Settings -> General) at
+# SeasAGI-Client/appveyor.yml. The default setup for this repo is the
+# root appveyor.yml, which builds client and server in one project —
+# do not run both setups at once.
+#
+# AppVeyor always clones the whole repo and starts steps at the repo
+# root, so every step first cds into SeasAGI-Client.
+# The actual build is the repo's own script: scripts/build.sh
+# (auto-detects OS/arch, reads the version from scripts/version.txt).
 
-# Skip tags to avoid double builds on tagged releases
+version: '{build}'
+
+# Tag pushes do not trigger builds (kept from the previous config).
 skip_tags: true
 
-# Matrix: run on all three platforms in parallel
-image:
-  - macos-monterey
-  - Ubuntu2204
-  - Visual Studio 2022
+branches:
+  only:
+    - main
+    - master
 
-# Disable default MSBuild on Windows
-init:
-  - cmd: cd C:\projects\seasagi-client
+image:
+  - Visual Studio 2022
+  - Ubuntu2204
+  - macos-sonoma
 
 environment:
-  SEASAGI_VERSION: 0.2.7
-  GOPATH: $(HOME)/go
-  GOROOT: /usr/local/go
-  # Wails platform override (auto-detected per OS below)
-  WAILS_PLATFORM: darwin/amd64
-  # Cache marker
-  CACHE_NODE_MODULES: false
+  GO_VERSION: '1.25.3'
+  WAILS_VERSION: 'v2.15.0'
+  CGO_ENABLED: '1'
 
-# Cache node_modules to speed up builds
 cache:
-  - src-app/frontend/node_modules -> src-app/frontend/package-lock.json
+  - SeasAGI-Client/src-app/frontend/node_modules -> SeasAGI-Client/src-app/frontend/package-lock.json
 
 install:
-  #############################################################################
-  # macOS
-  #############################################################################
+  # ---------------- Linux / macOS ----------------
   - sh: |
-      if [ "$(uname)" = "Darwin" ]; then
-        echo "=== macOS Build ==="
-        export WAILS_PLATFORM="darwin/amd64"
-        # Xcode, Go, Node.js are pre-installed on AppVeyor macOS image
-        echo "Go: $(go version 2>/dev/null || echo 'NOT FOUND')"
-        echo "Node: $(node --version 2>/dev/null || echo 'NOT FOUND')"
-        echo "npm: $(npm --version 2>/dev/null || echo 'NOT FOUND')"
+      set -e
+      # go.mod requires Go 1.25; install the pinned release into
+      # /usr/local/go if the image default is older (PATH exports do
+      # not survive between AppVeyor steps, the location does).
+      if ! go version 2>/dev/null | grep -q 'go1\.25'; then
+        ARCH=$(uname -m)
+        [ "$ARCH" = "x86_64" ] && ARCH=amd64
+        [ "$ARCH" = "aarch64" ] && ARCH=arm64
+        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+        curl -sSL "https://go.dev/dl/go${GO_VERSION}.${OS}-${ARCH}.tar.gz" -o /tmp/go.tar.gz
+        sudo rm -rf /usr/local/go
+        sudo tar -C /usr/local -xzf /tmp/go.tar.gz
       fi
-
-  #############################################################################
-  # Linux
-  #############################################################################
+      export PATH=/usr/local/go/bin:$PATH
+      go version
+      node --version
+      npm --version
   - sh: |
-      if [ "$(uname)" = "Linux" ]; then
-        echo "=== Linux Build ==="
-        export WAILS_PLATFORM="linux/amd64"
-        # Install GTK3 and WebKit2GTK (required by Wails)
+      # Wails on Linux needs GTK3 + WebKit2GTK development packages.
+      if [ "$(uname -s)" = "Linux" ]; then
         sudo apt-get update -qq
-        sudo apt-get install -y -qq libgtk-3-dev libwebkit2gtk-4.0-dev build-essential pkg-config
-        echo "Go: $(go version 2>/dev/null || echo 'NOT FOUND')"
-        echo "Node: $(node --version 2>/dev/null || echo 'NOT FOUND')"
-        echo "npm: $(npm --version 2>/dev/null || echo 'NOT FOUND')"
+        sudo apt-get install -y -qq build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev
       fi
-
-  #############################################################################
-  # Windows
-  #############################################################################
-  - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "=== Windows Build ==="
-        $env:WAILS_PLATFORM = "windows/amd64"
-        # WebView2 is pre-installed on Windows Server 2022+
-        # Go, Node.js are pre-installed on AppVeyor Windows image
-        Write-Host "Go: $(go version 2>&1)"
-        Write-Host "Node: $(node --version 2>&1)"
-        Write-Host "npm: $(npm --version 2>&1)"
-      }
-
-  #############################################################################
-  # Common: Install Wails CLI
-  #############################################################################
   - sh: |
-      echo "Installing Wails CLI..."
-      go install github.com/wailsapp/wails/v2/cmd/wails@latest
-      echo "Wails: $(wails version 2>/dev/null || echo 'installed')"
-
+      # Wails CLI, pinned to the library version in src-app/go.mod.
+      # scripts/build-*.sh locate it via $(go env GOPATH)/bin.
+      export PATH=/usr/local/go/bin:$PATH
+      go install github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}
+  # ---------------- Windows ----------------
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Installing Wails CLI..."
-        go install github.com/wailsapp/wails/v2/cmd/wails@latest
-        Write-Host "Wails installed"
+      if (-not (Test-Path C:\go1.25\bin\go.exe)) {
+        $zip = "$env:TEMP\go$env:GO_VERSION.zip"
+        Invoke-WebRequest "https://go.dev/dl/go$env:GO_VERSION.windows-amd64.zip" -OutFile $zip
+        Expand-Archive $zip -DestinationPath "$env:TEMP\goextract" -Force
+        Move-Item "$env:TEMP\goextract\go" C:\go1.25
       }
-
-before_build:
-  #############################################################################
-  # Build frontend (common for all platforms)
-  #############################################################################
-  - sh: |
-      echo "Building frontend..."
-      cd src-app/frontend
-      npm install --prefer-offline --no-audit --no-fund 2>&1 | tail -5
-      npm run build 2>&1 | tail -10
-      cd ../..
-
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      go version
+      node --version
+      npm --version
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Building frontend..."
-        cd src-app\frontend
-        npm install --prefer-offline --no-audit --no-fund 2>&1 | Select-Object -Last 5
-        npm run build 2>&1 | Select-Object -Last 10
-        cd ..\..
+      # gcc is required for CGO (Wails, go-sqlite3). MSYS2/MinGW ships
+      # with the Visual Studio 2022 image; fall back to Chocolatey.
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+        if (Test-Path $p) { $env:Path = "$p;$env:Path" }
       }
+      if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
+        choco install mingw -y --no-progress
+        if (Test-Path "C:\ProgramData\mingw64\mingw64\bin") { $env:Path = "C:\ProgramData\mingw64\mingw64\bin;$env:Path" }
+      }
+      gcc --version | Select-Object -First 1
+      go install github.com/wailsapp/wails/v2/cmd/wails@$env:WAILS_VERSION
 
 build_script:
-  #############################################################################
-  # Build Wails application (platform-specific)
-  #############################################################################
   - sh: |
-      echo "Building Wails app for ${WAILS_PLATFORM:-darwin/amd64}..."
-      cd src-app
-      wails build -s -platform "${WAILS_PLATFORM:-darwin/amd64}" -ldflags "-s -w -X github.com/SeasAGI/SeasAGI-Client/internal/buildinfo.Version=$SEASAGI_VERSION" -o SeasAGI
-      echo "Build complete"
-      ls -la build/bin/ 2>/dev/null || echo "build/bin/ not found (check artifact path)"
-      cd ..
-
+      set -e
+      export PATH=/usr/local/go/bin:$PATH
+      cd "$APPVEYOR_BUILD_FOLDER/SeasAGI-Client"
+      bash scripts/build.sh
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Building Wails app for Windows..."
-        cd src-app
-        wails build -s -platform "windows/amd64" -ldflags "-s -w -X github.com/SeasAGI/SeasAGI-Client/internal/buildinfo.Version=$env:SEASAGI_VERSION" -o SeasAGI
-        Write-Host "Build complete"
-        Get-ChildItem build\bin\ -ErrorAction SilentlyContinue
-        cd ..
+      # Build through the repo's bash script under Git Bash; the MinGW
+      # PATH set above is inherited by bash so gcc stays visible.
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+        if (Test-Path $p) { $env:Path = "$p;$env:Path" }
       }
+      $bash = "C:\Program Files\Git\bin\bash.exe"
+      if (-not (Test-Path $bash)) { $bash = "bash" }
+      $root = $env:APPVEYOR_BUILD_FOLDER -replace '\\', '/'
+      & $bash -lc "cd '$root/SeasAGI-Client' && bash scripts/build.sh"
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 test_script:
-  #############################################################################
-  # Run Go tests
-  #############################################################################
   - sh: |
-      echo "Running Go tests..."
-      cd src-app
-      go test ./... 2>&1
-      cd ..
-
+      set -e
+      export PATH=/usr/local/go/bin:$PATH
+      cd "$APPVEYOR_BUILD_FOLDER/SeasAGI-Client/src-app"
+      go test ./... -timeout 300s
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Running Go tests..."
-        cd src-app
-        go test ./... 2>&1
-        cd ..
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+        if (Test-Path $p) { $env:Path = "$p;$env:Path" }
       }
+      cd $env:APPVEYOR_BUILD_FOLDER\SeasAGI-Client\src-app
+      go test ./... -timeout 300s
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 after_test:
-  #############################################################################
-  # Package artifacts
-  #############################################################################
   - sh: |
-      echo "Packaging artifacts..."
-      mkdir -p artifacts
-      if [ -f src-app/build/bin/SeasAGI ]; then
-        cp src-app/build/bin/SeasAGI artifacts/
-      elif [ -d src-app/build/bin/SeasAGI.app ]; then
-        cp -R src-app/build/bin/SeasAGI.app artifacts/
-      fi
-      ls -la artifacts/
-
+      cd "$APPVEYOR_BUILD_FOLDER"
+      mkdir -p SeasAGI-Client/artifacts
+      cp SeasAGI-Client/build/*.dmg SeasAGI-Client/artifacts/ 2>/dev/null || true
+      cp SeasAGI-Client/build/SeasAGI SeasAGI-Client/artifacts/ 2>/dev/null || true
+      cp -R SeasAGI-Client/src-app/build/bin/*.app SeasAGI-Client/artifacts/ 2>/dev/null || true
+      cp SeasAGI-Client/src-app/build/bin/SeasAGI SeasAGI-Client/artifacts/ 2>/dev/null || true
+      ls -la SeasAGI-Client/artifacts/
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Packaging artifacts..."
-        if (-not (Test-Path artifacts)) { New-Item -ItemType Directory -Path artifacts }
-        if (Test-Path src-app\build\bin\SeasAGI.exe) {
-          Copy-Item src-app\build\bin\SeasAGI.exe artifacts\
-        }
-        Get-ChildItem artifacts
-      }
+      cd $env:APPVEYOR_BUILD_FOLDER
+      if (-not (Test-Path SeasAGI-Client\artifacts)) { New-Item -ItemType Directory SeasAGI-Client\artifacts | Out-Null }
+      Copy-Item SeasAGI-Client\src-app\build\bin\SeasAGI.exe SeasAGI-Client\artifacts\ -ErrorAction SilentlyContinue
+      Copy-Item SeasAGI-Client\build\SeasAGI.exe SeasAGI-Client\artifacts\ -ErrorAction SilentlyContinue
+      Get-ChildItem SeasAGI-Client\artifacts
 
-# Upload build artifacts
 artifacts:
-  - path: artifacts/
-    name: SeasAGI-$(APPVEYOR_BUILD_WORKER_IMAGE)
-    type: File
+  - path: SeasAGI-Client/artifacts/**
+    name: SeasAGI-Client-$(APPVEYOR_BUILD_WORKER_IMAGE)
 
-# Notifications (optional)
 notifications:
   - provider: Email
     to:

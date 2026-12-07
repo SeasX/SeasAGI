@@ -1,195 +1,148 @@
-version: '0.1.{build}'
+# SeasAGI-Server (community edition) — AppVeyor CI (standalone variant)
+#
+# This file is only used when a separate AppVeyor project points its
+# "Alternative appveyor.yml location" (Settings -> General) at
+# SeasAGI-Server/appveyor.yml. The default setup for this repo is the
+# root appveyor.yml, which builds client and server in one project —
+# do not run both setups at once.
+#
+# AppVeyor always clones the whole repo and starts steps at the repo
+# root, so every step first cds into SeasAGI-Server.
+# The actual build is the repo's own script: scripts/build.sh
+# (admin frontend via npm ci, then platform-api + relay-gateway with
+# CGO_ENABLED=1, output in SeasAGI-Server/build/).
 
-# Skip tags to avoid double builds on tagged releases
+version: '{build}'
+
+# Tag pushes do not trigger builds (kept from the previous config).
 skip_tags: true
 
-# Matrix: run on all three platforms in parallel
+branches:
+  only:
+    - main
+    - master
+
 image:
-  - macos-monterey
-  - Ubuntu2204
   - Visual Studio 2022
+  - Ubuntu2204
+  - macos-sonoma
 
 environment:
-  SEASAGI_VERSION: 0.1.0
-  GOPATH: $(HOME)/go
-  CGO_ENABLED: 1
+  GO_VERSION: '1.25.3'
+  CGO_ENABLED: '1'
 
-# Cache node_modules to speed up builds
 cache:
-  - src-admin/node_modules -> src-admin/package-lock.json
+  - SeasAGI-Server/src-admin/node_modules -> SeasAGI-Server/src-admin/package-lock.json
 
 install:
-  #############################################################################
-  # macOS
-  #############################################################################
+  # ---------------- Linux / macOS ----------------
   - sh: |
-      if [ "$(uname)" = "Darwin" ]; then
-        echo "=== macOS Build ==="
-        echo "Go: $(go version 2>/dev/null || echo 'NOT FOUND')"
-        echo "Node: $(node --version 2>/dev/null || echo 'NOT FOUND')"
-        echo "npm: $(npm --version 2>/dev/null || echo 'NOT FOUND')"
-        # Xcode CLT is pre-installed, provides gcc for CGO/SQLite
+      set -e
+      # go.mod requires Go 1.25; install the pinned release into
+      # /usr/local/go if the image default is older (PATH exports do
+      # not survive between AppVeyor steps, the location does).
+      if ! go version 2>/dev/null | grep -q 'go1\.25'; then
+        ARCH=$(uname -m)
+        [ "$ARCH" = "x86_64" ] && ARCH=amd64
+        [ "$ARCH" = "aarch64" ] && ARCH=arm64
+        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+        curl -sSL "https://go.dev/dl/go${GO_VERSION}.${OS}-${ARCH}.tar.gz" -o /tmp/go.tar.gz
+        sudo rm -rf /usr/local/go
+        sudo tar -C /usr/local -xzf /tmp/go.tar.gz
       fi
-
-  #############################################################################
-  # Linux
-  #############################################################################
+      export PATH=/usr/local/go/bin:$PATH
+      go version
+      node --version
+      npm --version
   - sh: |
-      if [ "$(uname)" = "Linux" ]; then
-        echo "=== Linux Build ==="
-        # Install gcc for CGO/SQLite
+      # CGO/SQLite needs a C toolchain on Linux (preinstalled on macOS
+      # via Xcode CLT and on the AppVeyor Ubuntu image, but be explicit).
+      if [ "$(uname -s)" = "Linux" ]; then
         sudo apt-get update -qq
-        sudo apt-get install -y -qq gcc libc6-dev
-        echo "Go: $(go version 2>/dev/null || echo 'NOT FOUND')"
-        echo "Node: $(node --version 2>/dev/null || echo 'NOT FOUND')"
-        echo "npm: $(npm --version 2>/dev/null || echo 'NOT FOUND')"
+        sudo apt-get install -y -qq build-essential
       fi
-
-  #############################################################################
-  # Windows
-  #############################################################################
+  # ---------------- Windows ----------------
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "=== Windows Build ==="
-        # Go, Node.js are pre-installed on AppVeyor Windows image
-        # MinGW is required for CGO/SQLite on Windows
-        Write-Host "Go: $(go version 2>&1)"
-        Write-Host "Node: $(node --version 2>&1)"
-        Write-Host "npm: $(npm --version 2>&1)"
-        # Check for gcc (MinGW)
-        $gcc = Get-Command gcc -ErrorAction SilentlyContinue
-        if (-not $gcc) {
-          Write-Host "WARNING: gcc not found - CGO/SQLite build may fail"
-        } else {
-          Write-Host "gcc: $(gcc --version 2>&1 | Select-Object -First 1)"
-        }
+      if (-not (Test-Path C:\go1.25\bin\go.exe)) {
+        $zip = "$env:TEMP\go$env:GO_VERSION.zip"
+        Invoke-WebRequest "https://go.dev/dl/go$env:GO_VERSION.windows-amd64.zip" -OutFile $zip
+        Expand-Archive $zip -DestinationPath "$env:TEMP\goextract" -Force
+        Move-Item "$env:TEMP\goextract\go" C:\go1.25
       }
-
-before_build:
-  #############################################################################
-  # Build admin frontend
-  #############################################################################
-  - sh: |
-      echo "Building admin frontend..."
-      cd src-admin
-      npm install --prefer-offline --no-audit --no-fund 2>&1 | tail -5
-      npm run build 2>&1 | tail -10
-      # Copy admin dist to platform-api embedded directory
-      rm -rf ../platform-api/cmd/admin_dist
-      cp -r dist ../platform-api/cmd/admin_dist
-      echo "Admin frontend built and copied"
-      cd ..
-
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      go version
+      node --version
+      npm --version
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Building admin frontend..."
-        cd src-admin
-        npm install --prefer-offline --no-audit --no-fund 2>&1 | Select-Object -Last 5
-        npm run build 2>&1 | Select-Object -Last 10
-        # Copy admin dist to platform-api embedded directory
-        if (Test-Path ..\platform-api\cmd\admin_dist) {
-          Remove-Item -Recurse -Force ..\platform-api\cmd\admin_dist
-        }
-        Copy-Item -Recurse dist ..\platform-api\cmd\admin_dist
-        Write-Host "Admin frontend built and copied"
-        cd ..
+      # gcc is required for CGO/SQLite on Windows. MSYS2/MinGW ships
+      # with the Visual Studio 2022 image; fall back to Chocolatey.
+      # (The previous config only warned when gcc was missing, which
+      # let the build fail later at the first CGO package.)
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+        if (Test-Path $p) { $env:Path = "$p;$env:Path" }
       }
+      if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
+        choco install mingw -y --no-progress
+        if (Test-Path "C:\ProgramData\mingw64\mingw64\bin") { $env:Path = "C:\ProgramData\mingw64\mingw64\bin;$env:Path" }
+      }
+      gcc --version | Select-Object -First 1
 
 build_script:
-  #############################################################################
-  # Build platform-api
-  #############################################################################
   - sh: |
-      echo "Building platform-api..."
-      cd platform-api
-      go build -ldflags="-s -w -X main.Version=${SEASAGI_VERSION:-0.1.0}" -o ../build/platform-api .
-      echo "platform-api built: $(ls -la ../build/platform-api 2>/dev/null)"
-      cd ..
-
+      set -e
+      export PATH=/usr/local/go/bin:$PATH
+      cd "$APPVEYOR_BUILD_FOLDER/SeasAGI-Server"
+      bash scripts/build.sh
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Building platform-api..."
-        cd platform-api
-        go build -ldflags="-s -w -X main.Version=$env:SEASAGI_VERSION" -o ..\build\platform-api.exe .
-        Write-Host "platform-api built"
-        cd ..
+      # Build through the repo's bash script under Git Bash; the MinGW
+      # PATH set above is inherited by bash so gcc stays visible.
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+        if (Test-Path $p) { $env:Path = "$p;$env:Path" }
       }
-
-  #############################################################################
-  # Build relay-gateway
-  #############################################################################
-  - sh: |
-      echo "Building relay-gateway..."
-      cd relay-gateway
-      go build -ldflags="-s -w -X main.Version=${SEASAGI_VERSION:-0.1.0}" -o ../build/relay-gateway .
-      echo "relay-gateway built: $(ls -la ../build/relay-gateway 2>/dev/null)"
-      cd ..
-
-  - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Building relay-gateway..."
-        cd relay-gateway
-        go build -ldflags="-s -w -X main.Version=$env:SEASAGI_VERSION" -o ..\build\relay-gateway.exe .
-        Write-Host "relay-gateway built"
-        cd ..
-      }
+      $bash = "C:\Program Files\Git\bin\bash.exe"
+      if (-not (Test-Path $bash)) { $bash = "bash" }
+      $root = $env:APPVEYOR_BUILD_FOLDER -replace '\\', '/'
+      & $bash -lc "cd '$root/SeasAGI-Server' && bash scripts/build.sh"
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 test_script:
-  #############################################################################
-  # Run Go tests for both modules
-  #############################################################################
   - sh: |
-      echo "Running platform-api tests..."
-      cd platform-api
-      go test ./... 2>&1
-      cd ..
-      echo "Running relay-gateway tests..."
-      cd relay-gateway
-      go test ./... 2>&1
-      cd ..
-
+      set -e
+      export PATH=/usr/local/go/bin:$PATH
+      cd "$APPVEYOR_BUILD_FOLDER/SeasAGI-Server/platform-api" && go test ./... -timeout 300s
+      cd "$APPVEYOR_BUILD_FOLDER/SeasAGI-Server/relay-gateway" && go test ./... -timeout 300s
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Running platform-api tests..."
-        cd platform-api
-        go test ./... 2>&1
-        cd ..
-        Write-Host "Running relay-gateway tests..."
-        cd relay-gateway
-        go test ./... 2>&1
-        cd ..
+      $env:Path = "C:\go1.25\bin;$env:Path"
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+        if (Test-Path $p) { $env:Path = "$p;$env:Path" }
       }
+      cd $env:APPVEYOR_BUILD_FOLDER\SeasAGI-Server\platform-api
+      go test ./... -timeout 300s
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      cd ..\relay-gateway
+      go test ./... -timeout 300s
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 after_test:
-  #############################################################################
-  # Package artifacts
-  #############################################################################
   - sh: |
-      echo "Packaging artifacts..."
-      mkdir -p artifacts
-      if [ -f build/platform-api ]; then cp build/platform-api artifacts/; fi
-      if [ -f build/relay-gateway ]; then cp build/relay-gateway artifacts/; fi
-      if [ -d platform-api/cmd/admin_dist ]; then
-        tar czf artifacts/admin-frontend.tar.gz -C platform-api/cmd admin_dist
-      fi
-      ls -la artifacts/
-
+      cd "$APPVEYOR_BUILD_FOLDER"
+      mkdir -p SeasAGI-Server/artifacts
+      cp SeasAGI-Server/build/platform-api SeasAGI-Server/artifacts/ 2>/dev/null || true
+      cp SeasAGI-Server/build/relay-gateway SeasAGI-Server/artifacts/ 2>/dev/null || true
+      ls -la SeasAGI-Server/artifacts/
   - ps: |
-      if ($env:APPVEYOR_BUILD_WORKER_IMAGE -match "Visual Studio") {
-        Write-Host "Packaging artifacts..."
-        if (-not (Test-Path artifacts)) { New-Item -ItemType Directory -Path artifacts }
-        if (Test-Path build\platform-api.exe) { Copy-Item build\platform-api.exe artifacts\ }
-        if (Test-Path build\relay-gateway.exe) { Copy-Item build\relay-gateway.exe artifacts\ }
-        Get-ChildItem artifacts
-      }
+      cd $env:APPVEYOR_BUILD_FOLDER
+      if (-not (Test-Path SeasAGI-Server\artifacts)) { New-Item -ItemType Directory SeasAGI-Server\artifacts | Out-Null }
+      Copy-Item SeasAGI-Server\build\platform-api.exe SeasAGI-Server\artifacts\ -ErrorAction SilentlyContinue
+      Copy-Item SeasAGI-Server\build\relay-gateway.exe SeasAGI-Server\artifacts\ -ErrorAction SilentlyContinue
+      Get-ChildItem SeasAGI-Server\artifacts
 
-# Upload build artifacts
 artifacts:
-  - path: artifacts/
+  - path: SeasAGI-Server/artifacts/**
     name: SeasAGI-Server-$(APPVEYOR_BUILD_WORKER_IMAGE)
-    type: File
 
-# Notifications
 notifications:
   - provider: Email
     to:
