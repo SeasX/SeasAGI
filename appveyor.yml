@@ -105,11 +105,13 @@ install:
   - ps: |
       # A C compiler is required for CGO (Wails, go-sqlite3). MSYS2/MinGW
       # ships with the Visual Studio 2022 image; fall back to Chocolatey.
-      # AppVeyor runs ps steps with $ErrorActionPreference='Stop', under
-      # which a native command that merely writes to stderr (go printing
-      # "go: downloading ..." on a cold module cache) throws
-      # NativeCommandError and kills the step. Relax it for this block;
-      # real failures are caught via $LASTEXITCODE checks below.
+      # AppVeyor's ps wrapper turns a native command's stderr writes into
+      # NativeCommandError (go printing "go: downloading ..." on a cold
+      # module cache is enough), and relaxing $ErrorActionPreference
+      # inside the block does not stop it. Noisy go commands below
+      # therefore run through cmd with stderr merged into stdout, so
+      # PowerShell never sees an error stream; $LASTEXITCODE still
+      # catches real failures.
       $ErrorActionPreference = 'Continue'
       $env:Path = "C:\go1.25\bin;$env:Path"
       foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin", "$env:USERPROFILE\go\bin")) {
@@ -121,7 +123,7 @@ install:
       }
       gcc --version | Select-Object -First 1
       if ($env:COMPONENT -eq "client") {
-        go install github.com/wailsapp/wails/v2/cmd/wails@$env:WAILS_VERSION
+        cmd /c "go install github.com/wailsapp/wails/v2/cmd/wails@$env:WAILS_VERSION 2>&1"
         if ($LASTEXITCODE -ne 0) { throw "go install wails failed with exit code $LASTEXITCODE" }
       }
 
@@ -149,8 +151,10 @@ build_script:
       # VS 2022 image). The MinGW PATH set above is inherited by bash, so
       # gcc stays visible inside the scripts.
       # Same stderr trap as the install step: the bash build prints go /
-      # npm progress to stderr, so relax the preference and rely on the
-      # $LASTEXITCODE check after the build.
+      # npm progress to stderr. The -lc payload starts with `exec 2>&1`
+      # so everything the build prints is merged into stdout inside bash
+      # before PowerShell can see an error stream; the $LASTEXITCODE
+      # check after the build still catches real failures.
       $ErrorActionPreference = 'Continue'
       try { Install-Product node $env:NODE_VERSION } catch { Write-Host "Node selection skipped: $_" }
       if ([int]((node --version) -replace '^v(\d+)\..*', '$1') -lt 18) { throw \"Node.js >= 18 required for Vite 5, found $(node --version)\" }
@@ -163,9 +167,9 @@ build_script:
       if (-not (Test-Path $bash)) { $bash = "bash" }
       $root = $env:APPVEYOR_BUILD_FOLDER -replace '\\', '/'
       if ($env:COMPONENT -eq "client") {
-        & $bash -lc "cd '$root/SeasAGI-Client' && bash scripts/build.sh"
+        & $bash -lc "exec 2>&1; cd '$root/SeasAGI-Client' && bash scripts/build.sh"
       } else {
-        & $bash -lc "cd '$root/SeasAGI-Server' && bash scripts/build.sh"
+        & $bash -lc "exec 2>&1; cd '$root/SeasAGI-Server' && bash scripts/build.sh"
       }
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -182,8 +186,9 @@ test_script:
       fi
   - ps: |
       # go test downloads test dependencies to stderr on a cold cache —
-      # same NativeCommandError trap as the install step. The
-      # $LASTEXITCODE checks after each test run still fail the build on
+      # same NativeCommandError trap as the install step, so each run
+      # goes through cmd with stderr merged into stdout. The
+      # $LASTEXITCODE checks after each run still fail the build on
       # real test failures.
       $ErrorActionPreference = 'Continue'
       $env:Path = "C:\go1.25\bin;$env:Path"
@@ -192,16 +197,16 @@ test_script:
       }
       if ($env:COMPONENT -eq "client") {
         cd SeasAGI-Client\src-app
-        go test ./... -timeout 300s
+        cmd /c "go test ./... -timeout 300s 2>&1"
       } else {
         cd SeasAGI-Server\platform-api
-        go test ./... -timeout 300s
+        cmd /c "go test ./... -timeout 300s 2>&1"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         cd ..\relay-gateway
-        go test ./... -timeout 300s
+        cmd /c "go test ./... -timeout 300s 2>&1"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         cd ..\shared
-        go test ./... -timeout 300s
+        cmd /c "go test ./... -timeout 300s 2>&1"
       }
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
