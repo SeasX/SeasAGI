@@ -105,6 +105,12 @@ install:
   - ps: |
       # A C compiler is required for CGO (Wails, go-sqlite3). MSYS2/MinGW
       # ships with the Visual Studio 2022 image; fall back to Chocolatey.
+      # AppVeyor runs ps steps with $ErrorActionPreference='Stop', under
+      # which a native command that merely writes to stderr (go printing
+      # "go: downloading ..." on a cold module cache) throws
+      # NativeCommandError and kills the step. Relax it for this block;
+      # real failures are caught via $LASTEXITCODE checks below.
+      $ErrorActionPreference = 'Continue'
       $env:Path = "C:\go1.25\bin;$env:Path"
       foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin", "$env:USERPROFILE\go\bin")) {
         if (Test-Path $p) { $env:Path = "$p;$env:Path" }
@@ -116,6 +122,7 @@ install:
       gcc --version | Select-Object -First 1
       if ($env:COMPONENT -eq "client") {
         go install github.com/wailsapp/wails/v2/cmd/wails@$env:WAILS_VERSION
+        if ($LASTEXITCODE -ne 0) { throw "go install wails failed with exit code $LASTEXITCODE" }
       }
 
 build_script:
@@ -141,6 +148,10 @@ build_script:
       # Run the repo's bash build scripts under Git Bash (ships with the
       # VS 2022 image). The MinGW PATH set above is inherited by bash, so
       # gcc stays visible inside the scripts.
+      # Same stderr trap as the install step: the bash build prints go /
+      # npm progress to stderr, so relax the preference and rely on the
+      # $LASTEXITCODE check after the build.
+      $ErrorActionPreference = 'Continue'
       try { Install-Product node $env:NODE_VERSION } catch { Write-Host "Node selection skipped: $_" }
       if ([int]((node --version) -replace '^v(\d+)\..*', '$1') -lt 18) { throw \"Node.js >= 18 required for Vite 5, found $(node --version)\" }
       node --version
@@ -170,6 +181,11 @@ test_script:
         (cd SeasAGI-Server/shared && go test ./... -timeout 300s)
       fi
   - ps: |
+      # go test downloads test dependencies to stderr on a cold cache —
+      # same NativeCommandError trap as the install step. The
+      # $LASTEXITCODE checks after each test run still fail the build on
+      # real test failures.
+      $ErrorActionPreference = 'Continue'
       $env:Path = "C:\go1.25\bin;$env:Path"
       foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin", "$env:USERPROFILE\go\bin")) {
         if (Test-Path $p) { $env:Path = "$p;$env:Path" }
