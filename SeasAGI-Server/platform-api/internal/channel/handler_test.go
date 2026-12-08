@@ -1,6 +1,7 @@
 package channel
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -22,6 +23,11 @@ func initChannelDB(t *testing.T) {
 		t.Fatalf("database init failed: %v", err)
 	}
 	t.Cleanup(database.Close)
+}
+
+// testChannelHandler builds the handler the same way cmd/root.go wires it.
+func testChannelHandler() *Handler {
+	return NewHandler(NewRepository(database.Writer))
 }
 
 type channelCall struct {
@@ -109,7 +115,7 @@ func TestListFreeChannels(t *testing.T) {
 
 func TestListChannelsEmpty(t *testing.T) {
 	initChannelDB(t)
-	w := callHandler(ListChannels, channelCall{method: http.MethodGet, target: "/channels"})
+	w := callHandler(testChannelHandler().ListChannels, channelCall{method: http.MethodGet, target: "/channels"})
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
@@ -133,7 +139,7 @@ func TestCreateChannelValidation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			w := callHandler(CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: tc.body})
+			w := callHandler(testChannelHandler().CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: tc.body})
 			if w.Code != tc.wantCode {
 				t.Fatalf("status = %d, want %d: %s", w.Code, tc.wantCode, w.Body.String())
 			}
@@ -142,10 +148,10 @@ func TestCreateChannelValidation(t *testing.T) {
 
 	// Creating the same channel_id twice returns 409.
 	body := `{"channel_id":"dup","provider_type":"openai","display_name":"D","base_url":"https://x"}`
-	if w := callHandler(CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusCreated {
+	if w := callHandler(testChannelHandler().CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusCreated {
 		t.Fatalf("first create status = %d: %s", w.Code, w.Body.String())
 	}
-	if w := callHandler(CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusConflict {
+	if w := callHandler(testChannelHandler().CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusConflict {
 		t.Fatalf("duplicate create status = %d, want 409", w.Code)
 	}
 }
@@ -155,7 +161,7 @@ func TestCreateChannelDefaultsAndModels(t *testing.T) {
 	body := `{"channel_id":"c1","provider_type":"openai","display_name":"OpenAI","base_url":"https://api.openai.com",
 		"enabled":false,"sort_order":3,
 		"models":[{"model_id":"gpt-4o","model_name":"GPT-4o"},{"model_id":"tts-1","model_name":"TTS","capability":"audio"}]}`
-	w := callHandler(CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body})
+	w := callHandler(testChannelHandler().CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body})
 	if w.Code != http.StatusCreated {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
@@ -179,7 +185,7 @@ func TestCreateChannelDefaultsAndModels(t *testing.T) {
 	}
 
 	// Re-creating a model with the same name is ignored by INSERT OR IGNORE and the list keeps the existing rows.
-	w = callHandler(ListChannels, channelCall{method: http.MethodGet, target: "/channels"})
+	w = callHandler(testChannelHandler().ListChannels, channelCall{method: http.MethodGet, target: "/channels"})
 	list := decodeChannels(t, w)
 	if len(list) != 1 || len(list[0].Models) != 2 {
 		t.Fatalf("unexpected list: %+v", list)
@@ -195,7 +201,7 @@ func TestCreateChannelAPIKeyEncryption(t *testing.T) {
 	t.Setenv("SEASAGI_DATA_KEY", key)
 
 	body := `{"channel_id":"c-key","provider_type":"openai","display_name":"D","base_url":"https://x","api_key":"sk-secret"}`
-	if w := callHandler(CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusCreated {
+	if w := callHandler(testChannelHandler().CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusCreated {
 		t.Fatalf("create status = %d: %s", w.Code, w.Body.String())
 	}
 	var encrypted string
@@ -210,10 +216,12 @@ func TestCreateChannelAPIKeyEncryption(t *testing.T) {
 		t.Fatalf("decrypt api key failed: plain=%q err=%v", plain, err)
 	}
 
-	// Encryption fails when the key is missing, so only the channel itself is saved and no credentials are written.
+	// Encryption failure rejects the whole create (fail-closed, per the shared-secure
+	// refactor): a channel whose credential was silently dropped would be created
+	// successfully yet unable to authenticate upstream. Nothing is saved at all.
 	t.Setenv("SEASAGI_DATA_KEY", "too-short")
 	body = `{"channel_id":"c-nokey","provider_type":"openai","display_name":"D","base_url":"https://x","api_key":"sk-secret"}`
-	if w := callHandler(CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusCreated {
+	if w := callHandler(testChannelHandler().CreateChannel, channelCall{method: http.MethodPost, target: "/channels", body: body}); w.Code != http.StatusInternalServerError {
 		t.Fatalf("create without key status = %d: %s", w.Code, w.Body.String())
 	}
 	var count int
@@ -222,6 +230,12 @@ func TestCreateChannelAPIKeyEncryption(t *testing.T) {
 	}
 	if count != 0 {
 		t.Fatalf("strategy rows = %d, want 0", count)
+	}
+	if err := database.DB.QueryRow(`SELECT COUNT(*) FROM channels WHERE channel_id = 'c-nokey'`).Scan(&count); err != nil {
+		t.Fatalf("count channel failed: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("channel rows = %d, want 0", count)
 	}
 }
 
@@ -233,7 +247,7 @@ func TestGetChannel(t *testing.T) {
 		VALUES ('c1', 'm1', 'M1', 'chat')`)
 	mustExecChannel(t, `INSERT INTO channel_strategies (channel_id, encrypted_api_key) VALUES ('c1', 'ciphertext')`)
 
-	w := callHandler(GetChannel, channelCall{method: http.MethodGet, target: "/channels/c1", params: channelParam("c1")})
+	w := callHandler(testChannelHandler().GetChannel, channelCall{method: http.MethodGet, target: "/channels/c1", params: channelParam("c1")})
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
@@ -248,7 +262,7 @@ func TestGetChannel(t *testing.T) {
 		t.Fatal("encrypted api key must not be exposed in detail response")
 	}
 
-	if w := callHandler(GetChannel, channelCall{method: http.MethodGet, target: "/channels/missing", params: channelParam("missing")}); w.Code != http.StatusNotFound {
+	if w := callHandler(testChannelHandler().GetChannel, channelCall{method: http.MethodGet, target: "/channels/missing", params: channelParam("missing")}); w.Code != http.StatusNotFound {
 		t.Fatalf("missing status = %d, want 404", w.Code)
 	}
 }
@@ -261,15 +275,15 @@ func TestUpdateChannel(t *testing.T) {
 		VALUES ('c1', 'm1', 'M1', 'chat')`)
 
 	// Invalid JSON / not found.
-	if w := callHandler(UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/c1", body: `{`, params: channelParam("c1")}); w.Code != http.StatusBadRequest {
+	if w := callHandler(testChannelHandler().UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/c1", body: `{`, params: channelParam("c1")}); w.Code != http.StatusBadRequest {
 		t.Fatalf("bad json status = %d, want 400", w.Code)
 	}
-	if w := callHandler(UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/missing", body: `{}`, params: channelParam("missing")}); w.Code != http.StatusNotFound {
+	if w := callHandler(testChannelHandler().UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/missing", body: `{}`, params: channelParam("missing")}); w.Code != http.StatusNotFound {
 		t.Fatalf("missing status = %d, want 404", w.Code)
 	}
 
 	// Partial update: only display_name and enabled change; models and other fields stay intact.
-	w := callHandler(UpdateChannel, channelCall{
+	w := callHandler(testChannelHandler().UpdateChannel, channelCall{
 		method: http.MethodPut, target: "/channels/c1", body: `{"display_name":"Renamed","enabled":false}`,
 		params: channelParam("c1"),
 	})
@@ -286,7 +300,7 @@ func TestUpdateChannel(t *testing.T) {
 
 	// Full update: replace the models and update the API Key.
 	t.Setenv("SEASAGI_DATA_KEY", "test-only-seasagi-data-key-32bytes!")
-	w = callHandler(UpdateChannel, channelCall{
+	w = callHandler(testChannelHandler().UpdateChannel, channelCall{
 		method: http.MethodPut, target: "/channels/c1",
 		body: `{"channel_type":"user","provider_type":"azure","display_name":"Az","base_url":"https://az",
 			"enabled":true,"sort_order":7,"api_key":"sk-new",
@@ -314,7 +328,7 @@ func TestUpdateChannel(t *testing.T) {
 	}
 
 	// Clearing the model list (an explicit [] deletes all models).
-	w = callHandler(UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/c1", body: `{"models":[]}`, params: channelParam("c1")})
+	w = callHandler(testChannelHandler().UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/c1", body: `{"models":[]}`, params: channelParam("c1")})
 	if w.Code != http.StatusOK {
 		t.Fatalf("clear models status = %d: %s", w.Code, w.Body.String())
 	}
@@ -333,7 +347,7 @@ func TestUpdateChannelDatabaseError(t *testing.T) {
 	mustExecChannel(t, `CREATE TRIGGER block_channel_update BEFORE UPDATE ON channels
 		BEGIN SELECT RAISE(ABORT, 'blocked'); END`)
 
-	w := callHandler(UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/c1", body: `{"display_name":"x"}`, params: channelParam("c1")})
+	w := callHandler(testChannelHandler().UpdateChannel, channelCall{method: http.MethodPut, target: "/channels/c1", body: `{"display_name":"x"}`, params: channelParam("c1")})
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("blocked update status = %d, want 500", w.Code)
 	}
@@ -346,7 +360,7 @@ func TestDeleteChannel(t *testing.T) {
 	mustExecChannel(t, `INSERT INTO channel_models (channel_id, model_id, model_name, capability)
 		VALUES ('c1', 'm1', 'M1', 'chat')`)
 
-	w := callHandler(DeleteChannel, channelCall{method: http.MethodDelete, target: "/channels/c1", params: channelParam("c1")})
+	w := callHandler(testChannelHandler().DeleteChannel, channelCall{method: http.MethodDelete, target: "/channels/c1", params: channelParam("c1")})
 	if w.Code != http.StatusOK {
 		t.Fatalf("delete status = %d: %s", w.Code, w.Body.String())
 	}
@@ -357,13 +371,13 @@ func TestDeleteChannel(t *testing.T) {
 	if count != 0 {
 		t.Fatalf("channel_models rows = %d, want 0", count)
 	}
-	if w := callHandler(DeleteChannel, channelCall{method: http.MethodDelete, target: "/channels/c1", params: channelParam("c1")}); w.Code != http.StatusNotFound {
+	if w := callHandler(testChannelHandler().DeleteChannel, channelCall{method: http.MethodDelete, target: "/channels/c1", params: channelParam("c1")}); w.Code != http.StatusNotFound {
 		t.Fatalf("second delete status = %d, want 404", w.Code)
 	}
 
 	// Returns 500 when the database is unavailable.
 	_ = database.DB.Close()
-	if w := callHandler(DeleteChannel, channelCall{method: http.MethodDelete, target: "/channels/c1", params: channelParam("c1")}); w.Code != http.StatusInternalServerError {
+	if w := callHandler(testChannelHandler().DeleteChannel, channelCall{method: http.MethodDelete, target: "/channels/c1", params: channelParam("c1")}); w.Code != http.StatusInternalServerError {
 		t.Fatalf("closed db status = %d, want 500", w.Code)
 	}
 }
@@ -377,7 +391,7 @@ func TestListChannelsWithStrategy(t *testing.T) {
 	mustExecChannel(t, `INSERT INTO channel_strategies (channel_id, weight, priority, gray_percent, read_only, encrypted_api_key)
 		VALUES ('c2', 50, 0, 10, 1, 'ciphertext')`)
 
-	w := callHandler(ListChannels, channelCall{method: http.MethodGet, target: "/channels"})
+	w := callHandler(testChannelHandler().ListChannels, channelCall{method: http.MethodGet, target: "/channels"})
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
@@ -401,7 +415,7 @@ func TestListChannelsWithStrategy(t *testing.T) {
 	}
 
 	_ = database.DB.Close()
-	if w := callHandler(ListChannels, channelCall{method: http.MethodGet, target: "/channels"}); w.Code != http.StatusInternalServerError {
+	if w := callHandler(testChannelHandler().ListChannels, channelCall{method: http.MethodGet, target: "/channels"}); w.Code != http.StatusInternalServerError {
 		t.Fatalf("closed db status = %d, want 500", w.Code)
 	}
 }
@@ -418,7 +432,7 @@ func TestInternalChannelSnapshot(t *testing.T) {
 		VALUES ('c1', 'm1', 'M1', 'chat')`)
 	mustExecChannel(t, `INSERT INTO channel_strategies (channel_id, encrypted_api_key) VALUES ('c1', 'ciphertext')`)
 
-	w := callHandler(InternalChannelSnapshot, channelCall{method: http.MethodGet, target: "/internal/channels"})
+	w := callHandler(testChannelHandler().InternalChannelSnapshot, channelCall{method: http.MethodGet, target: "/internal/channels"})
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
@@ -449,7 +463,7 @@ func TestInternalChannelSnapshot(t *testing.T) {
 	}
 
 	_ = database.DB.Close()
-	if w := callHandler(InternalChannelSnapshot, channelCall{method: http.MethodGet, target: "/internal/channels"}); w.Code != http.StatusInternalServerError {
+	if w := callHandler(testChannelHandler().InternalChannelSnapshot, channelCall{method: http.MethodGet, target: "/internal/channels"}); w.Code != http.StatusInternalServerError {
 		t.Fatalf("closed db status = %d, want 500", w.Code)
 	}
 }
@@ -462,10 +476,11 @@ func TestFetchHelpersDatabaseError(t *testing.T) {
 	if _, err := fetchAllChannels(); err == nil {
 		t.Fatal("fetchAllChannels should fail when db is closed")
 	}
-	if _, err := fetchChannel("c1"); err == nil {
-		t.Fatal("fetchChannel should fail when db is closed")
+	repo := NewRepository(database.Writer)
+	if _, err := repo.Get(context.Background(), "c1"); err == nil {
+		t.Fatal("Repository.Get should fail when db is closed")
 	}
-	if _, err := fetchModelsForChannel("c1"); err == nil {
-		t.Fatal("fetchModelsForChannel should fail when db is closed")
+	if _, err := repo.models(context.Background(), "c1"); err == nil {
+		t.Fatal("Repository.models should fail when db is closed")
 	}
 }

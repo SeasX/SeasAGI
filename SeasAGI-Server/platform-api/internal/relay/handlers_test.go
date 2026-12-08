@@ -11,6 +11,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// testRelayHandler builds the handler the same way cmd/root.go wires it.
+func testRelayHandler() *Handler {
+	return NewHandler(NewRepository(database.Writer))
+}
+
 func serveRelay(router *gin.Engine, method, path, body string) *httptest.ResponseRecorder {
 	recorder := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -24,7 +29,7 @@ func TestAdminCreateRelayGateway(t *testing.T) {
 	initTestDB(t)
 
 	router := gin.New()
-	router.POST("/admin/relay-gateways", AdminCreateRelayGateway)
+	router.POST("/admin/relay-gateways", testRelayHandler().AdminCreateRelayGateway)
 
 	body := `{"gateway_id":"gw-create","name":"Create","host":"10.0.0.1"}`
 	recorder := serveRelay(router, http.MethodPost, "/admin/relay-gateways", body)
@@ -50,7 +55,7 @@ func TestAdminCreateRelayGatewayExplicitFields(t *testing.T) {
 	initTestDB(t)
 
 	router := gin.New()
-	router.POST("/admin/relay-gateways", AdminCreateRelayGateway)
+	router.POST("/admin/relay-gateways", testRelayHandler().AdminCreateRelayGateway)
 	body := `{"gateway_id":"gw-explicit","name":"Explicit","host":"10.0.0.2","port":9000,"region":"us-east"}`
 	recorder := serveRelay(router, http.MethodPost, "/admin/relay-gateways", body)
 	if recorder.Code != http.StatusCreated {
@@ -73,7 +78,7 @@ func TestAdminCreateRelayGatewayValidationAndDuplicate(t *testing.T) {
 	initTestDB(t)
 
 	router := gin.New()
-	router.POST("/admin/relay-gateways", AdminCreateRelayGateway)
+	router.POST("/admin/relay-gateways", testRelayHandler().AdminCreateRelayGateway)
 
 	recorder := serveRelay(router, http.MethodPost, "/admin/relay-gateways", `{}`)
 	if recorder.Code != http.StatusBadRequest {
@@ -97,8 +102,8 @@ func TestListRelayGatewaysHandlers(t *testing.T) {
 	mustExec(t, `INSERT INTO relay_gateways (gateway_id, name, host, port, region, enabled) VALUES (?, ?, ?, ?, ?, 1)`, "gw_invalid", "Invalid", "", 0, "local")
 
 	router := gin.New()
-	router.GET("/relay-gateways", ListRelayGateways)
-	router.GET("/admin/relay-gateways", AdminListRelayGateways)
+	router.GET("/relay-gateways", testRelayHandler().ListRelayGateways)
+	router.GET("/admin/relay-gateways", testRelayHandler().AdminListRelayGateways)
 
 	recorder := serveRelay(router, http.MethodGet, "/relay-gateways", "")
 	if recorder.Code != http.StatusOK {
@@ -137,7 +142,7 @@ func TestAdminUpdateRelayGateway(t *testing.T) {
 		"gw-upd", "Old", "old-host", 8318, "local")
 
 	router := gin.New()
-	router.PUT("/admin/relay-gateways/:id", AdminUpdateRelayGateway)
+	router.PUT("/admin/relay-gateways/:id", testRelayHandler().AdminUpdateRelayGateway)
 
 	body := `{"name":"New","port":9999,"enabled":false}`
 	recorder := serveRelay(router, http.MethodPut, "/admin/relay-gateways/gw-upd", body)
@@ -179,7 +184,7 @@ func TestAdminUpdateRelayGatewayNotFoundAndInvalidBody(t *testing.T) {
 	initTestDB(t)
 
 	router := gin.New()
-	router.PUT("/admin/relay-gateways/:id", AdminUpdateRelayGateway)
+	router.PUT("/admin/relay-gateways/:id", testRelayHandler().AdminUpdateRelayGateway)
 
 	recorder := serveRelay(router, http.MethodPut, "/admin/relay-gateways/missing", `{"name":"X"}`)
 	if recorder.Code != http.StatusNotFound {
@@ -197,7 +202,7 @@ func TestAdminDeleteRelayGateway(t *testing.T) {
 	mustExec(t, `INSERT INTO relay_gateways (gateway_id, name, host, port) VALUES (?, ?, ?, ?)`, "gw-del", "Del", "h", 8318)
 
 	router := gin.New()
-	router.DELETE("/admin/relay-gateways/:id", AdminDeleteRelayGateway)
+	router.DELETE("/admin/relay-gateways/:id", testRelayHandler().AdminDeleteRelayGateway)
 	recorder := serveRelay(router, http.MethodDelete, "/admin/relay-gateways/gw-del", "")
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", recorder.Code, recorder.Body.String())
@@ -217,9 +222,9 @@ func TestRelayHandlersDatabaseErrors(t *testing.T) {
 	mustExec(t, `DROP TABLE relay_gateways`)
 
 	router := gin.New()
-	router.GET("/relay-gateways", ListRelayGateways)
-	router.GET("/admin/relay-gateways", AdminListRelayGateways)
-	router.DELETE("/admin/relay-gateways/:id", AdminDeleteRelayGateway)
+	router.GET("/relay-gateways", testRelayHandler().ListRelayGateways)
+	router.GET("/admin/relay-gateways", testRelayHandler().AdminListRelayGateways)
+	router.DELETE("/admin/relay-gateways/:id", testRelayHandler().AdminDeleteRelayGateway)
 
 	for _, tc := range []struct {
 		method string

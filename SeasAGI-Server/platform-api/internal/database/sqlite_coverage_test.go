@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/timeutil"
+	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
 )
 
 // closedConn returns a closed *sql.DB used to simulate the unavailable-connection error path.

@@ -14,7 +14,11 @@ import (
 func newIsolatedStore(t *testing.T) *channel.Store {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
-	return channel.NewStore()
+	s, err := channel.NewStore()
+	if err != nil {
+		t.Fatalf("NewStore: %v", err)
+	}
+	return s
 }
 
 // checkOne must cover the anthropic / gemini / default probe shapes, plus the failure and rate-limit branches.

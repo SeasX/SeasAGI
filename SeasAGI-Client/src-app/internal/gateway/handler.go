@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -17,7 +16,6 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 	"github.com/SeasAGI/SeasAGI-Client/internal/responses"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
-	"github.com/SeasAGI/SeasAGI-Client/internal/rtk"
 )
 
 func (s *Service) handleListModels(w http.ResponseWriter, r *http.Request) {
@@ -156,104 +154,63 @@ func (s *Service) handleGemini(w http.ResponseWriter, r *http.Request) {
 // handleChat is the chat completion main chain. When forcedSourceFormat is empty, the protocol is auto-detected from the request body;
 // when non-empty, it parses with the specified protocol (for the /v1/messages and /v1/responses dedicated routes).
 func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourceFormat protocol.Format) {
-	authorized := s.validateToken(r)
-	if !authorized {
-		// The A-side node entry has already verified the HMAC signature in NodeProxy, so no local access token is needed.
-		if v, _ := r.Context().Value(nodeAuthCtxKey{}).(bool); !v {
-			writeJSONError(w, http.StatusUnauthorized, "Invalid access token")
-			return
-		}
+	// Stage 1 authentication (including the node HMAC token exemption).
+	r, ok := s.authorizeChat(w, r)
+	if !ok {
+		return
 	}
 
-	// Inject the caller's request headers into the context so Grant forwarding can pass through protocol version headers (anthropic-version, etc.).
-	r = r.WithContext(context.WithValue(r.Context(), grantHeaderCtxKey{}, r.Header))
-
-	// Request-level rate limit pre-check: monthly cost hard limit / RPM / TPM / min interval / global concurrency.
+	// Stage 2 request-level rate limit pre-check: monthly cost hard limit / RPM / TPM / min interval / global concurrency.
 	release, allowed := s.checkRateLimits(w)
 	if !allowed {
 		return
 	}
 	defer release()
 
-	// DLP (Data Loss Prevention): content governance is performed below -- first run prompt injection detection
-	// on the original content, then mask PII/DLP in messages as needed (PII, PEM private key blocks, secret assignment lines)
-	// to prevent sensitive information from leaking to third-party LLMs.
-
-	// Request body limit: return 413 directly when exceeded, avoiding memory amplification from unbounded reads (CL-13).
-	bodyBytes, ok := readLimitedBody(w, r, maxJSONRequestBody)
+	// Stage 3 read the request body (limited); Gemini model injection happens inside readChatBody.
+	body, ok := s.readChatBody(w, r)
 	if !ok {
 		return
 	}
 
-	var rawBody map[string]any
-	_ = json.Unmarshal(bodyBytes, &rawBody)
-
 	// P1-5 Responses: resolve the continuation id early; background requests enter the local background task queue.
 	prevResponseID := ""
-	if forcedSourceFormat == protocol.FormatOpenAIResponses && rawBody != nil {
-		if prev, _ := rawBody["previous_response_id"].(string); strings.TrimSpace(prev) != "" {
+	if forcedSourceFormat == protocol.FormatOpenAIResponses && body.raw != nil {
+		if prev, _ := body.raw["previous_response_id"].(string); strings.TrimSpace(prev) != "" {
 			prevResponseID = strings.TrimSpace(prev)
 		}
-		if background, _ := rawBody["background"].(bool); background {
-			s.handleBackgroundResponse(w, r, rawBody)
+		if background, _ := body.raw["background"].(bool); background {
+			s.handleBackgroundResponse(w, r, body.raw)
 			return
-		}
-	}
-
-	// Gemini native requests put the model in the URL path, and the body usually has no model:
-	// inject it and then go through the unified parsing chain, otherwise it will always be 400 (P0-10).
-	if info, ok := r.Context().Value(geminiPathCtxKey{}).(geminiPathInfo); ok && info.Model != "" {
-		if rawBody == nil {
-			rawBody = map[string]any{}
-		}
-		if m, _ := rawBody["model"].(string); strings.TrimSpace(m) == "" {
-			rawBody["model"] = info.Model
-		}
-		if info.Action == "streamGenerateContent" {
-			rawBody["stream"] = true
-		}
-		if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
-			bodyBytes = remarshaled
 		}
 	}
 
 	// ENH-9 T1: when the request explicitly declares X-SeasAGI-MCP: 1, inject the upstream MCP tools into tools
 	// under the server__tool namespace; requests without the declaration keep the original behavior.
-	if rawBody != nil && r.Header.Get("X-SeasAGI-MCP") == "1" {
+	if body.raw != nil && r.Header.Get("X-SeasAGI-MCP") == "1" {
 		if tools := s.mcpTools(); len(tools) > 0 {
-			existing, _ := rawBody["tools"].([]any)
+			existing, _ := body.raw["tools"].([]any)
 			for _, tool := range tools {
 				existing = append(existing, tool)
 			}
-			rawBody["tools"] = existing
-			if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
-				bodyBytes = remarshaled
-			}
+			body.raw["tools"] = existing
+			body.remarshal()
 		}
 	}
 
-	// Masking rewrites messages in rawBody in place; after a hit, re-serialize the request body to ensure both the BYOK and
-	// Grant relay forwarding paths receive the masked content.
+	// Stage 3b DLP (Data Loss Prevention): first run prompt injection detection on the original
+	// content, then mask PII/DLP in messages as needed (PII, PEM private key blocks, secret
+	// assignment lines) to prevent sensitive information from leaking to third-party LLMs.
 	secCfg := s.configSvc.GetSecurityConfig()
-	injection := injectionFinding{}
-	maskedHits := 0
-	if rawBody != nil {
-		injection, maskedHits = s.security.governRequestBody(secCfg, rawBody)
-		if maskedHits > 0 {
-			if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
-				bodyBytes = remarshaled
-			}
-			logging.Warningf("PII/DLP masked %d content block(s) in chat request", maskedHits)
-		}
-	}
+	injection := s.governChatBody(secCfg, body)
 
 	// Plugin onRequest Hook: runs after DLP and before protocol parsing.
 	// A plugin may rewrite the request body (e.g. append a system prompt) or block the request outright with a custom response.
-	if s.pluginRegistry != nil && rawBody != nil {
-		hookModel, _ := rawBody["model"].(string)
+	if s.pluginRegistry != nil && body.raw != nil {
+		hookModel, _ := body.raw["model"].(string)
 		hookCtx := &plugin.PluginContext{
 			RequestID: fmt.Sprintf("req_%d", time.Now().UnixNano()),
-			Body:      rawBody,
+			Body:      body.raw,
 			Model:     hookModel,
 			Metadata:  map[string]interface{}{},
 		}
@@ -265,21 +222,15 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 				return
 			}
 			// Only map-form body rewrites are accepted; any other type keeps the original request to avoid breaking protocol parsing.
-			if body, ok := result.Body.(map[string]any); ok && body != nil {
-				if remarshaled, mErr := json.Marshal(body); mErr == nil {
-					rawBody = body
-					bodyBytes = remarshaled
-				}
+			if newRaw, ok := result.Body.(map[string]any); ok && newRaw != nil {
+				body.raw = newRaw
+				body.remarshal()
 			}
 		}
 	}
 
-	req, err := func() (*protocol.CanonicalRequest, error) {
-		if forcedSourceFormat == "" {
-			return protocol.ParseRequest(bodyBytes)
-		}
-		return protocol.ParseRequestAs(bodyBytes, forcedSourceFormat)
-	}()
+	// Stage 4 parse into a canonical request.
+	req, err := parseChatRequest(body.bytes, forcedSourceFormat)
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
@@ -295,12 +246,10 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	}
 	w = capture
 
-	req.Messages = flattenMessagesContent(req.Messages)
-
 	// ENH-6: response cache. Only non-streaming text chat is cached; sensitive requests (PII/injection/entity hit),
 	// multimodal, and streaming requests never read or write the cache. Tool schemas are fingerprint-keyed (MAG-8).
 	// On a hit, write back directly and mark the response header.
-	cacheKey, cacheable := s.cacheKeyFor(r, req, rawBody, req.Model, maskedHits > 0 || injection.Detected || injection.EntityHits > 0)
+	cacheKey, cacheable := s.cacheKeyFor(r, req, body.raw, req.Model, body.maskedHits > 0 || injection.Detected || injection.EntityHits > 0)
 	if cacheable {
 		w.Header().Set("X-SeasAGI-Cache", "miss")
 		if cached, hit := s.cacheLookup(cacheKey, req.Model); hit {
@@ -339,31 +288,14 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}()
 	}
 
+	// Stage 5 pre-forward rewriting (default Combo, MITM, tool dedup, Caveman/RTK).
 	cfg := s.configSvc.GetConfig()
 
 	// The original model name issued by the tool (before any rewrite), used for MITM matching and logging.
 	requestedModel := req.Model
-
-	if cfg.DefaultComboName != "" && req.Model == cfg.DefaultModel {
-		req.Model = cfg.DefaultComboName
-	}
-
-	// MITM routing decision: override req.Model after a "rewrite" action is hit (higher priority than the default Combo fallback,
-	// consistent with the priority chain "MITM rules > DefaultModel->DefaultComboName").
-	mitm := mitmDecision{}
-	if cfg.MITMRouting != nil {
-		mitm = resolveMITMRoute(r.Header, effectiveMITMRouting(*cfg.MITMRouting), requestedModel)
-		// Header consistency check (P2-13): strict mode rejects, lenient mode only warns and allows.
-		if mitm.HeaderMismatch {
-			if cfg.MITMRouting.SecurityMode == config.MITMSecurityStrict {
-				writeJSONError(w, http.StatusForbidden, "MITM header mismatch: target does not match original host")
-				return
-			}
-			logging.Warningf("mitm header mismatch: target=%s host=%s (lenient, passthrough)", mitm.Target, r.Header.Get(config.HeaderMITMHost))
-		}
-		if mitm.Matched && mitm.GrantID == "" {
-			req.Model = mitm.ResolvedTarget
-		}
+	mitm, ok := s.prepareChatRequest(w, r, req, body, cfg)
+	if !ok {
+		return
 	}
 
 	// Playground direct subscription (R2-3): a Grant explicitly set in the request header is equivalent to MITM hitting a subscription asset.
@@ -387,28 +319,6 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
-	if rawBody != nil {
-		rawBody = protocol.DedupToolsInRequest(rawBody)
-		if toolsRaw, ok := rawBody["tools"]; ok {
-			if toolsList, ok := toolsRaw.([]any); ok && len(toolsList) > 0 {
-				if req.Extra == nil {
-					req.Extra = make(map[string]any)
-				}
-				req.Extra["tools"] = toolsList
-			}
-		}
-	}
-
-	if cfg.CavemanEnabled {
-		req.Messages = rtk.CavemanInjectIntoCanonical(req.Messages, true, cfg.CavemanStyle)
-	}
-
-	// RTK: compress tool results returned in the request (role=tool) to reduce upstream token consumption
-	rtkPipeline := s.currentRTKPipeline()
-	if rtkPipeline != nil && rtkPipeline.Enabled {
-		req.Messages = rtk.ApplyPipelineToMessages(req.Messages, rtkPipeline)
-	}
-
 	// Combo optimization scenario (global): once a scenario is selected, its system prompt is injected into all requests and all model combos;
 	// requests without a model / auto requests are routed to the model combo bound to that scenario. Explicit MITM rules take higher priority.
 	if scenario, ok := config.ActiveOptimizationScenario(cfg.Optimizations); ok {
@@ -428,76 +338,18 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		req.Extra["_optimization_scenario"] = scenario.TaskType
 	}
 
-	// Caveman/RTK only modify the canonical messages; here the modified messages are written back to rawBody and bodyBytes is
-	// re-serialized so that both the Grant relay (forwards bodyBytes directly) and Passthrough (forwards rawBody) paths
-	// receive the injected/compressed content, in the same manner as the DLP above. Only for the openai-chat source format:
-	// gemini/anthropic and other sources use different wire keys, so writing back would introduce illegal fields.
-	if rawBody != nil && req.SourceFormat == protocol.FormatOpenAIChat {
-		rawBody["messages"] = req.Messages
-		if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
-			bodyBytes = remarshaled
-		}
+	// The scenario injection above only modifies the canonical messages; write them
+	// back so the Grant relay (forwards bytes) and Passthrough (forwards raw) paths
+	// receive the injected prompt too, mirroring prepareChatRequest's writeback.
+	if body.raw != nil && req.SourceFormat == protocol.FormatOpenAIChat {
+		body.raw["messages"] = req.Messages
+		body.remarshal()
 	}
 
-	// Extract task_type from request for task-aware routing
-	taskType := ""
-	if rawBody != nil {
-		if tt, ok := rawBody["task_type"].(string); ok {
-			taskType = tt
-		} else if tools, ok := rawBody["tools"].([]any); ok && len(tools) > 0 {
-			taskType = "tools"
-		}
-	}
-	// v0.2.0: scenario-based intent recognition (Fast Path heuristic), driving Combo to adapt routing on demand
-	intent := routing.DetectIntent(req.Messages)
-	if taskType == "" || taskType == "chat" {
-		// Auto-detect task type from message content when not explicitly set
-		if intent.TaskType != "chat" {
-			taskType = intent.TaskType
-		}
-	}
-	if taskType == "" {
-		taskType = "chat"
-	}
-	// Store task type in extra for downstream use
-	if req.Extra == nil {
-		req.Extra = make(map[string]any)
-	}
-	req.Extra["_task_type"] = taskType
-
-	// Extract request-level constraints from the request body
-	appliedConstraints := make(map[string]any)
-	if rawBody != nil {
-		if v, ok := rawBody["max_price"]; ok {
-			appliedConstraints["max_price"] = v
-		}
-		if v, ok := rawBody["max_latency_ms"]; ok {
-			appliedConstraints["max_latency_ms"] = v
-		}
-		if v, ok := rawBody["data_policy"]; ok {
-			appliedConstraints["data_policy"] = v
-		}
-	}
-	// Merge the request-level constraints injected by the MITM mapping (explicit rule config takes precedence over the request body).
-	if len(mitm.Constraints) > 0 {
-		for k, v := range mitm.Constraints {
-			appliedConstraints[k] = v
-		}
-	}
-
-	// Debug injection switch (local Playground only): on a hit, attach _combo_steps/_intent to the non-streaming response
-	debugTrace := false
-	if rawBody != nil {
-		if v, ok := rawBody["_seasagi_debug"].(bool); ok {
-			debugTrace = v
-			delete(rawBody, "_seasagi_debug") // do not pass through downstream
-			// bodyBytes may already contain this field (re-serialized above); refresh it so the Grant relay /
-			// passthrough paths do not forward the Playground-only flag to upstream providers.
-			if remarshaled, mErr := json.Marshal(rawBody); mErr == nil {
-				bodyBytes = remarshaled
-			}
-		}
-	}
+	// Stage 6 route hints: task type, intent, request-level constraints, debug switch.
+	hints := extractRouteHints(body, req, mitm)
+	taskType, intent, appliedConstraints, debugTrace := hints.taskType, hints.intent, hints.constraints, hints.debugTrace
+	rawBody, bodyBytes := body.raw, body.bytes
 
 	// P1-5 continuation: if a local binding exists, pin the original route and skip semantic routing / default Combo.
 	var boundSteps []routing.PlanStep
@@ -518,6 +370,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
+	// 阶段 7 路由规划 → 转发 → 记账（defer）→ 写回响应。
 	normalizedModel, plan, err := s.resolver.ResolveChatPlan(req.Model, taskType, intent)
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
@@ -894,75 +747,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	status = "success"
 	// Record success metrics for the combo
 	s.recordComboMetrics(normalizedModel, len(attempts), true)
-	copyHeaders(w.Header(), resp.Header)
-	// When the source protocol is not OpenAI Chat (/v1/messages, /v1/responses), the upstream response must be converted back to that protocol;
-	// the length may change after conversion, so remove the upstream Content-Length and let Go re-chunk.
-	convertSource := req.SourceFormat != protocol.FormatOpenAIChat
-	injectDebug := debugTrace && !req.Stream
-	if injectDebug || (convertSource && !req.Stream) {
-		w.Header().Del("Content-Length")
-	}
-	w.WriteHeader(resp.StatusCode)
-
-	if req.Stream {
-		if convertSource {
-			converted := protocol.ConvertStreamToSource(resp.Body, req.SourceFormat, req.Model)
-			_, _ = io.Copy(w, converted)
-			_ = converted.Close()
-			return
-		}
-		if needsReasoning {
-			_ = protocol.ProcessReasoningSSEStream(resp.Body, w)
-			return
-		}
-		// Response direction passes through verbatim: model output (final answer/tool arguments) is not RTK-rewritten
-		_, _ = io.Copy(w, resp.Body)
-		return
-	}
-
-	if convertSource {
-		respBytes, readErr := io.ReadAll(resp.Body)
-		if readErr != nil {
-			return
-		}
-		converted, convErr := protocol.ConvertOpenAIResponseToSource(respBytes, req.SourceFormat, req.Model)
-		if convErr != nil {
-			_, _ = w.Write(respBytes)
-			return
-		}
-		_, _ = w.Write(converted)
-		return
-	}
-
-	if needsReasoning {
-		respBytes, readErr := io.ReadAll(resp.Body)
-		if readErr == nil {
-			var respMap map[string]any
-			if json.Unmarshal(respBytes, &respMap) == nil {
-				reasoning, cleanBody := protocol.ExtractReasoningFromResponse(respMap)
-				if reasoning != "" {
-					merged := protocol.MergeReasoningIntoContent(cleanBody, reasoning)
-					if mergedBytes, marshalErr := json.Marshal(merged); marshalErr == nil {
-						w.Write(mergedBytes)
-						return
-					}
-				}
-			}
-			w.Write(respBytes)
-			return
-		}
-	}
-
-	if injectDebug {
-		// ponytail: covers only the normal non-streaming path; the reasoning branch returns early and has no debug fields
-		respBytes, readErr := io.ReadAll(resp.Body)
-		if readErr == nil {
-			_, _ = w.Write(injectDebugKeys(respBytes, routeSteps, intent))
-			return
-		}
-	}
-
-	_, _ = io.Copy(w, resp.Body)
+	writeChatResponse(w, resp, req, needsReasoning, debugTrace, routeSteps, intent)
 }
 
 // injectDebugKeys attaches the execution-chain trace and recognized intent to a non-streaming JSON response for Playground diagnostics.

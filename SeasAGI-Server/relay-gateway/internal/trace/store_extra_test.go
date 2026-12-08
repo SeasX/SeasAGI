@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/timeutil"
+	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
 )
 
 // resetStoreForInit temporarily resets the global store / storeOnce so the error branches of InitStore can be tested.

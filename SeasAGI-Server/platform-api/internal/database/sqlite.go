@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/timeutil"
+	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
 )
 
 var DB *sql.DB
@@ -27,6 +27,13 @@ var dbFilePath string
 // Path returns the current database file path.
 func Path() string {
 	return dbFilePath
+}
+
+// Writer returns the current primary (write) connection. Repositories should
+// hold this function rather than *sql.DB, so that after a backup restore
+// re-runs Init they automatically use the new connection.
+func Writer() *sql.DB {
+	return DB
 }
 
 // Reader returns the connection pool for reads; it falls back to the main connection when the read pool is not initialized.

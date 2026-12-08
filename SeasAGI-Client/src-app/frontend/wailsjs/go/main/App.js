@@ -6,6 +6,10 @@ export function AddMITMRule(arg1) {
   return window['go']['main']['App']['AddMITMRule'](arg1);
 }
 
+export function ApplyCodingToolSetup(arg1) {
+  return window['go']['main']['App']['ApplyCodingToolSetup'](arg1);
+}
+
 export function ApplyComboOptimization(arg1, arg2, arg3) {
   return window['go']['main']['App']['ApplyComboOptimization'](arg1, arg2, arg3);
 }
@@ -60,6 +64,10 @@ export function ClearSelectedGrant() {
 
 export function ConfirmAction(arg1, arg2) {
   return window['go']['main']['App']['ConfirmAction'](arg1, arg2);
+}
+
+export function CopyCodingToolSnippet(arg1) {
+  return window['go']['main']['App']['CopyCodingToolSnippet'](arg1);
 }
 
 export function CopyGatewaySnippet() {
@@ -178,12 +186,20 @@ export function GetAppInfo() {
   return window['go']['main']['App']['GetAppInfo']();
 }
 
+export function GetAttribution() {
+  return window['go']['main']['App']['GetAttribution']();
+}
+
 export function GetAuthState() {
   return window['go']['main']['App']['GetAuthState']();
 }
 
 export function GetByokPolicies() {
   return window['go']['main']['App']['GetByokPolicies']();
+}
+
+export function GetChannelSubscriptionStatus(arg1) {
+  return window['go']['main']['App']['GetChannelSubscriptionStatus'](arg1);
 }
 
 export function GetCloudBilling() {
@@ -196,6 +212,10 @@ export function GetCloudSyncStatus() {
 
 export function GetCloudUsage() {
   return window['go']['main']['App']['GetCloudUsage']();
+}
+
+export function GetCodingToolSetups() {
+  return window['go']['main']['App']['GetCodingToolSetups']();
 }
 
 export function GetComboByName(arg1) {
@@ -212,6 +232,10 @@ export function GetDailyUsage(arg1) {
 
 export function GetDefaultComboName() {
   return window['go']['main']['App']['GetDefaultComboName']();
+}
+
+export function GetEntitlement() {
+  return window['go']['main']['App']['GetEntitlement']();
 }
 
 export function GetEvalScorecard(arg1) {
@@ -338,6 +362,10 @@ export function GetPresetByName(arg1) {
   return window['go']['main']['App']['GetPresetByName'](arg1);
 }
 
+export function GetProjectUsage() {
+  return window['go']['main']['App']['GetProjectUsage']();
+}
+
 export function GetProviderHealthMetrics(arg1) {
   return window['go']['main']['App']['GetProviderHealthMetrics'](arg1);
 }
@@ -352,6 +380,10 @@ export function GetQuickStrategies() {
 
 export function GetRateLimitConfig() {
   return window['go']['main']['App']['GetRateLimitConfig']();
+}
+
+export function GetRecentUsageRecords(arg1) {
+  return window['go']['main']['App']['GetRecentUsageRecords'](arg1);
 }
 
 export function GetRecommendedCombos() {
@@ -378,12 +410,20 @@ export function GetSelectedGrant() {
   return window['go']['main']['App']['GetSelectedGrant']();
 }
 
+export function GetSemanticRouting() {
+  return window['go']['main']['App']['GetSemanticRouting']();
+}
+
 export function GetSession(arg1, arg2) {
   return window['go']['main']['App']['GetSession'](arg1, arg2);
 }
 
 export function GetSessionMessages(arg1, arg2) {
   return window['go']['main']['App']['GetSessionMessages'](arg1, arg2);
+}
+
+export function GetShadowPricing() {
+  return window['go']['main']['App']['GetShadowPricing']();
 }
 
 export function GetSyncConfig() {
@@ -424,6 +464,10 @@ export function GetUsageSummary() {
 
 export function HandleDeepLink(arg1) {
   return window['go']['main']['App']['HandleDeepLink'](arg1);
+}
+
+export function HasCapability(arg1) {
+  return window['go']['main']['App']['HasCapability'](arg1);
 }
 
 export function ImageGeneration(arg1, arg2, arg3) {
@@ -534,6 +578,10 @@ export function OpenInBrowser(arg1) {
   return window['go']['main']['App']['OpenInBrowser'](arg1);
 }
 
+export function OpenLogsDirectory() {
+  return window['go']['main']['App']['OpenLogsDirectory']();
+}
+
 export function PerformUpdate() {
   return window['go']['main']['App']['PerformUpdate']();
 }
@@ -558,8 +606,20 @@ export function ReadCurrentPrompt(arg1) {
   return window['go']['main']['App']['ReadCurrentPrompt'](arg1);
 }
 
+export function ReconcileProviderBill(arg1) {
+  return window['go']['main']['App']['ReconcileProviderBill'](arg1);
+}
+
 export function RecordUsage(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['RecordUsage'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function RefreshChannelSubscriptionToken(arg1) {
+  return window['go']['main']['App']['RefreshChannelSubscriptionToken'](arg1);
+}
+
+export function RefreshEntitlement() {
+  return window['go']['main']['App']['RefreshEntitlement']();
 }
 
 export function Register(arg1, arg2, arg3) {
@@ -590,8 +650,16 @@ export function ResetLocalAccessToken() {
   return window['go']['main']['App']['ResetLocalAccessToken']();
 }
 
+export function ResetOptimizationScenario(arg1) {
+  return window['go']['main']['App']['ResetOptimizationScenario'](arg1);
+}
+
 export function ResetResponseCache() {
   return window['go']['main']['App']['ResetResponseCache']();
+}
+
+export function RevertCodingToolSetup(arg1) {
+  return window['go']['main']['App']['RevertCodingToolSetup'](arg1);
 }
 
 export function RunDiagnostics() {
@@ -646,6 +714,14 @@ export function SelectDirectory() {
   return window['go']['main']['App']['SelectDirectory']();
 }
 
+export function SetActiveOptimizationScenario(arg1) {
+  return window['go']['main']['App']['SetActiveOptimizationScenario'](arg1);
+}
+
+export function SetAttribution(arg1) {
+  return window['go']['main']['App']['SetAttribution'](arg1);
+}
+
 export function SetAutoLaunch(arg1) {
   return window['go']['main']['App']['SetAutoLaunch'](arg1);
 }
@@ -664,6 +740,10 @@ export function SetGatewayPort(arg1) {
 
 export function SetGrantFallbackToBYOK(arg1) {
   return window['go']['main']['App']['SetGrantFallbackToBYOK'](arg1);
+}
+
+export function SetGrantStatusNotifier(arg1) {
+  return window['go']['main']['App']['SetGrantStatusNotifier'](arg1);
 }
 
 export function SetKeyQuota(arg1) {
@@ -694,18 +774,6 @@ export function SetOptimizationConfig(arg1) {
   return window['go']['main']['App']['SetOptimizationConfig'](arg1);
 }
 
-export function SetActiveOptimizationScenario(arg1) {
-  return window['go']['main']['App']['SetActiveOptimizationScenario'](arg1);
-}
-
-export function UpdateOptimizationScenario(arg1, arg2, arg3) {
-  return window['go']['main']['App']['UpdateOptimizationScenario'](arg1, arg2, arg3);
-}
-
-export function ResetOptimizationScenario(arg1) {
-  return window['go']['main']['App']['ResetOptimizationScenario'](arg1);
-}
-
 export function SetPlatformAPIBaseURL(arg1) {
   return window['go']['main']['App']['SetPlatformAPIBaseURL'](arg1);
 }
@@ -730,6 +798,14 @@ export function SetSelectedGrant(arg1, arg2) {
   return window['go']['main']['App']['SetSelectedGrant'](arg1, arg2);
 }
 
+export function SetSemanticRouting(arg1) {
+  return window['go']['main']['App']['SetSemanticRouting'](arg1);
+}
+
+export function SetShadowPricing(arg1) {
+  return window['go']['main']['App']['SetShadowPricing'](arg1);
+}
+
 export function SetTLSFingerprintProfile(arg1) {
   return window['go']['main']['App']['SetTLSFingerprintProfile'](arg1);
 }
@@ -752,6 +828,10 @@ export function StartLocalGateway() {
 
 export function StartMITM() {
   return window['go']['main']['App']['StartMITM']();
+}
+
+export function StartMarketGrantWatcher(arg1) {
+  return window['go']['main']['App']['StartMarketGrantWatcher'](arg1);
 }
 
 export function StartOAuthLogin(arg1) {
@@ -840,6 +920,10 @@ export function UpdateCloudCombo(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8,
 
 export function UpdateDefaultModel(arg1, arg2) {
   return window['go']['main']['App']['UpdateDefaultModel'](arg1, arg2);
+}
+
+export function UpdateOptimizationScenario(arg1, arg2, arg3) {
+  return window['go']['main']['App']['UpdateOptimizationScenario'](arg1, arg2, arg3);
 }
 
 export function UpdateRoutingSettings(arg1, arg2) {

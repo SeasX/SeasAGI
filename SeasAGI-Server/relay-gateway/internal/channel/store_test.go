@@ -40,7 +40,7 @@ func TestPublicChannelOmitsAPIKey(t *testing.T) {
 
 // GetChannel must return a copy; caller mutations must not affect internal state.
 func TestGetChannelReturnsCopy(t *testing.T) {
-	store := newStoreAt(t.TempDir())
+	store := mustStore(t, t.TempDir())
 	defer store.Close()
 
 	store.AddChannel(Channel{
@@ -72,7 +72,7 @@ func TestGetChannelReturnsCopy(t *testing.T) {
 // Health updates go through asynchronous batch persistence; Close must guarantee the last change is written.
 func TestUpdateHealthPersistsOnClose(t *testing.T) {
 	dir := t.TempDir()
-	store := newStoreAt(dir)
+	store := mustStore(t, dir)
 	store.AddChannel(Channel{ChannelID: "ch_1", Enabled: true, Weight: 100})
 	store.UpdateHealth("ch_1", HealthStatus{Healthy: false, StatusCode: 500, ConsecFail: 2})
 
@@ -80,7 +80,7 @@ func TestUpdateHealthPersistsOnClose(t *testing.T) {
 		t.Fatalf("close store failed: %v", err)
 	}
 
-	reopened := newStoreAt(dir)
+	reopened := mustStore(t, dir)
 	defer reopened.Close()
 	ch, ok := reopened.GetChannel("ch_1")
 	if !ok {
@@ -93,7 +93,7 @@ func TestUpdateHealthPersistsOnClose(t *testing.T) {
 
 // Concurrent health updates must not lose the final state or trigger write conflicts.
 func TestConcurrentHealthUpdatesKeepLastState(t *testing.T) {
-	store := newStoreAt(t.TempDir())
+	store := mustStore(t, t.TempDir())
 	defer store.Close()
 
 	store.AddChannel(Channel{ChannelID: "ch_1", Enabled: true, Weight: 100})
@@ -119,7 +119,7 @@ func TestConcurrentHealthUpdatesKeepLastState(t *testing.T) {
 
 // Repeated Close must not panic.
 func TestCloseIsIdempotent(t *testing.T) {
-	store := newStoreAt(t.TempDir())
+	store := mustStore(t, t.TempDir())
 	if err := store.Close(); err != nil {
 		t.Fatalf("first close failed: %v", err)
 	}
@@ -156,4 +156,13 @@ func TestCatalogModelNormalizedEndpoints(t *testing.T) {
 	if got := m2.normalizedEndpoints(); len(got) != 1 || got[0] != "embeddings" {
 		t.Fatalf("explicit endpoints must win, got %v", got)
 	}
+}
+
+func mustStore(t *testing.T, dir string) *Store {
+	t.Helper()
+	s, err := newStoreAt(dir)
+	if err != nil {
+		t.Fatalf("newStoreAt(%s): %v", dir, err)
+	}
+	return s
 }

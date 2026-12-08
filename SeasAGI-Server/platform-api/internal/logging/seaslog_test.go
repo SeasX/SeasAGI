@@ -1,6 +1,7 @@
 package logging
 
 import (
+	sharedlog "github.com/SeasAGI/SeasAGI-Server/shared/logging"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,10 +14,7 @@ func resetLogging(t *testing.T) {
 	t.Helper()
 	cleanup := func() {
 		_ = Close()
-		globalMu.Lock()
-		logger = nil
-		baseDir = ""
-		globalMu.Unlock()
+		svc = sharedlog.New(appName)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
@@ -172,62 +170,6 @@ func TestLogLevelsWriteToDailyFile(t *testing.T) {
 		if !strings.Contains(content, want) {
 			t.Fatalf("log content missing %q:\n%s", want, content)
 		}
-	}
-}
-
-// When the day rolls over, rotate closes the old file and reopens the current day's file.
-func TestRotateOnDayChange(t *testing.T) {
-	dir := t.TempDir()
-	resetLogging(t)
-	if err := Init(dir); err != nil {
-		t.Fatalf("Init failed: %v", err)
-	}
-	if err := Info("first"); err != nil {
-		t.Fatalf("Info failed: %v", err)
-	}
-
-	// Delete the current day's file and fake an expired day; the next write should recreate the file.
-	todayFile := filepath.Join(dir, appName, time.Now().UTC().Format("2006-01-02")+".log")
-	if err := os.Remove(todayFile); err != nil {
-		t.Fatalf("remove current log failed: %v", err)
-	}
-	l := Logger()
-	l.mu.Lock()
-	l.day = "1999-01-01"
-	l.mu.Unlock()
-
-	if err := Info("second"); err != nil {
-		t.Fatalf("Info after rotate failed: %v", err)
-	}
-	content := readLogFile(t, dir)
-	if !strings.Contains(content, "second") || strings.Contains(content, "first") {
-		t.Fatalf("expected reopened file to contain only new entry:\n%s", content)
-	}
-}
-
-// write returns an error when rotate cannot open the new file.
-func TestRotateOpenFileError(t *testing.T) {
-	dir := t.TempDir()
-	resetLogging(t)
-	if err := Init(dir); err != nil {
-		t.Fatalf("Init failed: %v", err)
-	}
-	if err := Info("first"); err != nil {
-		t.Fatalf("Info failed: %v", err)
-	}
-
-	blocker := filepath.Join(t.TempDir(), "blocker")
-	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
-		t.Fatalf("create blocker failed: %v", err)
-	}
-	l := Logger()
-	l.mu.Lock()
-	l.dir = filepath.Join(blocker, "sub")
-	l.day = "1999-01-01"
-	l.mu.Unlock()
-
-	if err := Info("second"); err == nil {
-		t.Fatal("expected error when rotating into an unwritable directory")
 	}
 }
 

@@ -196,38 +196,6 @@ func TestChatUsage(t *testing.T) {
 	}
 }
 
-func TestAnthropicFinishReason(t *testing.T) {
-	cases := map[string]string{
-		"end_turn":      "stop",
-		"stop_sequence": "stop",
-		"max_tokens":    "length",
-		"tool_use":      "tool_calls",
-		"weird":         "stop",
-	}
-	for in, want := range cases {
-		if got := anthropicFinishReason(in); got != want {
-			t.Errorf("anthropicFinishReason(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
-func TestAnthropicToolArguments(t *testing.T) {
-	cases := []struct {
-		raw  json.RawMessage
-		want string
-	}{
-		{nil, "{}"},
-		{json.RawMessage("null"), "{}"},
-		{json.RawMessage(`{ "a" : 1 }`), `{"a":1}`},
-		{json.RawMessage(`not-json`), `not-json`},
-	}
-	for _, tc := range cases {
-		if got := anthropicToolArguments(tc.raw); got != tc.want {
-			t.Errorf("anthropicToolArguments(%q) = %q, want %q", tc.raw, got, tc.want)
-		}
-	}
-}
-
 func TestToAnthropicTools(t *testing.T) {
 	list := []any{
 		map[string]any{"name": "native", "input_schema": map[string]any{"type": "object"}},

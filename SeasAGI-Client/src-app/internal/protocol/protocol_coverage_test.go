@@ -808,25 +808,30 @@ func TestCovRegistryMatchersAndPassthrough(t *testing.T) {
 
 func TestCovResponseTransformHelpers(t *testing.T) {
 	// Anthropic → OpenAI.
-	out := transformAnthropicResponseToOpenAI(map[string]any{
+	out, err := transformAnthropicResponseToOpenAI(map[string]any{
 		"id":          "a1",
 		"model":       "claude",
 		"stop_reason": "end_turn",
-		"content":     []interface{}{map[string]any{"type": "text", "text": "hi"}, "not-a-map", map[string]any{"type": "tool_use"}},
+		"content":     []interface{}{map[string]any{"type": "text", "text": "hi"}, map[string]any{"type": "tool_use", "id": "toolu_1", "name": "lookup", "input": map[string]any{}}},
 		"usage":       map[string]any{"input_tokens": float64(3), "output_tokens": float64(4)},
 	})
+	if err != nil {
+		t.Fatalf("transformAnthropicResponseToOpenAI failed: %v", err)
+	}
 	if out["object"] != "chat.completion" {
 		t.Errorf("expected chat.completion, got %v", out["object"])
 	}
-	choices := out["choices"].([]map[string]any)
-	if choices[0]["message"].(map[string]any)["content"] != "hi" {
+	// The transform now goes through a JSON round-trip, so nested values are
+	// []any / map[string]any rather than []map[string]any.
+	choices := out["choices"].([]any)
+	if choices[0].(map[string]any)["message"].(map[string]any)["content"] != "hi" {
 		t.Error("expected text content")
 	}
 	// Without content array.
 	transformAnthropicResponseToOpenAI(map[string]any{})
 
 	// OpenAI → Anthropic.
-	out = transformOpenAIResponseToAnthropic(map[string]any{
+	out, err = transformOpenAIResponseToAnthropic(map[string]any{
 		"id":    "o1",
 		"model": "gpt",
 		"choices": []interface{}{
@@ -837,6 +842,9 @@ func TestCovResponseTransformHelpers(t *testing.T) {
 		},
 		"usage": map[string]any{"prompt_tokens": float64(5), "completion_tokens": float64(6)},
 	})
+	if err != nil {
+		t.Fatalf("transformOpenAIResponseToAnthropic failed: %v", err)
+	}
 	if out["type"] != "message" {
 		t.Errorf("expected message type, got %v", out["type"])
 	}
@@ -1529,5 +1537,37 @@ func TestCovVertexURLs(t *testing.T) {
 	}
 	if vertexPathSegment("", "fb") != "fb" || vertexPathSegment("v", "fb") != "v" {
 		t.Error("vertexPathSegment wrong")
+	}
+}
+
+func TestAnthropicFinishReason(t *testing.T) {
+	cases := map[string]string{
+		"end_turn":      "stop",
+		"stop_sequence": "stop",
+		"max_tokens":    "length",
+		"tool_use":      "tool_calls",
+		"weird":         "stop",
+	}
+	for in, want := range cases {
+		if got := anthropicFinishReason(in); got != want {
+			t.Errorf("anthropicFinishReason(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestAnthropicToolArguments(t *testing.T) {
+	cases := []struct {
+		raw  json.RawMessage
+		want string
+	}{
+		{nil, "{}"},
+		{json.RawMessage("null"), "{}"},
+		{json.RawMessage(`{ "a" : 1 }`), `{"a":1}`},
+		{json.RawMessage(`not-json`), `not-json`},
+	}
+	for _, tc := range cases {
+		if got := anthropicToolArguments(tc.raw); got != tc.want {
+			t.Errorf("anthropicToolArguments(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
 	}
 }

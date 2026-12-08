@@ -57,6 +57,82 @@ export namespace config {
 	        this.enabled = source["enabled"];
 	    }
 	}
+	export class AttributionConfig {
+	    default_project_id?: string;
+	    default_cost_center?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AttributionConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.default_project_id = source["default_project_id"];
+	        this.default_cost_center = source["default_cost_center"];
+	    }
+	}
+	export class SemanticCandidate {
+	    id: string;
+	    model: string;
+	    description?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SemanticCandidate(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.model = source["model"];
+	        this.description = source["description"];
+	    }
+	}
+	export class SemanticRoutingConfig {
+	    enabled: boolean;
+	    alias: string;
+	    endpoint: string;
+	    model: string;
+	    classifier_timeout_ms: number;
+	    min_confidence: number;
+	    default_candidate: string;
+	    candidates: SemanticCandidate[];
+	    max_input_bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SemanticRoutingConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.alias = source["alias"];
+	        this.endpoint = source["endpoint"];
+	        this.model = source["model"];
+	        this.classifier_timeout_ms = source["classifier_timeout_ms"];
+	        this.min_confidence = source["min_confidence"];
+	        this.default_candidate = source["default_candidate"];
+	        this.candidates = this.convertValues(source["candidates"], SemanticCandidate);
+	        this.max_input_bytes = source["max_input_bytes"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class MITMRoutingRule {
 	    id: string;
 	    enabled: boolean;
@@ -152,6 +228,13 @@ export namespace config {
 	    prompt_injection_action: string;
 	    error_sanitize_enabled: boolean;
 	    guardrail_overrides?: Record<string, string>;
+	    model_guardrail_enabled: boolean;
+	    model_guardrail_action: string;
+	    model_guardrail_endpoint: string;
+	    model_guardrail_model: string;
+	    model_guardrail_threshold: number;
+	    model_guardrail_on_unavailable: string;
+	    model_guardrail_timeout_ms: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new SecurityConfig(source);
@@ -163,6 +246,13 @@ export namespace config {
 	        this.prompt_injection_action = source["prompt_injection_action"];
 	        this.error_sanitize_enabled = source["error_sanitize_enabled"];
 	        this.guardrail_overrides = source["guardrail_overrides"];
+	        this.model_guardrail_enabled = source["model_guardrail_enabled"];
+	        this.model_guardrail_action = source["model_guardrail_action"];
+	        this.model_guardrail_endpoint = source["model_guardrail_endpoint"];
+	        this.model_guardrail_model = source["model_guardrail_model"];
+	        this.model_guardrail_threshold = source["model_guardrail_threshold"];
+	        this.model_guardrail_on_unavailable = source["model_guardrail_on_unavailable"];
+	        this.model_guardrail_timeout_ms = source["model_guardrail_timeout_ms"];
 	    }
 	}
 	export class ChannelRateLimit {
@@ -227,6 +317,22 @@ export namespace config {
 		    return a;
 		}
 	}
+	export class OptimizationScenario {
+	    task_type: string;
+	    combo_name?: string;
+	    system_prompt?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OptimizationScenario(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.task_type = source["task_type"];
+	        this.combo_name = source["combo_name"];
+	        this.system_prompt = source["system_prompt"];
+	    }
+	}
 	export class OptimizationConfig {
 	    mode: string;
 	    penalty_enabled: boolean;
@@ -240,6 +346,8 @@ export namespace config {
 	    sticky_ttl_sec: number;
 	    preset_enabled: boolean;
 	    default_preset: string;
+	    active_scenario?: string;
+	    scenarios?: OptimizationScenario[];
 	
 	    static createFrom(source: any = {}) {
 	        return new OptimizationConfig(source);
@@ -259,7 +367,27 @@ export namespace config {
 	        this.sticky_ttl_sec = source["sticky_ttl_sec"];
 	        this.preset_enabled = source["preset_enabled"];
 	        this.default_preset = source["default_preset"];
+	        this.active_scenario = source["active_scenario"];
+	        this.scenarios = this.convertValues(source["scenarios"], OptimizationScenario);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class CandidateProvider {
 	    channel_id: string;
@@ -414,6 +542,8 @@ export namespace config {
 	    security?: SecurityConfig;
 	    response_cache?: ResponseCacheConfig;
 	    mitm_routing?: MITMRoutingConfig;
+	    semantic_routing?: SemanticRoutingConfig;
+	    attribution?: AttributionConfig;
 	    selected_grant_id?: string;
 	    selected_grant_relay_url?: string;
 	    grant_fallback_to_byok?: boolean;
@@ -449,6 +579,8 @@ export namespace config {
 	        this.security = this.convertValues(source["security"], SecurityConfig);
 	        this.response_cache = this.convertValues(source["response_cache"], ResponseCacheConfig);
 	        this.mitm_routing = this.convertValues(source["mitm_routing"], MITMRoutingConfig);
+	        this.semantic_routing = this.convertValues(source["semantic_routing"], SemanticRoutingConfig);
+	        this.attribution = this.convertValues(source["attribution"], AttributionConfig);
 	        this.selected_grant_id = source["selected_grant_id"];
 	        this.selected_grant_relay_url = source["selected_grant_relay_url"];
 	        this.grant_fallback_to_byok = source["grant_fallback_to_byok"];
@@ -473,6 +605,7 @@ export namespace config {
 		    return a;
 		}
 	}
+	
 	
 	export class RetryConfig {
 	    max_retries: number;
@@ -514,6 +647,7 @@ export namespace config {
 	    oauth_client_id?: string;
 	    oauth_client_secret?: string;
 	    oauth_token_url?: string;
+	    auth_type?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Channel(source);
@@ -542,6 +676,7 @@ export namespace config {
 	        this.oauth_client_id = source["oauth_client_id"];
 	        this.oauth_client_secret = source["oauth_client_secret"];
 	        this.oauth_token_url = source["oauth_token_url"];
+	        this.auth_type = source["auth_type"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -562,6 +697,9 @@ export namespace config {
 		    return a;
 		}
 	}
+	
+	
+	
 	
 	
 	
@@ -593,6 +731,41 @@ export namespace discovery {
 	        this.model_id = source["model_id"];
 	        this.model_name = source["model_name"];
 	        this.discovered_at = source["discovered_at"];
+	    }
+	}
+
+}
+
+export namespace entitlement {
+	
+	export class Snapshot {
+	    user_id?: string;
+	    tenant_id?: string;
+	    plan_id: string;
+	    capabilities: string[];
+	    models: string[];
+	    expires_at: string;
+	    signed: boolean;
+	    verified: boolean;
+	    source: string;
+	    updated_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Snapshot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.user_id = source["user_id"];
+	        this.tenant_id = source["tenant_id"];
+	        this.plan_id = source["plan_id"];
+	        this.capabilities = source["capabilities"];
+	        this.models = source["models"];
+	        this.expires_at = source["expires_at"];
+	        this.signed = source["signed"];
+	        this.verified = source["verified"];
+	        this.source = source["source"];
+	        this.updated_at = source["updated_at"];
 	    }
 	}
 
@@ -789,6 +962,46 @@ export namespace main {
 	        this.max_tokens = source["max_tokens"];
 	    }
 	}
+	export class ReconcileRequest {
+	    csv: string;
+	    amount_tolerance_usd: number;
+	    ratio_tolerance: number;
+	    date_from: string;
+	    date_to: string;
+	    mapping: reconciliation.ColumnMapping;
+	
+	    static createFrom(source: any = {}) {
+	        return new ReconcileRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.csv = source["csv"];
+	        this.amount_tolerance_usd = source["amount_tolerance_usd"];
+	        this.ratio_tolerance = source["ratio_tolerance"];
+	        this.date_from = source["date_from"];
+	        this.date_to = source["date_to"];
+	        this.mapping = this.convertValues(source["mapping"], reconciliation.ColumnMapping);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 
@@ -917,6 +1130,204 @@ export namespace prompts {
 	        this.description = source["description"];
 	    }
 	}
+
+}
+
+export namespace providers {
+	
+	export class OAuthTokenStatus {
+	    channel_id: string;
+	    mode: string;
+	    cached: boolean;
+	    // Go type: time
+	    expires_at?: any;
+	    expires_in_sec: number;
+	    needs_refresh: boolean;
+	    // Go type: time
+	    last_refresh_at?: any;
+	    // Go type: time
+	    last_attempt_at?: any;
+	    last_error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OAuthTokenStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.channel_id = source["channel_id"];
+	        this.mode = source["mode"];
+	        this.cached = source["cached"];
+	        this.expires_at = this.convertValues(source["expires_at"], null);
+	        this.expires_in_sec = source["expires_in_sec"];
+	        this.needs_refresh = source["needs_refresh"];
+	        this.last_refresh_at = this.convertValues(source["last_refresh_at"], null);
+	        this.last_attempt_at = this.convertValues(source["last_attempt_at"], null);
+	        this.last_error = source["last_error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace reconciliation {
+	
+	export class ColumnMapping {
+	    date: string;
+	    model: string;
+	    input_tokens: string;
+	    output_tokens: string;
+	    amount: string;
+	    currency: string;
+	    request_id: string;
+	    provider: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ColumnMapping(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.date = source["date"];
+	        this.model = source["model"];
+	        this.input_tokens = source["input_tokens"];
+	        this.output_tokens = source["output_tokens"];
+	        this.amount = source["amount"];
+	        this.currency = source["currency"];
+	        this.request_id = source["request_id"];
+	        this.provider = source["provider"];
+	    }
+	}
+	export class Entry {
+	    date: string;
+	    model: string;
+	    status: string;
+	    bill_input_tokens: number;
+	    bill_output_tokens: number;
+	    local_input_tokens: number;
+	    local_output_tokens: number;
+	    bill_cost_micro: number;
+	    local_cost_micro: number;
+	    diff_micro: number;
+	    note?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Entry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.date = source["date"];
+	        this.model = source["model"];
+	        this.status = source["status"];
+	        this.bill_input_tokens = source["bill_input_tokens"];
+	        this.bill_output_tokens = source["bill_output_tokens"];
+	        this.local_input_tokens = source["local_input_tokens"];
+	        this.local_output_tokens = source["local_output_tokens"];
+	        this.bill_cost_micro = source["bill_cost_micro"];
+	        this.local_cost_micro = source["local_cost_micro"];
+	        this.diff_micro = source["diff_micro"];
+	        this.note = source["note"];
+	    }
+	}
+	export class Summary {
+	    matched: number;
+	    provider_only: number;
+	    local_only: number;
+	    amount_mismatch: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Summary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.matched = source["matched"];
+	        this.provider_only = source["provider_only"];
+	        this.local_only = source["local_only"];
+	        this.amount_mismatch = source["amount_mismatch"];
+	    }
+	}
+	export class Rule {
+	    amount_tolerance_micro: number;
+	    ratio_tolerance: number;
+	    date_from?: string;
+	    date_to?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Rule(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.amount_tolerance_micro = source["amount_tolerance_micro"];
+	        this.ratio_tolerance = source["ratio_tolerance"];
+	        this.date_from = source["date_from"];
+	        this.date_to = source["date_to"];
+	    }
+	}
+	export class Report {
+	    generated_at: string;
+	    rule: Rule;
+	    summary: Summary;
+	    entries: Entry[];
+	    bill_cost_micro: number;
+	    local_cost_micro: number;
+	    diff_micro: number;
+	    warnings?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Report(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.generated_at = source["generated_at"];
+	        this.rule = this.convertValues(source["rule"], Rule);
+	        this.summary = this.convertValues(source["summary"], Summary);
+	        this.entries = this.convertValues(source["entries"], Entry);
+	        this.bill_cost_micro = source["bill_cost_micro"];
+	        this.local_cost_micro = source["local_cost_micro"];
+	        this.diff_micro = source["diff_micro"];
+	        this.warnings = source["warnings"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 
 }
 
@@ -1113,6 +1524,43 @@ export namespace sync {
 
 }
 
+export namespace toolsetup {
+	
+	export class Status {
+	    tool: string;
+	    strategy: string;
+	    writable: boolean;
+	    configPath: string;
+	    exists: boolean;
+	    connected: boolean;
+	    drifted: boolean;
+	    backupPath?: string;
+	    language: string;
+	    configSnippet: string;
+	    envSnippet?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Status(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.tool = source["tool"];
+	        this.strategy = source["strategy"];
+	        this.writable = source["writable"];
+	        this.configPath = source["configPath"];
+	        this.exists = source["exists"];
+	        this.connected = source["connected"];
+	        this.drifted = source["drifted"];
+	        this.backupPath = source["backupPath"];
+	        this.language = source["language"];
+	        this.configSnippet = source["configSnippet"];
+	        this.envSnippet = source["envSnippet"];
+	    }
+	}
+
+}
+
 export namespace usage {
 	
 	export class AgentUsage {
@@ -1230,6 +1678,178 @@ export namespace usage {
 	        this.reasoning_micro_per_1m = source["reasoning_micro_per_1m"];
 	        this.request_fixed_micro = source["request_fixed_micro"];
 	    }
+	}
+	export class PriceEvidence {
+	    model: string;
+	    source: string;
+	    version: string;
+	    currency: string;
+	    unit: string;
+	    price: ModelPricing;
+	    cost_micro: number;
+	    shadow_price?: ModelPricing;
+	    shadow_cost_micro?: number;
+	    shadow_delta_micro?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PriceEvidence(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.model = source["model"];
+	        this.source = source["source"];
+	        this.version = source["version"];
+	        this.currency = source["currency"];
+	        this.unit = source["unit"];
+	        this.price = this.convertValues(source["price"], ModelPricing);
+	        this.cost_micro = source["cost_micro"];
+	        this.shadow_price = this.convertValues(source["shadow_price"], ModelPricing);
+	        this.shadow_cost_micro = source["shadow_cost_micro"];
+	        this.shadow_delta_micro = source["shadow_delta_micro"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ProjectUsage {
+	    project_id: string;
+	    cost_center: string;
+	    requests: number;
+	    input_tokens: number;
+	    output_tokens: number;
+	    cost_micro: number;
+	    cost_usd: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProjectUsage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.project_id = source["project_id"];
+	        this.cost_center = source["cost_center"];
+	        this.requests = source["requests"];
+	        this.input_tokens = source["input_tokens"];
+	        this.output_tokens = source["output_tokens"];
+	        this.cost_micro = source["cost_micro"];
+	        this.cost_usd = source["cost_usd"];
+	    }
+	}
+	export class UsageRecord {
+	    timestamp: string;
+	    channel_id: string;
+	    channel_name: string;
+	    model: string;
+	    request_count: number;
+	    input_tokens: number;
+	    output_tokens: number;
+	    cost_micro: number;
+	    cost_usd: number;
+	    cost_estimated?: boolean;
+	    billing_skipped?: boolean;
+	    pricing_status?: string;
+	    unpriced_tokens?: number;
+	    cache_unknown_tokens?: number;
+	    cache_read_tokens?: number;
+	    cache_write_tokens?: number;
+	    cache_write_5m_tokens?: number;
+	    cache_write_1h_tokens?: number;
+	    uncached_input_tokens?: number;
+	    reasoning_tokens?: number;
+	    non_reasoning_output?: number;
+	    unclassified_tokens?: number;
+	    image_tokens?: number;
+	    audio_tokens?: number;
+	    token_quality?: string;
+	    ttft_ms?: number;
+	    latency_ms?: number;
+	    service_tier?: string;
+	    rate_limit_remaining?: number;
+	    rate_limit_limit?: number;
+	    rate_limit_reset?: number;
+	    agent_id?: string;
+	    session_id?: string;
+	    price_evidence?: PriceEvidence;
+	    project_id?: string;
+	    cost_center?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UsageRecord(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.timestamp = source["timestamp"];
+	        this.channel_id = source["channel_id"];
+	        this.channel_name = source["channel_name"];
+	        this.model = source["model"];
+	        this.request_count = source["request_count"];
+	        this.input_tokens = source["input_tokens"];
+	        this.output_tokens = source["output_tokens"];
+	        this.cost_micro = source["cost_micro"];
+	        this.cost_usd = source["cost_usd"];
+	        this.cost_estimated = source["cost_estimated"];
+	        this.billing_skipped = source["billing_skipped"];
+	        this.pricing_status = source["pricing_status"];
+	        this.unpriced_tokens = source["unpriced_tokens"];
+	        this.cache_unknown_tokens = source["cache_unknown_tokens"];
+	        this.cache_read_tokens = source["cache_read_tokens"];
+	        this.cache_write_tokens = source["cache_write_tokens"];
+	        this.cache_write_5m_tokens = source["cache_write_5m_tokens"];
+	        this.cache_write_1h_tokens = source["cache_write_1h_tokens"];
+	        this.uncached_input_tokens = source["uncached_input_tokens"];
+	        this.reasoning_tokens = source["reasoning_tokens"];
+	        this.non_reasoning_output = source["non_reasoning_output"];
+	        this.unclassified_tokens = source["unclassified_tokens"];
+	        this.image_tokens = source["image_tokens"];
+	        this.audio_tokens = source["audio_tokens"];
+	        this.token_quality = source["token_quality"];
+	        this.ttft_ms = source["ttft_ms"];
+	        this.latency_ms = source["latency_ms"];
+	        this.service_tier = source["service_tier"];
+	        this.rate_limit_remaining = source["rate_limit_remaining"];
+	        this.rate_limit_limit = source["rate_limit_limit"];
+	        this.rate_limit_reset = source["rate_limit_reset"];
+	        this.agent_id = source["agent_id"];
+	        this.session_id = source["session_id"];
+	        this.price_evidence = this.convertValues(source["price_evidence"], PriceEvidence);
+	        this.project_id = source["project_id"];
+	        this.cost_center = source["cost_center"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

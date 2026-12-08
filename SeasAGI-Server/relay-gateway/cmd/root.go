@@ -30,6 +30,7 @@ import (
 )
 
 var (
+	routerSyncer  *policy.Syncer
 	routerStore   *channel.Store
 	routerLimiter *ratelimit.Limiter
 	routerRateRPM float64
@@ -52,16 +53,21 @@ func Execute() error {
 	}
 
 	trace.InitStore(store.DBPath())
-	policy.InitCache()
 
 	// P2-4: usage is written to the local outbox first and reported to the platform asynchronously, so usage is not lost when the platform is briefly unavailable or the process restarts.
 	usage.InitOutbox(filepath.Join(filepath.Dir(store.DBPath()), "usage-outbox.jsonl"))
 	defer usage.CloseOutbox()
 
-	// Graceful shutdown context: shared by trace retention cleanup and the HTTP server so both stop on process exit.
+	// Graceful shutdown context: shared by trace retention cleanup, control-plane sync and the HTTP server so all stop on process exit.
 	appCtx, stopApp := context.WithCancel(context.Background())
 	defer stopApp()
+
+	// 控制面 → 数据面配置同步：首次同步立即执行，失败时保留本地最后已知配置并退避重试。
+	go routerSyncer.Run(appCtx)
 	trace.StartRetention(appCtx, trace.GetStore(), trace.RetentionConfigFromEnv())
+
+	// Legacy channel snapshot cache: feeds the channelsync merge below.
+	policy.InitCache()
 
 	// Control-plane → data-plane channel wiring: periodically merge channel snapshots issued by the platform into the local store
 	// (only adds channels missing locally; never overwrites local operational state or credentials).
@@ -106,8 +112,12 @@ func Execute() error {
 // BuildRouter builds the relay data-plane router (it does not listen on a port or start
 // health checks/background loops); reused by process startup and route security/attack tests.
 func BuildRouter() (*gin.Engine, error) {
-	store := channel.NewStore()
+	store, err := channel.NewStore()
+	if err != nil {
+		return nil, fmt.Errorf("init relay channel store: %w", err)
+	}
 	routerStore = store
+	routerSyncer = policy.NewSyncer(policy.ConfigFromEnv(), store)
 	relay.SetChannelStore(store)
 	middleware.SetChannelStatsProvider(func() []middleware.ChannelStat {
 		stats := make([]middleware.ChannelStat, 0)
@@ -145,6 +155,10 @@ func BuildRouter() (*gin.Engine, error) {
 				"data":  channel.PublicList(store.ListChannels()),
 				"stats": store.GetStats(),
 			})
+		})
+		// 控制面同步状态（不含凭证）。
+		opsGroup.GET("/sync", func(c *gin.Context) {
+			c.JSON(http.StatusOK, routerSyncer.Status())
 		})
 		opsGroup.GET("/overview", ops.GetOverview)
 		opsGroup.GET("/channels/health", ops.ListChannelHealth)

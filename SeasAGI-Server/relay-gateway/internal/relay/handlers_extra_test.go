@@ -38,7 +38,10 @@ func (w *failingWriter) WriteHeader(int)           {}
 func newTestStore(t *testing.T) *channel.Store {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
-	s := channel.NewStore()
+	s, err := channel.NewStore()
+	if err != nil {
+		t.Fatalf("NewStore: %v", err)
+	}
 	t.Cleanup(func() { _ = s.Close() })
 	return s
 }

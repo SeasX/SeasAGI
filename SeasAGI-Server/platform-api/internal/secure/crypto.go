@@ -1,139 +1,45 @@
+// Package secure 是 platform-api 的凭证加密入口，底层复用 shared/secure。
+//
+// 对外 API（EncryptString / DecryptString）、密文格式（"v2:" 前缀 + HKDF 派生）
+// 以及无前缀历史密文的兼容解密均与重构前保持一致。
 package secure
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/hmac"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"fmt"
-	"os"
-	"strings"
+	shared "github.com/SeasAGI/SeasAGI-Server/shared/secure"
 )
 
-// ciphertextV2Prefix marks new ciphertext encrypted with an HKDF-derived key.
-// Legacy ciphertext has no prefix and keeps using the legacy derivation path so no data is lost on upgrade.
+// ciphertextV2Prefix 标记使用 HKDF 派生密钥加密的新密文。
+// 旧密文无前缀，继续走历史派生路径解密，保证升级不丢数据。
 const ciphertextV2Prefix = "v2:"
 
+var (
+	hkdfSalt = []byte("seasagi/data-key/salt/v1")
+	hkdfInfo = []byte("seasagi/data-key/aes-gcm/v1")
+)
+
+// box 每次调用时读取 SEASAGI_DATA_KEY，支持测试与运行期切换环境变量。
+var box = shared.Box{
+	KeyEnv:         []string{"SEASAGI_DATA_KEY"},
+	Salt:           hkdfSalt,
+	Info:           hkdfInfo,
+	Prefix:         ciphertextV2Prefix,
+	LegacyFallback: true,
+}
+
 func EncryptString(plain string) (string, error) {
-	key, err := dataKey(os.Getenv("SEASAGI_DATA_KEY"))
-	if err != nil {
-		return "", err
-	}
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	iv := make([]byte, gcm.NonceSize())
-	if _, err := rand.Read(iv); err != nil {
-		return "", err
-	}
-	cipherText := gcm.Seal(iv, iv, []byte(plain), nil)
-	return ciphertextV2Prefix + base64.StdEncoding.EncodeToString(cipherText), nil
+	return box.Encrypt(plain)
 }
 
 func DecryptString(cipherValue string) (string, error) {
-	raw := strings.TrimSpace(cipherValue)
-	var key []byte
-	if strings.HasPrefix(raw, ciphertextV2Prefix) {
-		k, err := dataKey(os.Getenv("SEASAGI_DATA_KEY"))
-		if err != nil {
-			return "", err
-		}
-		key = k
-		raw = strings.TrimPrefix(raw, ciphertextV2Prefix)
-	} else {
-		// Legacy ciphertext: keep using the old truncate/zero-pad derivation so existing credentials remain decryptable after upgrade.
-		k, err := legacyDataKey(os.Getenv("SEASAGI_DATA_KEY"))
-		if err != nil {
-			return "", err
-		}
-		key = k
-	}
-
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	data, err := base64.StdEncoding.DecodeString(raw)
-	if err != nil {
-		return "", err
-	}
-	if len(data) < gcm.NonceSize() {
-		return "", fmt.Errorf("invalid cipher text")
-	}
-	nonce, cipherBytes := data[:gcm.NonceSize()], data[gcm.NonceSize():]
-	plain, err := gcm.Open(nil, nonce, cipherBytes, nil)
-	if err != nil {
-		return "", err
-	}
-	return string(plain), nil
+	return box.Decrypt(cipherValue)
 }
 
-// dataKey reads SEASAGI_DATA_KEY and derives a 32-byte AES key with HKDF-SHA256.
-//
-// The old implementation truncated to the first 32 bytes, wasting entropy beyond
-// the key length and silently padding short passphrases; this now performs
-// Extract + Expand per RFC 5869, with salt and info bound to the purpose to avoid
-// cross-context reuse.
+// dataKey 读取 SEASAGI_DATA_KEY 并用 HKDF-SHA256 派生 32 字节 AES 密钥。
 func dataKey(raw string) ([]byte, error) {
-	if err := validateSecret(raw); err != nil {
-		return nil, err
-	}
-	return hkdfSHA256(
-		[]byte(strings.TrimSpace(raw)),
-		[]byte("seasagi/data-key/salt/v1"),
-		[]byte("seasagi/data-key/aes-gcm/v1"),
-		32,
-	), nil
+	return shared.DeriveKey("SEASAGI_DATA_KEY", raw, hkdfSalt, hkdfInfo)
 }
 
-// legacyDataKey preserves the pre-upgrade derivation semantics and is only used to decrypt legacy ciphertext.
+// legacyDataKey 保留升级前的派生语义，仅用于解密历史密文。
 func legacyDataKey(raw string) ([]byte, error) {
-	if err := validateSecret(raw); err != nil {
-		return nil, err
-	}
-	buf := make([]byte, 32)
-	copy(buf, strings.TrimSpace(raw))
-	return buf, nil
-}
-
-// validateSecret checks that the key exists and is at least 32 bytes long; an empty key is equivalent to a public key and must be rejected.
-func validateSecret(raw string) error {
-	key := strings.TrimSpace(raw)
-	if key == "" {
-		return fmt.Errorf("SEASAGI_DATA_KEY is required; refusing to use a built-in default key")
-	}
-	if len(key) < 32 {
-		return fmt.Errorf("SEASAGI_DATA_KEY must be at least 32 bytes (got %d)", len(key))
-	}
-	return nil
-}
-
-// hkdfSHA256 implements RFC 5869 HKDF (Extract + Expand).
-func hkdfSHA256(ikm, salt, info []byte, length int) []byte {
-	extract := hmac.New(sha256.New, salt)
-	extract.Write(ikm)
-	prk := extract.Sum(nil)
-
-	out := make([]byte, 0, length)
-	var block []byte
-	for counter := byte(1); len(out) < length; counter++ {
-		expand := hmac.New(sha256.New, prk)
-		expand.Write(block)
-		expand.Write(info)
-		expand.Write([]byte{counter})
-		block = expand.Sum(nil)
-		out = append(out, block...)
-	}
-	return out[:length]
+	return shared.LegacyKey("SEASAGI_DATA_KEY", raw)
 }

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/timeutil"
+	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
 )
 
 // Uses defaults when unconfigured: retain 30 days, purge every 6 hours.

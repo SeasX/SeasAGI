@@ -27,7 +27,10 @@ func TestNewStoreAndGlobalAccessors(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 
-	s := NewStore()
+	s, err := NewStore()
+	if err != nil {
+		t.Fatalf("NewStore: %v", err)
+	}
 	if s == nil {
 		t.Fatal("NewStore returned nil")
 	}
@@ -44,7 +47,10 @@ func TestNewStoreAndGlobalAccessors(t *testing.T) {
 }
 
 func TestStoreStatsListAndRemoval(t *testing.T) {
-	store := newStoreAt(t.TempDir())
+	store, err := newStoreAt(t.TempDir())
+	if err != nil {
+		t.Fatalf("newStoreAt: %v", err)
+	}
 	defer store.Close()
 
 	store.AddChannel(healthyChannel("ch_b", 100, 0, "m1", "m2"))
@@ -96,7 +102,10 @@ func TestStoreStatsListAndRemoval(t *testing.T) {
 }
 
 func TestRestoreAndPolicyUpdates(t *testing.T) {
-	store := newStoreAt(t.TempDir())
+	store, err := newStoreAt(t.TempDir())
+	if err != nil {
+		t.Fatalf("newStoreAt: %v", err)
+	}
 	defer store.Close()
 
 	store.AddChannel(Channel{
@@ -149,7 +158,10 @@ func TestRestoreAndPolicyUpdates(t *testing.T) {
 }
 
 func TestUpdateHealthTripsUnhealthyAtThreshold(t *testing.T) {
-	store := newStoreAt(t.TempDir())
+	store, err := newStoreAt(t.TempDir())
+	if err != nil {
+		t.Fatalf("newStoreAt: %v", err)
+	}
 	defer store.Close()
 
 	store.AddChannel(healthyChannel("ch_1", 100, 0, "m1"))
@@ -165,7 +177,10 @@ func TestUpdateHealthTripsUnhealthyAtThreshold(t *testing.T) {
 }
 
 func TestResolveChannel(t *testing.T) {
-	store := newStoreAt(t.TempDir())
+	store, err := newStoreAt(t.TempDir())
+	if err != nil {
+		t.Fatalf("newStoreAt: %v", err)
+	}
 	defer store.Close()
 
 	store.AddChannel(healthyChannel("ch_a", 50, 0, "m1"))
@@ -214,7 +229,10 @@ func TestLoadFromDisk(t *testing.T) {
 		t.Fatalf("write seed file failed: %v", err)
 	}
 
-	store := newStoreAt(dir)
+	store, err := newStoreAt(dir)
+	if err != nil {
+		t.Fatalf("newStoreAt: %v", err)
+	}
 	defer store.Close()
 
 	ch, ok := store.GetChannel("ch_disk")
@@ -235,7 +253,10 @@ func TestLoadFromDiskIgnoresCorruptFile(t *testing.T) {
 		t.Fatalf("write corrupt file failed: %v", err)
 	}
 
-	store := newStoreAt(dir)
+	store, err := newStoreAt(dir)
+	if err != nil {
+		t.Fatalf("newStoreAt: %v", err)
+	}
 	defer store.Close()
 
 	if stats := store.GetStats(); stats["channels_total"] != 0 {
@@ -247,7 +268,10 @@ func TestSaveToDBNilAndClosedDatabase(t *testing.T) {
 	// Returns immediately when the database is not initialized, without panicking.
 	(&Store{}).saveToDB()
 
-	store := newStoreAt(t.TempDir())
+	store, err := newStoreAt(t.TempDir())
+	if err != nil {
+		t.Fatalf("newStoreAt: %v", err)
+	}
 	store.AddChannel(healthyChannel("ch_1", 100, 0, "m1"))
 	if err := store.Close(); err != nil {
 		t.Fatalf("close failed: %v", err)
@@ -258,13 +282,18 @@ func TestSaveToDBNilAndClosedDatabase(t *testing.T) {
 
 func TestPersistLoopFlushesDirtyState(t *testing.T) {
 	dir := t.TempDir()
-	store := newStoreAt(dir)
+	store, err := newStoreAt(dir)
+	if err != nil {
+		t.Fatalf("newStoreAt: %v", err)
+	}
 	store.AddChannel(healthyChannel("ch_tick", 100, 0, "m1"))
 
-	path := filepath.Join(dir, "relay-channels.json")
+	// The persist loop flushes to the SQLite database; the legacy JSON file is
+	// import-only now and is never written (credentials stay encrypted in the DB).
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		if _, err := os.Stat(path); err == nil {
+		var n int
+		if err := store.db.QueryRow(`SELECT COUNT(*) FROM relay_channels WHERE channel_id = ?`, "ch_tick").Scan(&n); err == nil && n == 1 {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -329,7 +358,10 @@ func TestLoadModelCatalogAndMetadata(t *testing.T) {
 	writeCatalog(t, dir)
 	t.Chdir(dir)
 
-	store := newStoreAt(t.TempDir())
+	store, err := newStoreAt(t.TempDir())
+	if err != nil {
+		t.Fatalf("newStoreAt: %v", err)
+	}
 	defer store.Close()
 
 	if err := store.LoadModelCatalog(); err != nil {
@@ -360,7 +392,10 @@ func TestLoadModelCatalogAndMetadata(t *testing.T) {
 func TestLoadModelCatalogErrors(t *testing.T) {
 	t.Run("file not found", func(t *testing.T) {
 		t.Chdir(t.TempDir())
-		store := newStoreAt(t.TempDir())
+		store, err := newStoreAt(t.TempDir())
+		if err != nil {
+			t.Fatalf("newStoreAt: %v", err)
+		}
 		defer store.Close()
 		if err := store.LoadModelCatalog(); err == nil {
 			t.Fatal("expected error when catalog file is missing")
@@ -377,7 +412,10 @@ func TestLoadModelCatalogErrors(t *testing.T) {
 			t.Fatalf("write catalog failed: %v", err)
 		}
 		t.Chdir(dir)
-		store := newStoreAt(t.TempDir())
+		store, err := newStoreAt(t.TempDir())
+		if err != nil {
+			t.Fatalf("newStoreAt: %v", err)
+		}
 		defer store.Close()
 		if err := store.LoadModelCatalog(); err == nil {
 			t.Fatal("expected parse error for malformed yaml")

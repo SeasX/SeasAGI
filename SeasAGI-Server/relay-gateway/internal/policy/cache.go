@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
@@ -13,16 +12,6 @@ import (
 
 // The policy sync client must have a timeout so the refresh goroutine does not hang forever when the control plane is unreachable.
 var channelSyncClient = &http.Client{Timeout: 10 * time.Second}
-
-// internalToken uses the same resolution order as platform-api's usage.InternalAuth:
-// prefer INTERNAL_API_TOKEN, falling back to ADMIN_SECRET when unset. If both are empty, it refuses to send
-// anonymous requests (fail-closed), so the gateway no longer runs into 401 with a user-facing URL.
-func internalToken() string {
-	if token := strings.TrimSpace(os.Getenv("INTERNAL_API_TOKEN")); token != "" {
-		return token
-	}
-	return strings.TrimSpace(os.Getenv("ADMIN_SECRET"))
-}
 
 type ChannelSnapshot struct {
 	ChannelID    string   `json:"channel_id"`

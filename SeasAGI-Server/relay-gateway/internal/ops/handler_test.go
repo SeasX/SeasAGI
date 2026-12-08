@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
-	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/timeutil"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
+	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
 	"github.com/gin-gonic/gin"
 )
 
@@ -81,7 +81,10 @@ func TestOpsHandlers(t *testing.T) {
 
 	// --- Initialize the channel store (HOME points at a temp dir so real data is not written) ---
 	t.Setenv("HOME", t.TempDir())
-	store := channel.NewStore()
+	store, err := channel.NewStore()
+	if err != nil {
+		t.Fatalf("NewStore: %v", err)
+	}
 	defer store.Close()
 
 	store.AddChannel(channel.Channel{
