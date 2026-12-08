@@ -5,11 +5,12 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/secure"
 	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
-	"github.com/gin-gonic/gin"
 )
 
 type Channel struct {

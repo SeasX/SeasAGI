@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/auth"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/auth"
 )
 
 func init() {

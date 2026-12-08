@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 )
 
 // initAuthHandlerDB initializes a temporary SQLite database with the full schema.

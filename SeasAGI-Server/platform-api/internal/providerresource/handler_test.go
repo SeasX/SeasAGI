@@ -11,9 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/secure"
-	"github.com/gin-gonic/gin"
 )
 
 func TestMain(m *testing.M) {

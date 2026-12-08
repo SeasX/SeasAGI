@@ -7,8 +7,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 )
 
 // endpointForPath maps an upstream path to the endpoint name declared in the catalog, for alias capability admission.
@@ -140,17 +141,4 @@ func appendRouteAliases(models []map[string]interface{}, seen map[string]bool) [
 		seen[route.Alias] = true
 	}
 	return models
-}
-
-// rewriteModel replaces the model field in the request body with the upstream model name.
-func rewriteModel(body []byte, model string) []byte {
-	var m map[string]any
-	if err := json.Unmarshal(body, &m); err != nil {
-		return body
-	}
-	m["model"] = model
-	if out, err := json.Marshal(m); err == nil {
-		return out
-	}
-	return body
 }

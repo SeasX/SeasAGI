@@ -9,9 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
-	"github.com/gin-gonic/gin"
 )
 
 func TestDevice_StructFields(t *testing.T) {

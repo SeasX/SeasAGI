@@ -60,11 +60,11 @@ func ensureSecrets() {
 		if os.Getenv(name) == "" {
 			b := make([]byte, 32)
 			if _, err := randRead(b); err != nil {
-				logWarningf("failed to auto-generate %s: %v", name, err)
+				_ = logWarningf("failed to auto-generate %s: %v", name, err)
 				continue
 			}
 			os.Setenv(name, hex.EncodeToString(b))
-			logWarningf("[dev] %s not set — auto-generated a random secret. Set it explicitly in production via .env.", name)
+			_ = logWarningf("[dev] %s not set — auto-generated a random secret. Set it explicitly in production via .env.", name)
 		}
 	}
 }
@@ -96,19 +96,19 @@ func ValidateStartup() {
 
 	if isDebug {
 		if len(missing) > 0 {
-			logWarningf("[dev] missing secrets: %v", missing)
+			_ = logWarningf("[dev] missing secrets: %v", missing)
 		}
 		if len(weak) > 0 {
-			logWarningf("[dev] weak secrets: %v", weak)
+			_ = logWarningf("[dev] weak secrets: %v", weak)
 		}
 		return
 	}
 
 	if len(missing) > 0 {
-		logErrorf("FATAL: missing required secrets: %v", missing)
+		_ = logErrorf("FATAL: missing required secrets: %v", missing)
 	}
 	if len(weak) > 0 {
-		logErrorf("FATAL: weak secrets: %v", weak)
+		_ = logErrorf("FATAL: weak secrets: %v", weak)
 	}
 	logFatal("Startup aborted: required secrets are missing or weak in production mode. Set explicit strong values in .env before starting.")
 }

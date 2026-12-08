@@ -20,6 +20,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/admin"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/auth"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/backup"
@@ -36,7 +38,6 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/usage"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/user"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/version"
-	"github.com/gin-gonic/gin"
 )
 
 //go:embed all:admin_dist

@@ -51,14 +51,32 @@ func wsDial(t *testing.T, bridge *WSBridge) (*websocket.Conn, func()) {
 	}
 }
 
+// waitForActiveConnections polls until the bridge reports want active
+// connections or the deadline passes. The server registers a connection in
+// the handler goroutine after the upgrade handshake completes, so a client
+// whose Dial has returned can legitimately observe the count before the
+// handler has run; a one-shot assert races that goroutine.
+func waitForActiveConnections(t *testing.T, bridge *WSBridge, want int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		got := bridge.ActiveConnections()
+		if got == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Expected %d active connections, got %d", want, got)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func TestWSConnect(t *testing.T) {
 	bridge := newWSTestBridge(t)
 	conn, cleanup := wsDial(t, bridge)
 	defer cleanup()
 
-	if bridge.ActiveConnections() != 1 {
-		t.Errorf("Expected 1 active connection, got %d", bridge.ActiveConnections())
-	}
+	waitForActiveConnections(t, bridge, 1)
 	_ = conn
 }
 
@@ -367,9 +385,7 @@ func TestWSCloseAll(t *testing.T) {
 		conns[i] = conn
 	}
 
-	if bridge.ActiveConnections() != 3 {
-		t.Errorf("Expected 3 active connections, got %d", bridge.ActiveConnections())
-	}
+	waitForActiveConnections(t, bridge, 3)
 
 	// Close all
 	bridge.CloseAll()

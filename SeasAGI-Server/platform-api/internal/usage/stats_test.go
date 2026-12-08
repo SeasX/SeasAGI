@@ -9,8 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 )
 
 // execUsageSQL runs a SQL statement and asserts success, letting statistics tests build usage_records data directly.

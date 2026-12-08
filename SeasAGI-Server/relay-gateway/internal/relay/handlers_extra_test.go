@@ -13,9 +13,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
-	"github.com/gin-gonic/gin"
 )
 
 // errReader always returns an error, covering the read-failure branch.

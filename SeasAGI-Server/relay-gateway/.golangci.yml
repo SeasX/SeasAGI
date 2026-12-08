@@ -10,6 +10,15 @@ linters:
     - misspell
     - staticcheck
     - unused
+  settings:
+    errcheck:
+      exclude-functions:
+        # Logging calls return an error nobody can act on (the sink is
+        # stderr/file); exempting them matches the fmt.Print* convention.
+        - github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging.Errorf
+        - github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging.Info
+        - github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging.Infof
+        - github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging.Warningf
   exclusions:
     generated: lax
     presets:

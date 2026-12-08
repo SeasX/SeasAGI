@@ -9,9 +9,10 @@ import (
 
 	"crypto/rand"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/secure"
-	"github.com/gin-gonic/gin"
 )
 
 // ProviderResource represents a single API key/region/environment under a channel.
@@ -52,7 +53,9 @@ type CreateResourceRequest struct {
 
 func generateID() string {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		panic(fmt.Sprintf("crypto/rand failed: %v", err))
+	}
 	return hex.EncodeToString(b)
 }
 

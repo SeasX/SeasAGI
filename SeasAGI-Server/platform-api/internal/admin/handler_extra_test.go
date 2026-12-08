@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
-	"github.com/gin-gonic/gin"
 )
 
 // initAdminHandlerDB initializes a temporary SQLite database with the full schema.

@@ -7,15 +7,18 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
 	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
-	"github.com/gin-gonic/gin"
 )
 
 func generateID() string {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		panic(fmt.Sprintf("crypto/rand failed: %v", err))
+	}
 	return hex.EncodeToString(b)
 }
 
@@ -409,12 +412,11 @@ func ListTenantCombos(c *gin.Context) {
 
 	args := make([]interface{}, 0)
 
-	if scope == "platform" || scope == "" {
+	switch scope {
+	case "platform", "":
 		query += ` AND (scope = 'platform' OR (scope = 'tenant' AND tenant_id = ?))`
 		args = append(args, tenantID)
-	} else if scope == "platform" {
-		query += ` AND scope = 'platform'`
-	} else if scope == "tenant" {
+	case "tenant":
 		query += ` AND scope = 'tenant' AND tenant_id = ?`
 		args = append(args, tenantID)
 	}
