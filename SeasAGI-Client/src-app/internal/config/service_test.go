@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -90,10 +91,10 @@ func TestModelTierMap_NoDuplicateEntries(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// modelCostMap tests
+// Unified pricing table tests (generated from pricing/model-prices.yaml)
 // ---------------------------------------------------------------------------
 
-func TestModelCostMap_HasAllExpectedModels(t *testing.T) {
+func TestModelCost_HasAllExpectedModels(t *testing.T) {
 	expectedModels := []string{
 		"gpt-5", "gpt-4o", "gpt-4-turbo", "gpt-4",
 		"claude-4-opus", "claude-4-sonnet", "claude-opus-4-20250514",
@@ -113,26 +114,20 @@ func TestModelCostMap_HasAllExpectedModels(t *testing.T) {
 	}
 
 	for _, model := range expectedModels {
-		_, ok := modelCostMap[model]
-		if !ok {
-			t.Errorf("modelCostMap missing expected entry: %q", model)
+		if _, ok := usage.LookupPricing(model); !ok {
+			t.Errorf("unified pricing table missing expected entry: %q", model)
+		}
+		if cost := ModelCost(model); cost <= 0 {
+			t.Errorf("ModelCost(%q) = %f, want a positive cost", model, cost)
 		}
 	}
 }
 
-func TestModelCostMap_ClaudeOpus4Cost80(t *testing.T) {
-	if cost, ok := modelCostMap["claude-4-opus"]; !ok {
-		t.Error("modelCostMap missing claude-4-opus")
-	} else if cost != 80.0 {
-		t.Errorf("claude-4-opus cost = %f, want 80.0", cost)
-	}
-}
-
-func TestModelCostMap_NoNegativeCosts(t *testing.T) {
-	for model, cost := range modelCostMap {
-		if cost < 0 {
-			t.Errorf("modelCostMap has negative cost for %q: %f", model, cost)
-		}
+func TestModelCost_ClaudeOpus4Cost75(t *testing.T) {
+	// Claude Opus 4 list price is $15/$75 per 1M tokens; ModelCost reports the
+	// output price. (The retired legacy map carried a stale 80 here.)
+	if cost := ModelCost("claude-4-opus"); cost != 75.0 {
+		t.Errorf("claude-4-opus cost = %f, want 75.0", cost)
 	}
 }
 

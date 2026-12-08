@@ -2,19 +2,20 @@ package config
 
 import "testing"
 
-// TestModelCostBranches covers the pricing source branches of ModelCost / modelCost.
+// TestModelCostBranches covers the lookup branches of ModelCost / modelCost
+// against the unified pricing table generated from pricing/model-prices.yaml.
 func TestModelCostBranches(t *testing.T) {
 	// Hit in the usage pricing table (output price 10 USD/1M).
 	if got := ModelCost("gpt-4o"); got != 10.0 {
 		t.Fatalf("ModelCost(gpt-4o) = %v, want 10", got)
 	}
-	// Miss in the usage table, exact hit in the legacy table.
-	if got := ModelCost("o3"); got != 10.0 {
-		t.Fatalf("ModelCost(o3) = %v, want 10", got)
+	// Exact hit in the usage table (o3 list price is 2/8 since June 2025).
+	if got := ModelCost("o3"); got != 8.0 {
+		t.Fatalf("ModelCost(o3) = %v, want 8", got)
 	}
-	// Miss in the usage table, prefix hit in the legacy table (longest prefix).
-	if got := ModelCost("claude-sonnet-5-20260101"); got != 18.0 {
-		t.Fatalf("ModelCost(claude-sonnet-5-20260101) = %v, want 18", got)
+	// Prefix hit in the usage table (longest prefix: claude-sonnet-5, output 15).
+	if got := ModelCost("claude-sonnet-5-20260101"); got != 15.0 {
+		t.Fatalf("ModelCost(claude-sonnet-5-20260101) = %v, want 15", got)
 	}
 	// All miss -> default 1.0.
 	if got := ModelCost("totally-unknown-model"); got != 1.0 {

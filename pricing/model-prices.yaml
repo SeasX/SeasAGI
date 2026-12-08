@@ -1,0 +1,1287 @@
+# SeasAGI model prices - THE single source of truth for every model price in the project.
+#
+# One row per model. All values are USD per 1M tokens (request_fixed is USD per request).
+#   price:        the canonical price (official list price). The client usage table and
+#                 routing cost are generated from this.
+#   server_price: optional override. The server catalogs (community + enterprise) and the
+#                 enterprise prices snapshot are generated from this when present,
+#                 otherwise from price. Rows with server_price are exactly the rows where
+#                 the servers bill differently from list - review them here, in one place.
+#
+# Maintenance: edit THIS file, then run the generator and commit the results:
+#   cd pricing && go run ./gen-pricing all
+# It regenerates:
+#   ../SeasAGI-Client/src-app/internal/usage/pricing_data.go
+#   <enterprise repo>/data/model-catalog.prices.snapshot
+#   the pricing blocks of both server data/model-catalog.yaml files
+# `go run ./gen-pricing check` reports drift without writing anything.
+#
+# Seeded 2026-12-07 from: client usage table, client optimizer table, community catalog
+# (131 models) and enterprise catalog (176 models). Prices marked verified were checked
+# against the providers' official pricing pages on that date.
+version: 1
+models:
+- name: baidu/ernie-4.5-vl-424b-a47b
+  provider: ernie
+  price:
+    input: 4.2
+    output: 12.5
+  source: server catalog (list price not yet verified)
+- name: claude-3-5-haiku
+  provider: anthropic
+  price:
+    input: 0.8
+    output: 4
+  source: server catalog (list price not yet verified)
+- name: claude-3-5-sonnet
+  price:
+    input: 3.0
+    output: 15.0
+  source: client optimizer table
+- name: claude-3-haiku
+  price:
+    input: 0.25
+    output: 1.25
+  source: client optimizer table
+- name: claude-3-opus
+  price:
+    input: 15.0
+    output: 75.0
+  source: client optimizer table
+- name: claude-4-opus
+  price:
+    input: 15.0
+    output: 75.0
+  source: official list, verified 2026-12-07
+- name: claude-4-sonnet
+  price:
+    input: 3.0
+    output: 15.0
+  source: official list, verified 2026-12-07
+- name: claude-fable-5
+  provider: anthropic
+  price:
+    input: 15
+    output: 75
+  source: server catalog (list price not yet verified)
+- name: claude-fable-5-1
+  provider: claude
+  price:
+    input: 10
+    output: 50
+    cache_read: 0.25
+  source: server catalog (list price not yet verified)
+- name: claude-haiku-3-5-20241022
+  price:
+    input: 0.8
+    output: 4.0
+  source: client usage table
+- name: claude-haiku-4-5
+  provider: anthropic
+  price:
+    input: 1
+    output: 5
+  source: official list
+- name: claude-haiku-4-5-20251001
+  provider: claude
+  price:
+    input: 10
+    output: 50
+  source: server catalog (list price not yet verified)
+- name: claude-haiku-4-5-20251001-dd
+  provider: claude
+  price:
+    input: 5.5
+    output: 27.5
+  source: server catalog (list price not yet verified)
+- name: claude-haiku-4-5-20251001-r
+  provider: claude
+  price:
+    input: 2
+    output: 10
+  source: server catalog (list price not yet verified)
+- name: claude-haiku-4.5
+  provider: anthropic
+  price:
+    input: 0.8
+    output: 4
+  source: server catalog (list price not yet verified)
+- name: claude-opus-4-20250514
+  price:
+    input: 15.0
+    output: 75.0
+  source: client usage table
+- name: claude-opus-4-5-20251101
+  provider: claude
+  price:
+    input: 47.5
+    output: 237.5
+  source: server catalog (list price not yet verified)
+- name: claude-opus-4-5-20251101-dd
+  provider: claude
+  price:
+    input: 27.5
+    output: 137.5
+  source: server catalog (list price not yet verified)
+- name: claude-opus-4-6
+  provider: claude
+  price:
+    input: 5.0
+    output: 25.0
+  server_price:
+    input: 47.5
+    output: 237.5
+  source: official list, verified 2026-12-07
+- name: claude-opus-4-6-dd
+  provider: claude
+  price:
+    input: 27.5
+    output: 137.5
+  source: server catalog (list price not yet verified)
+- name: claude-opus-4-6-r
+  provider: claude
+  price:
+    input: 10
+    output: 50
+  source: server catalog (list price not yet verified)
+- name: claude-opus-4-7
+  provider: claude
+  price:
+    input: 47.5
+    output: 237.5
+  source: server catalog (list price not yet verified)
+- name: claude-opus-4-7-r
+  provider: claude
+  price:
+    input: 10
+    output: 50
+  source: server catalog (list price not yet verified)
+- name: claude-opus-4-8
+  provider: claude
+  price:
+    input: 47.5
+    output: 237.5
+  source: server catalog (list price not yet verified)
+- name: claude-opus-4-8-r
+  provider: claude
+  price:
+    input: 10
+    output: 50
+  source: server catalog (list price not yet verified)
+- name: claude-opus-4.8
+  provider: anthropic
+  price:
+    input: 10
+    output: 50
+  source: server catalog (list price not yet verified)
+- name: claude-opus-5
+  provider: anthropic
+  price:
+    input: 12.5
+    output: 62.5
+  source: server catalog (list price not yet verified)
+- name: claude-opus-5-5
+  provider: claude
+  price:
+    input: 4
+    output: 20
+    cache_read: 0.2
+  source: server catalog (list price not yet verified)
+- name: claude-sonnet-4-20250514
+  price:
+    input: 3.0
+    output: 15.0
+  source: client usage table
+- name: claude-sonnet-4-5
+  provider: anthropic
+  price:
+    input: 3
+    output: 15
+  source: server catalog (list price not yet verified)
+- name: claude-sonnet-4-5-20250929
+  provider: claude
+  price:
+    input: 28.5
+    output: 142.5
+  source: server catalog (list price not yet verified)
+- name: claude-sonnet-4-5-20250929-dd
+  provider: claude
+  price:
+    input: 16.5
+    output: 82.5
+  source: server catalog (list price not yet verified)
+- name: claude-sonnet-4-6
+  provider: claude
+  price:
+    input: 28.5
+    output: 142.5
+  source: server catalog (list price not yet verified)
+- name: claude-sonnet-4-6-dd
+  provider: claude
+  price:
+    input: 16.5
+    output: 82.5
+  source: server catalog (list price not yet verified)
+- name: claude-sonnet-4-6-r
+  provider: claude
+  price:
+    input: 6
+    output: 30
+  source: server catalog (list price not yet verified)
+- name: claude-sonnet-5
+  provider: anthropic
+  price:
+    input: 3
+    output: 15
+  source: server catalog (list price not yet verified)
+- name: claude-sonnet-5-5
+  provider: claude
+  price:
+    input: 2
+    output: 10
+    cache_read: 0.1
+  source: server catalog (list price not yet verified)
+- name: dall-e-2
+  provider: openai
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: dall-e-3
+  provider: openai
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: deepseek-chat
+  provider: deepseek
+  price:
+    input: 0.27
+    output: 1.1
+  source: client usage table
+- name: deepseek-coder
+  price:
+    input: 0.14
+    output: 0.28
+  source: client optimizer table
+- name: deepseek-reasoner
+  provider: deepseek
+  price:
+    input: 0.55
+    output: 2.19
+  source: server catalog (list price not yet verified)
+- name: deepseek-v4-flash
+  price:
+    input: 0.1
+    output: 0.4
+  source: client usage table
+- name: deepseek-v4-pro
+  provider: deepseek
+  price:
+    input: 0.5
+    output: 2.0
+  server_price:
+    input: 1.122
+    output: 3.366
+  source: client usage table
+- name: deepseek/deepseek-ocr-2
+  provider: deepseek
+  price:
+    input: 0.3
+    output: 0.3
+  source: server catalog (list price not yet verified)
+- name: deepseek/deepseek-r1-0528
+  provider: deepseek
+  price:
+    input: 7
+    output: 25
+  source: server catalog (list price not yet verified)
+- name: deepseek/deepseek-v3-0324
+  provider: deepseek
+  price:
+    input: 2.8
+    output: 11.4
+  source: server catalog (list price not yet verified)
+- name: deepseek/deepseek-v3.1
+  provider: deepseek
+  price:
+    input: 2.7
+    output: 10
+  source: server catalog (list price not yet verified)
+- name: deepseek/deepseek-v4-flash
+  provider: deepseek
+  price:
+    input: 1.4
+    output: 2.8
+  source: server catalog (list price not yet verified)
+- name: deepseek/deepseek-v4-pro
+  provider: deepseek
+  price:
+    input: 4.35
+    output: 8.7
+  source: server catalog (list price not yet verified)
+- name: doubao-1-5-pro-32k-250115
+  provider: doubao
+  price:
+    input: 1.1
+    output: 2.75
+  source: server catalog (list price not yet verified)
+- name: doubao-1.5-pro-32k-character-250715
+  provider: doubao
+  price:
+    input: 1.1
+    output: 2.75
+  source: server catalog (list price not yet verified)
+- name: doubao-seed-2.1-pro
+  provider: doubao
+  price:
+    input: 0.83
+    output: 4.17
+  source: server catalog (list price not yet verified)
+- name: doubao-seed-2.1-turbo
+  provider: doubao
+  price:
+    input: 0.42
+    output: 2.08
+  source: server catalog (list price not yet verified)
+- name: doubao-seed-evolving
+  provider: doubao
+  price:
+    input: 0.83
+    output: 4.17
+  source: server catalog (list price not yet verified)
+- name: gemini-1.5-flash
+  price:
+    input: 0.075
+    output: 0.3
+  source: client optimizer table
+- name: gemini-1.5-pro
+  price:
+    input: 1.25
+    output: 5.0
+  source: client optimizer table
+- name: gemini-2.0-flash
+  provider: google
+  price:
+    input: 0.1
+    output: 0.4
+  source: client optimizer table
+- name: gemini-2.0-flash-20250609
+  provider: gemini
+  price:
+    input: 1.425
+    output: 5.7
+  source: server catalog (list price not yet verified)
+- name: gemini-2.0-flash-lite
+  provider: gemini
+  price:
+    input: 0.712
+    output: 2.85
+  source: server catalog (list price not yet verified)
+- name: gemini-2.5-flash
+  provider: gemini
+  price:
+    input: 0.3
+    output: 2.5
+  server_price:
+    input: 2.85
+    output: 23.75
+  source: official list, verified 2026-12-07
+- name: gemini-2.5-flash-lite
+  provider: gemini
+  price:
+    input: 0.95
+    output: 3.8
+  source: server catalog (list price not yet verified)
+- name: gemini-2.5-flash-lite-preview-06-17
+  provider: gemini
+  price:
+    input: 0.95
+    output: 3.8
+  source: server catalog (list price not yet verified)
+- name: gemini-2.5-flash-lite-preview-09-2025
+  provider: gemini
+  price:
+    input: 0.95
+    output: 3.8
+  source: server catalog (list price not yet verified)
+- name: gemini-2.5-flash-preview-05-20
+  provider: gemini
+  price:
+    input: 1.425
+    output: 33.25
+  source: server catalog (list price not yet verified)
+- name: gemini-2.5-pro
+  provider: google
+  price:
+    input: 1.25
+    output: 10.0
+  source: client usage table
+- name: gemini-2.5-pro-preview-06-05
+  provider: gemini
+  price:
+    input: 11.875
+    output: 95
+  source: server catalog (list price not yet verified)
+- name: gemini-3-flash
+  provider: google
+  price:
+    input: 0.15
+    output: 0.75
+  source: server catalog (list price not yet verified)
+- name: gemini-3-flash-preview
+  provider: gemini
+  price:
+    input: 4.75
+    output: 28.5
+  source: server catalog (list price not yet verified)
+- name: gemini-3.1-flash-lite-preview
+  provider: gemini
+  price:
+    input: 2.375
+    output: 14.25
+  source: server catalog (list price not yet verified)
+- name: gemini-3.1-pro
+  provider: google
+  price:
+    input: 2.5
+    output: 15
+  source: server catalog (list price not yet verified)
+- name: gemini-3.1-pro-preview
+  provider: gemini
+  price:
+    input: 19
+    output: 114
+  source: server catalog (list price not yet verified)
+- name: gemini-3.5-flash
+  provider: google
+  price:
+    input: 0.375
+    output: 1.875
+  source: server catalog (list price not yet verified)
+- name: gemini-3.5-flash-lite
+  provider: gemini
+  price:
+    input: 0.3
+    output: 2.5
+    cache_read: 0.03
+  source: server catalog (list price not yet verified)
+- name: glm-4-flash
+  provider: zhipu
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: glm-4.5
+  provider: zhipu
+  price:
+    input: 0.9
+    output: 0.9
+  source: server catalog (list price not yet verified)
+- name: glm-4.5-flash
+  provider: zhipu
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: glm-5
+  provider: zhipu
+  price:
+    input: 0.5
+    output: 2.0
+  server_price:
+    input: 1.4
+    output: 4.4
+  source: client usage table
+- name: glm-5.1
+  price:
+    input: 0.8
+    output: 3.0
+  source: client usage table
+- name: glm-5.3
+  provider: glm
+  price:
+    input: 1.4
+    output: 4.4
+    cache_read: 0.26
+  source: server catalog (list price not yet verified)
+- name: glm-5.3-flash
+  provider: glm
+  price:
+    input: 0.15
+    output: 0.5
+    cache_read: 0.03
+  source: server catalog (list price not yet verified)
+- name: glm-5.3-flashx
+  provider: glm
+  price:
+    input: 0.37
+    output: 1.25
+    cache_read: 0.075
+  source: server catalog (list price not yet verified)
+- name: google/gemma-3-12b-it
+  provider: gemini
+  price:
+    input: 0.5
+    output: 1
+  source: server catalog (list price not yet verified)
+- name: google/gemma-3-27b-it
+  provider: gemini
+  price:
+    input: 1.19
+    output: 2
+  source: server catalog (list price not yet verified)
+- name: gpt-3.5-turbo
+  provider: openai
+  price:
+    input: 0.5
+    output: 1.5
+  source: official list
+- name: gpt-4
+  provider: openai
+  price:
+    input: 30
+    output: 60
+  source: official list
+- name: gpt-4-turbo
+  price:
+    input: 10.0
+    output: 30.0
+  source: client optimizer table
+- name: gpt-4.1
+  provider: openai
+  price:
+    input: 2
+    output: 8
+  source: server catalog (list price not yet verified)
+- name: gpt-4.1-mini
+  provider: openai
+  price:
+    input: 0.4
+    output: 1.6
+  source: server catalog (list price not yet verified)
+- name: gpt-4.1-nano
+  provider: openai
+  price:
+    input: 0.95
+    output: 3.8
+  source: server catalog (list price not yet verified)
+- name: gpt-4o
+  provider: openai
+  price:
+    input: 2.5
+    output: 10.0
+  source: client usage table
+- name: gpt-4o-mini
+  provider: openai
+  price:
+    input: 0.15
+    output: 0.6
+  source: client usage table
+- name: gpt-5
+  provider: openai
+  price:
+    input: 1.25
+    output: 10.0
+  server_price:
+    input: 11.875
+    output: 95
+  source: official list, verified 2026-12-07
+- name: gpt-5-chat-latest
+  provider: openai
+  price:
+    input: 11.875
+    output: 95
+  source: server catalog (list price not yet verified)
+- name: gpt-5-codex
+  provider: openai
+  price:
+    input: 11.875
+    output: 95
+  source: server catalog (list price not yet verified)
+- name: gpt-5-mini
+  provider: openai
+  price:
+    input: 0.25
+    output: 2.0
+  server_price:
+    input: 2.375
+    output: 19
+  source: official list, verified 2026-12-07
+- name: gpt-5-nano
+  provider: openai
+  price:
+    input: 0.05
+    output: 0.4
+  server_price:
+    input: 0.475
+    output: 3.8
+  source: official list, verified 2026-12-07
+- name: gpt-5-pro
+  provider: openai
+  price:
+    input: 142.5
+    output: 1140
+  source: server catalog (list price not yet verified)
+- name: gpt-5.1
+  provider: openai
+  price:
+    input: 11.875
+    output: 95
+  source: server catalog (list price not yet verified)
+- name: gpt-5.1-chat-latest
+  provider: openai
+  price:
+    input: 11.875
+    output: 95
+  source: server catalog (list price not yet verified)
+- name: gpt-5.1-codex
+  provider: openai
+  price:
+    input: 11.875
+    output: 95
+  source: server catalog (list price not yet verified)
+- name: gpt-5.1-codex-max
+  provider: openai
+  price:
+    input: 11.875
+    output: 95
+  source: server catalog (list price not yet verified)
+- name: gpt-5.1-codex-mini
+  provider: openai
+  price:
+    input: 2.375
+    output: 19
+  source: server catalog (list price not yet verified)
+- name: gpt-5.2
+  provider: openai
+  price:
+    input: 16.625
+    output: 133
+  source: server catalog (list price not yet verified)
+- name: gpt-5.2-chat-latest
+  provider: openai
+  price:
+    input: 16.625
+    output: 133
+  source: server catalog (list price not yet verified)
+- name: gpt-5.2-codex
+  provider: openai
+  price:
+    input: 17.5
+    output: 140
+  source: server catalog (list price not yet verified)
+- name: gpt-5.2-pro
+  provider: openai
+  price:
+    input: 199.5
+    output: 1596
+  source: server catalog (list price not yet verified)
+- name: gpt-5.3-chat-latest
+  provider: openai
+  price:
+    input: 16.625
+    output: 133
+  source: server catalog (list price not yet verified)
+- name: gpt-5.3-codex
+  provider: openai
+  price:
+    input: 3
+    output: 15
+  source: server catalog (list price not yet verified)
+- name: gpt-5.4
+  provider: openai
+  price:
+    input: 3
+    output: 15
+  source: server catalog (list price not yet verified)
+- name: gpt-5.4-mini
+  provider: openai
+  price:
+    input: 0.75
+    output: 4.5
+  server_price:
+    input: 0.3
+    output: 1.5
+  source: official list, verified 2026-12-07
+- name: gpt-5.4-nano
+  provider: openai
+  price:
+    input: 0.1
+    output: 0.5
+  source: server catalog (list price not yet verified)
+- name: gpt-5.4-pro
+  provider: openai
+  price:
+    input: 285
+    output: 1710
+  source: server catalog (list price not yet verified)
+- name: gpt-5.5
+  provider: openai
+  price:
+    input: 5.0
+    output: 30.0
+  server_price:
+    input: 5
+    output: 25
+  source: official list, verified 2026-12-07
+- name: gpt-5.5-light
+  provider: openai
+  price:
+    input: 2.5
+    output: 15
+  source: server catalog (list price not yet verified)
+- name: gpt-5.5-pro
+  provider: openai
+  price:
+    input: 300
+    output: 1800
+  source: server catalog (list price not yet verified)
+- name: gpt-5.5-r
+  provider: openai
+  price:
+    input: 5
+    output: 30
+  source: server catalog (list price not yet verified)
+- name: gpt-5.6-luna
+  provider: openai
+  price:
+    input: 5
+    output: 25
+  source: server catalog (list price not yet verified)
+- name: gpt-5.6-sol
+  provider: openai
+  price:
+    input: 15
+    output: 75
+  source: server catalog (list price not yet verified)
+- name: gpt-5.6-terra
+  provider: openai
+  price:
+    input: 10
+    output: 50
+  source: server catalog (list price not yet verified)
+- name: gpt-6-astra
+  provider: openai
+  price:
+    input: 10
+    output: 50
+    cache_read: 1
+    cache_write_5m: 12.5
+  source: server catalog (list price not yet verified)
+- name: gpt-6-luna
+  provider: openai
+  price:
+    input: 0.1
+    output: 0.5
+    cache_read: 0.01
+    cache_write_5m: 0.125
+  source: server catalog (list price not yet verified)
+- name: gpt-6-sol
+  provider: openai
+  price:
+    input: 2
+    output: 10
+    cache_read: 0.2
+    cache_write_5m: 2.5
+  source: server catalog (list price not yet verified)
+- name: gpt-6.1-sol
+  provider: openai
+  price:
+    input: 2
+    output: 10
+    cache_read: 0.1
+    cache_write_5m: 2.5
+  source: server catalog (list price not yet verified)
+- name: gpt-oss-120b
+  provider: openai
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: gpt-oss-20b
+  provider: openai
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: grok-3
+  provider: grok
+  price:
+    input: 28.5
+    output: 142.5
+  source: server catalog (list price not yet verified)
+- name: grok-3-mini
+  provider: grok
+  price:
+    input: 2.85
+    output: 4.75
+  source: server catalog (list price not yet verified)
+- name: grok-4-0709
+  provider: grok
+  price:
+    input: 28.5
+    output: 142.5
+  source: server catalog (list price not yet verified)
+- name: grok-4-1-fast-non-reasoning
+  provider: grok
+  price:
+    input: 1.9
+    output: 4.75
+  source: server catalog (list price not yet verified)
+- name: grok-4-1-fast-reasoning
+  provider: grok
+  price:
+    input: 1.9
+    output: 4.75
+  source: server catalog (list price not yet verified)
+- name: grok-4-fast-non-reasoning
+  provider: grok
+  price:
+    input: 1.9
+    output: 4.75
+  source: server catalog (list price not yet verified)
+- name: grok-4-fast-reasoning
+  provider: grok
+  price:
+    input: 1.9
+    output: 4.75
+  source: server catalog (list price not yet verified)
+- name: grok-4.20-0309-non-reasoning
+  provider: grok
+  price:
+    input: 19
+    output: 57
+  source: server catalog (list price not yet verified)
+- name: grok-4.20-0309-reasoning
+  provider: grok
+  price:
+    input: 19
+    output: 57
+  source: server catalog (list price not yet verified)
+- name: grok-4.20-multi-agent-0309
+  provider: grok
+  price:
+    input: 19
+    output: 57
+  source: server catalog (list price not yet verified)
+- name: grok-4.3
+  provider: grok
+  price:
+    input: 12.5
+    output: 25
+  source: server catalog (list price not yet verified)
+- name: grok-code-fast-1
+  provider: grok
+  price:
+    input: 1.9
+    output: 14.25
+  source: server catalog (list price not yet verified)
+- name: hunyuan-hy3-preview
+  provider: tencent
+  price:
+    input: 1.2
+    output: 4.8
+  source: server catalog (list price not yet verified)
+- name: hunyuan-lite
+  provider: tencent
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: hunyuan-t1
+  provider: tencent
+  price:
+    input: 0.3
+    output: 0.9
+  source: server catalog (list price not yet verified)
+- name: hunyuan-turbo-s
+  provider: tencent
+  price:
+    input: 0.5
+    output: 1.5
+  source: server catalog (list price not yet verified)
+- name: jina-reranker-v2-base-multilingual
+  provider: jina
+  price:
+    input: 0.5
+    output: 0
+  source: server catalog (list price not yet verified)
+- name: kimi-2.5
+  price:
+    input: 0.6
+    output: 2.5
+  source: client usage table
+- name: kimi-2.6
+  price:
+    input: 1.0
+    output: 4.0
+  source: client usage table
+- name: kimi-k2.6
+  provider: moonshot
+  price:
+    input: 0.6
+    output: 2.4
+  source: server catalog (list price not yet verified)
+- name: kimi-k2.7-code
+  provider: moonshot
+  price:
+    input: 0.8
+    output: 3.2
+  source: server catalog (list price not yet verified)
+- name: kimi-k3
+  provider: moonshot
+  price:
+    input: 1.2
+    output: 4.8
+  source: server catalog (list price not yet verified)
+- name: llama-3.1-405b
+  price:
+    input: 2.0
+    output: 6.0
+  source: client optimizer table
+- name: llama-3.1-70b
+  price:
+    input: 0.59
+    output: 0.79
+  source: client optimizer table
+- name: llama-4-maverick
+  price:
+    input: 1.1
+    output: 1.1
+  source: legacy routing cost map (list price not verified)
+- name: llama-4-scout
+  price:
+    input: 0.4
+    output: 0.4
+  source: legacy routing cost map (list price not verified)
+- name: meta-llama/llama-3.1-8b-instruct
+  provider: llama
+  price:
+    input: 0.2
+    output: 0.5
+  source: server catalog (list price not yet verified)
+- name: mimo-v2-flash
+  provider: xiaomi
+  price:
+    input: 0.5
+    output: 1.5
+  source: server catalog (list price not yet verified)
+- name: mimo-v2.5-omni
+  provider: xiaomi
+  price:
+    input: 1.5
+    output: 4
+  source: server catalog (list price not yet verified)
+- name: mimo-v2.5-pro
+  provider: xiaomi
+  price:
+    input: 1
+    output: 3
+  source: server catalog (list price not yet verified)
+- name: mimo-v2.6-flash
+  provider: mimo
+  price:
+    input: 0.14
+    output: 0.28
+    cache_read: 0.0028
+  source: server catalog (list price not yet verified)
+- name: mimo-v2.6-pro
+  provider: mimo
+  price:
+    input: 0.435
+    output: 0.87
+    cache_read: 0.0036
+  source: server catalog (list price not yet verified)
+- name: mimo-v2.6-pro-ultraspeed
+  provider: mimo
+  price:
+    input: 4.35
+    output: 8.7
+    cache_read: 0.036
+  source: server catalog (list price not yet verified)
+- name: minimax-m2.7
+  provider: minimax
+  price:
+    input: 0.4
+    output: 1.5
+  server_price:
+    input: 0.5
+    output: 2
+  source: client usage table
+- name: minimax-m3
+  provider: minimax
+  price:
+    input: 1
+    output: 4
+  source: server catalog (list price not yet verified)
+- name: minimax/minimax-m2.7
+  provider: minimax
+  price:
+    input: 3
+    output: 12
+  source: server catalog (list price not yet verified)
+- name: minimax/minimax-m3
+  provider: minimax
+  price:
+    input: 3
+    output: 12
+  source: server catalog (list price not yet verified)
+- name: mistral-large
+  price:
+    input: 2.0
+    output: 6.0
+  source: client optimizer table
+- name: mistral-medium-3.5
+  price:
+    input: 9
+    output: 9
+  source: legacy routing cost map (list price not verified)
+- name: mistralai/mistral-nemo
+  provider: mistral
+  price:
+    input: 0.4
+    output: 1.7
+  source: server catalog (list price not yet verified)
+- name: moonshotai/kimi-k2-instruct
+  provider: kimi
+  price:
+    input: 5.7
+    output: 23
+  source: server catalog (list price not yet verified)
+- name: moonshotai/kimi-k2.5
+  provider: kimi
+  price:
+    input: 0.6
+    output: 3
+    cache_read: 0.1
+  source: server catalog (list price not yet verified)
+- name: moonshotai/kimi-k2.7-code
+  provider: kimi
+  price:
+    input: 0.95
+    output: 4
+    cache_read: 0.19
+  source: server catalog (list price not yet verified)
+- name: o1
+  provider: openai
+  price:
+    input: 142.5
+    output: 570
+  source: server catalog (list price not yet verified)
+- name: o1-mini
+  provider: openai
+  price:
+    input: 10.45
+    output: 41.8
+  source: server catalog (list price not yet verified)
+- name: o3
+  provider: openai
+  price:
+    input: 2
+    output: 8
+    cache_read: 0.5
+  source: official list, verified 2026-12-07
+  server_price:
+    input: 10
+    output: 40
+- name: o3-mini
+  provider: openai
+  price:
+    input: 10.45
+    output: 41.8
+  source: server catalog (list price not yet verified)
+- name: openai/gpt-oss-120b
+  provider: openai
+  price:
+    input: 1
+    output: 5
+  source: server catalog (list price not yet verified)
+- name: openai/gpt-oss-20b
+  provider: openai
+  price:
+    input: 0.5
+    output: 2
+  source: server catalog (list price not yet verified)
+- name: openrouter-glm-5.2-free
+  provider: openrouter
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: openrouter-nemotron-3-ultra-free
+  provider: openrouter
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: openrouter/free
+  provider: openrouter
+  price:
+    input: 0
+    output: 0
+  source: server catalog (list price not yet verified)
+  note: no token price in catalog (free or per-image model)
+- name: qwen-max
+  price:
+    input: 2.0
+    output: 6.0
+  source: client optimizer table
+- name: qwen-plus
+  provider: qwen
+  price:
+    input: 0.8
+    output: 2.0
+  server_price:
+    input: 0.4
+    output: 1.2
+  source: client optimizer table
+- name: qwen-turbo
+  provider: qwen
+  price:
+    input: 0.05
+    output: 0.2
+  source: server catalog (list price not yet verified)
+- name: qwen/qwen3-235b-a22b-instruct-2507
+  provider: qwen
+  price:
+    input: 1.5
+    output: 8
+  source: server catalog (list price not yet verified)
+- name: qwen3-vl-plus
+  provider: qwen
+  price:
+    input: 0.8
+    output: 2.4
+  source: server catalog (list price not yet verified)
+- name: qwen3.6-plus
+  provider: qwen
+  price:
+    input: 0.5
+    output: 1.5
+  source: server catalog (list price not yet verified)
+- name: qwen3.7-max
+  provider: qwen
+  price:
+    input: 1.5
+    output: 5
+  source: server catalog (list price not yet verified)
+- name: qwen3.8-max
+  provider: qwen
+  price:
+    input: 2
+    output: 6
+  source: server catalog (list price not yet verified)
+- name: rerank-v3.5
+  provider: cohere
+  price:
+    input: 2
+    output: 0
+  source: server catalog (list price not yet verified)
+- name: step-1-32k
+  provider: stepfun
+  price:
+    input: 2.05
+    output: 9.59
+    cache_read: 0.41
+  source: server catalog (list price not yet verified)
+- name: step-2-16k
+  provider: stepfun
+  price:
+    input: 5.21
+    output: 16.44
+    cache_read: 1.04
+  source: server catalog (list price not yet verified)
+- name: step-3.5-flash
+  provider: stepfun
+  price:
+    input: 0.1
+    output: 0.3
+    cache_read: 0.02
+  source: server catalog (list price not yet verified)
+- name: step-3.5-flash-2603
+  provider: stepfun
+  price:
+    input: 0.1
+    output: 0.3
+    cache_read: 0.02
+  source: server catalog (list price not yet verified)
+- name: step-3.7-flash
+  provider: stepfun
+  price:
+    input: 0.185
+    output: 1.11
+    cache_read: 0.037
+  source: server catalog (list price not yet verified)
+- name: step-5-preview
+  provider: stepfun
+  price:
+    input: 1
+    output: 2.7
+    cache_read: 0.1
+  source: server catalog (list price not yet verified)
+- name: stepaudio-2.5-chat
+  provider: stepfun
+  price:
+    input: 1.37
+    output: 3.42
+    cache_read: 0.27
+  source: server catalog (list price not yet verified)
+- name: stepaudio-2.5-realtime
+  provider: stepfun
+  price:
+    input: 1.37
+    output: 9.59
+    cache_read: 0.27
+  source: server catalog (list price not yet verified)
+- name: text-embedding-3-large
+  provider: openai
+  price:
+    input: 0.13
+    output: 0
+  source: server catalog (list price not yet verified)
+- name: text-embedding-3-small
+  provider: openai
+  price:
+    input: 0.02
+    output: 0
+  source: server catalog (list price not yet verified)
+- name: tts-1
+  provider: openai
+  price:
+    input: 15
+    output: 0
+  source: server catalog (list price not yet verified)
+- name: whisper-1
+  provider: openai
+  price:
+    input: 6
+    output: 0
+  source: server catalog (list price not yet verified)
+- name: zai-org/glm-5.1
+  provider: glm
+  price:
+    input: 13.8
+    output: 44
+  source: server catalog (list price not yet verified)
+- name: zai-org/glm-5.2
+  provider: glm
+  price:
+    input: 14
+    output: 44
+  source: server catalog (list price not yet verified)
+- name: zai-org/glm-5v-turbo
+  provider: glm
+  price:
+    input: 12
+    output: 40
+  source: server catalog (list price not yet verified)
