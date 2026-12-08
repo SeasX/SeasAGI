@@ -151,13 +151,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25'
-      - uses: golangci/golangci-lint-action@v6
+      - uses: golangci/golangci-lint-action@v7
         with:
-          version: latest
+          version: v2.4.0
           working-directory: SeasAGI-Server/platform-api
-      - uses: golangci/golangci-lint-action@v6
+      - uses: golangci/golangci-lint-action@v7
         with:
-          version: latest
+          version: v2.4.0
           working-directory: SeasAGI-Server/relay-gateway
 
   # env contract: variables read by code must be configurable in deploy/.env.example and documented.
