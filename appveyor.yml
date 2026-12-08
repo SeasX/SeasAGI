@@ -8,8 +8,9 @@
 # Build logic lives in the repo's own scripts and is NOT duplicated here:
 #   client: SeasAGI-Client/scripts/build.sh  (auto-detects OS/arch)
 #   server: SeasAGI-Server/scripts/build.sh  (admin frontend + both binaries)
-# This file only prepares the toolchain (Go 1.25, platform deps, Wails CLI)
-# and collects artifacts.
+# This file only prepares the toolchain (Go 1.25, Node 20, platform deps,
+# Wails CLI) and collects artifacts. Server test jobs also run the
+# SeasAGI-Server/shared module tests.
 #
 # If you prefer two separate AppVeyor projects instead, point each project's
 # "Alternative appveyor.yml location" (Settings -> General) at
@@ -35,6 +36,7 @@ image:
 environment:
   GO_VERSION: '1.25.3'
   WAILS_VERSION: 'v2.15.0'
+  NODE_VERSION: '20'
   CGO_ENABLED: '1'
   matrix:
     - COMPONENT: client
@@ -104,7 +106,7 @@ install:
       # A C compiler is required for CGO (Wails, go-sqlite3). MSYS2/MinGW
       # ships with the Visual Studio 2022 image; fall back to Chocolatey.
       $env:Path = "C:\go1.25\bin;$env:Path"
-      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin", "$env:USERPROFILE\go\bin")) {
         if (Test-Path $p) { $env:Path = "$p;$env:Path" }
       }
       if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
@@ -120,6 +122,16 @@ build_script:
   - sh: |
       set -e
       export PATH=/usr/local/go/bin:$PATH
+      # Vite 5 (client frontend, server admin) needs Node >= 18. AppVeyor
+      # images carry several Node versions under nvm; select the pinned one
+      # inside this step because env changes do not survive between steps.
+      if [ -s "$HOME/.nvm/nvm.sh" ]; then
+        . "$HOME/.nvm/nvm.sh"
+        nvm install "$NODE_VERSION" >/dev/null 2>&1 || true
+        nvm use "$NODE_VERSION" >/dev/null 2>&1 || true
+      fi
+      node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' || { echo "ERROR: Node.js >= 18 required, found $(node --version)"; exit 1; }
+      node --version
       if [ "$COMPONENT" = "client" ]; then
         cd SeasAGI-Client && bash scripts/build.sh
       else
@@ -129,8 +141,11 @@ build_script:
       # Run the repo's bash build scripts under Git Bash (ships with the
       # VS 2022 image). The MinGW PATH set above is inherited by bash, so
       # gcc stays visible inside the scripts.
+      try { Install-Product node $env:NODE_VERSION } catch { Write-Host "Node selection skipped: $_" }
+      if ([int]((node --version) -replace '^v(\d+)\..*', '$1') -lt 18) { throw \"Node.js >= 18 required for Vite 5, found $(node --version)\" }
+      node --version
       $env:Path = "C:\go1.25\bin;$env:Path"
-      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin", "$env:USERPROFILE\go\bin")) {
         if (Test-Path $p) { $env:Path = "$p;$env:Path" }
       }
       $bash = "C:\Program Files\Git\bin\bash.exe"
@@ -152,10 +167,11 @@ test_script:
       else
         (cd SeasAGI-Server/platform-api && go test ./... -timeout 300s)
         (cd SeasAGI-Server/relay-gateway && go test ./... -timeout 300s)
+        (cd SeasAGI-Server/shared && go test ./... -timeout 300s)
       fi
   - ps: |
       $env:Path = "C:\go1.25\bin;$env:Path"
-      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin")) {
+      foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin", "$env:USERPROFILE\go\bin")) {
         if (Test-Path $p) { $env:Path = "$p;$env:Path" }
       }
       if ($env:COMPONENT -eq "client") {
@@ -166,6 +182,9 @@ test_script:
         go test ./... -timeout 300s
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         cd ..\relay-gateway
+        go test ./... -timeout 300s
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        cd ..\shared
         go test ./... -timeout 300s
       }
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -189,8 +208,12 @@ after_test:
         Copy-Item SeasAGI-Client\src-app\build\bin\SeasAGI.exe artifacts\ -ErrorAction SilentlyContinue
         Copy-Item SeasAGI-Client\build\SeasAGI.exe artifacts\ -ErrorAction SilentlyContinue
       } else {
-        Copy-Item SeasAGI-Server\build\platform-api.exe artifacts\ -ErrorAction SilentlyContinue
-        Copy-Item SeasAGI-Server\build\relay-gateway.exe artifacts\ -ErrorAction SilentlyContinue
+        foreach ($bin in @("platform-api", "relay-gateway")) {
+          foreach ($ext in @("", ".exe")) {
+            $src = "SeasAGI-Server\build\$bin$ext"
+            if (Test-Path $src) { Copy-Item $src "artifacts\$bin.exe" }
+          }
+        }
       }
       Get-ChildItem artifacts
 
