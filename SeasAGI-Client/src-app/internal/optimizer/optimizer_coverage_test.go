@@ -87,8 +87,12 @@ func TestGetOptimizationPlan_AllModesAndTaskTypes(t *testing.T) {
 	if r := findRec(plan.Recommendations, "gpt-4-turbo", "deepseek-v4-pro"); r == nil {
 		t.Fatalf("expected open-model recommendation gpt-4-turbo -> deepseek-v4-pro")
 	}
-	if r := findRec(plan.Recommendations, "claude-3-opus", "gpt-4o"); r == nil {
-		t.Fatalf("expected cheaper recommendation claude-3-opus -> gpt-4o")
+	// At corrected list prices gpt-5 (1.25/10, quality 11) is the cheapest
+	// quality-preserving alternative to claude-3-opus - cheaper than gpt-4o
+	// and higher quality. (With the old wrong gpt-5 price of 5/20 this
+	// recommendation used to land on gpt-4o.)
+	if r := findRec(plan.Recommendations, "claude-3-opus", "gpt-5"); r == nil {
+		t.Fatalf("expected cheaper recommendation claude-3-opus -> gpt-5")
 	}
 	if !hasRecFrom(plan.Recommendations, "gemini-1.5-flash") {
 		t.Fatalf("expected an upgrade recommendation from gemini-1.5-flash")

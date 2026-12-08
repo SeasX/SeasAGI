@@ -125,39 +125,53 @@ var modelTagMap = map[string]string{
 	"claude-opus-4-20250514":   "closed",
 }
 
+// modelQualities rates answer quality per model for the optimizer's
+// cost/quality tradeoff. Prices are not kept here: they come from the
+// project-wide master table (pricing/model-prices.yaml) via usage.LookupPricing.
+var modelQualities = map[string]int{
+	"gpt-4o":            10,
+	"gpt-4o-mini":       7,
+	"gpt-4-turbo":       9,
+	"gpt-5":             11,
+	"gpt-5-mini":        8,
+	"gpt-5-nano":        6,
+	"claude-4-sonnet":   11,
+	"claude-4-opus":     12,
+	"claude-3-5-sonnet": 10,
+	"claude-3-haiku":    6,
+	"claude-3-opus":     10,
+	"deepseek-chat":     7,
+	"deepseek-coder":    6,
+	"deepseek-v4-pro":   9,
+	"deepseek-v4-flash": 7,
+	"glm-5":             8,
+	"glm-5.1":           9,
+	"kimi-2.5":          8,
+	"kimi-2.6":          9,
+	"minimax-m2.7":      7,
+	"gemini-1.5-pro":    9,
+	"gemini-1.5-flash":  6,
+	"gemini-2.0-flash":  7,
+	"gemini-2.5-pro":    9,
+	"gemini-2.5-flash":  7,
+	"qwen-max":          8,
+	"qwen-plus":         7,
+	"mistral-large":     8,
+	"llama-3.1-70b":     7,
+	"llama-3.1-405b":    8,
+}
+
 func initModelPricing() map[string]ModelPriceInfo {
-	return map[string]ModelPriceInfo{
-		"gpt-4o":            {InputPricePer1M: 2.50, OutputPricePer1M: 10.00, Quality: 10},
-		"gpt-4o-mini":       {InputPricePer1M: 0.15, OutputPricePer1M: 0.60, Quality: 7},
-		"gpt-4-turbo":       {InputPricePer1M: 10.00, OutputPricePer1M: 30.00, Quality: 9},
-		"gpt-5":             {InputPricePer1M: 5.00, OutputPricePer1M: 20.00, Quality: 11},
-		"gpt-5-mini":        {InputPricePer1M: 0.30, OutputPricePer1M: 1.20, Quality: 8},
-		"gpt-5-nano":        {InputPricePer1M: 0.10, OutputPricePer1M: 0.40, Quality: 6},
-		"claude-4-sonnet":   {InputPricePer1M: 4.00, OutputPricePer1M: 18.00, Quality: 11},
-		"claude-4-opus":     {InputPricePer1M: 18.00, OutputPricePer1M: 80.00, Quality: 12},
-		"claude-3-5-sonnet": {InputPricePer1M: 3.00, OutputPricePer1M: 15.00, Quality: 10},
-		"claude-3-haiku":    {InputPricePer1M: 0.25, OutputPricePer1M: 1.25, Quality: 6},
-		"claude-3-opus":     {InputPricePer1M: 15.00, OutputPricePer1M: 75.00, Quality: 10},
-		"deepseek-chat":     {InputPricePer1M: 0.27, OutputPricePer1M: 1.10, Quality: 7},
-		"deepseek-coder":    {InputPricePer1M: 0.14, OutputPricePer1M: 0.28, Quality: 6},
-		"deepseek-v4-pro":   {InputPricePer1M: 0.50, OutputPricePer1M: 2.00, Quality: 9},
-		"deepseek-v4-flash": {InputPricePer1M: 0.10, OutputPricePer1M: 0.40, Quality: 7},
-		"glm-5":             {InputPricePer1M: 0.50, OutputPricePer1M: 2.00, Quality: 8},
-		"glm-5.1":           {InputPricePer1M: 0.80, OutputPricePer1M: 3.00, Quality: 9},
-		"kimi-2.5":          {InputPricePer1M: 0.60, OutputPricePer1M: 2.50, Quality: 8},
-		"kimi-2.6":          {InputPricePer1M: 1.00, OutputPricePer1M: 4.00, Quality: 9},
-		"minimax-m2.7":      {InputPricePer1M: 0.40, OutputPricePer1M: 1.50, Quality: 7},
-		"gemini-1.5-pro":    {InputPricePer1M: 1.25, OutputPricePer1M: 5.00, Quality: 9},
-		"gemini-1.5-flash":  {InputPricePer1M: 0.075, OutputPricePer1M: 0.30, Quality: 6},
-		"gemini-2.0-flash":  {InputPricePer1M: 0.10, OutputPricePer1M: 0.40, Quality: 7},
-		"gemini-2.5-pro":    {InputPricePer1M: 1.25, OutputPricePer1M: 10.00, Quality: 9},
-		"gemini-2.5-flash":  {InputPricePer1M: 0.15, OutputPricePer1M: 0.60, Quality: 7},
-		"qwen-max":          {InputPricePer1M: 2.00, OutputPricePer1M: 6.00, Quality: 8},
-		"qwen-plus":         {InputPricePer1M: 0.80, OutputPricePer1M: 2.00, Quality: 7},
-		"mistral-large":     {InputPricePer1M: 2.00, OutputPricePer1M: 6.00, Quality: 8},
-		"llama-3.1-70b":     {InputPricePer1M: 0.59, OutputPricePer1M: 0.79, Quality: 7},
-		"llama-3.1-405b":    {InputPricePer1M: 2.00, OutputPricePer1M: 6.00, Quality: 8},
+	out := make(map[string]ModelPriceInfo, len(modelQualities))
+	for model, quality := range modelQualities {
+		info := ModelPriceInfo{Quality: quality}
+		if p, ok := usage.LookupPricing(model); ok {
+			info.InputPricePer1M = p.InputPriceUSDPer1M()
+			info.OutputPricePer1M = p.OutputPriceUSDPer1M()
+		}
+		out[model] = info
 	}
+	return out
 }
 
 func (s *Service) GetOptimizationPlan(mode string, taskType string) *OptimizationPlan {

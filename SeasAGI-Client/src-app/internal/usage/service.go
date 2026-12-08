@@ -504,32 +504,9 @@ func (s *Service) GetAgentUsage() []AgentUsage {
 	return out
 }
 
-// defaultPricing is the single source of truth for model prices. Entries are
-// declared in USD per 1M tokens for readability and expanded into integer
-// micro-USD by USDPricing; config.ModelCost derives its routing scalar from this
-// table so the two price tables can no longer diverge.
-var defaultPricing = []ModelPricing{
-	USDPricing("gpt-4o", 2.5, 10),
-	USDPricing("gpt-4o-mini", 0.15, 0.6),
-	USDPricing("gpt-5", 5.0, 20),
-	USDPricing("gpt-5-mini", 0.3, 1.2),
-	USDPricing("gpt-5-nano", 0.1, 0.4),
-	USDPricing("claude-sonnet-4-20250514", 3, 15),
-	USDPricing("claude-opus-4-20250514", 15, 75),
-	USDPricing("claude-4-sonnet", 4, 18),
-	USDPricing("claude-4-opus", 18, 80),
-	USDPricing("claude-haiku-3-5-20241022", 0.8, 4),
-	USDPricing("gemini-2.5-pro", 1.25, 10),
-	USDPricing("gemini-2.5-flash", 0.15, 0.6),
-	USDPricing("deepseek-chat", 0.27, 1.1),
-	USDPricing("deepseek-v4-pro", 0.5, 2.0),
-	USDPricing("deepseek-v4-flash", 0.1, 0.4),
-	USDPricing("glm-5", 0.5, 2.0),
-	USDPricing("glm-5.1", 0.8, 3.0),
-	USDPricing("kimi-2.5", 0.6, 2.5),
-	USDPricing("kimi-2.6", 1.0, 4.0),
-	USDPricing("minimax-m2.7", 0.4, 1.5),
-}
+// defaultPricing lives in pricing_data.go, generated from the project-wide
+// master price file pricing/model-prices.yaml. Do not add price rows by hand:
+// edit the master file and run `cd pricing && go run ./gen-pricing all`.
 
 // lookupIn finds the pricing entry for model using exact match first, then the
 // longest prefix match (so "gpt-4o-mini-2024" resolves to gpt-4o-mini, not gpt-4o).

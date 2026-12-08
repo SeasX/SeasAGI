@@ -247,50 +247,6 @@ var modelTierMap = map[string]int{
 	"minimax-m3":               9,
 }
 
-var modelCostMap = map[string]float64{
-	"gpt-5":                    20.0,
-	"gpt-4-turbo":              10.0,
-	"gpt-4o":                   5.0,
-	"gpt-4":                    30.0,
-	"claude-4-opus":            80.0,
-	"claude-4-sonnet":          18.0,
-	"claude-opus-4-20250514":   15.0,
-	"claude-opus-4-8":          30.0,
-	"claude-3-opus":            15.0,
-	"claude-fable-5":           60.0,
-	"claude-sonnet-5":          18.0,
-	"claude-haiku-4-5":         1.0,
-	"o3":                       10.0,
-	"o3-mini":                  1.1,
-	"o1":                       15.0,
-	"o1-mini":                  1.1,
-	"claude-sonnet-4-20250514": 3.0,
-	"claude-3-5-sonnet":        3.0,
-	"deepseek-v4-pro":          2.0,
-	"gemini-2.5-pro":           1.25,
-	"glm-5.1":                  3.0,
-	"kimi-2.6":                 4.0,
-	"deepseek-chat":            0.27, // Deprecated — use deepseek-v4-pro after 2026-07-24
-	"deepseek-reasoner":        0.40, // Deprecated — use deepseek-v4-flash after 2026-07-24
-	"deepseek-coder":           0.14,
-	"deepseek-v4-flash":        0.40,
-	"glm-5":                    2.0,
-	"kimi-2.5":                 2.5,
-	"gpt-5-mini":               1.2,
-	"gpt-4o-mini":              0.15,
-	"claude-3-5-haiku":         0.8,
-	"gemini-2.5-flash":         0.075,
-	"gpt-5-nano":               0.40,
-	"gpt-3.5-turbo":            0.5,
-	"claude-3-haiku":           0.25,
-	"gemini-1.5-flash":         0.075,
-	"minimax-m2.7":             1.5,
-	"minimax-m3":               1.5,
-	"mistral-medium-3.5":       9.0,
-	"llama-4-maverick":         1.1,
-	"llama-4-scout":            0.4,
-}
-
 func modelTier(model string) int {
 	if tier, ok := modelTierMap[model]; ok {
 		return tier
@@ -310,25 +266,14 @@ func modelTier(model string) int {
 }
 
 // modelCost returns a single cost signal (USD per 1M output tokens) for the
-// given model. The canonical price table lives in internal/usage so that cost
-// accounting and routing price constraints can never diverge; the map below is
-// only a legacy fallback for models not present in that table.
+// given model, from the project-wide master price table
+// (pricing/model-prices.yaml) via internal/usage. Unknown models return the
+// neutral default 1.0.
 func modelCost(model string) float64 {
 	if p, ok := usage.LookupPricing(model); ok {
 		return p.OutputPriceUSDPer1M()
 	}
-	if cost, ok := modelCostMap[model]; ok {
-		return cost
-	}
-	best := 1.0
-	bestLen := -1
-	for k, v := range modelCostMap {
-		if strings.HasPrefix(model, k) && len(k) > bestLen {
-			best = v
-			bestLen = len(k)
-		}
-	}
-	return best
+	return 1.0
 }
 
 // ModelCost returns the estimated cost per 1K tokens for the given model.
