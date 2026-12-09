@@ -8,8 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/logging"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/logging"
 )
 
 // ChannelSnapshot is the minimal channel view used by the legacy relay-gateway

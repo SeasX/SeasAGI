@@ -12,8 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 )
 
 // TestMain pins the locales directory to an empty directory: in the test environment i18n.T deterministically falls back to the key name,

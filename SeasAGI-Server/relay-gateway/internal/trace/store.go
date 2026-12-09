@@ -73,10 +73,18 @@ func InitStore(dbPath string) {
 			logging.Errorf("trace store init error: %v", err)
 			return
 		}
-		db.Exec(`CREATE INDEX IF NOT EXISTS idx_trace_user ON trace_records(user_id, created_at)`)
-		db.Exec(`CREATE INDEX IF NOT EXISTS idx_trace_device ON trace_records(device_id, created_at)`)
-		db.Exec(`CREATE INDEX IF NOT EXISTS idx_trace_tenant ON trace_records(tenant_id, created_at)`)
-		db.Exec(`CREATE INDEX IF NOT EXISTS idx_trace_time ON trace_records(created_at)`)
+		if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_trace_user ON trace_records(user_id, created_at)`); err != nil {
+			logging.Errorf("trace store init error: %v", err)
+		}
+		if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_trace_device ON trace_records(device_id, created_at)`); err != nil {
+			logging.Errorf("trace store init error: %v", err)
+		}
+		if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_trace_tenant ON trace_records(tenant_id, created_at)`); err != nil {
+			logging.Errorf("trace store init error: %v", err)
+		}
+		if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_trace_time ON trace_records(created_at)`); err != nil {
+			logging.Errorf("trace store init error: %v", err)
+		}
 		s := &TraceStore{
 			db:   db,
 			wake: make(chan struct{}, 1),

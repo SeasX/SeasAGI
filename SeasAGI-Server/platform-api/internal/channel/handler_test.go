@@ -10,9 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/secure"
-	"github.com/gin-gonic/gin"
 )
 
 // initChannelDB prepares an isolated temporary SQLite database for each case.

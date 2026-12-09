@@ -51,7 +51,9 @@ func Init(dbPath string) error {
 	}
 
 	dbFilePath = dbPath
-	os.MkdirAll(filepath.Dir(dbPath), 0755)
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
+		return fmt.Errorf("failed to create database directory: %w", err)
+	}
 
 	// Scenarios such as restoring a backup re-run Init; close the old pool first to avoid leaking handles.
 	Close()

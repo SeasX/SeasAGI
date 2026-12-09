@@ -1,0 +1,175 @@
+import { useEffect, useState } from "react";
+import * as cmd from "../../utils/commands";
+import { useTranslation } from "../../i18n";
+import { getErrorMessage } from "../../utils/errors";
+
+// MarketNodePanel is the A-side node (Inbound Relay) settings panel (P2-1).
+// Credentials stay on this machine; the enterprise relay only forwards traffic to this node via signed requests.
+export function MarketNodePanel() {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<Record<string, any> | null>(null);
+  const [nodeURL, setNodeURL] = useState("");
+  const [models, setModels] = useState("");
+  const [protocols, setProtocols] = useState("openai-chat");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const splitList = (value: string) =>
+    value
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+
+  const load = async () => {
+    try {
+      const s = await cmd.getMarketNodeStatus();
+      setStatus(s);
+      setNodeURL(String(s.node_url || ""));
+      setModels(Array.isArray(s.models) ? s.models.join(", ") : "");
+      const proto = Array.isArray(s.wire_protocols) && s.wire_protocols.length > 0 ? s.wire_protocols : ["openai-chat"];
+      setProtocols(proto.join(", "));
+    } catch (e) {
+      setStatus(null);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const handleEnable = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const next = await cmd.registerMarketNode(
+        nodeURL.trim(),
+        splitList(models),
+        splitList(protocols),
+      );
+      setStatus(next);
+      setNodeURL(String(next.node_url || nodeURL));
+      setMessage({ ok: true, text: t("settings.marketNodeSaved") });
+    } catch (e) {
+      setMessage({ ok: false, text: getErrorMessage(e, t("settings.marketNodeSaveFailed")) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDisable = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await cmd.disableMarketNode();
+      await load();
+      setMessage({ ok: true, text: t("settings.marketNodeDisabled") });
+    } catch (e) {
+      setMessage({ ok: false, text: getErrorMessage(e, t("settings.marketNodeSaveFailed")) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const enabled = Boolean(status?.enabled);
+  const remote = (status?.remote || {}) as Record<string, any>;
+  const remoteStatus = String(remote.status || "");
+  const remoteStatusLabel = remoteStatus === "online"
+    ? t("settings.marketNodeOnline")
+    : remoteStatus === "degraded"
+      ? t("settings.marketNodeDegraded")
+      : remoteStatus === "offline"
+        ? t("settings.marketNodeOffline")
+        : "";
+
+  return (
+    <>
+      <div className="tab-content section-card">
+        <div className="section-heading">
+          <h2>{t("settings.marketNode")}</h2>
+          <p className="hint">{t("settings.marketNodeHint")}</p>
+        </div>
+        <div className="settings-inline-actions" style={{ marginBottom: 12 }}>
+          <span className={`badge ${enabled ? "badge-green" : "badge-gray"}`}>
+            {enabled ? t("settings.marketNodeStatusEnabled") : t("settings.marketNodeStatusDisabled")}
+          </span>
+          {remoteStatusLabel && (
+            <span className={`badge ${remoteStatus === "online" ? "badge-green" : remoteStatus === "degraded" ? "badge-yellow" : "badge-red"}`}>
+              {remoteStatusLabel}
+            </span>
+          )}
+          <span className="hint" style={{ marginBottom: 0 }}>
+            {t("settings.marketNodeListenPort", { port: String(status?.listen_port ?? "-") })}
+            {" · "}
+            {status?.gateway_running ? t("settings.marketNodeGatewayRunning") : t("settings.marketNodeGatewayStopped")}
+          </span>
+        </div>
+        {enabled && (
+          <div className="hint" style={{ marginBottom: 12 }}>
+            <div>{t("settings.marketNodeId")}: <code>{String(status?.node_id || remote.node_id || "-")}</code></div>
+            <div>{t("settings.marketNodeUrl")}: <code>{String(status?.node_url || remote.node_url || "-")}</code></div>
+            {remote.last_seen_at && (
+              <div>{t("settings.marketNodeLastSeen")}: {String(remote.last_seen_at)}</div>
+            )}
+          </div>
+        )}
+        <div className="form-group">
+          <label>{t("settings.marketNodeUrlLabel")}</label>
+          <input
+            className="form-input"
+            value={nodeURL}
+            onChange={(e) => setNodeURL(e.target.value)}
+            placeholder="https://your-node.example.com"
+          />
+          <p className="hint">{t("settings.marketNodeUrlHint")}</p>
+        </div>
+        <div className="form-group">
+          <label>{t("settings.marketNodeModels")}</label>
+          <input
+            className="form-input"
+            value={models}
+            onChange={(e) => setModels(e.target.value)}
+            placeholder="claude-sonnet-4-5, gpt-5"
+          />
+          <p className="hint">{t("settings.marketNodeModelsHint")}</p>
+        </div>
+        <div className="form-group">
+          <label>{t("settings.marketNodeProtocols")}</label>
+          <input
+            className="form-input"
+            value={protocols}
+            onChange={(e) => setProtocols(e.target.value)}
+            placeholder="openai-chat, anthropic, openai-responses, gemini"
+          />
+          <p className="hint">{t("settings.marketNodeProtocolsHint")}</p>
+        </div>
+        {message && (
+          <div className={message.ok ? "form-success" : "form-error"} style={{ marginBottom: 12 }}>
+            {message.text}
+          </div>
+        )}
+        <div className="settings-inline-actions">
+          <button className="btn-primary btn-sm" onClick={handleEnable} disabled={busy || !nodeURL.trim()}>
+            {busy ? t("common.loading") : t("settings.marketNodeEnable")}
+          </button>
+          {enabled && (
+            <button className="btn-danger btn-sm" onClick={handleDisable} disabled={busy}>
+              {t("settings.marketNodeDisable")}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="tab-content section-card">
+        <div className="section-heading">
+          <h2>{t("settings.marketNodeGatewayTitle")}</h2>
+          <p className="hint">{t("settings.marketNodeGatewayHint")}</p>
+        </div>
+        <ul className="hint" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
+          <li>{t("settings.marketNodeTip1")}</li>
+          <li>{t("settings.marketNodeTip2")}</li>
+          <li>{t("settings.marketNodeTip3")}</li>
+        </ul>
+      </div>
+    </>
+  );
+}

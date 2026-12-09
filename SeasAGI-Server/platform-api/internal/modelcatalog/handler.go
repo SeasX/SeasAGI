@@ -10,9 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/logging"
-	"github.com/gin-gonic/gin"
 )
 
 const modelSelectColumns = `model_id, display_name, description, category, family, provider, modality, context_window, max_output_tokens, input_price_micro_per_1m, output_price_micro_per_1m, cache_read_price_micro_per_1m, cache_write_5m_price_micro_per_1m, cache_write_1h_price_micro_per_1m, image_price_micro_per_1m, audio_price_micro_per_1m, reasoning_price_micro_per_1m, request_fixed_price_micro, endpoints, aliases, capabilities, input_modalities, output_modalities, supported_parameters, metadata, status, source, deprecated_at, updated_at`

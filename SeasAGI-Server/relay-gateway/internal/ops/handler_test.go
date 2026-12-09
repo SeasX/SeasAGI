@@ -8,10 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
 	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
-	"github.com/gin-gonic/gin"
 )
 
 func newOpsRouter() *gin.Engine {

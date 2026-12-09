@@ -9,8 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 )
 
 // writeCatalogFile writes data/model-catalog.yaml under a temp dir and switches the working directory there

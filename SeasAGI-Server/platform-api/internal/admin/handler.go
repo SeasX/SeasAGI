@@ -7,11 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
 	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
-	"github.com/gin-gonic/gin"
 )
 
 func Middleware() gin.HandlerFunc {
@@ -113,7 +114,9 @@ func DeleteUser(c *gin.Context) {
 		return
 	}
 
-	database.DB.Exec("DELETE FROM usage_records WHERE user_id = ?", userID)
+	if _, err := database.DB.Exec("DELETE FROM usage_records WHERE user_id = ?", userID); err != nil {
+		logging.Warningf("failed to delete usage records for user %s: %v", userID, err)
+	}
 	c.JSON(http.StatusOK, gin.H{"message": i18n.TFromContext(c, "admin.userDeleted")})
 }
 
@@ -168,18 +171,22 @@ func SeedChannelModels(c *gin.Context) {
 		return
 	}
 
-	database.DB.Exec("DELETE FROM channel_models WHERE channel_id = ?", channelID)
+	if _, err := database.DB.Exec("DELETE FROM channel_models WHERE channel_id = ?", channelID); err != nil {
+		logging.Warningf("failed to clear models for channel %s: %v", channelID, err)
+	}
 
 	for _, m := range req.Models {
 		capability := m.Capability
 		if capability == "" {
 			capability = "chat"
 		}
-		database.DB.Exec(
+		if _, err := database.DB.Exec(
 			`INSERT OR IGNORE INTO channel_models (channel_id, model_id, model_name, capability)
 			 VALUES (?, ?, ?, ?)`,
 			channelID, m.ModelID, m.ModelName, capability,
-		)
+		); err != nil {
+			logging.Warningf("failed to add model %s to channel %s: %v", m.ModelID, channelID, err)
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "models seeded", "count": len(req.Models)})

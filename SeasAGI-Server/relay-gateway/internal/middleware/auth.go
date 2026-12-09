@@ -8,10 +8,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/auth"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
-	"github.com/gin-gonic/gin"
 )
 
 // AdminAuth protects ops endpoints (/ops/*). It uses ADMIN_SECRET as the Bearer token

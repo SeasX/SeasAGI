@@ -7,8 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 )
 
 // initVersionDB prepares an isolated temporary SQLite database for cases that need one.

@@ -14,13 +14,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/hooks"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/telemetry"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/usage"
 	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
-	"github.com/gin-gonic/gin"
 )
 
 // Request body limits: regular JSON 32MB, multipart (audio/file) 64MB, in-memory buffer 16MB with the rest spilled to disk.
@@ -440,7 +441,7 @@ func relayJSONWithAuth(c *gin.Context, upstreamPath, capability string, xAPIKey 
 	var req struct {
 		Model string `json:"model"`
 	}
-	json.Unmarshal(bodyBytes, &req)
+	_ = json.Unmarshal(bodyBytes, &req)
 	c.Set("request_model", req.Model)
 
 	// P2-2: non-Chat endpoints also enforce alias capability admission.

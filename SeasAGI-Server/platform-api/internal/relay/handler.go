@@ -4,8 +4,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
 )
 
 type RelayGateway struct {

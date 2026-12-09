@@ -5,8 +5,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/auth"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/auth"
 )
 
 // S5: a configured RELAY_API_KEY is a long-lived credential that bypasses JWT expiry.

@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channelsync"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/health"
@@ -26,7 +28,6 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/secpolicy"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/usage"
-	"github.com/gin-gonic/gin"
 )
 
 var (

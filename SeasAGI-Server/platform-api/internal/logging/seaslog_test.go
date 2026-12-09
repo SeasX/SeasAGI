@@ -1,12 +1,13 @@
 package logging
 
 import (
-	sharedlog "github.com/SeasAGI/SeasAGI-Server/shared/logging"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	sharedlog "github.com/SeasAGI/SeasAGI-Server/shared/logging"
 )
 
 // resetLogging clears the global logging state, cleaning up again after the test to keep cases independent.

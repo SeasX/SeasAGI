@@ -10,12 +10,13 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/logging"
-	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/logging"
+	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
 )
 
 // Login/register rate limiting: in-memory token buckets (in-process), to mitigate online brute force and weak-password registration.

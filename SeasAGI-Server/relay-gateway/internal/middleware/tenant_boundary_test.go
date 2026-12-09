@@ -5,8 +5,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/auth"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/auth"
 )
 
 // Tenant identity can only come from the server-signed token. Historically X-Tenant-Id was used as a fallback,

@@ -11,8 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 	"gopkg.in/yaml.v3"
+
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 )
 
 type Channel struct {
@@ -601,13 +602,13 @@ func (s *Store) GetModelMetadata(modelID string) map[string]interface{} {
 
 	var capabilities, inputModalities, outputModalities, supportedParameters, endpoints, aliases []string
 	var metadata map[string]string
-	json.Unmarshal([]byte(capsJSON), &capabilities)
-	json.Unmarshal([]byte(inModJSON), &inputModalities)
-	json.Unmarshal([]byte(outModJSON), &outputModalities)
-	json.Unmarshal([]byte(paramsJSON), &supportedParameters)
-	json.Unmarshal([]byte(endpointsJSON), &endpoints)
-	json.Unmarshal([]byte(aliasesJSON), &aliases)
-	json.Unmarshal([]byte(metaJSON), &metadata)
+	_ = json.Unmarshal([]byte(capsJSON), &capabilities)
+	_ = json.Unmarshal([]byte(inModJSON), &inputModalities)
+	_ = json.Unmarshal([]byte(outModJSON), &outputModalities)
+	_ = json.Unmarshal([]byte(paramsJSON), &supportedParameters)
+	_ = json.Unmarshal([]byte(endpointsJSON), &endpoints)
+	_ = json.Unmarshal([]byte(aliasesJSON), &aliases)
+	_ = json.Unmarshal([]byte(metaJSON), &metadata)
 
 	return map[string]interface{}{
 		"display_name":      displayName,

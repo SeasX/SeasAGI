@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/auth"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/trace"
-	"github.com/gin-gonic/gin"
 )
 
 // TestRelayAttackMatrix covers privilege escalation, parameter tampering, and replay on the community relay data plane:

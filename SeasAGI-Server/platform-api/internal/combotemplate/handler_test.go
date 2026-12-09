@@ -10,8 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 )
 
 // zhCNLocale provides the custom locale bundle the tests need:

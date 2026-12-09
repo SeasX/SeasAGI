@@ -12,10 +12,11 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
 	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Server/shared/timeutil"
-	"github.com/gin-gonic/gin"
 )
 
 // BackupRecord represents a database backup record.
@@ -34,7 +35,9 @@ type BackupRecord struct {
 
 func generateID() string {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		panic(fmt.Sprintf("crypto/rand failed: %v", err))
+	}
 	return hex.EncodeToString(b)
 }
 
@@ -43,7 +46,9 @@ func backupDir() string {
 	if dir == "" {
 		dir = filepath.Join(filepath.Dir(database.Path()), "backups")
 	}
-	os.MkdirAll(dir, 0755)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		logging.Warningf("failed to create backup directory %s: %v", dir, err)
+	}
 	return dir
 }
 
@@ -194,7 +199,9 @@ func RestoreBackup(c *gin.Context) {
 	}
 
 	// Update restored_at timestamp
-	database.DB.Exec(`UPDATE seasagi_backups SET restored_at = CURRENT_TIMESTAMP WHERE backup_id = ?`, backupID)
+	if _, err := database.DB.Exec(`UPDATE seasagi_backups SET restored_at = CURRENT_TIMESTAMP WHERE backup_id = ?`, backupID); err != nil {
+		logging.Warningf("failed to mark backup %s as restored: %v", backupID, err)
+	}
 
 	c.JSON(http.StatusOK, gin.H{"restored": true, "backup_id": backupID, "note": "database restored atomically"})
 }

@@ -17,10 +17,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
-	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/SeasAGI/SeasAGI-Server/platform-api/internal/database"
+	"github.com/SeasAGI/SeasAGI-Server/shared/i18n"
 )
 
 // oauthProviderConfig describes an OAuth provider's endpoints and credentials (credentials are stored server-side only).
