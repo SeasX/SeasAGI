@@ -105,6 +105,7 @@ func TestResolveInstallPathRejectsEscape(t *testing.T) {
 func TestInstallFromGitHubRejectsInvalidRepoURL(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	svc := NewService()
 
 	cases := []string{
@@ -133,6 +134,7 @@ func TestInstallFromGitHubRejectsInvalidRepoURL(t *testing.T) {
 func TestInstallFromGitHubRejectsInvalidNameWithoutCreatingDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	svc := NewService()
 
 	if err := svc.InstallFromGitHub("https://github.com/owner/repo", "../escape"); err == nil {

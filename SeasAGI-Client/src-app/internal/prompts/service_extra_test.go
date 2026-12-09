@@ -12,6 +12,7 @@ func newHomeService(t *testing.T) (string, *Service) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	return home, NewService()
 }
 
@@ -79,6 +80,7 @@ func TestSavePresetDefaultSyncsToAppFile(t *testing.T) {
 func TestLoadInvalidJSON(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	dir := filepath.Join(home, ".seasagi")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -97,6 +99,7 @@ func TestLoadInvalidJSON(t *testing.T) {
 func TestPersistMkdirError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	// Occupy .seasagi with a file of the same name so MkdirAll(".seasagi") fails.
 	if err := os.WriteFile(filepath.Join(home, ".seasagi"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
@@ -115,6 +118,7 @@ func TestPersistMkdirError(t *testing.T) {
 func TestPersistWriteTmpError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	dir := filepath.Join(home, ".seasagi")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -137,6 +141,7 @@ func TestPersistWriteTmpError(t *testing.T) {
 func TestPersistRenameError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	dir := filepath.Join(home, ".seasagi")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)

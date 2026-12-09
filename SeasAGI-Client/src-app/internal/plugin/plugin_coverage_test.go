@@ -309,7 +309,11 @@ func TestPluginStoreInstallFromLocalAndUninstall(t *testing.T) {
 func TestPluginStoreDefaultBaseDir(t *testing.T) {
 	home := t.TempDir()
 	old, existed := os.LookupEnv("HOME")
+	oldProfile, profileExisted := os.LookupEnv("USERPROFILE")
 	if err := os.Setenv("HOME", home); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Setenv("USERPROFILE", home); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
@@ -317,6 +321,11 @@ func TestPluginStoreDefaultBaseDir(t *testing.T) {
 			_ = os.Setenv("HOME", old)
 		} else {
 			_ = os.Unsetenv("HOME")
+		}
+		if profileExisted {
+			_ = os.Setenv("USERPROFILE", oldProfile)
+		} else {
+			_ = os.Unsetenv("USERPROFILE")
 		}
 	}()
 

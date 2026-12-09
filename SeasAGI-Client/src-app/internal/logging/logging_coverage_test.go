@@ -3,6 +3,7 @@ package logging
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -35,8 +36,13 @@ func resetGlobalLogger(t *testing.T) {
 // newTempLogger installs a global logger backed by a temporary directory.
 func newTempLogger(t *testing.T) *fileLogger {
 	t.Helper()
+	// Create the directory before registering the logger cleanup:
+	// cleanups run LIFO, and the logger's file must be closed before
+	// the TempDir cleanup tries to remove it (Windows cannot delete
+	// an open file).
+	dir := t.TempDir()
 	resetGlobalLogger(t)
-	if err := Init(t.TempDir()); err != nil {
+	if err := Init(dir); err != nil {
 		t.Fatalf("Init: %v", err)
 	}
 	l := Logger()
@@ -81,6 +87,7 @@ func TestInitDefaultHome(t *testing.T) {
 	resetGlobalLogger(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	if err := Init(""); err != nil {
 		t.Fatalf("Init(\"\"): %v", err)
@@ -109,6 +116,7 @@ func TestEnsureInitViaLogDir(t *testing.T) {
 	resetGlobalLogger(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	// First call initializes; second call takes the already-initialized branch.
 	first := LogDir()
@@ -131,7 +139,10 @@ func TestEnsureInitFallbackToTemp(t *testing.T) {
 	}
 	tmp := t.TempDir()
 	t.Setenv("HOME", homeFile)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("TMPDIR", tmp)
+	t.Setenv("TMP", tmp)
+	t.Setenv("TEMP", tmp)
 
 	if got := LogDir(); got != filepath.Join(tmp, "seasagi-logs", clientLoggerName) {
 		t.Fatalf("LogDir = %q, want fallback under TMPDIR", got)
@@ -152,7 +163,10 @@ func TestLogAtUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", homeFile)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("TMPDIR", tmpFile)
+	t.Setenv("TMP", tmpFile)
+	t.Setenv("TEMP", tmpFile)
 
 	if err := Error("boom"); err == nil {
 		t.Fatal("Error should fail when no log directory is writable")
@@ -414,8 +428,10 @@ func TestLogRotatorLogPathAndTotalSizeEdges(t *testing.T) {
 	// A path nested under a regular file yields ENOTDIR, which is not "not exist".
 	notDir := filepath.Join(file, "child.log")
 	r = NewLogRotator(notDir, DefaultRotationConfig())
-	if _, err := r.TotalSize(); err == nil {
-		t.Error("TotalSize should fail with ENOTDIR")
+	if runtime.GOOS != "windows" {
+		if _, err := r.TotalSize(); err == nil {
+			t.Error("TotalSize should fail with ENOTDIR")
+		}
 	}
 }
 
@@ -443,8 +459,10 @@ func TestCheckAndRotateNoFileAndBelowThreshold(t *testing.T) {
 	}
 
 	notDir := filepath.Join(file, "child.log")
-	if err := NewLogRotator(notDir, DefaultRotationConfig()).CheckAndRotate(); err == nil {
-		t.Error("CheckAndRotate should fail with ENOTDIR")
+	if runtime.GOOS != "windows" {
+		if err := NewLogRotator(notDir, DefaultRotationConfig()).CheckAndRotate(); err == nil {
+			t.Error("CheckAndRotate should fail with ENOTDIR")
+		}
 	}
 }
 

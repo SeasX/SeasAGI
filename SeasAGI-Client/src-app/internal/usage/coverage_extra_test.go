@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -13,6 +14,7 @@ import (
 func TestNewServiceFromHomeDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	svc := NewService()
 	if len(svc.ListPricing()) == 0 {
@@ -228,6 +230,9 @@ func TestPersistMkdirError(t *testing.T) {
 
 // TestPersistWriteError covers the branch where persist fails to write the temp file (directory read-only).
 func TestPersistWriteError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod read-only directories do not block writes on Windows")
+	}
 	dir := t.TempDir()
 	ro := filepath.Join(dir, "ro")
 	if err := os.MkdirAll(ro, 0o700); err != nil {

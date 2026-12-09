@@ -65,9 +65,11 @@ install:
       fi
       export PATH=/usr/local/go/bin:$PATH
       # The macOS image presets GOROOT to its bundled old Go
-      # (gvm 1.21.6); without this override the 1.25 binary
-      # compiles against the 1.21 standard library.
-      export GOROOT=/usr/local/go
+      # (gvm 1.21.6), which makes the 1.25 binary compile against
+      # the 1.21 standard library. Unset it in every sh step: with
+      # no GOROOT in the environment, the go binary uses its own
+      # root, wherever this image installed it.
+      unset GOROOT
       go version
       node --version
       npm --version
@@ -88,7 +90,7 @@ install:
       # $(go env GOPATH)/bin, so no PATH change has to survive this step.
       if [ "$COMPONENT" = "client" ]; then
         export PATH=/usr/local/go/bin:$PATH
-        export GOROOT=/usr/local/go
+        unset GOROOT
         go install github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}
       fi
   # ---------------- Windows ----------------
@@ -146,7 +148,7 @@ build_script:
   - sh: |
       set -e
       export PATH=/usr/local/go/bin:$PATH
-      export GOROOT=/usr/local/go
+      unset GOROOT
       # Vite 5 (client frontend, server admin) needs Node >= 18. AppVeyor
       # images carry several Node versions under nvm; select the pinned one
       # inside this step because env changes do not survive between steps.
@@ -198,7 +200,7 @@ test_script:
   - sh: |
       set -e
       export PATH=/usr/local/go/bin:$PATH
-      export GOROOT=/usr/local/go
+      unset GOROOT
       if [ "$COMPONENT" = "client" ]; then
         cd SeasAGI-Client/src-app && go test ./... -timeout 300s
       else

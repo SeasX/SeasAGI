@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -329,6 +330,7 @@ func TestKeychainRootDefault(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("SEASAGI_KEYCHAIN_DIR", "")
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	got, err := keychainRoot()
 	if err != nil {
@@ -355,6 +357,9 @@ func TestKeychainRootTrimsWhitespace(t *testing.T) {
 func TestKeychainRootHomeError(t *testing.T) {
 	t.Setenv("SEASAGI_KEYCHAIN_DIR", "")
 	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("HOMEDRIVE", "")
+	t.Setenv("HOMEPATH", "")
 
 	if _, err := keychainRoot(); err == nil {
 		t.Fatal("expected home resolution error")
@@ -390,6 +395,9 @@ func TestLoadMasterKeyErrors(t *testing.T) {
 func TestLoadMasterKeyRootError(t *testing.T) {
 	t.Setenv("SEASAGI_KEYCHAIN_DIR", "")
 	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("HOMEDRIVE", "")
+	t.Setenv("HOMEPATH", "")
 
 	if _, err := loadMasterKey(); err == nil {
 		t.Fatal("expected keychain root error")
@@ -425,6 +433,9 @@ func TestLoadOrCreateMasterKeyExistingFileRace(t *testing.T) {
 }
 
 func TestLoadOrCreateMasterKeyMkdirError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod read-only directories do not block writes on Windows")
+	}
 	parent := t.TempDir()
 	root := filepath.Join(parent, "kc")
 	if err := os.Chmod(parent, 0o500); err != nil {
@@ -439,6 +450,9 @@ func TestLoadOrCreateMasterKeyMkdirError(t *testing.T) {
 }
 
 func TestLoadOrCreateMasterKeyCreateError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod read-only directories do not block writes on Windows")
+	}
 	root := filepath.Join(t.TempDir(), "kc")
 	if err := os.MkdirAll(root, 0o500); err != nil {
 		t.Fatalf("mkdir root: %v", err)
@@ -535,6 +549,9 @@ func TestWriteKeyFileMkdirError(t *testing.T) {
 }
 
 func TestWriteKeyFileCreateTempError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod read-only directories do not block writes on Windows")
+	}
 	dir := filepath.Join(t.TempDir(), "readonly")
 	if err := os.MkdirAll(dir, 0o500); err != nil {
 		t.Fatalf("mkdir: %v", err)
@@ -548,6 +565,9 @@ func TestWriteKeyFileCreateTempError(t *testing.T) {
 func TestFileStoreDeleteEntryPathError(t *testing.T) {
 	t.Setenv("SEASAGI_KEYCHAIN_DIR", "")
 	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("HOMEDRIVE", "")
+	t.Setenv("HOMEPATH", "")
 
 	if err := fileStoreDelete("x"); err == nil {
 		t.Fatal("expected entryFilePath error")

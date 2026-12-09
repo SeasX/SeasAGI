@@ -3,6 +3,7 @@ package mcp
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 )
@@ -10,10 +11,13 @@ import (
 func setupTestDir(t *testing.T) (string, func()) {
 	t.Helper()
 	origHome := os.Getenv("HOME")
+	origProfile := os.Getenv("USERPROFILE")
 	tempDir := t.TempDir()
 	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
 	return tempDir, func() {
 		os.Setenv("HOME", origHome)
+		os.Setenv("USERPROFILE", origProfile)
 	}
 }
 
@@ -231,6 +235,9 @@ func TestConcurrentAccess(t *testing.T) {
 
 // TestPersistWritesPrivatePermissions asserts that MCP config containing env credentials is persisted with 0600/0700 permissions (CL-S8).
 func TestPersistWritesPrivatePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not report Unix permission bits")
+	}
 	_, cleanup := setupTestDir(t)
 	defer cleanup()
 

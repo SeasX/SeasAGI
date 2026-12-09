@@ -11,6 +11,7 @@ import (
 func TestNewServiceLoadsFromHomeDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	s := NewService()
 	wantPath := filepath.Join(home, ".seasagi", "logs.json")

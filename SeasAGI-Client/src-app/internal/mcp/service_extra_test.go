@@ -10,6 +10,7 @@ import (
 func TestNewServiceLoadsExistingConfig(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	path := filepath.Join(home, ".seasagi", "mcp_servers.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -30,6 +31,7 @@ func TestNewServiceLoadsExistingConfig(t *testing.T) {
 func TestNewServiceIgnoresCorruptConfig(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	path := filepath.Join(home, ".seasagi", "mcp_servers.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -77,6 +79,7 @@ func TestValidateServerTarget(t *testing.T) {
 func TestSaveServerRejectsInvalidTarget(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	svc := NewService()
 	err := svc.SaveServer(MCPServer{Name: "bad", Transport: "http"})

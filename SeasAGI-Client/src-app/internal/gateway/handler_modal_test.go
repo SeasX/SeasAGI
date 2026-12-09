@@ -68,6 +68,7 @@ func writeChannelState(t *testing.T, channels []map[string]any, cfgExtra map[str
 func newChannelGateway(t *testing.T, channels []map[string]any, cfgExtra map[string]any) *Service {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, writeChannelState(t, channels, cfgExtra))
 	return NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
 }
@@ -339,6 +340,7 @@ func TestGovernExplicitTextFields(t *testing.T) {
 	}
 
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, filepath.Join(t.TempDir(), "config.json"))
 	svc := &Service{configSvc: cfgSvc, security: newSecurityGuard()}
 

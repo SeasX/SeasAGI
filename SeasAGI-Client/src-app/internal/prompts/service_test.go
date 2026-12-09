@@ -11,10 +11,13 @@ import (
 func setupTestDir(t *testing.T) (string, func()) {
 	t.Helper()
 	origHome := os.Getenv("HOME")
+	origProfile := os.Getenv("USERPROFILE")
 	tempDir := t.TempDir()
 	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
 	return tempDir, func() {
 		os.Setenv("HOME", origHome)
+		os.Setenv("USERPROFILE", origProfile)
 	}
 }
 

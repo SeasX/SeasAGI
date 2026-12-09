@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -95,6 +96,7 @@ func TestManagerLocalPushPullSuccess(t *testing.T) {
 func TestManagerICloudPushPull(t *testing.T) {
 	t.Setenv(syncHMACEnv, "icloud-key")
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	localDir := t.TempDir()
 	payload := []byte(`[{"name":"icloud"}]`)
@@ -124,6 +126,7 @@ func TestManagerICloudPushPull(t *testing.T) {
 func TestManagerICloudPullMissingDir(t *testing.T) {
 	t.Setenv(syncHMACEnv, "k")
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	mgr := NewManager(SyncConfig{Provider: ProviderICloud})
 	if err := mgr.Pull(t.TempDir()); err == nil {
@@ -370,6 +373,9 @@ func TestWriteSyncFileMkdirError(t *testing.T) {
 }
 
 func TestWriteSyncFileCreateTempError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod read-only directories do not block writes on Windows")
+	}
 	dir := t.TempDir()
 	if err := os.Chmod(dir, 0o500); err != nil {
 		t.Fatal(err)

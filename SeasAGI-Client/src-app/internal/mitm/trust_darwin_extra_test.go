@@ -5,6 +5,7 @@ package mitm
 import (
 	"encoding/pem"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -46,12 +47,16 @@ func testCAPEM(t *testing.T) []byte {
 func TestDarwinUserKeychainPath(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	want := filepath.Join(home, "Library", "Keychains", "login.keychain-db")
 	if got := darwinUserKeychainPath(); got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 
 	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("HOMEDRIVE", "")
+	t.Setenv("HOMEPATH", "")
 	if got := darwinUserKeychainPath(); got != "login.keychain-db" {
 		t.Fatalf("HOME 为空时应回退为 login.keychain-db，实际 %q", got)
 	}
@@ -87,6 +92,7 @@ func TestPEMSHA256FingerprintParseError(t *testing.T) {
 
 func TestDarwinTrustIsInstalled(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	d := &darwinTrustInstaller{certLabel: darwinCertLabel}
 
 	// Return true as soon as the first keychain hits
@@ -196,6 +202,7 @@ func TestDarwinKeychainHasFingerprint(t *testing.T) {
 
 func TestDarwinTrustUninstall(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	d := &darwinTrustInstaller{certLabel: darwinCertLabel}
 
 	// Both keychain deletions succeed
@@ -229,6 +236,7 @@ func TestDarwinTrustUninstall(t *testing.T) {
 // TestDarwinIsInstalledFingerprintError covers isInstalledFingerprint's error branch when the command errors.
 func TestDarwinIsInstalledFingerprintError(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	d := &darwinTrustInstaller{certLabel: darwinCertLabel}
 	stubSecurityCombinedOutput(t, func(args ...string) ([]byte, error) {
 		return []byte("kaboom"), errors.New("exit status 1")
@@ -246,6 +254,7 @@ func TestDarwinTrustInstallAlreadyInstalled(t *testing.T) {
 		t.Fatalf("pemSHA256Fingerprint: %v", err)
 	}
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	var installCalls int
 	stubSecurityCombinedOutput(t, func(args ...string) ([]byte, error) {
@@ -271,6 +280,7 @@ func TestDarwinTrustInstallFresh(t *testing.T) {
 		t.Fatalf("pemSHA256Fingerprint: %v", err)
 	}
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	var findCalls int
 	stubSecurityCombinedOutput(t, func(args ...string) ([]byte, error) {
@@ -300,6 +310,7 @@ func TestDarwinTrustInstallFresh(t *testing.T) {
 func TestDarwinTrustInstallVerificationFails(t *testing.T) {
 	pemBytes := testCAPEM(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	stubSecurityCombinedOutput(t, func(args ...string) ([]byte, error) {
 		if len(args) > 0 {

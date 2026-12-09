@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -57,6 +58,7 @@ func TestRedactURLSecretsEdgeCases(t *testing.T) {
 func TestExportIncludesPromptPresets(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	dir := filepath.Join(home, ".seasagi")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -92,6 +94,7 @@ func TestExportIncludesPromptPresets(t *testing.T) {
 func TestImportSavesChannelsAndDefaultModel(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	cfgSvc := newConfigService(t, home)
 	data := ExportData{
@@ -141,6 +144,7 @@ func TestImportSavesChannelsAndDefaultModel(t *testing.T) {
 func TestImportChannelSaveError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	data := ExportData{
 		Version:  "1.0",
@@ -164,6 +168,7 @@ func TestImportChannelSaveError(t *testing.T) {
 func TestImportMCPWriteErrorWhenSeasagiPathIsFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	// Make .seasagi a regular file so MkdirAll fails because the path is already occupied by a file.
 	if err := os.WriteFile(filepath.Join(home, ".seasagi"), []byte("x"), 0o644); err != nil {
@@ -192,6 +197,7 @@ func TestImportMCPWriteErrorWhenSeasagiPathIsFile(t *testing.T) {
 func TestImportPromptWriteErrorWhenTargetIsDirectory(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	// rename fails when the target path is already a non-empty directory.
 	if err := os.MkdirAll(filepath.Join(home, ".seasagi", "prompt_presets.json"), 0o755); err != nil {
@@ -218,6 +224,9 @@ func TestImportPromptWriteErrorWhenTargetIsDirectory(t *testing.T) {
 
 // TestWritePrivateFileAtomicCreateTempError covers the branch where creating the temp file fails.
 func TestWritePrivateFileAtomicCreateTempError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod read-only directories do not block writes on Windows")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root 会绕过目录写权限限制")
 	}

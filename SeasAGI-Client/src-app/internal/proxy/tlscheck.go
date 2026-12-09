@@ -136,7 +136,8 @@ func ClassifyNetworkError(err error) NetworkErrorClass {
 	if errors.Is(err, syscall.ECONNREFUSED) {
 		return NetworkErrorConnectionRefused
 	}
-	if strings.Contains(strings.ToLower(err.Error()), "connection refused") {
+	if msg := strings.ToLower(err.Error()); strings.Contains(msg, "connection refused") || strings.Contains(msg, "actively refused") {
+		// "actively refused" is the Windows phrasing of ECONNREFUSED.
 		return NetworkErrorConnectionRefused
 	}
 

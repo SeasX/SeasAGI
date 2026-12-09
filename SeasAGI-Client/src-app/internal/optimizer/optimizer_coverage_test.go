@@ -1,6 +1,7 @@
 package optimizer
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 func newTestHarness(t *testing.T, cfg config.AppConfig) (*Service, *config.Service, *usage.Service) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewServiceWithPath(cfg, filepath.Join(t.TempDir(), "config.json"))
 	usageSvc := usage.NewService()
 	return NewService(cfgSvc, usageSvc), cfgSvc, usageSvc

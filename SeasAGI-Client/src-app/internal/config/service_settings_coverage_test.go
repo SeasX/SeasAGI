@@ -42,6 +42,7 @@ func TestEnsureOptimizationConfigBranches(t *testing.T) {
 // TestLoadOrDefaultReturnsError covers the error branch when loading a corrupt config (the config path is a directory).
 func TestLoadOrDefaultReturnsError(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	// Create the config path itself as a directory: reading fails, and the subsequent repair write also fails, so LoadOrDefault ultimately returns an error.
 	if err := os.MkdirAll(defaultConfigPath(), 0o700); err != nil {
 		t.Fatalf("创建目录: %v", err)
@@ -95,6 +96,9 @@ func TestWriteFileAtomicErrors(t *testing.T) {
 // TestDefaultConfigPathHomeUnset covers the fallback path when $HOME is empty.
 func TestDefaultConfigPathHomeUnset(t *testing.T) {
 	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("HOMEDRIVE", "")
+	t.Setenv("HOMEPATH", "")
 	if got := defaultConfigPath(); got != "seasagi-config.json" {
 		t.Fatalf("defaultConfigPath = %q, want seasagi-config.json", got)
 	}

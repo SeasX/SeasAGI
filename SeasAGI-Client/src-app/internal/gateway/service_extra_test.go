@@ -38,6 +38,7 @@ func writeGatewayState(t *testing.T, state map[string]any) string {
 func newServiceFromState(t *testing.T, state map[string]any) (*Service, *config.Service) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	path := writeGatewayState(t, state)
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, path)
 	svc := NewService(0, "svc-test-token", cfgSvc, auth.NewService(), logs.NewService())
@@ -118,6 +119,7 @@ func TestNewServiceStateStoreInitFailure(t *testing.T) {
 		t.Fatalf("prepare HOME file: %v", err)
 	}
 	t.Setenv("HOME", homeFile)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	cfgPath := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(cfgPath, []byte(`{}`), 0o644); err != nil {

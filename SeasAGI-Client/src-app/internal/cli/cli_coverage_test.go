@@ -143,6 +143,7 @@ func TestCLIValidateCodexWSConfigAllFields(t *testing.T) {
 func TestCLISetupConfigErrors(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("HOME", tmpDir)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	// ~/.claude is a file -> MkdirAll fails
 	if err := os.WriteFile(filepath.Join(tmpDir, ".claude"), []byte("x"), 0o600); err != nil {
@@ -165,6 +166,7 @@ func TestCLISetupConfigErrors(t *testing.T) {
 func TestCLISetupConfigInvalidExisting(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("HOME", tmpDir)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	configPath := filepath.Join(tmpDir, ".windsurf", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(configPath), 0o700); err != nil {

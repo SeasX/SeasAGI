@@ -3,6 +3,7 @@ package keychain
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -48,8 +49,10 @@ func TestFileStoreRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat master key: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != keychainFileMode {
-		t.Fatalf("master key perm = %o, want %o", perm, keychainFileMode)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != keychainFileMode {
+			t.Fatalf("master key perm = %o, want %o", perm, keychainFileMode)
+		}
 	}
 
 	// Same for the entry file permissions
@@ -57,8 +60,10 @@ func TestFileStoreRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat entry: %v", err)
 	}
-	if perm := entryInfo.Mode().Perm(); perm != keychainFileMode {
-		t.Fatalf("entry perm = %o, want %o", perm, keychainFileMode)
+	if runtime.GOOS != "windows" {
+		if perm := entryInfo.Mode().Perm(); perm != keychainFileMode {
+			t.Fatalf("entry perm = %o, want %o", perm, keychainFileMode)
+		}
 	}
 }
 

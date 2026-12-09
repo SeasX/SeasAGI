@@ -21,6 +21,7 @@ func setupTargetsCacheHome(t *testing.T) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	if err := os.MkdirAll(filepath.Join(home, ".seasagi"), 0o700); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
@@ -38,6 +39,7 @@ func TestFetchTargetsNotConfigured(t *testing.T) {
 func TestFetchTargetsSuccess(t *testing.T) {
 	resetDynamicTargets(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	var gotAuth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,6 +66,7 @@ func TestFetchTargetsSuccess(t *testing.T) {
 func TestFetchTargetsNilContext(t *testing.T) {
 	resetDynamicTargets(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"data":[]}`))
 	}))
@@ -79,6 +82,7 @@ func TestFetchTargetsNilContext(t *testing.T) {
 func TestFetchTargetsServerErrorNoCache(t *testing.T) {
 	resetDynamicTargets(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))
@@ -133,6 +137,7 @@ func TestFetchTargetsNetworkErrorFallsBackToCache(t *testing.T) {
 func TestFetchTargetsNetworkErrorNoCache(t *testing.T) {
 	resetDynamicTargets(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	url := srv.URL
 	srv.Close()
@@ -147,6 +152,7 @@ func TestFetchTargetsNetworkErrorNoCache(t *testing.T) {
 func TestFetchTargetsDecodeError(t *testing.T) {
 	resetDynamicTargets(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("not json"))
 	}))
@@ -191,6 +197,7 @@ func TestMergedTargetsWithDynamic(t *testing.T) {
 func TestTargetsCachePathAndLoad(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	want := home + "/.seasagi/" + mitmCacheFile
 	if got := getCachePath(); got != want {
 		t.Fatalf("getCachePath = %q, want %q", got, want)
@@ -214,6 +221,9 @@ func TestTargetsCachePathAndLoad(t *testing.T) {
 // TestGetCachePathHomeUnset covers getCachePath's fallback branch when HOME is unset.
 func TestGetCachePathHomeUnset(t *testing.T) {
 	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("HOMEDRIVE", "")
+	t.Setenv("HOMEPATH", "")
 	if got := getCachePath(); got != mitmCacheFile {
 		t.Fatalf("HOME 未设置时应回退为 %q，实际 %q", mitmCacheFile, got)
 	}

@@ -75,6 +75,7 @@ func TestExportChannelsRedactCredentials(t *testing.T) {
 func TestExportRedactsMCPSecretsAndMarksFlag(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	seasagiDir := filepath.Join(home, ".seasagi")
 	if err := os.MkdirAll(seasagiDir, 0o755); err != nil {
@@ -146,6 +147,7 @@ func TestExportRedactsMCPSecretsAndMarksFlag(t *testing.T) {
 func TestImportWritesPrivatePermissions(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, filepath.Join(home, "config.json"))
 	s := NewService(cfgSvc)

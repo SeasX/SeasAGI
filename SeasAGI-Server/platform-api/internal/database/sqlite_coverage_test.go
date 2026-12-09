@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -51,6 +52,7 @@ func TestPathAndReader(t *testing.T) {
 func TestInitEmptyPathUsesHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	if err := Init(""); err != nil {
 		t.Fatalf("init with empty path failed: %v", err)

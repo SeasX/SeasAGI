@@ -75,6 +75,7 @@ func writeMultiKeyConfig(t *testing.T, upstreamURL string, keys []string, extraC
 func newForwardTestService(t *testing.T) *Service {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, filepath.Join(t.TempDir(), "config.json"))
 	return NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
 }
