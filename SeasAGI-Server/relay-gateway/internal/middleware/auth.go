@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -87,11 +88,20 @@ func AuthRequired() gin.HandlerFunc {
 	}
 }
 
+// traceSeq numbers server-minted trace ids; see Logger.
+var traceSeq atomic.Uint64
+
 func Logger() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		traceID := c.GetHeader("X-Trace-Id")
 		if traceID == "" {
-			traceID = fmt.Sprintf("trace-%d", time.Now().UnixNano())
+			// The wall clock alone does not make the id unique: on
+			// Windows it can tick as coarsely as ~15ms, so two requests
+			// in the same tick would mint the same trace_id and the
+			// trace store's INSERT OR IGNORE would silently drop one
+			// request's record. The atomic sequence keeps ids unique
+			// within the process.
+			traceID = fmt.Sprintf("trace-%d-%d", time.Now().UnixNano(), traceSeq.Add(1))
 		}
 		c.Set("trace_id", traceID)
 		c.Writer.Header().Set("X-Trace-Id", traceID)

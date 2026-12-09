@@ -68,6 +68,14 @@ func TestRelayAttackMatrix(t *testing.T) {
 	})
 
 	trace.InitStore(store.DBPath())
+	// The trace store holds its own handle on the same SQLite file as
+	// the channel store; without closing it, the TempDir cleanup cannot
+	// remove relay-gateway.db on Windows.
+	t.Cleanup(func() {
+		if ts := trace.GetStore(); ts != nil {
+			ts.Close()
+		}
+	})
 
 	token, err := auth.GenerateToken("user-attack", "chan-test")
 	if err != nil {
