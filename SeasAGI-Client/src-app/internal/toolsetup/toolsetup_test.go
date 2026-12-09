@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -93,8 +94,10 @@ func TestApplyClaudeMergesAndReverts(t *testing.T) {
 	if !strings.Contains(string(updated), opts.GatewayRoot) || !strings.Contains(string(updated), opts.Token) {
 		t.Fatal("gateway settings missing from merged config")
 	}
-	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
-		t.Fatalf("config with token must be 0600, got %o", info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+			t.Fatalf("config with token must be 0600, got %o", info.Mode().Perm())
+		}
 	}
 
 	if err := Revert(ToolClaudeCode, opts); err != nil {

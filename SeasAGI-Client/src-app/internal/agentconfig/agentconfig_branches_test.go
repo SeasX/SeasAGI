@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -47,7 +48,9 @@ func TestConnectStatErrorIsPropagated(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected stat error")
 	}
-	if errors.Is(err, ErrNotInstalled) {
+	if runtime.GOOS != "windows" && errors.Is(err, ErrNotInstalled) {
+		// Windows reports a path under a regular file as not-found, so the
+		// ENOTDIR distinction this asserts does not exist there.
 		t.Fatalf("ENOTDIR should not be reported as ErrNotInstalled: %v", err)
 	}
 }
@@ -103,6 +106,9 @@ func TestConnectInvalidNestedField(t *testing.T) {
 
 // TestConnectBackupWriteError covers the branch where writing the backup fails.
 func TestConnectBackupWriteError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod read-only directories do not block writes on Windows")
+	}
 	home := t.TempDir()
 	path := claudeConfigPath(home)
 	writeJSON(t, path, `{"env":{}}`, 0o644)
@@ -242,6 +248,9 @@ func TestDisconnectConfigReadError(t *testing.T) {
 
 // TestDisconnectRestoreError covers the branch where writing back the original config fails.
 func TestDisconnectRestoreError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod read-only directories do not block writes on Windows")
+	}
 	home := t.TempDir()
 	path := claudeConfigPath(home)
 	writeJSON(t, path, `{"env":{}}`, 0o644)
@@ -293,7 +302,7 @@ func TestDisconnectZeroModeUsesDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat config: %v", err)
 	}
-	if info.Mode().Perm() != 0o644 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o644 {
 		t.Errorf("restored permissions = %o, want 644", info.Mode().Perm())
 	}
 }

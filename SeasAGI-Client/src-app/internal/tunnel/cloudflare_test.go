@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -73,8 +74,12 @@ func TestExtractCloudflaredFromTGZ(t *testing.T) {
 }
 
 func TestCloudflaredCacheDirPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not report Unix permission bits")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	dir, err := cloudflaredCacheDir()
 	if err != nil {
 		t.Fatalf("cloudflaredCacheDir: %v", err)

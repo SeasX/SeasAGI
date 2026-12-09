@@ -68,6 +68,7 @@ func TestCaptureNetworkID(t *testing.T) {
 func TestSetAutoLaunchEnableDisable(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	launchAgentsDir := filepath.Join(home, "Library", "LaunchAgents")
 	if err := os.MkdirAll(launchAgentsDir, 0o755); err != nil {
@@ -98,6 +99,7 @@ func TestSetAutoLaunchEnableDisable(t *testing.T) {
 
 func TestSetAutoLaunchExecutableError(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	stubOsExecutable(t, func() (string, error) { return "", errors.New("no executable") })
 	if err := SetAutoLaunch(true); err == nil {
 		t.Fatal("osExecutable 失败时应返回错误")

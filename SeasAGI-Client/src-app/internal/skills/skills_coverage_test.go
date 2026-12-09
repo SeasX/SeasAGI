@@ -3,12 +3,16 @@ package skills
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 // writeExecutable drops an executable stub script so PATH can be pointed at a
 // deterministic fake for git/ln/cp without touching the real binaries.
 func writeExecutable(t *testing.T, dir, name, content string) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake binaries are Unix shell scripts and cannot execute on Windows")
+	}
 	t.Helper()
 	p := filepath.Join(dir, name)
 	if err := os.WriteFile(p, []byte(content), 0o755); err != nil {
@@ -128,6 +132,7 @@ func TestValidateGitHubRepoURL(t *testing.T) {
 func TestInstallFromGitHubSuccessAndUpdate(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	bin := t.TempDir()
 	// Fake git: create the destination (last argument) as a directory.
 	writeExecutable(t, bin, "git", "#!/bin/sh\nfor last; do :; done\nmkdir -p \"$last\"\n")
@@ -159,6 +164,7 @@ func TestInstallFromGitHubSuccessAndUpdate(t *testing.T) {
 func TestInstallFromGitHubCloneFailure(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	bin := t.TempDir()
 	writeExecutable(t, bin, "git", "#!/bin/sh\nexit 1\n")
 	prependPath(t, bin)
@@ -177,6 +183,7 @@ func TestInstallFromGitHubCloneFailure(t *testing.T) {
 func TestInstallFromGitHubMkdirFailure(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	if err := os.WriteFile(filepath.Join(home, ".claude"), []byte("x"), 0o600); err != nil {
 		t.Fatalf("write blocker: %v", err)
 	}
@@ -193,6 +200,7 @@ func TestInstallFromGitHubMkdirFailure(t *testing.T) {
 func TestInstallFromLocalValidation(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	dir := t.TempDir()
 
 	regularFile := filepath.Join(dir, "file.txt")
@@ -224,6 +232,7 @@ func TestInstallFromLocalValidation(t *testing.T) {
 func TestInstallFromLocalSymlinkAndUpdate(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	src := t.TempDir()
 
 	svc := NewService()
@@ -247,6 +256,7 @@ func TestInstallFromLocalSymlinkAndUpdate(t *testing.T) {
 func TestInstallFromLocalCopyFallback(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	bin := t.TempDir()
 	writeExecutable(t, bin, "ln", "#!/bin/sh\nexit 1\n")
 	writeExecutable(t, bin, "cp", "#!/bin/sh\nfor last; do :; done\nmkdir -p \"$last\"\n")
@@ -266,6 +276,7 @@ func TestInstallFromLocalCopyFallback(t *testing.T) {
 func TestInstallFromLocalCopyFailure(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	bin := t.TempDir()
 	writeExecutable(t, bin, "ln", "#!/bin/sh\nexit 1\n")
 	writeExecutable(t, bin, "cp", "#!/bin/sh\nexit 1\n")
@@ -285,6 +296,7 @@ func TestInstallFromLocalCopyFailure(t *testing.T) {
 func TestInstallFromLocalMkdirFailure(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	if err := os.WriteFile(filepath.Join(home, ".claude"), []byte("x"), 0o600); err != nil {
 		t.Fatalf("write blocker: %v", err)
 	}
@@ -335,6 +347,7 @@ func TestUninstallSkillRemovalBranches(t *testing.T) {
 func TestScanSkillsDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	skillsDir := filepath.Join(home, ".claude", "skills")
 	if err := os.MkdirAll(filepath.Join(skillsDir, "skill-a"), 0o755); err != nil {
 		t.Fatalf("mkdir skill-a: %v", err)
@@ -365,6 +378,7 @@ func TestScanSkillsDir(t *testing.T) {
 func TestScanSkillsDirMissing(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	svc := NewService()
 	if _, err := svc.ScanSkillsDir(); err == nil {
 		t.Fatal("expected error when skills dir is missing")

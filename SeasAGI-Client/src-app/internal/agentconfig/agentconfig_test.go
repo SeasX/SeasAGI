@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -119,7 +120,7 @@ func TestConnectPreservesOtherFieldsAndBacksUp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat config: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("config permissions = %o, want 600", info.Mode().Perm())
 	}
 }
@@ -179,7 +180,7 @@ func TestDisconnectRestoresOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat restored config: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("restored permissions = %o, want 600", info.Mode().Perm())
 	}
 }

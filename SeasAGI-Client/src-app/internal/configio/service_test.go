@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -75,6 +76,7 @@ func TestExportChannelsRedactCredentials(t *testing.T) {
 func TestExportRedactsMCPSecretsAndMarksFlag(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	seasagiDir := filepath.Join(home, ".seasagi")
 	if err := os.MkdirAll(seasagiDir, 0o755); err != nil {
@@ -146,6 +148,7 @@ func TestExportRedactsMCPSecretsAndMarksFlag(t *testing.T) {
 func TestImportWritesPrivatePermissions(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, filepath.Join(home, "config.json"))
 	s := NewService(cfgSvc)
@@ -172,14 +175,16 @@ func TestImportWritesPrivatePermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat mcp dir: %v", err)
 	}
-	if perm := dirInfo.Mode().Perm(); perm != 0o700 {
-		t.Errorf("mcp dir perm = %o, want 0700", perm)
+	if runtime.GOOS != "windows" && dirInfo.Mode().Perm() != 0o700 {
+		// Windows does not report Unix permission bits (dirs stat as 0777).
+		t.Errorf("mcp dir perm = %o, want 0700", dirInfo.Mode().Perm())
 	}
 	fileInfo, err := os.Stat(filepath.Join(dir, "mcp_servers.json"))
 	if err != nil {
 		t.Fatalf("stat mcp file: %v", err)
 	}
-	if perm := fileInfo.Mode().Perm(); perm != 0o600 {
-		t.Errorf("mcp file perm = %o, want 0600", perm)
+	if runtime.GOOS != "windows" && fileInfo.Mode().Perm() != 0o600 {
+		// Windows does not report Unix permission bits (files stat as 0666).
+		t.Errorf("mcp file perm = %o, want 0600", fileInfo.Mode().Perm())
 	}
 }

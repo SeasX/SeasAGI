@@ -39,6 +39,7 @@ func (w *failingWriter) WriteHeader(int)           {}
 func newTestStore(t *testing.T) *channel.Store {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	s, err := channel.NewStore()
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
@@ -891,6 +892,7 @@ func TestShortHashAndRecordTrace(t *testing.T) {
 	if trace.GetStore() == nil {
 		t.Fatal("trace store should be initialized")
 	}
+	defer trace.GetStore().Close()
 	// The write path should also run safely once initialized.
 	recordTrace("trace-2", "", "", "", "", "m", "POST", "/p", 500, 7, "", "chat")
 }

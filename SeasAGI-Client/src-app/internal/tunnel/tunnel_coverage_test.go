@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -163,8 +164,12 @@ func TestCloudflareTunnelInitialState(t *testing.T) {
 }
 
 func TestCloudflareTunnelStartStopRoundTrip(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake binaries are Unix shell scripts and cannot execute on Windows")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	withPlatform(t, "darwin", "arm64")
 
 	script := "#!/bin/sh\necho 'INF https://fake-tunnel.trycloudflare.com ready' 1>&2\nwhile :; do sleep 0.1; done\n"
@@ -209,6 +214,7 @@ func TestCloudflareTunnelStartStopRoundTrip(t *testing.T) {
 func TestCloudflareTunnelStartNotExecutable(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	withPlatform(t, "darwin", "arm64")
 	installCachedCloudflared(t, "darwin", home, []byte("not executable"), false)
 
@@ -230,6 +236,7 @@ func TestCloudflareTunnelStartEnsureError(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", homeFile)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	tun := NewCloudflareTunnel(8080)
 	if err := tun.Start(context.Background()); err == nil {
@@ -300,6 +307,7 @@ func TestEnsureCloudflaredUnsupportedPlatform(t *testing.T) {
 func TestEnsureCloudflaredCacheHit(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	withPlatform(t, "darwin", "arm64")
 	p := installCachedCloudflared(t, "darwin", home, []byte("cached-binary"), true)
 
@@ -315,6 +323,7 @@ func TestEnsureCloudflaredCacheHit(t *testing.T) {
 func TestEnsureCloudflaredCorruptCacheRedownloads(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	withPlatform(t, "darwin", "arm64")
 
 	// Cache a binary but no sidecar digest, forcing verification failure.
@@ -355,6 +364,7 @@ func TestEnsureCloudflaredCorruptCacheRedownloads(t *testing.T) {
 func TestEnsureCloudflaredWindowsSuffix(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	withPlatform(t, "windows", "amd64")
 
 	payload := []byte("windows-binary")
@@ -386,6 +396,7 @@ func TestCloudflaredDownloadURLDefault(t *testing.T) {
 func TestEnsureCloudflaredDownloadFailure(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	withPlatform(t, "darwin", "arm64")
 
 	withAsset(t, "darwin/arm64", cloudflaredAsset{Name: "test.tgz", SHA256: strings.Repeat("a", 64), Archive: true})
@@ -407,6 +418,7 @@ func TestCloudflaredCacheDirMkdirError(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", homeFile)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	if _, err := cloudflaredCacheDir(); err == nil {
 		t.Fatal("expected mkdir error")
@@ -668,8 +680,12 @@ func TestExtractCloudflaredErrors(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestManagerCloudflareLifecycle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake binaries are Unix shell scripts and cannot execute on Windows")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	// The manager constructs its own tunnel, which resolves the pinned asset.
 	withPlatform(t, "darwin", "arm64")
 
@@ -727,6 +743,9 @@ func TestManagerCloudflareLifecycle(t *testing.T) {
 }
 
 func TestManagerTailscaleLifecycle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake binaries are Unix shell scripts and cannot execute on Windows")
+	}
 	dir := t.TempDir()
 	script := "#!/bin/sh\nif [ \"$1\" = \"status\" ]; then printf '%s' '{\"Self\":{\"DNSName\":\"node.ts.net.\"},\"TailscaleIPs\":[\"100.64.0.1\"]}'; fi\nexit 0\n"
 	writeScript(t, dir, "tailscale", script)
@@ -773,6 +792,7 @@ func TestManagerStartCloudflareError(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", homeFile)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	m := NewManager(8080)
 	if err := m.Start(context.Background(), TypeCloudflare); err == nil {
@@ -848,6 +868,9 @@ func TestManagerCheckReachability(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestTailscaleTunnelLifecycle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake binaries are Unix shell scripts and cannot execute on Windows")
+	}
 	dir := t.TempDir()
 	script := "#!/bin/sh\nif [ \"$1\" = \"status\" ]; then printf '%s' '{\"Self\":{\"DNSName\":\"node.ts.net.\"}}'; fi\nexit 0\n"
 	writeScript(t, dir, "tailscale", script)

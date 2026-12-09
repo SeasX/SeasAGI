@@ -3,6 +3,7 @@ package gateway
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
@@ -120,6 +121,7 @@ func TestWriteRateLimitError(t *testing.T) {
 func newRateLimitTestService(t *testing.T) (*Service, *config.Service, *usage.Service) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewService(config.AppConfig{})
 	usageSvc := usage.NewService()
 	return &Service{configSvc: cfgSvc, usageSvc: usageSvc, rateLimiter: newRateLimiter(), keyQuota: config.NewKeyQuota()}, cfgSvc, usageSvc

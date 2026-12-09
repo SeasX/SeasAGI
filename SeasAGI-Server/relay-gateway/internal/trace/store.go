@@ -41,12 +41,13 @@ const (
 )
 
 type TraceStore struct {
-	mu   sync.Mutex
-	db   *sql.DB
-	buf  []Record
-	wake chan struct{}
-	stop chan struct{}
-	done chan struct{}
+	mu     sync.Mutex
+	db     *sql.DB
+	ownsDB bool // true only for the InitStore-created store, which owns its database handle
+	buf    []Record
+	wake   chan struct{}
+	stop   chan struct{}
+	done   chan struct{}
 }
 
 func InitStore(dbPath string) {
@@ -86,10 +87,11 @@ func InitStore(dbPath string) {
 			logging.Errorf("trace store init error: %v", err)
 		}
 		s := &TraceStore{
-			db:   db,
-			wake: make(chan struct{}, 1),
-			stop: make(chan struct{}),
-			done: make(chan struct{}),
+			db:     db,
+			ownsDB: true,
+			wake:   make(chan struct{}, 1),
+			stop:   make(chan struct{}),
+			done:   make(chan struct{}),
 		}
 		store = s
 		go s.writeLoop()
@@ -195,6 +197,14 @@ func (s *TraceStore) Close() {
 		close(s.stop)
 	}
 	<-s.done
+	// The writer goroutine has stopped and flushed. If this store owns its
+	// database (created by InitStore), release the handle too — otherwise
+	// the SQLite file stays open, which blocks directory removal on
+	// Windows. Stores that share a database owned by someone else (the
+	// test helpers do this on purpose) must not close it.
+	if s.ownsDB && s.db != nil {
+		_ = s.db.Close()
+	}
 }
 
 func (s *TraceStore) QueryByTraceID(traceID string) (*Record, error) {

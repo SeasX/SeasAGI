@@ -3,6 +3,7 @@ package mitm
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -44,12 +45,17 @@ func TestWriteTempPEM(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
-		t.Errorf("权限 = %v, want 0600", info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		if info.Mode().Perm() != 0o600 {
+			t.Errorf("权限 = %v, want 0600", info.Mode().Perm())
+		}
 	}
 
 	// Failure branch: TMPDIR points to a non-existent directory
-	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "does-not-exist"))
+	missing := filepath.Join(t.TempDir(), "does-not-exist")
+	t.Setenv("TMPDIR", missing)
+	t.Setenv("TMP", missing)
+	t.Setenv("TEMP", missing)
 	if _, err := writeTempPEM(pemData); err == nil {
 		t.Error("TMPDIR 不存在时 writeTempPEM 应返回错误")
 	}

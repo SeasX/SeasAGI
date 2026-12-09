@@ -11,6 +11,7 @@ import (
 func TestDefaultQuotaPathUsesHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	want := filepath.Join(home, ".seasagi", "key_quotas.json")
 	if got := DefaultQuotaPath(); got != want {
 		t.Fatalf("DefaultQuotaPath = %q, want %q", got, want)

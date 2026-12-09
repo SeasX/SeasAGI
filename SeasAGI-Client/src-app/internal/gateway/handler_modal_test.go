@@ -3,6 +3,7 @@ package gateway
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -68,8 +69,17 @@ func writeChannelState(t *testing.T, channels []map[string]any, cfgExtra map[str
 func newChannelGateway(t *testing.T, channels []map[string]any, cfgExtra map[string]any) *Service {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, writeChannelState(t, channels, cfgExtra))
-	return NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
+	svc := NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
+	// Stop closes the state store (state.db); without it the open SQLite file
+	// blocks TempDir removal on Windows. The global logger can also hold the
+	// client log file open under the isolated HOME, so close it too.
+	t.Cleanup(func() {
+		svc.Stop()
+		_ = logging.Close()
+	})
+	return svc
 }
 
 // modalPost calls the given handler directly with a valid token.
@@ -339,6 +349,7 @@ func TestGovernExplicitTextFields(t *testing.T) {
 	}
 
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, filepath.Join(t.TempDir(), "config.json"))
 	svc := &Service{configSvc: cfgSvc, security: newSecurityGuard()}
 

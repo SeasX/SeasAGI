@@ -3,6 +3,7 @@ package sessions
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -251,6 +252,9 @@ func TestGetMessages_InvalidJSON(t *testing.T) {
 }
 
 func TestGetMessages_UnreadableFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod 000 does not make a file unreadable on Windows")
+	}
 	homeDir, cleanup := setupTestDir(t)
 	defer cleanup()
 

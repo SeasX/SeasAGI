@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ const wsTestToken = "ws-test-token"
 func newWSTestBridge(t *testing.T) *WSBridge {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewService(config.AppConfig{})
 	return NewWSBridge(&Service{
 		accessToken: wsTestToken,

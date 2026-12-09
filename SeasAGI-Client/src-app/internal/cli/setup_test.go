@@ -11,8 +11,11 @@ func TestCLISetupClaudeCode(t *testing.T) {
 	tmpDir := t.TempDir()
 	// Rewrite SupportedTools paths to a temp directory
 	originalHome := os.Getenv("HOME")
+	originalProfile := os.Getenv("USERPROFILE")
 	os.Setenv("HOME", tmpDir)
+	os.Setenv("USERPROFILE", tmpDir)
 	defer os.Setenv("HOME", originalHome)
+	defer os.Setenv("USERPROFILE", originalProfile)
 
 	err := SetupConfig("claude-code", "http://127.0.0.1:4318", "test-key")
 	if err != nil {
@@ -50,8 +53,11 @@ func TestCLISetupClaudeCode(t *testing.T) {
 func TestCLISetupCursor(t *testing.T) {
 	tmpDir := t.TempDir()
 	originalHome := os.Getenv("HOME")
+	originalProfile := os.Getenv("USERPROFILE")
 	os.Setenv("HOME", tmpDir)
+	os.Setenv("USERPROFILE", tmpDir)
 	defer os.Setenv("HOME", originalHome)
+	defer os.Setenv("USERPROFILE", originalProfile)
 
 	err := SetupConfig("cursor", "http://127.0.0.1:4318", "test-key")
 	if err != nil {
@@ -71,8 +77,11 @@ func TestCLISetupCursor(t *testing.T) {
 func TestCLISetupWindsurf(t *testing.T) {
 	tmpDir := t.TempDir()
 	originalHome := os.Getenv("HOME")
+	originalProfile := os.Getenv("USERPROFILE")
 	os.Setenv("HOME", tmpDir)
+	os.Setenv("USERPROFILE", tmpDir)
 	defer os.Setenv("HOME", originalHome)
+	defer os.Setenv("USERPROFILE", originalProfile)
 
 	err := SetupConfig("windsurf", "http://127.0.0.1:4318", "test-key")
 	if err != nil {
@@ -116,8 +125,11 @@ func TestCLIGetToolConfigPath(t *testing.T) {
 func TestCLIMergeExistingConfig(t *testing.T) {
 	tmpDir := t.TempDir()
 	originalHome := os.Getenv("HOME")
+	originalProfile := os.Getenv("USERPROFILE")
 	os.Setenv("HOME", tmpDir)
+	os.Setenv("USERPROFILE", tmpDir)
 	defer os.Setenv("HOME", originalHome)
+	defer os.Setenv("USERPROFILE", originalProfile)
 
 	// Write an existing config first
 	configPath := filepath.Join(tmpDir, ".claude", "settings.json")

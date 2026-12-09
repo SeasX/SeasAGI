@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -75,8 +76,16 @@ func writeMultiKeyConfig(t *testing.T, upstreamURL string, keys []string, extraC
 func newForwardTestService(t *testing.T) *Service {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, filepath.Join(t.TempDir(), "config.json"))
-	return NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
+	svc := NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
+	// See newChannelGateway: Stop/logging.Close release the state store and
+	// log file handles before TempDir cleanup removes the isolated HOME.
+	t.Cleanup(func() {
+		svc.Stop()
+		_ = logging.Close()
+	})
+	return svc
 }
 
 // keyedUpstream records the hit count for each key; only "good-key" returns 200, others return 401.

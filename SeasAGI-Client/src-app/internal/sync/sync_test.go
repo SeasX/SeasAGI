@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -336,8 +337,10 @@ func TestSyncPushSealsAndPullVerifies(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat pulled config: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0o600 {
-		t.Fatalf("拉取文件权限 = %#o, want 0600", perm)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0o600 {
+			t.Fatalf("拉取文件权限 = %#o, want 0600", perm)
+		}
 	}
 }
 

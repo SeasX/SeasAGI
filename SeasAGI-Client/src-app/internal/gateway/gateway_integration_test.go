@@ -7,6 +7,7 @@ package gateway
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -146,8 +147,16 @@ func writeIntegrationConfig(t *testing.T, upstreamURL string, extra map[string]a
 func newIntegrationGateway(t *testing.T, configPath string) *Service {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir()) // isolate HOME writes for logs / state store
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	cfgSvc := config.NewServiceWithPath(config.AppConfig{}, configPath)
-	return NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
+	svc := NewService(0, integrationAccessToken, cfgSvc, auth.NewService(), logs.NewService())
+	// See newChannelGateway: Stop/logging.Close release the state store and
+	// log file handles before TempDir cleanup removes the isolated HOME.
+	t.Cleanup(func() {
+		svc.Stop()
+		_ = logging.Close()
+	})
+	return svc
 }
 
 // postChat calls handleChatCompletions directly with a valid token and returns the recorder.

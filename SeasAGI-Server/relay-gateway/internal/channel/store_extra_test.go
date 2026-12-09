@@ -26,6 +26,7 @@ func healthyChannel(id string, weight, priority int, models ...string) Channel {
 func TestNewStoreAndGlobalAccessors(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	s, err := NewStore()
 	if err != nil {

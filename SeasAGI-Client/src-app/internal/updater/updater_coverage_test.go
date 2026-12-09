@@ -453,8 +453,10 @@ func TestDownloadDMGSuccessAndMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat downloaded file: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
-		t.Fatalf("mode = %v, want 0600", info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		if info.Mode().Perm() != 0o600 {
+			t.Fatalf("mode = %v, want 0600", info.Mode().Perm())
+		}
 	}
 
 	if _, err := downloadDMG(srv.URL+"/file", strings.Repeat("0", 64)); err == nil {

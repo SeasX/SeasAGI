@@ -3,6 +3,7 @@ package cmd
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -30,6 +31,7 @@ func isPublicWriteRoute(path string) bool {
 
 func TestRelayRouteSecurityAllWriteEndpoints(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("ADMIN_SECRET", "relay-route-security-admin-secret")
 	t.Setenv("JWT_SECRET", "relay-route-security-jwt-secret-0123456789")
 

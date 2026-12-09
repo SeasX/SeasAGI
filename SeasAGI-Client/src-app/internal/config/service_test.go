@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -1191,6 +1192,7 @@ func TestSetSecurityConfigPersists(t *testing.T) {
 // otherwise the UI shows on while the gateway is actually off, and the first toggle click has no effect.
 func TestLoadOrDefaultFreshInstallDefaultsRTK(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	cfg, err := LoadOrDefault()
 	if err != nil {
@@ -1224,6 +1226,7 @@ func TestLoadOrDefaultFreshInstallDefaultsRTK(t *testing.T) {
 func TestLoadOrDefaultRespectsExistingRTKConfig(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	path := defaultConfigPath()
 	existing := []byte(`{"config":{"rtk_enabled":false,"rtk_max_output_chars":123,"caveman_enabled":true,"caveman_style":"terse"}}`)
@@ -1403,6 +1406,9 @@ func (f *fakeCredentialStore) GetSecret(name string) (string, error) {
 
 // TestSaveLockedUsesPrivatePermissions asserts the config directory is 0700 and the config file is 0600.
 func TestSaveLockedUsesPrivatePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not report Unix permission bits")
+	}
 	dir := filepath.Join(t.TempDir(), "private")
 	svc := &Service{
 		config:         AppConfig{},

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,7 @@ import (
 func TestRelayAttackMatrix(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("JWT_SECRET", "relay-attack-matrix-jwt-secret-0123456789")
 	t.Setenv("RATE_LIMIT_RPM", "600")
 
@@ -66,6 +68,14 @@ func TestRelayAttackMatrix(t *testing.T) {
 	})
 
 	trace.InitStore(store.DBPath())
+	// The trace store holds its own handle on the same SQLite file as
+	// the channel store; without closing it, the TempDir cleanup cannot
+	// remove relay-gateway.db on Windows.
+	t.Cleanup(func() {
+		if ts := trace.GetStore(); ts != nil {
+			ts.Close()
+		}
+	})
 
 	token, err := auth.GenerateToken("user-attack", "chan-test")
 	if err != nil {

@@ -3,9 +3,11 @@ package mitm
 import (
 	"context"
 	"encoding/json"
+	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -30,6 +32,7 @@ func TestFetchRoutingRulesNotConfigured(t *testing.T) {
 func TestFetchRoutingRulesSuccess(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 
 	var gotAuth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -67,6 +70,7 @@ func TestFetchRoutingRulesSuccess(t *testing.T) {
 func TestFetchRoutingRulesNilContext(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"data":[]}`))
 	}))
@@ -82,6 +86,7 @@ func TestFetchRoutingRulesNilContext(t *testing.T) {
 func TestFetchRoutingRulesServerError(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))
@@ -97,6 +102,7 @@ func TestFetchRoutingRulesServerError(t *testing.T) {
 func TestFetchRoutingRulesServerErrorFallsBackToCache(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	saveCachedRoutingRules([]config.MITMRoutingRule{{ID: "cached", Action: "model"}})
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -118,6 +124,7 @@ func TestFetchRoutingRulesServerErrorFallsBackToCache(t *testing.T) {
 func TestFetchRoutingRulesNetworkErrorFallsBackToCache(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	saveCachedRoutingRules([]config.MITMRoutingRule{{ID: "cached-net", Action: "model"}})
 
 	// Close immediately after startup to create a connection error
@@ -138,6 +145,7 @@ func TestFetchRoutingRulesNetworkErrorFallsBackToCache(t *testing.T) {
 func TestFetchRoutingRulesNetworkErrorNoCache(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	url := srv.URL
 	srv.Close()
@@ -152,6 +160,7 @@ func TestFetchRoutingRulesNetworkErrorNoCache(t *testing.T) {
 func TestFetchRoutingRulesDecodeError(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("not json"))
 	}))
@@ -175,7 +184,8 @@ func TestEnterpriseRoutingRulesEmpty(t *testing.T) {
 func TestRoutingCachePathAndLoad(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	want := home + "/.seasagi/" + mitmRoutingCacheFile
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	want := filepath.Join(home, ".seasagi", mitmRoutingCacheFile)
 	if got := getRoutingCachePath(); got != want {
 		t.Fatalf("getRoutingCachePath = %q, want %q", got, want)
 	}
@@ -204,6 +214,9 @@ func TestStartEnterpriseRulesRefresherNotConfigured(t *testing.T) {
 // TestGetRoutingCachePathHomeUnset covers getRoutingCachePath's fallback branch when HOME is unset.
 func TestGetRoutingCachePathHomeUnset(t *testing.T) {
 	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("HOMEDRIVE", "")
+	t.Setenv("HOMEPATH", "")
 	if got := getRoutingCachePath(); got != mitmRoutingCacheFile {
 		t.Fatalf("HOME 未设置时应回退为 %q，实际 %q", mitmRoutingCacheFile, got)
 	}
@@ -213,6 +226,7 @@ func TestGetRoutingCachePathHomeUnset(t *testing.T) {
 func TestStartEnterpriseRulesRefresherFetches(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"data": []config.MITMRoutingRule{{ID: "bg", Action: "model"}},
@@ -239,6 +253,8 @@ func TestStartEnterpriseRulesRefresherFetches(t *testing.T) {
 func TestStartEnterpriseRulesRefresherNilTokenFnAndError(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	t.Cleanup(func() { _ = logging.Close() })
 
 	// The server returns 5xx with no cache, triggering the error log inside refresh
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -252,4 +268,8 @@ func TestStartEnterpriseRulesRefresherNilTokenFnAndError(t *testing.T) {
 	StartEnterpriseRulesRefresher(ctx, nil)
 	time.Sleep(100 * time.Millisecond)
 	cancel()
+	// The failed refresh logs through the global logger, which opens the
+	// client log file under the isolated HOME; close it so TempDir cleanup
+	// can remove the directory on Windows.
+	_ = logging.Close()
 }

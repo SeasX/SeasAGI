@@ -3,6 +3,7 @@ package gateway
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
@@ -12,6 +13,7 @@ import (
 func newUsageTestService(t *testing.T) *usage.Service {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	return usage.NewService()
 }
 
