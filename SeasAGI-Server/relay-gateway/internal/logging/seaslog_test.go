@@ -3,6 +3,7 @@ package logging
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -253,6 +254,9 @@ func TestLogWithoutInitFallsBackToTemp(t *testing.T) {
 
 // logAt returns "logger unavailable" when neither the primary path nor the temp directory is writable.
 func TestLogAtUnavailable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("on Windows the CI user can create the primary log dir and os.TempDir ignores TMPDIR, so init cannot be made to fail this way")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root can always create /var/log/seasagi")
 	}

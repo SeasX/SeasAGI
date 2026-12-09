@@ -147,6 +147,10 @@ install:
 build_script:
   - sh: |
       set -e
+      # AppVeyor's sh steps inherit the previous step's working directory
+      # (the build step ends inside SeasAGI-Client/SeasAGI-Server), so
+      # anchor every step that uses relative paths to the build folder.
+      cd "$APPVEYOR_BUILD_FOLDER"
       export PATH=/usr/local/go/bin:$PATH
       unset GOROOT
       # Vite 5 (client frontend, server admin) needs Node >= 18. AppVeyor
@@ -199,6 +203,10 @@ build_script:
 test_script:
   - sh: |
       set -e
+      # AppVeyor's sh steps inherit the previous step's working directory
+      # (the build step ends inside SeasAGI-Client/SeasAGI-Server), so
+      # anchor every step that uses relative paths to the build folder.
+      cd "$APPVEYOR_BUILD_FOLDER"
       export PATH=/usr/local/go/bin:$PATH
       unset GOROOT
       if [ "$COMPONENT" = "client" ]; then

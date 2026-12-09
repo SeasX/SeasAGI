@@ -321,6 +321,7 @@ func TestLegacyJSONImportedOnceAndLeftUntouched(t *testing.T) {
 func TestResolveDataDirPrecedence(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("RELAY_DATA_DIR", "")
 	t.Setenv("DATA_DIR", "")
 	if got, err := ResolveDataDir(); err != nil || got != filepath.Join(home, legacyDataDirName) {
@@ -342,6 +343,7 @@ func TestResolveDataDirPrecedence(t *testing.T) {
 func TestNewDataDirLeavesLegacyDatabaseAlone(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	legacyDir := filepath.Join(home, legacyDataDirName)
 	if err := os.MkdirAll(legacyDir, 0o700); err != nil {
 		t.Fatal(err)

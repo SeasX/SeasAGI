@@ -3,6 +3,7 @@ package cmd
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -97,6 +98,7 @@ func TestBodyLimitMiddlewareRejectsOversizedBody(t *testing.T) {
 // S3: the data plane must be reachable under /v1/* and accept x-api-key credentials.
 func TestRelayV1AliasAndXAPIKeyAuth(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("ADMIN_SECRET", "relay-v1-alias-admin-secret")
 	t.Setenv("JWT_SECRET", "relay-v1-alias-jwt-secret-0123456789")
 

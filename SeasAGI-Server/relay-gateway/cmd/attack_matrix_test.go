@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,7 @@ import (
 func TestRelayAttackMatrix(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("JWT_SECRET", "relay-attack-matrix-jwt-secret-0123456789")
 	t.Setenv("RATE_LIMIT_RPM", "600")
 

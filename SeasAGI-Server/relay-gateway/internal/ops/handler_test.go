@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -82,6 +83,7 @@ func TestOpsHandlers(t *testing.T) {
 
 	// --- Initialize the channel store (HOME points at a temp dir so real data is not written) ---
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	store, err := channel.NewStore()
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)

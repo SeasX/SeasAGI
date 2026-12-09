@@ -1,6 +1,7 @@
 package channelsync
 
 import (
+	"os"
 	"testing"
 
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/channel"
@@ -11,6 +12,7 @@ import (
 func newTestStore(t *testing.T) *channel.Store {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	s, err := channel.NewStore()
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
