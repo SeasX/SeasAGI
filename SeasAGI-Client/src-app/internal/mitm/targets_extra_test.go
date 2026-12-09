@@ -198,7 +198,7 @@ func TestTargetsCachePathAndLoad(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
-	want := home + "/.seasagi/" + mitmCacheFile
+	want := filepath.Join(home, ".seasagi", mitmCacheFile)
 	if got := getCachePath(); got != want {
 		t.Fatalf("getCachePath = %q, want %q", got, want)
 	}

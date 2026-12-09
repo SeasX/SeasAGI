@@ -3,9 +3,11 @@ package mitm
 import (
 	"context"
 	"encoding/json"
+	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -183,7 +185,7 @@ func TestRoutingCachePathAndLoad(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
-	want := home + "/.seasagi/" + mitmRoutingCacheFile
+	want := filepath.Join(home, ".seasagi", mitmRoutingCacheFile)
 	if got := getRoutingCachePath(); got != want {
 		t.Fatalf("getRoutingCachePath = %q, want %q", got, want)
 	}
@@ -252,6 +254,7 @@ func TestStartEnterpriseRulesRefresherNilTokenFnAndError(t *testing.T) {
 	resetEnterpriseRules(t)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	t.Cleanup(func() { _ = logging.Close() })
 
 	// The server returns 5xx with no cache, triggering the error log inside refresh
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -265,4 +268,8 @@ func TestStartEnterpriseRulesRefresherNilTokenFnAndError(t *testing.T) {
 	StartEnterpriseRulesRefresher(ctx, nil)
 	time.Sleep(100 * time.Millisecond)
 	cancel()
+	// The failed refresh logs through the global logger, which opens the
+	// client log file under the isolated HOME; close it so TempDir cleanup
+	// can remove the directory on Windows.
+	_ = logging.Close()
 }

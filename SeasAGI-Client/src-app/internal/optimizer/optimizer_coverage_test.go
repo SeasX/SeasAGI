@@ -1,6 +1,7 @@
 package optimizer
 
 import (
+	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,6 +17,11 @@ func newTestHarness(t *testing.T, cfg config.AppConfig) (*Service, *config.Servi
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	// Plan computation can log through the global logger, which opens the
+	// client log file under the isolated HOME; close it before TempDir
+	// cleanup tries to remove that directory (the open file blocks removal
+	// on Windows).
+	t.Cleanup(func() { _ = logging.Close() })
 	cfgSvc := config.NewServiceWithPath(cfg, filepath.Join(t.TempDir(), "config.json"))
 	usageSvc := usage.NewService()
 	return NewService(cfgSvc, usageSvc), cfgSvc, usageSvc
