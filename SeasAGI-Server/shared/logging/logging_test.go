@@ -3,6 +3,7 @@ package logging
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +72,14 @@ func TestRotateOnDayChange(t *testing.T) {
 		t.Fatalf("Log failed: %v", err)
 	}
 	todayFile := filepath.Join(dir, "svc", time.Now().UTC().Format("2006-01-02")+".log")
+	// Windows cannot delete a file that is still open, so there the
+	// logger is closed first to release the handle; the day rewind
+	// below still drives the rotation on the next write.
+	if runtime.GOOS == "windows" {
+		if err := s.Close(); err != nil {
+			t.Fatalf("close current log failed: %v", err)
+		}
+	}
 	if err := os.Remove(todayFile); err != nil {
 		t.Fatalf("remove current log failed: %v", err)
 	}
