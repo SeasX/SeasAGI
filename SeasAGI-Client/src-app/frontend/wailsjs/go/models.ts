@@ -818,6 +818,127 @@ export namespace gateway {
 
 }
 
+export namespace livetrace {
+
+	export class Snapshot {
+	    request_id: string;
+	    seq: number;
+	    status: string;
+	    started_at: string;
+	    updated_at: string;
+	    logical_model: string;
+	    requested_model?: string;
+	    source_protocol: string;
+	    target_protocol?: string;
+	    mitm_target?: string;
+	    stream: boolean;
+	    round: number;
+	    sending: boolean;
+	    channel_id?: string;
+	    upstream_model?: string;
+	    route_steps: Step[];
+	    ttft_ms: number;
+	    duration_ms: number;
+	    output_chunks: number;
+	    http_status?: number;
+	    usage?: Usage;
+	    error?: string;
+
+	    static createFrom(source: any = {}) {
+	        return new Snapshot(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.request_id = source["request_id"];
+	        this.seq = source["seq"];
+	        this.status = source["status"];
+	        this.started_at = source["started_at"];
+	        this.updated_at = source["updated_at"];
+	        this.logical_model = source["logical_model"];
+	        this.requested_model = source["requested_model"];
+	        this.source_protocol = source["source_protocol"];
+	        this.target_protocol = source["target_protocol"];
+	        this.mitm_target = source["mitm_target"];
+	        this.stream = source["stream"];
+	        this.round = source["round"];
+	        this.sending = source["sending"];
+	        this.channel_id = source["channel_id"];
+	        this.upstream_model = source["upstream_model"];
+	        this.route_steps = this.convertValues(source["route_steps"], Step);
+	        this.ttft_ms = source["ttft_ms"];
+	        this.duration_ms = source["duration_ms"];
+	        this.output_chunks = source["output_chunks"];
+	        this.http_status = source["http_status"];
+	        this.usage = this.convertValues(source["usage"], Usage);
+	        this.error = source["error"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Step {
+	    round: number;
+	    channel_id: string;
+	    upstream_model: string;
+	    target_protocol?: string;
+	    step_role?: string;
+	    within_step?: boolean;
+	    status: string;
+	    error?: string;
+	    started_at: string;
+	    latency_ms: number;
+
+	    static createFrom(source: any = {}) {
+	        return new Step(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.round = source["round"];
+	        this.channel_id = source["channel_id"];
+	        this.upstream_model = source["upstream_model"];
+	        this.target_protocol = source["target_protocol"];
+	        this.step_role = source["step_role"];
+	        this.within_step = source["within_step"];
+	        this.status = source["status"];
+	        this.error = source["error"];
+	        this.started_at = source["started_at"];
+	        this.latency_ms = source["latency_ms"];
+	    }
+	}
+	export class Usage {
+	    input_tokens: number;
+	    output_tokens: number;
+
+	    static createFrom(source: any = {}) {
+	        return new Usage(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.input_tokens = source["input_tokens"];
+	        this.output_tokens = source["output_tokens"];
+	    }
+	}
+
+}
+
 export namespace logging {
 	
 	export class LogRotator {

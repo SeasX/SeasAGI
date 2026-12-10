@@ -82,6 +82,50 @@ export interface RequestLog {
   hash?: string;
 }
 
+// LiveTraceStatus mirrors backend livetrace.Status.
+export type LiveTraceStatus = "running" | "committed" | "success" | "failure" | "canceled";
+
+// LiveTraceStep is one routing hop of an in-flight request (backend livetrace.Step).
+export interface LiveTraceStep {
+  round: number; // 0 = hop that never reached an upstream (circuit open, cooldown, hold wait)
+  channel_id: string;
+  upstream_model: string;
+  target_protocol?: string;
+  step_role?: string;
+  within_step?: boolean;
+  status: string; // running / success / retryable_failure / interrupted / failure / circuit_open / hold_wait ...
+  error?: string;
+  started_at: string;
+  latency_ms: number;
+}
+
+// LiveTrace is the snapshot pushed through the gateway:trace_update event (backend livetrace.Snapshot).
+// It carries routing metadata only, never request/response bodies.
+export interface LiveTrace {
+  request_id: string;
+  seq: number;
+  status: LiveTraceStatus;
+  started_at: string;
+  updated_at: string;
+  logical_model: string;
+  requested_model?: string;
+  source_protocol: string;
+  target_protocol?: string;
+  mitm_target?: string;
+  stream: boolean;
+  round: number;
+  sending: boolean;
+  channel_id?: string;
+  upstream_model?: string;
+  route_steps: LiveTraceStep[];
+  ttft_ms: number;
+  duration_ms: number;
+  output_chunks: number;
+  http_status?: number;
+  usage?: { input_tokens: number; output_tokens: number };
+  error?: string;
+}
+
 export interface CandidateProvider {
   channel_id: string;
   model: string;

@@ -2270,6 +2270,98 @@ body[data-theme="light"] .token-market-stat-card {
   font-size: 12px;
 }
 
+/* ── Log page: live request traces ── */
+
+.log-live-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.log-live-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.log-live-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.log-live-item {
+  border-left: 3px solid var(--info);
+}
+
+.log-live-item.is-committed,
+.log-live-item.is-success {
+  border-left-color: var(--success);
+}
+
+.log-live-item.is-failure {
+  border-left-color: var(--danger);
+}
+
+.log-live-item.is-canceled {
+  border-left-color: var(--warning);
+}
+
+.log-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.log-live-item.is-running .log-live-dot {
+  background: var(--info);
+  animation: liveTracePulse 1.2s infinite ease-in-out;
+}
+
+.log-live-item.is-committed .log-live-dot {
+  background: var(--success);
+  animation: liveTracePulse 1.2s infinite ease-in-out;
+}
+
+.log-live-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.log-live-step.is-running {
+  box-shadow: inset 0 0 0 1px var(--info);
+}
+
+.log-live-step-status {
+  font-weight: 600;
+}
+
+.log-live-step-status.is-success { color: var(--success); }
+.log-live-step-status.is-running { color: var(--info); }
+.log-live-step-status.is-warn { color: var(--warning); }
+.log-live-step-status.is-error { color: var(--danger); }
+.log-live-step-status.is-muted { color: var(--text-muted); }
+
+@keyframes liveTracePulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .log-live-item .log-live-dot {
+    animation: none;
+  }
+}
+
 /* ── Playground multi-modal styles ── */
 
 .playground-mode-tabs {

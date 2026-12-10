@@ -21,6 +21,7 @@ import {reconciliation} from '../models';
 import {logging} from '../models';
 import {mitm} from '../models';
 import {context} from '../models';
+import {livetrace} from '../models';
 
 export function AddMITMRule(arg1:string):Promise<void>;
 
@@ -37,6 +38,8 @@ export function ApplyRecommendation(arg1:string,arg2:string):Promise<void>;
 export function BindMCPDataSource():Promise<void>;
 
 export function CallMCPUpstreamTool(arg1:string,arg2:string):Promise<Record<string, any>>;
+
+export function CancelActiveRequest(arg1:string):Promise<void>;
 
 export function CancelChatCompletion(arg1:string):Promise<void>;
 
@@ -268,6 +271,8 @@ export function ImportConfig(arg1:string):Promise<void>;
 
 export function ImportCustomPreset(arg1:Array<number>):Promise<void>;
 
+export function InterruptActiveRound(arg1:string,arg2:number):Promise<void>;
+
 export function InstallSkillFromGitHub(arg1:string,arg2:string):Promise<void>;
 
 export function InstallSkillFromLocal(arg1:string,arg2:string):Promise<void>;
@@ -275,6 +280,8 @@ export function InstallSkillFromLocal(arg1:string,arg2:string):Promise<void>;
 export function IsMITMRunning():Promise<boolean>;
 
 export function IsTunnelRunning():Promise<boolean>;
+
+export function ListActiveRequestTraces():Promise<Array<livetrace.Snapshot>>;
 
 export function ListChannels():Promise<Array<config.Channel>>;
 

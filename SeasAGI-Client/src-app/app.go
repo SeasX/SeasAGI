@@ -147,6 +147,8 @@ func NewApp(
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	// Push in-flight request traces to the log page (no-op without a Wails runtime context).
+	a.startLiveTraceStream(ctx)
 	auth.SetPlatformAPIBaseURL(a.configSvc.GetPlatformAPIBaseURL())
 	// Restore the already signature-verified entitlement cache first, so paid capabilities remain usable on offline startup; the frontend then refreshes on demand.
 	a.initEntitlement()

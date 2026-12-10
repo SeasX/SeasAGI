@@ -14,6 +14,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/auth"
 	"github.com/SeasAGI/SeasAGI-Client/internal/cache"
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
+	"github.com/SeasAGI/SeasAGI-Client/internal/gateway/livetrace"
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
@@ -97,6 +98,17 @@ type Service struct {
 	mcpMu           sync.RWMutex
 	// Process-level plugin registry: onRequest Hooks run before forwarding and may rewrite the body or block outright.
 	pluginRegistry *plugin.Registry
+	// liveTraces tracks in-flight requests hop by hop for the log page (nil in bare test literals:
+	// every livetrace call is nil-safe).
+	liveTraces *livetrace.Hub
+}
+
+// LiveTraces returns the in-process tracker of in-flight requests.
+func (s *Service) LiveTraces() *livetrace.Hub {
+	if s == nil {
+		return nil
+	}
+	return s.liveTraces
 }
 
 // SetPluginRegistry installs the plugin table (injected by the App, sharing the same instance as the plugin management page).
@@ -204,6 +216,7 @@ func NewService(
 		// The Grant relay HTTP client is initialized during construction to avoid data races from lazy init on the first concurrent requests (CL-09).
 		grantHTTPClient: &http.Client{Timeout: 300 * time.Second},
 		batchMgr:        newBatchManager(),
+		liveTraces:      livetrace.NewHub(),
 	}
 
 	// Start auto-save if state store is available
