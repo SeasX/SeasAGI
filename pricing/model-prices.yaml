@@ -61,16 +61,37 @@ models:
 - name: claude-fable-5
   provider: anthropic
   price:
+    input: 10
+    output: 50
+    cache_read: 1
+    cache_write_5m: 12.5
+    cache_write_1h: 20
+  server_price:
     input: 15
     output: 75
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-fable-5-1
   provider: claude
   price:
     input: 10
     output: 50
     cache_read: 0.25
-  source: server catalog (list price not yet verified)
+    cache_write_5m: 12.5
+    cache_write_1h: 20
+  server_price:
+    input: 10
+    output: 50
+    cache_read: 0.25
+  source: official list, verified 2026-12-10
+- name: claude-fable-5-2-fast
+  provider: anthropic
+  price:
+    input: 16
+    output: 80
+    cache_read: 0.4
+    cache_write_5m: 20
+    cache_write_1h: 32
+  source: official list, verified 2026-12-10 (fast mode pricing)
 - name: claude-haiku-3-5-20241022
   price:
     input: 0.8
@@ -81,13 +102,25 @@ models:
   price:
     input: 1
     output: 5
-  source: official list
+    cache_read: 0.1
+    cache_write_5m: 1.25
+    cache_write_1h: 2
+  server_price:
+    input: 1
+    output: 5
+  source: official list, verified 2026-12-10
 - name: claude-haiku-4-5-20251001
   provider: claude
   price:
+    input: 1
+    output: 5
+    cache_read: 0.1
+    cache_write_5m: 1.25
+    cache_write_1h: 2
+  server_price:
     input: 10
     output: 50
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-haiku-4-5-20251001-dd
   provider: claude
   price:
@@ -103,9 +136,15 @@ models:
 - name: claude-haiku-4.5
   provider: anthropic
   price:
+    input: 1
+    output: 5
+    cache_read: 0.1
+    cache_write_5m: 1.25
+    cache_write_1h: 2
+  server_price:
     input: 0.8
     output: 4
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-opus-4-20250514
   price:
     input: 15.0
@@ -114,9 +153,15 @@ models:
 - name: claude-opus-4-5-20251101
   provider: claude
   price:
+    input: 5
+    output: 25
+    cache_read: 0.5
+    cache_write_5m: 6.25
+    cache_write_1h: 10
+  server_price:
     input: 47.5
     output: 237.5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-opus-4-5-20251101-dd
   provider: claude
   price:
@@ -126,12 +171,15 @@ models:
 - name: claude-opus-4-6
   provider: claude
   price:
-    input: 5.0
-    output: 25.0
+    input: 5
+    output: 25
+    cache_read: 0.5
+    cache_write_5m: 6.25
+    cache_write_1h: 10
   server_price:
     input: 47.5
     output: 237.5
-  source: official list, verified 2026-12-07
+  source: official list, verified 2026-12-10
 - name: claude-opus-4-6-dd
   provider: claude
   price:
@@ -147,9 +195,15 @@ models:
 - name: claude-opus-4-7
   provider: claude
   price:
+    input: 5
+    output: 25
+    cache_read: 0.5
+    cache_write_5m: 6.25
+    cache_write_1h: 10
+  server_price:
     input: 47.5
     output: 237.5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-opus-4-7-r
   provider: claude
   price:
@@ -159,9 +213,15 @@ models:
 - name: claude-opus-4-8
   provider: claude
   price:
+    input: 5
+    output: 25
+    cache_read: 0.5
+    cache_write_5m: 6.25
+    cache_write_1h: 10
+  server_price:
     input: 47.5
     output: 237.5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-opus-4-8-r
   provider: claude
   price:
@@ -171,22 +231,58 @@ models:
 - name: claude-opus-4.8
   provider: anthropic
   price:
+    input: 5
+    output: 25
+    cache_read: 0.5
+    cache_write_5m: 6.25
+    cache_write_1h: 10
+  server_price:
     input: 10
     output: 50
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-opus-5
   provider: anthropic
   price:
+    input: 5
+    output: 25
+    cache_read: 0.5
+    cache_write_5m: 6.25
+    cache_write_1h: 10
+  server_price:
     input: 12.5
     output: 62.5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-opus-5-5
   provider: claude
   price:
     input: 4
     output: 20
     cache_read: 0.2
-  source: server catalog (list price not yet verified)
+    cache_write_5m: 5
+    cache_write_1h: 8
+  server_price:
+    input: 4
+    output: 20
+    cache_read: 0.2
+  source: official list, verified 2026-12-10
+- name: claude-opus-5-5-fast
+  provider: anthropic
+  price:
+    input: 8
+    output: 40
+    cache_read: 0.4
+    cache_write_5m: 10
+    cache_write_1h: 16
+  source: official list, verified 2026-12-10 (fast mode pricing)
+- name: claude-opus-5-fast
+  provider: anthropic
+  price:
+    input: 10
+    output: 50
+    cache_read: 1
+    cache_write_5m: 12.5
+    cache_write_1h: 20
+  source: official list, verified 2026-12-10 (fast mode pricing)
 - name: claude-sonnet-4-20250514
   price:
     input: 3.0
@@ -197,13 +293,25 @@ models:
   price:
     input: 3
     output: 15
-  source: server catalog (list price not yet verified)
+    cache_read: 0.3
+    cache_write_5m: 3.75
+    cache_write_1h: 6
+  server_price:
+    input: 3
+    output: 15
+  source: official list, verified 2026-12-10
 - name: claude-sonnet-4-5-20250929
   provider: claude
   price:
+    input: 3
+    output: 15
+    cache_read: 0.3
+    cache_write_5m: 3.75
+    cache_write_1h: 6
+  server_price:
     input: 28.5
     output: 142.5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-sonnet-4-5-20250929-dd
   provider: claude
   price:
@@ -213,9 +321,15 @@ models:
 - name: claude-sonnet-4-6
   provider: claude
   price:
+    input: 3
+    output: 15
+    cache_read: 0.3
+    cache_write_5m: 3.75
+    cache_write_1h: 6
+  server_price:
     input: 28.5
     output: 142.5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-sonnet-4-6-dd
   provider: claude
   price:
@@ -231,16 +345,28 @@ models:
 - name: claude-sonnet-5
   provider: anthropic
   price:
+    input: 2
+    output: 10
+    cache_read: 0.2
+    cache_write_5m: 2.5
+    cache_write_1h: 4
+  server_price:
     input: 3
     output: 15
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: claude-sonnet-5-5
   provider: claude
   price:
     input: 2
     output: 10
     cache_read: 0.1
-  source: server catalog (list price not yet verified)
+    cache_write_5m: 2.5
+    cache_write_1h: 4
+  server_price:
+    input: 2
+    output: 10
+    cache_read: 0.1
+  source: official list, verified 2026-12-10
 - name: dall-e-2
   provider: openai
   price:
@@ -274,18 +400,25 @@ models:
   source: server catalog (list price not yet verified)
 - name: deepseek-v4-flash
   price:
+    input: 0.15
+    output: 0.6
+    cache_read: 0.003
+  server_price:
     input: 0.1
     output: 0.4
-  source: client usage table
+  source: official list, verified 2026-12-10
+  note: off-peak rate; peak hours bill 2x
 - name: deepseek-v4-pro
   provider: deepseek
   price:
-    input: 0.5
-    output: 2.0
+    input: 0.66
+    output: 1.98
+    cache_read: 0.022
   server_price:
     input: 1.122
     output: 3.366
-  source: client usage table
+  source: official list, verified 2026-12-10
+  note: off-peak rate; peak hours bill 2x
 - name: deepseek/deepseek-ocr-2
   provider: deepseek
   price:
@@ -392,9 +525,14 @@ models:
 - name: gemini-2.5-flash-lite
   provider: gemini
   price:
+    input: 0.1
+    output: 0.4
+    cache_read: 0.01
+  server_price:
     input: 0.95
     output: 3.8
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: text/image/video input
 - name: gemini-2.5-flash-lite-preview-06-17
   provider: gemini
   price:
@@ -434,9 +572,14 @@ models:
 - name: gemini-3-flash-preview
   provider: gemini
   price:
+    input: 0.5
+    output: 3
+    cache_read: 0.05
+  server_price:
     input: 4.75
     output: 28.5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: text/image/video input
 - name: gemini-3.1-flash-lite-preview
   provider: gemini
   price:
@@ -452,9 +595,14 @@ models:
 - name: gemini-3.1-pro-preview
   provider: gemini
   price:
+    input: 2
+    output: 12
+    cache_read: 0.2
+  server_price:
     input: 19
     output: 114
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: prompts <= 200k tokens
 - name: gemini-3.5-flash
   provider: google
   price:
@@ -478,9 +626,13 @@ models:
 - name: glm-4.5
   provider: zhipu
   price:
+    input: 0.6
+    output: 2.2
+    cache_read: 0.11
+  server_price:
     input: 0.9
     output: 0.9
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: glm-4.5-flash
   provider: zhipu
   price:
@@ -491,38 +643,43 @@ models:
 - name: glm-5
   provider: zhipu
   price:
-    input: 0.5
-    output: 2.0
+    input: 1
+    output: 3.2
+    cache_read: 0.2
   server_price:
     input: 1.4
     output: 4.4
-  source: client usage table
+  source: official list, verified 2026-12-10
 - name: glm-5.1
   price:
+    input: 1.4
+    output: 4.4
+    cache_read: 0.26
+  server_price:
     input: 0.8
     output: 3.0
-  source: client usage table
+  source: official list, verified 2026-12-10
 - name: glm-5.3
   provider: glm
   price:
     input: 1.4
     output: 4.4
     cache_read: 0.26
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: glm-5.3-flash
   provider: glm
   price:
     input: 0.15
     output: 0.5
     cache_read: 0.03
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: glm-5.3-flashx
   provider: glm
   price:
     input: 0.37
     output: 1.25
     cache_read: 0.075
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: google/gemma-3-12b-it
   provider: gemini
   price:
@@ -624,15 +781,22 @@ models:
 - name: gpt-5-pro
   provider: openai
   price:
+    input: 15
+    output: 120
+  server_price:
     input: 142.5
     output: 1140
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: gpt-5.1
   provider: openai
   price:
+    input: 1.25
+    output: 10
+    cache_read: 0.125
+  server_price:
     input: 11.875
     output: 95
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: gpt-5.1-chat-latest
   provider: openai
   price:
@@ -660,9 +824,13 @@ models:
 - name: gpt-5.2
   provider: openai
   price:
+    input: 1.75
+    output: 14
+    cache_read: 0.175
+  server_price:
     input: 16.625
     output: 133
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: gpt-5.2-chat-latest
   provider: openai
   price:
@@ -678,9 +846,12 @@ models:
 - name: gpt-5.2-pro
   provider: openai
   price:
+    input: 21
+    output: 168
+  server_price:
     input: 199.5
     output: 1596
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: gpt-5.3-chat-latest
   provider: openai
   price:
@@ -690,15 +861,24 @@ models:
 - name: gpt-5.3-codex
   provider: openai
   price:
+    input: 1.75
+    output: 14
+    cache_read: 0.175
+  server_price:
     input: 3
     output: 15
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: gpt-5.4
   provider: openai
   price:
+    input: 2.5
+    output: 15
+    cache_read: 0.25
+  server_price:
     input: 3
     output: 15
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: <272K context tier
 - name: gpt-5.4-mini
   provider: openai
   price:
@@ -711,15 +891,23 @@ models:
 - name: gpt-5.4-nano
   provider: openai
   price:
+    input: 0.2
+    output: 1.25
+    cache_read: 0.02
+  server_price:
     input: 0.1
     output: 0.5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: gpt-5.4-pro
   provider: openai
   price:
+    input: 30
+    output: 180
+  server_price:
     input: 285
     output: 1710
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: <272K context tier
 - name: gpt-5.5
   provider: openai
   price:
@@ -738,9 +926,13 @@ models:
 - name: gpt-5.5-pro
   provider: openai
   price:
+    input: 30
+    output: 180
+  server_price:
     input: 300
     output: 1800
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: <272K context tier
 - name: gpt-5.5-r
   provider: openai
   price:
@@ -750,21 +942,39 @@ models:
 - name: gpt-5.6-luna
   provider: openai
   price:
+    input: 0.2
+    output: 1.2
+    cache_read: 0.02
+    cache_write_5m: 0.25
+  server_price:
     input: 5
     output: 25
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: short-context tier; cache_write_5m is the 30m write
 - name: gpt-5.6-sol
   provider: openai
   price:
+    input: 5
+    output: 30
+    cache_read: 0.5
+    cache_write_5m: 6.25
+  server_price:
     input: 15
     output: 75
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: short-context tier; cache_write_5m is the 30m write
 - name: gpt-5.6-terra
   provider: openai
   price:
+    input: 2
+    output: 12
+    cache_read: 0.2
+    cache_write_5m: 2.5
+  server_price:
     input: 10
     output: 50
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: short-context tier; cache_write_5m is the 30m write
 - name: gpt-6-astra
   provider: openai
   price:
@@ -856,27 +1066,47 @@ models:
 - name: grok-4.20-0309-non-reasoning
   provider: grok
   price:
+    input: 1.25
+    output: 2.5
+    cache_read: 0.2
+  server_price:
     input: 19
     output: 57
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: < 200k prompt tokens
 - name: grok-4.20-0309-reasoning
   provider: grok
   price:
+    input: 1.25
+    output: 2.5
+    cache_read: 0.2
+  server_price:
     input: 19
     output: 57
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: < 200k prompt tokens
 - name: grok-4.20-multi-agent-0309
   provider: grok
   price:
+    input: 1.25
+    output: 2.5
+    cache_read: 0.2
+  server_price:
     input: 19
     output: 57
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: < 200k prompt tokens
 - name: grok-4.3
   provider: grok
   price:
+    input: 1.25
+    output: 2.5
+    cache_read: 0.2
+  server_price:
     input: 12.5
     output: 25
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: < 200k prompt tokens
 - name: grok-code-fast-1
   provider: grok
   price:
@@ -927,21 +1157,35 @@ models:
 - name: kimi-k2.6
   provider: moonshot
   price:
+    input: 0.95
+    output: 4
+    cache_read: 0.16
+  server_price:
     input: 0.6
     output: 2.4
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: kimi-k2.7-code
   provider: moonshot
   price:
+    input: 0.95
+    output: 4
+    cache_read: 0.19
+  server_price:
     input: 0.8
     output: 3.2
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: kimi-k3
   provider: moonshot
   price:
+    input: 3
+    output: 15
+    cache_read: 0.3
+    cache_write_5m: 3
+    cache_write_1h: 6
+  server_price:
     input: 1.2
     output: 4.8
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: llama-3.1-405b
   price:
     input: 2.0
@@ -1019,9 +1263,14 @@ models:
 - name: minimax-m3
   provider: minimax
   price:
+    input: 0.3
+    output: 1.2
+    cache_read: 0.06
+  server_price:
     input: 1
     output: 4
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: <= 512k input tokens, after the permanent 50% discount
 - name: minimax/minimax-m2.7
   provider: minimax
   price:
@@ -1133,18 +1382,22 @@ models:
   note: no token price in catalog (free or per-image model)
 - name: qwen-max
   price:
+    input: 1.6
+    output: 6.4
+  server_price:
     input: 2.0
     output: 6.0
-  source: client optimizer table
+  source: official list, verified 2026-12-10
 - name: qwen-plus
   provider: qwen
   price:
-    input: 0.8
-    output: 2.0
+    input: 0.4
+    output: 1.2
   server_price:
     input: 0.4
     output: 1.2
-  source: client optimizer table
+  source: official list, verified 2026-12-10
+  note: <= 256K input tier
 - name: qwen-turbo
   provider: qwen
   price:
@@ -1160,21 +1413,32 @@ models:
 - name: qwen3-vl-plus
   provider: qwen
   price:
+    input: 0.2
+    output: 1.6
+  server_price:
     input: 0.8
     output: 2.4
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: <= 32K input tier
 - name: qwen3.6-plus
   provider: qwen
   price:
     input: 0.5
+    output: 3
+  server_price:
+    input: 0.5
     output: 1.5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
+  note: <= 256K input tier
 - name: qwen3.7-max
   provider: qwen
   price:
+    input: 2.5
+    output: 7.5
+  server_price:
     input: 1.5
     output: 5
-  source: server catalog (list price not yet verified)
+  source: official list, verified 2026-12-10
 - name: qwen3.8-max
   provider: qwen
   price:

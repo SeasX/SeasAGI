@@ -13,9 +13,9 @@ func TestModelCostBranches(t *testing.T) {
 	if got := ModelCost("o3"); got != 8.0 {
 		t.Fatalf("ModelCost(o3) = %v, want 8", got)
 	}
-	// Prefix hit in the usage table (longest prefix: claude-sonnet-5, output 15).
-	if got := ModelCost("claude-sonnet-5-20260101"); got != 15.0 {
-		t.Fatalf("ModelCost(claude-sonnet-5-20260101) = %v, want 15", got)
+	// Prefix hit in the usage table (longest prefix: claude-sonnet-5, list output 10).
+	if got := ModelCost("claude-sonnet-5-20260101"); got != 10.0 {
+		t.Fatalf("ModelCost(claude-sonnet-5-20260101) = %v, want 10", got)
 	}
 	// All miss -> default 1.0.
 	if got := ModelCost("totally-unknown-model"); got != 1.0 {
