@@ -42,8 +42,92 @@ type AppConfig struct {
 	// When GrantFallbackToBYOK is true, fall back to the user's own Key after an explicit subscription Grant forward fails;
 	// defaults to false (fail closed) so users don't think they're using subscription quota while actually consuming their own Key.
 	GrantFallbackToBYOK bool `json:"grant_fallback_to_byok,omitempty"`
+	// AgentResilience configures upstream error interception and cooldown waiting for long-running
+	// Agent tasks; nil (or enabled=false) keeps the default fail-fast routing.
+	AgentResilience *AgentResilienceConfig `json:"agent_resilience,omitempty"`
 	// MarketNode is the A-side node (Inbound Relay) config; the shared secret is stored only in the system keychain, not in the config file.
 	MarketNode *MarketNodeConfig `json:"market_node,omitempty"`
+}
+
+// AgentResilienceConfig is the "Agent resilience mode": while nothing has been written to the
+// client yet, channel-level upstream failures fail over to the next candidate instead of surfacing
+// to the Agent, and when every candidate is temporarily unavailable (circuit open / cooling down /
+// transient failure) the request is held until a channel recovers or MaxWaitSec elapses.
+// It never changes Token Market Grant fail-closed semantics.
+type AgentResilienceConfig struct {
+	Enabled bool `json:"enabled"`
+	// HoldOnAllFailed waits for recovery when every candidate is temporarily unavailable;
+	// nil means true once the mode is enabled.
+	HoldOnAllFailed *bool `json:"hold_on_all_failed,omitempty"`
+	// MaxWaitSec bounds the total hold time of one request (default 60, max 600).
+	MaxWaitSec int `json:"max_wait_sec,omitempty"`
+	// RetryIntervalMs is the initial hold backoff (default 500, min 50); it doubles per round up to
+	// MaxRetryIntervalMs (default 5000, max 60000).
+	RetryIntervalMs    int `json:"retry_interval_ms,omitempty"`
+	MaxRetryIntervalMs int `json:"max_retry_interval_ms,omitempty"`
+	// FailoverOnChannelErrors fails over on channel-level 401/402/403/404 (and billing/quota 400s)
+	// when more than one candidate exists; nil means true once the mode is enabled.
+	FailoverOnChannelErrors *bool `json:"failover_on_channel_errors,omitempty"`
+}
+
+const (
+	DefaultAgentResilienceMaxWaitSec         = 60
+	MaxAgentResilienceMaxWaitSec             = 600
+	DefaultAgentResilienceRetryIntervalMs    = 500
+	MinAgentResilienceRetryIntervalMs        = 50
+	DefaultAgentResilienceMaxRetryIntervalMs = 5000
+	MaxAgentResilienceMaxRetryIntervalMs     = 60000
+)
+
+// Normalized returns a copy with defaults applied and values clamped into the safe range.
+func (c AgentResilienceConfig) Normalized() AgentResilienceConfig {
+	out := c
+	if out.HoldOnAllFailed == nil {
+		v := true
+		out.HoldOnAllFailed = &v
+	} else {
+		v := *out.HoldOnAllFailed
+		out.HoldOnAllFailed = &v
+	}
+	if out.FailoverOnChannelErrors == nil {
+		v := true
+		out.FailoverOnChannelErrors = &v
+	} else {
+		v := *out.FailoverOnChannelErrors
+		out.FailoverOnChannelErrors = &v
+	}
+	if out.MaxWaitSec <= 0 {
+		out.MaxWaitSec = DefaultAgentResilienceMaxWaitSec
+	}
+	if out.MaxWaitSec > MaxAgentResilienceMaxWaitSec {
+		out.MaxWaitSec = MaxAgentResilienceMaxWaitSec
+	}
+	if out.RetryIntervalMs <= 0 {
+		out.RetryIntervalMs = DefaultAgentResilienceRetryIntervalMs
+	}
+	if out.RetryIntervalMs < MinAgentResilienceRetryIntervalMs {
+		out.RetryIntervalMs = MinAgentResilienceRetryIntervalMs
+	}
+	if out.MaxRetryIntervalMs <= 0 {
+		out.MaxRetryIntervalMs = DefaultAgentResilienceMaxRetryIntervalMs
+	}
+	if out.MaxRetryIntervalMs > MaxAgentResilienceMaxRetryIntervalMs {
+		out.MaxRetryIntervalMs = MaxAgentResilienceMaxRetryIntervalMs
+	}
+	if out.RetryIntervalMs > out.MaxRetryIntervalMs {
+		out.RetryIntervalMs = out.MaxRetryIntervalMs
+	}
+	return out
+}
+
+// HoldEnabled reports whether all-candidates-unavailable requests should be held.
+func (c AgentResilienceConfig) HoldEnabled() bool {
+	return c.Enabled && (c.HoldOnAllFailed == nil || *c.HoldOnAllFailed)
+}
+
+// ChannelFailoverEnabled reports whether channel-level 4xx errors should fail over.
+func (c AgentResilienceConfig) ChannelFailoverEnabled() bool {
+	return c.Enabled && (c.FailoverOnChannelErrors == nil || *c.FailoverOnChannelErrors)
 }
 
 // MarketNodeConfig describes the A-side node's registration info and listening port.

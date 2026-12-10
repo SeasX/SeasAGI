@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -523,7 +524,13 @@ func encodeJSONBody(body any) (io.Reader, string, error) {
 	return bytes.NewReader(data), "application/json", nil
 }
 
+// classifyError wraps a transport failure (DNS, dial, TLS, reset, timeout) as a retryable
+// network_error. A caller cancellation is not retryable: the client is gone, so no other
+// candidate should be tried on its behalf.
 func classifyError(err error) *ProviderError {
+	if errors.Is(err, context.Canceled) {
+		return &ProviderError{Type: "canceled", Message: err.Error(), Retryable: false}
+	}
 	return &ProviderError{Type: "network_error", Message: err.Error(), Retryable: true}
 }
 

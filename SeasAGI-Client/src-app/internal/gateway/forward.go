@@ -37,12 +37,110 @@ func (s *Service) grantClient() *http.Client {
 // forwardRequest tries each candidate step in order.
 // When consecutive candidates share the same StepRole, they are treated as step-internal fallbacks.
 // Request constraints (max_price, max_latency_ms, data_policy) are checked before sending.
+//
+// Nothing is written to the client here: every failure (including a streaming upstream that fails
+// before its first valid output, see peekStreamStart) can still fail over. With Agent resilience
+// mode enabled, channel-level 4xx errors also fail over (multi-channel only), and when every
+// candidate is temporarily unavailable the request is held — cancellable through ctx — until a
+// channel recovers or the configured maximum wait elapses.
 func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanStep, req *protocol.CanonicalRequest, sessionKey string) (*http.Response, *routing.PlanStep, []logs.RouteStep, error) {
-	var lastErr error
-	attempts := make([]logs.RouteStep, 0, len(candidates))
-	classifier := providers.NewErrorClassifier()
 	optCfg := s.configSvc.GetOptimizationConfig()
+	sorted := s.orderCandidates(candidates, sessionKey, optCfg)
+	policy := failoverPolicy{
+		resilience:   s.configSvc.GetAgentResilience(),
+		multiChannel: distinctChannelCount(sorted) > 1,
+		classifier:   providers.NewErrorClassifier(),
+	}
+	attempts := make([]logs.RouteStep, 0, len(sorted))
+	if len(sorted) == 0 {
+		return nil, nil, attempts, &providers.ProviderError{Type: "no_available_channel", Message: "no upstream channel available for this request", StatusCode: http.StatusServiceUnavailable}
+	}
 
+	var lastErr error
+	var holdDeadline time.Time
+	backoff := time.Duration(policy.resilience.RetryIntervalMs) * time.Millisecond
+	maxBackoff := time.Duration(policy.resilience.MaxRetryIntervalMs) * time.Millisecond
+	for {
+		pass := s.forwardPass(ctx, sorted, req, sessionKey, optCfg, policy, &attempts)
+		if pass.resp != nil {
+			return pass.resp, pass.step, attempts, nil
+		}
+		if pass.fatal != nil {
+			return nil, pass.step, attempts, pass.fatal
+		}
+		if pass.lastErr != nil {
+			lastErr = pass.lastErr
+		}
+		if !policy.resilience.HoldEnabled() || !pass.transient {
+			break
+		}
+		if holdDeadline.IsZero() {
+			holdDeadline = time.Now().Add(time.Duration(policy.resilience.MaxWaitSec) * time.Second)
+		}
+		wait := holdWait(backoff, pass.nextReady, holdDeadline)
+		if wait <= 0 {
+			break
+		}
+		holdStart := time.Now()
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			attempts = append(attempts, logs.RouteStep{
+				ChannelID: holdRouteChannel,
+				Status:    "hold_canceled",
+				Error:     "client canceled while waiting for an upstream channel to recover",
+				LatencyMs: time.Since(holdStart).Milliseconds(),
+			})
+			return nil, nil, attempts, clientCanceledError(ctx.Err())
+		case <-timer.C:
+		}
+		attempts = append(attempts, logs.RouteStep{
+			ChannelID: holdRouteChannel,
+			Status:    "hold_wait",
+			Error:     "all candidates temporarily unavailable",
+			LatencyMs: time.Since(holdStart).Milliseconds(),
+		})
+		if backoff *= 2; backoff > maxBackoff {
+			backoff = maxBackoff
+		}
+	}
+	return nil, nil, attempts, lastErr
+}
+
+// holdRouteChannel labels hold-wait entries in the attempt trace.
+const holdRouteChannel = "(hold)"
+
+// minHoldWait keeps a hold loop from spinning when a recovery time has just been reached (for
+// example while another request holds the single half-open probe slot).
+const minHoldWait = 20 * time.Millisecond
+
+// holdWait picks the next hold interval: the current backoff, shortened to the earliest known
+// recovery time (circuit breaker reopening / key cooldown expiry), and capped by the deadline.
+// It returns 0 once the deadline has been reached.
+func holdWait(backoff time.Duration, nextReady, deadline time.Time) time.Duration {
+	remaining := time.Until(deadline)
+	if remaining <= 0 {
+		return 0
+	}
+	wait := backoff
+	if !nextReady.IsZero() {
+		if untilReady := time.Until(nextReady); untilReady < wait {
+			wait = untilReady
+		}
+	}
+	if wait < minHoldWait {
+		wait = minHoldWait
+	}
+	if wait > remaining {
+		wait = remaining
+	}
+	return wait
+}
+
+// orderCandidates applies session stickiness, health filtering, enterprise-first ordering and
+// penalty sorting to the routing plan.
+func (s *Service) orderCandidates(candidates []routing.PlanStep, sessionKey string, optCfg config.OptimizationConfig) []routing.PlanStep {
 	if optCfg.StickyEnabled {
 		candidates = s.resolver.ReorderBySession(candidates, sessionKey)
 	}
@@ -62,7 +160,6 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		healthyCandidates = candidates
 	}
 
-	var sorted []routing.PlanStep
 	// BYOK: enterprise channels first, then platform channels (double-layer fallback)
 	enterpriseFirst := make([]routing.PlanStep, 0, len(healthyCandidates))
 	platformFallback := make([]routing.PlanStep, 0, len(healthyCandidates))
@@ -73,15 +170,117 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 			platformFallback = append(platformFallback, step)
 		}
 	}
-	sorted = append(enterpriseFirst, platformFallback...)
+	sorted := append(enterpriseFirst, platformFallback...)
 
 	if optCfg.PenaltyEnabled {
 		sorted = s.sortCandidatesByPenalty(sorted)
 	}
+	return sorted
+}
+
+func distinctChannelCount(steps []routing.PlanStep) int {
+	seen := make(map[string]struct{}, len(steps))
+	for _, step := range steps {
+		seen[step.Channel.ChannelID] = struct{}{}
+	}
+	return len(seen)
+}
+
+// passResult is the outcome of one pass over all candidates.
+type passResult struct {
+	resp *http.Response
+	step *routing.PlanStep
+	// fatal stops failover and is surfaced to the client (non-retryable error or client cancel).
+	fatal   error
+	lastErr error
+	// transient is set when at least one candidate is only temporarily unavailable (circuit open,
+	// keys cooling down, concurrency limit, network/408/429/5xx failure), i.e. worth holding for.
+	transient bool
+	// nextReady is the earliest known time a candidate becomes available again (zero = unknown).
+	nextReady time.Time
+}
+
+func (p *passResult) noteReady(at time.Time, ok bool) {
+	if !ok || at.IsZero() {
+		return
+	}
+	if p.nextReady.IsZero() || at.Before(p.nextReady) {
+		p.nextReady = at
+	}
+}
+
+// failoverPolicy decides whether a failed attempt may move on to the next candidate.
+type failoverPolicy struct {
+	resilience   config.AgentResilienceConfig
+	multiChannel bool
+	classifier   *providers.ErrorClassifier
+}
+
+// attemptOutcome is the policy verdict for one failed attempt.
+type attemptOutcome struct {
+	// retry: try the next candidate instead of failing the request.
+	retry bool
+	// transient: the failure may heal by itself, so holding for recovery is worthwhile.
+	transient bool
+}
+
+func (p failoverPolicy) judge(err error) attemptOutcome {
+	class, retryable := p.classifier.ClassifyError(err)
+	if class == providers.ErrorClassCanceled {
+		return attemptOutcome{}
+	}
+	var pe *providers.ProviderError
+	isProviderErr := errors.As(err, &pe)
+	if retryable {
+		transient := true
+		if isProviderErr {
+			transient = isTransientStatus(pe.StatusCode)
+		}
+		return attemptOutcome{retry: true, transient: transient}
+	}
+	if !p.resilience.Enabled {
+		return attemptOutcome{}
+	}
+	if !isProviderErr {
+		// An executor-side failure without an HTTP status is a channel problem, not the request's.
+		return attemptOutcome{retry: true}
+	}
+	if pe.StatusCode == 0 {
+		// No HTTP status: executor/translation/configuration failure of this channel.
+		return attemptOutcome{retry: true}
+	}
+	// Channel-level 4xx (credentials, permissions, model availability, billing) fail over only when
+	// another channel exists; request-level errors (body format, context length) never do.
+	if p.multiChannel && p.resilience.ChannelFailoverEnabled() && providers.IsChannelLevelClientError(pe.StatusCode, pe.Message) {
+		return attemptOutcome{retry: true}
+	}
+	return attemptOutcome{}
+}
+
+// isTransientStatus reports whether an upstream status may heal by itself (network, timeout, rate
+// limit, server error).
+func isTransientStatus(status int) bool {
+	return status == 0 || status == http.StatusRequestTimeout || status == http.StatusTooManyRequests || status >= 500
+}
+
+// clientCanceledError is returned when the caller went away before a response was committed.
+func clientCanceledError(cause error) error {
+	message := "request canceled by client"
+	if cause != nil && !errors.Is(cause, context.Canceled) {
+		message = "request aborted: " + cause.Error()
+	}
+	return &providers.ProviderError{Type: "client_canceled", Message: message, StatusCode: 499}
+}
+
+// forwardPass tries every candidate once, in order.
+func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, req *protocol.CanonicalRequest, sessionKey string,
+	optCfg config.OptimizationConfig, policy failoverPolicy, attempts *[]logs.RouteStep) passResult {
+	var res passResult
 
 	// Track step roles for within-step fallback detection
 	var prevStepRole string
-	for _, step := range sorted {
+	for i := range sorted {
+		step := sorted[i]
 		attempt := logs.RouteStep{
 			ChannelID:     step.Channel.ChannelID,
 			UpstreamModel: step.UpstreamModel,
@@ -94,24 +293,42 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		stepStart := time.Now()
 		recordAttempt := func() {
 			attempt.LatencyMs = time.Since(stepStart).Milliseconds()
-			attempts = append(attempts, attempt)
+			*attempts = append(*attempts, attempt)
+		}
+
+		if err := ctx.Err(); err != nil {
+			res.fatal = clientCanceledError(err)
+			return res
 		}
 
 		cb := s.getCircuitBreaker(step.Channel.ChannelID)
-		if !cb.Allow() {
+		allowed, probe := cb.TryAcquire()
+		if !allowed {
 			attempt.Status = "circuit_open"
 			attempt.Error = "circuit breaker is open"
 			recordAttempt()
-			lastErr = fmt.Errorf("circuit breaker open for channel %s", step.Channel.ChannelID)
+			res.lastErr = fmt.Errorf("circuit breaker open for channel %s", step.Channel.ChannelID)
+			res.transient = true
+			res.noteReady(cb.NextAttemptAt())
 			continue
+		}
+		// A half-open probe must always be settled: success/failure verdicts settle it below; every
+		// other exit (config error, local limits, client cancel, non-counting errors) releases it.
+		probeSettled := false
+		releaseProbe := func() {
+			if probe && !probeSettled {
+				probeSettled = true
+				cb.ReleaseProbe()
+			}
 		}
 
 		providerCfg, err := s.providerConfigForChannel(step.Channel)
 		if err != nil {
+			releaseProbe()
 			attempt.Status = "configuration_error"
 			attempt.Error = err.Error()
 			recordAttempt()
-			lastErr = err
+			res.lastErr = err
 			continue
 		}
 
@@ -123,16 +340,19 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 
 		// Per-channel concurrency limit (P2-23)
 		if !s.concurrencyLimiter.Acquire(step.Channel.ChannelID) {
+			releaseProbe()
 			attempt.Status = "concurrency_limit"
 			attempt.Error = "channel at max concurrent requests"
 			recordAttempt()
-			lastErr = fmt.Errorf("channel %s at concurrency limit", step.Channel.ChannelID)
+			res.lastErr = fmt.Errorf("channel %s at concurrency limit", step.Channel.ChannelID)
+			res.transient = true
 			continue
 		}
 		// For streaming requests the slot must be held until the response body is fully read/closed, otherwise MaxConcurrent is meaningless for streaming (CL-15).
 		var releaseOnce sync.Once
+		channelID := step.Channel.ChannelID
 		releaseSlot := func() {
-			releaseOnce.Do(func() { s.concurrencyLimiter.Release(step.Channel.ChannelID) })
+			releaseOnce.Do(func() { s.concurrencyLimiter.Release(channelID) })
 		}
 
 		// The reasoning placeholder is determined per candidate channel: it does not modify the original request, so fallback to other providers is unaffected (CL-14).
@@ -145,11 +365,15 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		var upstreamResp *providers.UpstreamResponse
 		var execErr error
 		cooldownSkipped := 0
+		var keyReady time.Time
 
 		if rotateKeys {
 			rotator := s.getKeyRotator(step.Channel.ChannelID, keyCandidates)
 			tried := make(map[string]bool, len(keyCandidates))
-			for i := 0; i < len(keyCandidates); i++ {
+			for k := 0; k < len(keyCandidates); k++ {
+				if ctx.Err() != nil {
+					break
+				}
 				key := rotator.Next()
 				if key == "" || tried[key] {
 					break
@@ -157,6 +381,11 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 				tried[key] = true
 				if optCfg.CooldownEnabled && s.cooldownMgr.IsOnCooldown(key) {
 					cooldownSkipped++
+					if remaining := s.cooldownMgr.GetRemaining(key); remaining > 0 {
+						if at := time.Now().Add(remaining); keyReady.IsZero() || at.Before(keyReady) {
+							keyReady = at
+						}
+					}
 					continue
 				}
 				cfg := *providerCfg
@@ -181,6 +410,18 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 					}
 				}
 			}
+			if upstreamResp == nil && execErr == nil && cooldownSkipped > 0 && ctx.Err() == nil {
+				// Every key of this channel is cooling down: skip it without blaming the channel.
+				releaseSlot()
+				releaseProbe()
+				attempt.Status = "key_cooldown"
+				attempt.Error = fmt.Sprintf("all %d key(s) on cooldown", cooldownSkipped)
+				recordAttempt()
+				res.lastErr = &providers.ProviderError{Type: "key_cooldown", Message: "all keys of channel " + step.Channel.ChannelID + " are cooling down", StatusCode: http.StatusTooManyRequests, Retryable: true}
+				res.transient = true
+				res.noteReady(keyReady, !keyReady.IsZero())
+				continue
+			}
 		} else {
 			attemptStart := time.Now()
 			upstreamResp, execErr = executor.ChatCompletions(ctx, providerCfg, &providers.UpstreamRequest{
@@ -193,13 +434,17 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 				routing.RecordLatency(step.Channel.ChannelID, float64(time.Since(attemptStart).Milliseconds()))
 			}
 		}
+		if execErr == nil && upstreamResp == nil {
+			execErr = &providers.ProviderError{Type: "upstream_error", Message: "upstream returned no response", StatusCode: http.StatusBadGateway, Retryable: true}
+		}
 		if execErr == nil {
-			// ENH-10: a streaming upstream that returns 200 and then closes or errors before any
-			// content is treated as a retryable failure, so the next candidate can serve the request.
-			if req.Stream && upstreamResp != nil && upstreamResp.Body != nil {
+			// ENH-10: a streaming upstream that returns 200 and then closes, errors, or sends an error
+			// event before its first valid output is a retryable failure; startup placeholder events
+			// are held back and replayed once real output arrives.
+			if req.Stream && upstreamResp.Body != nil {
 				probed, probeErr := peekStreamStart(upstreamResp.Body)
 				if probeErr != nil {
-					execErr = preContentStreamError()
+					execErr = preContentStreamError(probeErr)
 				} else {
 					upstreamResp.Body = probed
 				}
@@ -207,6 +452,7 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		}
 		if execErr == nil {
 			cb.RecordSuccess()
+			probeSettled = true
 			s.recordPenaltySuccess(step)
 			s.resolver.RecordSessionStep(sessionKey, step)
 			attempt.Status = "success"
@@ -218,60 +464,68 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 			} else {
 				releaseSlot()
 			}
-			return &http.Response{
+			res.resp = &http.Response{
 				StatusCode: upstreamResp.Status,
 				Header:     upstreamResp.Headers,
 				Body:       body,
-			}, &step, attempts, nil
+			}
+			res.step = &step
+			return res
 		}
 		// Failure/fallback: return the slot immediately to avoid leaking concurrency quota on the error path.
 		releaseSlot()
 
+		// The client went away: stop without blaming the channel.
+		if err := ctx.Err(); err != nil {
+			releaseProbe()
+			attempt.Status = "canceled"
+			attempt.Error = "client canceled"
+			recordAttempt()
+			res.fatal = clientCanceledError(err)
+			res.step = &step
+			return res
+		}
+
 		// The circuit breaker counts only server/network errors, avoiding a 4xx triggered by a single bad key from tripping the whole channel.
 		if circuitBreakerCounts(execErr) {
-			cb.RecordFailure()
+			if probe {
+				cb.RecordProbeFailure()
+			} else {
+				cb.RecordFailure()
+			}
+			probeSettled = true
 		}
+		releaseProbe()
+
 		errMsg := execErr.Error()
 		if cooldownSkipped > 0 {
 			errMsg = fmt.Sprintf("%s (%d key(s) skipped on cooldown)", errMsg, cooldownSkipped)
 		}
 		// The upstream error body may echo the key, so sanitize it uniformly before persisting/returning to the frontend (CL-S13).
 		attempt.Error = s.sanitizeClientError(errMsg)
-		lastErr = execErr
+		res.lastErr = execErr
 
-		err = execErr
-		providerErr, ok := err.(*providers.ProviderError)
-		if ok {
-			_, retryable := classifier.Classify(providerErr.StatusCode, providerErr.Message)
-			if retryable {
-				attempt.Status = "retryable_failure"
-				if providerErr.StatusCode == 429 && optCfg.PenaltyEnabled {
-					s.recordPenaltyRateLimit(step)
-				}
-			} else {
-				attempt.Status = "failure"
+		outcome := policy.judge(execErr)
+		if outcome.retry {
+			attempt.Status = "retryable_failure"
+			var pe *providers.ProviderError
+			if errors.As(execErr, &pe) && pe.StatusCode == http.StatusTooManyRequests && optCfg.PenaltyEnabled {
+				s.recordPenaltyRateLimit(step)
 			}
 			recordAttempt()
-			if !retryable {
-				return nil, &step, attempts, err
+			if outcome.transient {
+				res.transient = true
+				res.noteReady(cb.NextAttemptAt())
 			}
 			continue
 		}
-
-		errClass, retryable := classifier.Classify(0, err.Error())
-		_ = errClass
-		if retryable {
-			attempt.Status = "retryable_failure"
-		} else {
-			attempt.Status = "failure"
-		}
+		attempt.Status = "failure"
 		recordAttempt()
-		if !retryable {
-			return nil, &step, attempts, err
-		}
+		res.fatal = execErr
+		res.step = &step
+		return res
 	}
-
-	return nil, nil, attempts, lastErr
+	return res
 }
 
 func (s *Service) getCircuitBreaker(channelID string) *providers.CircuitBreaker {
@@ -393,6 +647,8 @@ func statusFromProviderError(err *providers.ProviderError) int {
 		return http.StatusBadRequest
 	case "network_error":
 		return http.StatusBadGateway
+	case "client_canceled":
+		return 499
 	default:
 		return http.StatusBadGateway
 	}
@@ -441,7 +697,7 @@ func (s *Service) recordPenaltyRateLimit(step routing.PlanStep) {
 	s.penaltyMgr.RecordRateLimit(s.penaltyKey(step))
 }
 
-// circuitBreakerCounts decides whether an upstream failure should count toward the circuit breaker. Only server errors (5xx) and network
+// circuitBreakerCounts decides whether an upstream failure should count toward the circuit breaker. Only server errors (5xx), 408 and network
 // errors count; client errors (401/403/404/429 and other 4xx) do not, avoiding a single bad key or a single rate limit from
 // tripping the whole channel's circuit breaker.
 func circuitBreakerCounts(err error) bool {
@@ -450,9 +706,12 @@ func circuitBreakerCounts(err error) bool {
 	}
 	var pe *providers.ProviderError
 	if errors.As(err, &pe) {
-		return pe.StatusCode == 0 || pe.StatusCode >= 500
+		if pe.Type == "canceled" || pe.Type == "client_canceled" || pe.Type == "configuration_error" {
+			return false
+		}
+		return pe.StatusCode == 0 || pe.StatusCode == http.StatusRequestTimeout || pe.StatusCode >= 500
 	}
-	return true
+	return !errors.Is(err, context.Canceled)
 }
 
 func summarizeRoutePlan(plan []routing.PlanStep) string {

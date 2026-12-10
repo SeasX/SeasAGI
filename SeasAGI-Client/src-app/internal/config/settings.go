@@ -660,6 +660,25 @@ func (s *Service) SetGrantFallbackToBYOK(enabled bool) error {
 	return s.saveLocked()
 }
 
+// GetAgentResilience returns the normalized Agent resilience config; disabled when unset.
+func (s *Service) GetAgentResilience() AgentResilienceConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.config.AgentResilience == nil {
+		return AgentResilienceConfig{}.Normalized()
+	}
+	return s.config.AgentResilience.Normalized()
+}
+
+// SetAgentResilience persists the Agent resilience config (normalized, so out-of-range values are clamped).
+func (s *Service) SetAgentResilience(cfg AgentResilienceConfig) error {
+	normalized := cfg.Normalized()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.AgentResilience = &normalized
+	return s.saveLocked()
+}
+
 // GetMarketNodeConfig returns the A-side node config (a copy); returns the zero value when unconfigured.
 func (s *Service) GetMarketNodeConfig() MarketNodeConfig {
 	s.mu.RLock()
