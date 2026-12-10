@@ -33,7 +33,10 @@ type AppConfig struct {
 	// SemanticRouting is client-side local semantic routing (P1-2); disabled by default, and once enabled it triggers only when the request model equals the alias.
 	SemanticRouting *SemanticRoutingConfig `json:"semantic_routing,omitempty"`
 	// Attribution is the local default project/cost-center attribution (P0-3); request headers can override it.
-	Attribution           *AttributionConfig `json:"attribution,omitempty"`
+	Attribution *AttributionConfig `json:"attribution,omitempty"`
+	// PricingSync controls runtime model price sync from models.dev; nil means
+	// the defaults (enabled, every 24h, public URL).
+	PricingSync           *PricingSyncConfig `json:"pricing_sync,omitempty"`
 	SelectedGrantID       string             `json:"selected_grant_id,omitempty"`
 	SelectedGrantRelayURL string             `json:"selected_grant_relay_url,omitempty"`
 	// When GrantFallbackToBYOK is true, fall back to the user's own Key after an explicit subscription Grant forward fails;
@@ -85,6 +88,16 @@ const (
 type AttributionConfig struct {
 	DefaultProjectID  string `json:"default_project_id,omitempty"`
 	DefaultCostCenter string `json:"default_cost_center,omitempty"`
+}
+
+// PricingSyncConfig controls the background model price sync. Users who want a
+// fully offline client turn Enabled off; the last synced cache and the built-in
+// table keep working.
+type PricingSyncConfig struct {
+	Enabled        bool   `json:"enabled"`
+	IntervalHours  int    `json:"interval_hours"`
+	URL            string `json:"url,omitempty"`
+	TimeoutSeconds int    `json:"timeout_seconds,omitempty"`
 }
 
 // SemanticCandidate is a semantic routing candidate (P1-2).

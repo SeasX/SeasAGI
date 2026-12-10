@@ -71,6 +71,24 @@ export namespace config {
 	        this.default_cost_center = source["default_cost_center"];
 	    }
 	}
+	export class PricingSyncConfig {
+	    enabled: boolean;
+	    interval_hours: number;
+	    url?: string;
+	    timeout_seconds?: number;
+
+	    static createFrom(source: any = {}) {
+	        return new PricingSyncConfig(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.interval_hours = source["interval_hours"];
+	        this.url = source["url"];
+	        this.timeout_seconds = source["timeout_seconds"];
+	    }
+	}
 	export class SemanticCandidate {
 	    id: string;
 	    model: string;
@@ -1687,6 +1705,8 @@ export namespace usage {
 	    unit: string;
 	    price: ModelPricing;
 	    cost_micro: number;
+	    layer?: string;
+	    catalog_version?: string;
 	    shadow_price?: ModelPricing;
 	    shadow_cost_micro?: number;
 	    shadow_delta_micro?: number;
@@ -1704,6 +1724,8 @@ export namespace usage {
 	        this.unit = source["unit"];
 	        this.price = this.convertValues(source["price"], ModelPricing);
 	        this.cost_micro = source["cost_micro"];
+	        this.layer = source["layer"];
+	        this.catalog_version = source["catalog_version"];
 	        this.shadow_price = this.convertValues(source["shadow_price"], ModelPricing);
 	        this.shadow_cost_micro = source["shadow_cost_micro"];
 	        this.shadow_delta_micro = source["shadow_delta_micro"];
@@ -1726,6 +1748,40 @@ export namespace usage {
 		    }
 		    return a;
 		}
+	}
+	export class PricingSyncStatus {
+	    auto_sync_enabled: boolean;
+	    interval_hours: number;
+	    source: string;
+	    source_url: string;
+	    last_updated_at?: string;
+	    last_attempt_at?: string;
+	    last_error?: string;
+	    next_sync_at?: string;
+	    syncing: boolean;
+	    online_model_count: number;
+	    static_model_count: number;
+	    override_model_count: number;
+
+	    static createFrom(source: any = {}) {
+	        return new PricingSyncStatus(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.auto_sync_enabled = source["auto_sync_enabled"];
+	        this.interval_hours = source["interval_hours"];
+	        this.source = source["source"];
+	        this.source_url = source["source_url"];
+	        this.last_updated_at = source["last_updated_at"];
+	        this.last_attempt_at = source["last_attempt_at"];
+	        this.last_error = source["last_error"];
+	        this.next_sync_at = source["next_sync_at"];
+	        this.syncing = source["syncing"];
+	        this.online_model_count = source["online_model_count"];
+	        this.static_model_count = source["static_model_count"];
+	        this.override_model_count = source["override_model_count"];
+	    }
 	}
 	export class ProjectUsage {
 	    project_id: string;

@@ -1,4 +1,4 @@
-import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, OptimizationScenariosState, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats, SemanticRoutingConfig, UsageRecord, ModelPricing, ProjectUsage, AttributionConfig, BillReconciliationReport, ReconcileRequest } from "../utils/types";
+import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, OptimizationScenariosState, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats, SemanticRoutingConfig, UsageRecord, ModelPricing, PricingSyncStatus, PricingSyncConfig, ProjectUsage, AttributionConfig, BillReconciliationReport, ReconcileRequest } from "../utils/types";
 
 export type LocalTokenStatus = { present: boolean; masked: string };
 
@@ -92,6 +92,10 @@ type WailsAppApi = {
   GetRecentUsageRecords(limit: number): Promise<UsageRecord[]>;
   GetShadowPricing(): Promise<ModelPricing[]>;
   SetShadowPricing(pricing: ModelPricing[]): Promise<void>;
+  GetPricingSyncStatus(): Promise<PricingSyncStatus>;
+  SyncModelPricesNow(): Promise<PricingSyncStatus>;
+  GetPricingSyncConfig(): Promise<PricingSyncConfig>;
+  SetPricingSyncConfig(cfg: PricingSyncConfig): Promise<PricingSyncStatus>;
   GetProjectUsage(): Promise<ProjectUsage[]>;
   GetAttribution(): Promise<AttributionConfig>;
   SetAttribution(cfg: AttributionConfig): Promise<void>;
@@ -421,6 +425,23 @@ export async function getShadowPricing(): Promise<ModelPricing[]> {
 
 export async function setShadowPricing(pricing: ModelPricing[]): Promise<void> {
   return getAppApi().SetShadowPricing(pricing);
+}
+
+export async function getPricingSyncStatus(): Promise<PricingSyncStatus> {
+  return getAppApi().GetPricingSyncStatus();
+}
+
+// syncModelPricesNow fetches the latest model prices immediately (works even when auto sync is off).
+export async function syncModelPricesNow(): Promise<PricingSyncStatus> {
+  return getAppApi().SyncModelPricesNow();
+}
+
+export async function getPricingSyncConfig(): Promise<PricingSyncConfig> {
+  return getAppApi().GetPricingSyncConfig();
+}
+
+export async function setPricingSyncConfig(cfg: PricingSyncConfig): Promise<PricingSyncStatus> {
+  return getAppApi().SetPricingSyncConfig(cfg);
 }
 
 export async function getProjectUsage(): Promise<ProjectUsage[]> {

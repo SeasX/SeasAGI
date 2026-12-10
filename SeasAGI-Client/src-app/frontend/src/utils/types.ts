@@ -237,9 +237,37 @@ export interface PriceEvidence {
   unit: string;
   price: ModelPricing;
   cost_micro: number;
+  // Catalog layer the price came from: override (user edit), online (synced
+  // models.dev snapshot) or static (built-in table). Absent for fallback.
+  layer?: "override" | "online" | "static" | string;
+  catalog_version?: string;
   shadow_price?: ModelPricing;
   shadow_cost_micro?: number;
   shadow_delta_micro?: number;
+}
+
+// PricingSyncStatus is the runtime model price sync state (models.dev).
+export interface PricingSyncStatus {
+  auto_sync_enabled: boolean;
+  interval_hours: number;
+  source: string;
+  source_url: string;
+  last_updated_at?: string;
+  last_attempt_at?: string;
+  last_error?: string;
+  next_sync_at?: string;
+  syncing: boolean;
+  online_model_count: number;
+  static_model_count: number;
+  override_model_count: number;
+}
+
+// PricingSyncConfig controls automatic price sync; disable it for fully offline use.
+export interface PricingSyncConfig {
+  enabled: boolean;
+  interval_hours: number;
+  url?: string;
+  timeout_seconds?: number;
 }
 
 // UsageRecord is one local accounting record with price evidence.
