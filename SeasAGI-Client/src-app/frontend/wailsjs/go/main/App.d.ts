@@ -94,7 +94,7 @@ export function FetchCloudCombos():Promise<Array<Record<string, any>>>;
 
 export function FetchEnterpriseChannels():Promise<Array<Record<string, any>>>;
 
-export function FetchFreeChannels():Promise<main.FreeChannelsResult>;
+export function FetchFreeChannels(arg1:string):Promise<main.FreeChannelsResult>;
 
 export function FetchMITMRoutingFromEnterprise():Promise<Record<string, any>>;
 
@@ -103,6 +103,14 @@ export function FetchMITMTargetsFromEnterprise():Promise<Record<string, any>>;
 export function FetchModelCatalog():Promise<Array<Record<string, any>>>;
 
 export function FetchModelIndex(arg1:string):Promise<Record<string, any>>;
+
+export function GetFreeChannelRewards():Promise<Record<string, any>>;
+
+export function RedeemInviteCode(arg1:string):Promise<Record<string, any>>;
+
+export function TrackSponsorEvent(arg1:string,arg2:string):Promise<Record<string, any>>;
+
+export function TrackFunnelEvent(arg1:string, arg2:number, arg3:string):Promise<Record<string, any>>;
 
 export function FetchModelStats():Promise<Array<Record<string, any>>>;
 
@@ -411,6 +419,16 @@ export function SetOptimizationConfig(arg1:Record<string, any>):Promise<void>;
 export function SetPlatformAPIBaseURL(arg1:string):Promise<void>;
 
 export function SetRTKSettings(arg1:boolean,arg2:number,arg3:boolean,arg4:string):Promise<void>;
+
+export function SetContextCompactSettings(arg1:boolean,arg2:number,arg3:number,arg4:number):Promise<void>;
+
+export function GetContextCompactStats():Promise<Record<string, any>>;
+
+export function GetRouterBenchTasks():Promise<Array<any>>;
+
+export function GetRouterBenchRuns():Promise<Array<any>>;
+
+export function RunRouterBench(arg1:Array<string>,arg2:Array<string>,arg3:number):Promise<Record<string, any>>;
 
 export function SetRateLimitConfig(arg1:Record<string, any>):Promise<void>;
 

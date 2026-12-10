@@ -105,6 +105,10 @@ func (s *Service) localAccessToken() string {
 	return s.accessToken
 }
 
+// LocalAccessToken exposes the bearer token for in-process callers that drive the local endpoint
+// (for example the RouterBench harness); it must never be returned to the UI.
+func (s *Service) LocalAccessToken() string { return s.localAccessToken() }
+
 // handleResponseByID handles GET /v1/responses/{id} and POST /v1/responses/{id}/cancel.
 func (s *Service) handleResponseByID(w http.ResponseWriter, r *http.Request) {
 	if !s.validateToken(r) {

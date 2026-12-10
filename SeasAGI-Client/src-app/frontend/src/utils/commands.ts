@@ -18,7 +18,7 @@ export interface ChannelSubscriptionStatus {
 // CodingToolStatus is the tool status for the "Coding Tools" page. It contains only redacted snippets (Token replaced with placeholders);
 // the real Token is written to the clipboard by the backend and never passes through the renderer (CL-S5).
 export interface CodingToolStatus {
-  tool: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "trae" | "cline" | "qoder" | "hermes" | "openclaw" | "workbuddy";
+  tool: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "trae" | "cline" | "qoder" | "hermes" | "openclaw" | "workbuddy" | "freebuff";
   strategy: "json" | "toml" | "yaml" | "guided";
   writable: boolean;
   configPath: string;
@@ -151,6 +151,11 @@ type WailsAppApi = {
   RenameComboTemplate(oldName: string, newName: string): Promise<void>;
   GetAppConfig(): Promise<AppConfig>;
   SetRTKSettings(rtkEnabled: boolean, rtkMaxOutputChars: number, cavemanEnabled: boolean, cavemanStyle: string): Promise<void>;
+  SetContextCompactSettings(enabled: boolean, maxTokens: number, userTokens: number, toolTokens: number): Promise<void>;
+  GetContextCompactStats(): Promise<Record<string, any>>;
+  GetRouterBenchTasks(): Promise<RouterBenchTask[]>;
+  GetRouterBenchRuns(): Promise<RouterBenchRun[]>;
+  RunRouterBench(models: string[], taskIDs: string[], concurrency: number): Promise<Record<string, any>>;
   QuitApp(): Promise<void>;
   SetLocale(locale: string): Promise<void>;
   GetLocale(): Promise<string>;
@@ -230,10 +235,14 @@ type WailsAppApi = {
   GetLogRotationConfig(): Promise<Record<string, any>>;
   SetLogRotationConfig(config: Record<string, any>): Promise<void>;
   GetCloudSyncStatus(): Promise<Record<string, any>>;
-  FetchFreeChannels(): Promise<FreeChannelsResponse>;
+  FetchFreeChannels(region: string): Promise<FreeChannelsResponse>;
   FetchEnterpriseChannels(): Promise<Record<string, any>[]>;
   FetchModelCatalog(): Promise<Record<string, any>[]>;
   FetchModelIndex(category: string): Promise<Record<string, any>>;
+  TrackFunnelEvent(event: string, channelID: number, source: string): Promise<Record<string, any>>;
+  TrackSponsorEvent(providerID: string, kind: string): Promise<Record<string, any>>;
+  GetFreeChannelRewards(): Promise<Record<string, any>>;
+  RedeemInviteCode(code: string): Promise<Record<string, any>>;
   FetchMITMTargetsFromEnterprise(): Promise<Record<string, any>>;
   GetRateLimitConfig(): Promise<Record<string, any>>;
   SetRateLimitConfig(config: Record<string, any>): Promise<void>;
@@ -620,6 +629,58 @@ export async function setRTKSettings(
   cavemanStyle: string
 ): Promise<void> {
   return getAppApi().SetRTKSettings(rtkEnabled, rtkMaxOutputChars, cavemanEnabled, cavemanStyle);
+}
+
+export async function setContextCompactSettings(
+  enabled: boolean,
+  maxTokens: number,
+  userTokens: number,
+  toolTokens: number
+): Promise<void> {
+  return getAppApi().SetContextCompactSettings(enabled, maxTokens, userTokens, toolTokens);
+}
+
+export async function getContextCompactStats(): Promise<Record<string, any>> {
+  return getAppApi().GetContextCompactStats();
+}
+
+export interface RouterBenchTask {
+  id: string;
+  title: string;
+  task_type: string;
+  expect_contains: string[];
+}
+
+export interface RouterBenchRun {
+  id: string;
+  created_at: string;
+  strategy: string;
+  model: string;
+  tasks: number;
+  success: number;
+  failed: number;
+  success_rate: number;
+  avg_latency_ms: number;
+  total_tokens: number;
+  estimated_cost_usd: number;
+  fallbacks: number;
+  tasks_per_minute: number;
+}
+
+export async function getRouterBenchTasks(): Promise<RouterBenchTask[]> {
+  return getAppApi().GetRouterBenchTasks();
+}
+
+export async function getRouterBenchRuns(): Promise<RouterBenchRun[]> {
+  return getAppApi().GetRouterBenchRuns();
+}
+
+export async function runRouterBench(
+  models: string[],
+  taskIDs: string[],
+  concurrency: number
+): Promise<Record<string, any>> {
+  return getAppApi().RunRouterBench(models, taskIDs, concurrency);
 }
 
 export async function quitApp(): Promise<void> {
@@ -1026,8 +1087,17 @@ export interface FreeChannelsResponse {
   error?: string;
 }
 
-export async function fetchFreeChannels(): Promise<FreeChannelsResponse> {
-  return getAppApi().FetchFreeChannels();
+// detectRegion derives a rough ISO region from the UI locale (e.g. zh-CN -> CN) so the server can
+// apply region/compliance policies (P2-4). It is a hint, never an authorization decision.
+export function detectRegion(): string {
+  const locale = typeof navigator !== "undefined" ? navigator.language || "" : "";
+  const parts = locale.split("-");
+  const region = parts.length > 1 ? parts[parts.length - 1] : "";
+  return /^[A-Za-z]{2}$/.test(region) ? region.toUpperCase() : "";
+}
+
+export async function fetchFreeChannels(region = detectRegion()): Promise<FreeChannelsResponse> {
+  return getAppApi().FetchFreeChannels(region);
 }
 
 export async function fetchEnterpriseChannels(): Promise<Record<string, any>[]> {
@@ -1040,6 +1110,43 @@ export async function fetchModelCatalog(): Promise<Record<string, any>[]> {
 
 export async function fetchModelIndex(category: string): Promise<Record<string, any>> {
   return getAppApi().FetchModelIndex(category);
+}
+
+// trackFunnelEvent records a content-free funnel event; failures are ignored by design.
+export async function trackFunnelEvent(event: string, channelID = 0, source = "token_market"): Promise<void> {
+  try {
+    await getAppApi().TrackFunnelEvent(event, channelID, source);
+  } catch {
+    // Telemetry must never block the UI.
+  }
+}
+
+// trackSponsorEvent records one impression or click on a sponsored free channel (P2-2).
+export async function trackSponsorEvent(providerID: string, kind: "impression" | "click"): Promise<void> {
+  try {
+    await getAppApi().TrackSponsorEvent(providerID, kind);
+  } catch {
+    // Sponsorship telemetry must never block the UI.
+  }
+}
+
+// FreeChannelRewards is the caller's invite/streak bonus summary (P2-1).
+export interface FreeChannelRewards {
+  invite_code: string;
+  invited?: number;
+  earned?: number;
+  streak_days?: number;
+  bonus?: number;
+  breakdown?: Record<string, number>;
+  error?: string;
+}
+
+export async function getFreeChannelRewards(): Promise<FreeChannelRewards> {
+  return (await getAppApi().GetFreeChannelRewards()) as FreeChannelRewards;
+}
+
+export async function redeemInviteCode(code: string): Promise<Record<string, any>> {
+  return getAppApi().RedeemInviteCode(code);
 }
 
 export async function getRateLimitConfig(): Promise<Record<string, any>> {

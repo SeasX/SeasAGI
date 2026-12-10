@@ -1,4 +1,15 @@
 import { create } from "zustand";
+import type { FreeChannel } from "../utils/freeChannels";
+
+// Free-channel session shared by Token Market / Playground / Home.
+// items === null means "never loaded"; guest marks a response fetched without a signed-in session,
+// and viewTracked dedupes the free_channel_view funnel event across page switches.
+export interface FreeChannelSession {
+  items: FreeChannel[] | null;
+  fetchedAt: number | null;
+  guest: boolean;
+  viewTracked: boolean;
+}
 
 // Token Market listing info
 export interface MarketListing {
@@ -63,8 +74,7 @@ interface MarketStore {
   commissionPreview: { amount: number; commission: number; payout: number } | null;
   loading: boolean;
   error: string | null;
-  freeChannelsCache: unknown[] | null;
-  freeChannelsCacheTime: number | null;
+  freeChannelSession: FreeChannelSession;
   setMarketVisible: (visible: boolean) => void;
   setMarketListings: (listings: MarketListing[] | ((prev: MarketListing[]) => MarketListing[])) => void;
   setMyListings: (listings: MarketListing[]) => void;
@@ -74,9 +84,17 @@ interface MarketStore {
   setCommissionPreview: (preview: { amount: number; commission: number; payout: number } | null) => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
-  setFreeChannelsCache: (data: unknown[]) => void;
+  setFreeChannelSession: (patch: Partial<FreeChannelSession>) => void;
+  resetFreeChannelSession: () => void;
   reset: () => void;
 }
+
+const emptyFreeChannelSession: FreeChannelSession = {
+  items: null,
+  fetchedAt: null,
+  guest: false,
+  viewTracked: false,
+};
 
 export const useMarketStore = create<MarketStore>((set) => ({
   marketVisible: false,
@@ -88,8 +106,7 @@ export const useMarketStore = create<MarketStore>((set) => ({
   commissionPreview: null,
   loading: false,
   error: null,
-  freeChannelsCache: null,
-  freeChannelsCacheTime: null,
+  freeChannelSession: emptyFreeChannelSession,
   setMarketVisible: (marketVisible) => set({ marketVisible }),
   setMarketListings: (listings) =>
     set((state) => ({
@@ -102,7 +119,9 @@ export const useMarketStore = create<MarketStore>((set) => ({
   setCommissionPreview: (commissionPreview) => set({ commissionPreview }),
   setLoading: (loading) => set({ loading }),
   setError: (error) => set({ error }),
-  setFreeChannelsCache: (data) => set({ freeChannelsCache: data, freeChannelsCacheTime: Date.now() }),
+  setFreeChannelSession: (patch) =>
+    set((state) => ({ freeChannelSession: { ...state.freeChannelSession, ...patch } })),
+  resetFreeChannelSession: () => set({ freeChannelSession: emptyFreeChannelSession }),
   reset: () => set({
     marketVisible: false,
     marketListings: [],
@@ -113,7 +132,6 @@ export const useMarketStore = create<MarketStore>((set) => ({
     commissionPreview: null,
     loading: false,
     error: null,
-    freeChannelsCache: null,
-    freeChannelsCacheTime: null,
+    freeChannelSession: emptyFreeChannelSession,
   }),
 }));

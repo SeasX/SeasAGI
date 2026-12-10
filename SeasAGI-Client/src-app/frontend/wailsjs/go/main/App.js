@@ -146,8 +146,8 @@ export function FetchEnterpriseChannels() {
   return window['go']['main']['App']['FetchEnterpriseChannels']();
 }
 
-export function FetchFreeChannels() {
-  return window['go']['main']['App']['FetchFreeChannels']();
+export function FetchFreeChannels(arg1) {
+  return window['go']['main']['App']['FetchFreeChannels'](arg1);
 }
 
 export function FetchMITMRoutingFromEnterprise() {
@@ -164,6 +164,22 @@ export function FetchModelCatalog() {
 
 export function FetchModelIndex(arg1) {
   return window['go']['main']['App']['FetchModelIndex'](arg1);
+}
+
+export function GetFreeChannelRewards() {
+  return window['go']['main']['App']['GetFreeChannelRewards']();
+}
+
+export function RedeemInviteCode(arg1) {
+  return window['go']['main']['App']['RedeemInviteCode'](arg1);
+}
+
+export function TrackSponsorEvent(arg1, arg2) {
+  return window['go']['main']['App']['TrackSponsorEvent'](arg1, arg2);
+}
+
+export function TrackFunnelEvent(arg1, arg2, arg3) {
+  return window['go']['main']['App']['TrackFunnelEvent'](arg1, arg2, arg3);
 }
 
 export function FetchModelStats() {
@@ -780,6 +796,26 @@ export function SetPlatformAPIBaseURL(arg1) {
 
 export function SetRTKSettings(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SetRTKSettings'](arg1, arg2, arg3, arg4);
+}
+
+export function SetContextCompactSettings(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SetContextCompactSettings'](arg1, arg2, arg3, arg4);
+}
+
+export function GetContextCompactStats() {
+  return window['go']['main']['App']['GetContextCompactStats']();
+}
+
+export function GetRouterBenchTasks() {
+  return window['go']['main']['App']['GetRouterBenchTasks']();
+}
+
+export function GetRouterBenchRuns() {
+  return window['go']['main']['App']['GetRouterBenchRuns']();
+}
+
+export function RunRouterBench(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RunRouterBench'](arg1, arg2, arg3);
 }
 
 export function SetRateLimitConfig(arg1) {

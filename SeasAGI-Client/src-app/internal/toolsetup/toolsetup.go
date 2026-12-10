@@ -40,6 +40,7 @@ const (
 	ToolHermes     Tool = "hermes"
 	ToolOpenClaw   Tool = "openclaw"
 	ToolWorkBuddy  Tool = "workbuddy"
+	ToolFreebuff   Tool = "freebuff"
 
 	// PlaceholderToken is shown in display snippets so the real gateway token
 	// never reaches the rendering layer (CL-S5).
@@ -119,7 +120,7 @@ func Tools() []Tool {
 	return []Tool{
 		ToolClaudeCode, ToolCodex, ToolOpenCode, ToolCopilot,
 		ToolHermes, ToolOpenClaw, ToolWorkBuddy,
-		ToolCursor, ToolTrae, ToolCline, ToolQoder,
+		ToolCursor, ToolTrae, ToolCline, ToolQoder, ToolFreebuff,
 	}
 }
 
@@ -129,7 +130,7 @@ func strategyFor(tool Tool) Strategy {
 		return StrategyTOML
 	case ToolHermes:
 		return StrategyYAML
-	case ToolCursor, ToolTrae, ToolCline, ToolQoder:
+	case ToolCursor, ToolTrae, ToolCline, ToolQoder, ToolFreebuff:
 		return StrategyGuided
 	default:
 		return StrategyJSON
@@ -168,6 +169,8 @@ func guidedAppRelPath(tool Tool) []string {
 		return []string{".cline"}
 	case ToolQoder:
 		return []string{".qoder"}
+	case ToolFreebuff:
+		return []string{".freebuff"}
 	default:
 		return nil
 	}
@@ -617,6 +620,19 @@ wire_api = "chat"`, opts.Model, root+"/v1", CodexEnvKey)
   "API Key": %q,
   "Model": %q
 }`, root+"/v1", token, opts.Model)
+	case ToolFreebuff:
+		// Freebuff CLI configures providers interactively via /byok; we only reproduce the exact values to paste.
+		return fmt.Sprintf(`# Freebuff CLI · /byok 接入 SeasAGI
+freebuff
+/byok
+provider: openai-compatible
+base-url: %s/v1
+api-key: %s
+model: %s
+
+# 或在启动前导出环境变量
+export OPENAI_BASE_URL=%s/v1
+export OPENAI_API_KEY=%s`, root, token, opts.Model, root, token)
 	default:
 		return ""
 	}
