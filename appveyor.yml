@@ -127,6 +127,15 @@ install:
       export GOCACHE="$APPVEYOR_BUILD_FOLDER/.gocache"
       if [ "$COMPONENT" = "client" ]; then
         (cd SeasAGI-Client/src-app && go mod download)
+        # Wails' bindings generator also loads the TEST dependencies
+        # of dependency packages (testify, matryer/is, modernc cc /
+        # ccgo, pprof, ...), which a plain "go mod download" does not
+        # fetch; without them the bindings step dies under GOPROXY=off.
+        # Traverse the full test graph once so they land in the cache
+        # too. The main package embeds frontend/dist, which only
+        # exists after the frontend build, so leave a placeholder
+        # file for the loader (the real build replaces it).
+        (cd SeasAGI-Client/src-app && mkdir -p frontend/dist && touch frontend/dist/index.html && go list -test -deps ./... >/dev/null)
       else
         (cd SeasAGI-Server/platform-api && go mod download)
         (cd SeasAGI-Server/relay-gateway && go mod download)
@@ -192,6 +201,15 @@ install:
         if ($env:COMPONENT -eq "client") {
           cmd /c "cd /d $env:APPVEYOR_BUILD_FOLDER\\SeasAGI-Client\\src-app && go mod download 2>&1"
           if ($LASTEXITCODE -ne 0) { throw "go mod download (client) failed with exit code $LASTEXITCODE" }
+          # Same test-graph traversal as the sh install step: Wails'
+          # bindings generator needs dependency test modules that
+          # "go mod download" alone does not fetch. The placeholder
+          # index.html satisfies the main package's frontend/dist
+          # embed until the real frontend build replaces it.
+          New-Item -ItemType Directory -Force "$env:APPVEYOR_BUILD_FOLDER\\SeasAGI-Client\\src-app\\frontend\\dist" | Out-Null
+          New-Item -ItemType File -Force "$env:APPVEYOR_BUILD_FOLDER\\SeasAGI-Client\\src-app\\frontend\\dist\\index.html" | Out-Null
+          cmd /c "cd /d $env:APPVEYOR_BUILD_FOLDER\\SeasAGI-Client\\src-app && go list -test -deps ./... 2>&1"
+          if ($LASTEXITCODE -ne 0) { throw "go list -test -deps (client) failed with exit code $LASTEXITCODE" }
         } else {
           foreach ($m in @("platform-api", "relay-gateway", "shared")) {
             cmd /c "cd /d $env:APPVEYOR_BUILD_FOLDER\\SeasAGI-Server\\$m && go mod download 2>&1"
