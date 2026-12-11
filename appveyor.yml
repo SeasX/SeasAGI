@@ -115,10 +115,11 @@ install:
   # ---------------- Windows ----------------
   - sh: |
       # Pre-download every Go module the build/test steps need, while
-      # network access is expected. The build/test steps run with
-      # GOPROXY=off, so a missing module fails in seconds with a clear
-      # message instead of stalling a compile on a network fetch (the
-      # Ubuntu client job twice burned its whole 60 minutes that way).
+      # network access is expected. Steps that can run fully offline
+      # use GOPROXY=off, so a missing module fails in seconds with a
+      # clear message instead of stalling a compile on a network
+      # fetch (the Ubuntu client job twice burned its whole 60
+      # minutes that way).
       set -e
       cd "$APPVEYOR_BUILD_FOLDER"
       export PATH=/usr/local/go/bin:$PATH
@@ -130,11 +131,14 @@ install:
         # Wails' bindings generator also loads the TEST dependencies
         # of dependency packages (testify, matryer/is, modernc cc /
         # ccgo, pprof, ...), which a plain "go mod download" does not
-        # fetch; without them the bindings step dies under GOPROXY=off.
-        # Traverse the full test graph once so they land in the cache
-        # too. The main package embeds frontend/dist, which only
-        # exists after the frontend build, so leave a placeholder
-        # file for the loader (the real build replaces it).
+        # fetch. Traverse the full test graph once so most of them
+        # land in the cache too; the client build step keeps network
+        # access for the remainder, which the traversal cannot cover
+        # (it resolves the modules but not every source archive the
+        # bindings loader ends up compiling). The main package
+        # embeds frontend/dist, which only exists after the frontend
+        # build, so leave a placeholder file for the loader (the
+        # real build replaces it).
         (cd SeasAGI-Client/src-app && mkdir -p frontend/dist && touch frontend/dist/index.html && go list -test -deps ./... >/dev/null)
       else
         (cd SeasAGI-Server/platform-api && go mod download)
@@ -192,7 +196,7 @@ install:
           if ($LASTEXITCODE -ne 0) { throw "go install wails failed with exit code $LASTEXITCODE" }
         }
         # Pre-download the component's Go modules while network
-        # access is expected; the build/test steps run with
+        # access is expected; steps that can run fully offline use
         # GOPROXY=off so a missing module fails fast instead of
         # stalling a compile. Downloads go through cmd for the
         # same stderr reason as the Wails install above, and
@@ -203,7 +207,9 @@ install:
           if ($LASTEXITCODE -ne 0) { throw "go mod download (client) failed with exit code $LASTEXITCODE" }
           # Same test-graph traversal as the sh install step: Wails'
           # bindings generator needs dependency test modules that
-          # "go mod download" alone does not fetch. The placeholder
+          # "go mod download" alone does not fetch; the traversal
+          # covers most of them and the client build step keeps
+          # network access for the rest. The placeholder
           # index.html satisfies the main package's frontend/dist
           # embed until the real frontend build replaces it.
           New-Item -ItemType Directory -Force "$env:APPVEYOR_BUILD_FOLDER\\SeasAGI-Client\\src-app\\frontend\\dist" | Out-Null
@@ -230,9 +236,17 @@ build_script:
       export GOPATH="$APPVEYOR_BUILD_FOLDER/.gopath"
       export GOCACHE="$APPVEYOR_BUILD_FOLDER/.gocache"
       export PATH="$GOPATH/bin:$PATH"
-      # Modules were pre-downloaded in the install step; forbid network
-      # fetches from here on so a missing module fails fast.
-      export GOPROXY=off
+      # The server builds fully offline: its modules were
+      # pre-downloaded in the install step, and GOPROXY=off makes a
+      # missing module fail fast instead of stalling a compile on a
+      # network fetch. The client build keeps network access: Wails'
+      # bindings generator needs dependency test modules that no
+      # pre-download fully covers. With the caches warm those few
+      # downloads take seconds, and they persist in the saved cache
+      # for the next build.
+      if [ "$COMPONENT" = "server" ]; then
+        export GOPROXY=off
+      fi
       # Vite 5 (client frontend, server admin) needs Node >= 18. AppVeyor
       # images carry several Node versions under nvm; select the pinned one
       # inside this step because env changes do not survive between steps.
@@ -271,9 +285,10 @@ build_script:
         $ErrorActionPreference = 'Continue'
         $env:GOPATH = "$env:APPVEYOR_BUILD_FOLDER\\.gopath"
         $env:GOCACHE = "$env:APPVEYOR_BUILD_FOLDER\\.gocache"
-        # Modules were pre-downloaded in the install step; forbid
-        # network fetches from here on so a missing module fails fast.
-        $env:GOPROXY = "off"
+        # Server builds run fully offline (see the sh build step);
+        # the client build keeps network access for the Wails
+        # bindings generator's dependency test modules.
+        if ($env:COMPONENT -eq "server") { $env:GOPROXY = "off" }
         try { Install-Product node $env:NODE_VERSION } catch { Write-Host "Node selection skipped: $_" }
         if ([int]((node --version) -replace '^v(\d+)\..*', '$1') -lt 18) { throw \"Node.js >= 18 required for Vite 5, found $(node --version)\" }
         node --version
