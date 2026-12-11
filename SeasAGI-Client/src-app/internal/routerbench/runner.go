@@ -131,9 +131,14 @@ func runStrategy(ctx context.Context, ex Executor, tasks []Task, strategy Strate
 		run.AvgLatencyMS = latencySum / int64(run.Tasks)
 	}
 	elapsed := time.Since(started)
-	if elapsed > 0 {
-		run.TasksPerMinute = float64(run.Tasks) / elapsed.Minutes()
+	if elapsed < time.Millisecond {
+		// A run can finish inside one clock tick (an instant fake
+		// executor in tests, fully cached answers in production).
+		// A zero elapsed would record a throughput of 0, so floor
+		// the measurement at 1ms.
+		elapsed = time.Millisecond
 	}
+	run.TasksPerMinute = float64(run.Tasks) / elapsed.Minutes()
 	run.EstimatedCostUSD = estimateCost(strategy.Model, run.TotalTokens)
 	return RunResult{Run: run, Outcomes: outcomes}
 }
