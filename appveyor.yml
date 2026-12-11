@@ -43,6 +43,14 @@ environment:
     - COMPONENT: server
 
 cache:
+  # Go caches: every step below points GOPATH/GOCACHE inside the build
+  # folder so they can be cached with relative paths. Both caches are
+  # content-addressed, so a stale entry is harmless; they turn the
+  # Wails CLI install and every compile from cold into incremental.
+  # If cache save/restore ever costs more than it saves, drop the
+  # .gocache line first (it is the big one).
+  - .gopath
+  - .gocache
   - SeasAGI-Client/src-app/frontend/node_modules -> SeasAGI-Client/src-app/frontend/package-lock.json
   - SeasAGI-Server/src-admin/node_modules -> SeasAGI-Server/src-admin/package-lock.json
 
@@ -75,13 +83,22 @@ install:
       npm --version
   - sh: |
       # Linux system packages: the client needs GTK/WebKit for Wails,
-      # both components need a C toolchain for CGO/SQLite.
+      # both components need a C toolchain for CGO/SQLite. Skip the apt
+      # round-trip entirely when the image already has the packages,
+      # and skip recommended extras when it does not.
       if [ "$(uname -s)" = "Linux" ]; then
-        sudo apt-get update -qq
         if [ "$COMPONENT" = "client" ]; then
-          sudo apt-get install -y -qq build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev
+          PKGS="build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev"
         else
-          sudo apt-get install -y -qq build-essential
+          PKGS="build-essential"
+        fi
+        missing=0
+        for p in $PKGS; do
+          dpkg -s "$p" >/dev/null 2>&1 || missing=1
+        done
+        if [ "$missing" = "1" ]; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends $PKGS
         fi
       fi
   - sh: |
@@ -91,9 +108,30 @@ install:
       if [ "$COMPONENT" = "client" ]; then
         export PATH=/usr/local/go/bin:$PATH
         unset GOROOT
+        export GOPATH="$APPVEYOR_BUILD_FOLDER/.gopath"
+        export GOCACHE="$APPVEYOR_BUILD_FOLDER/.gocache"
         go install github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}
       fi
   # ---------------- Windows ----------------
+  - sh: |
+      # Pre-download every Go module the build/test steps need, while
+      # network access is expected. The build/test steps run with
+      # GOPROXY=off, so a missing module fails in seconds with a clear
+      # message instead of stalling a compile on a network fetch (the
+      # Ubuntu client job twice burned its whole 60 minutes that way).
+      set -e
+      cd "$APPVEYOR_BUILD_FOLDER"
+      export PATH=/usr/local/go/bin:$PATH
+      unset GOROOT
+      export GOPATH="$APPVEYOR_BUILD_FOLDER/.gopath"
+      export GOCACHE="$APPVEYOR_BUILD_FOLDER/.gocache"
+      if [ "$COMPONENT" = "client" ]; then
+        (cd SeasAGI-Client/src-app && go mod download)
+      else
+        (cd SeasAGI-Server/platform-api && go mod download)
+        (cd SeasAGI-Server/relay-gateway && go mod download)
+        (cd SeasAGI-Server/shared && go mod download)
+      fi
   - ps: |
       # Windows only: AppVeyor also executes ps steps on its
       # Linux/macOS images (via PowerShell Core), where these
@@ -129,6 +167,8 @@ install:
         # PowerShell never sees an error stream; $LASTEXITCODE still
         # catches real failures.
         $ErrorActionPreference = 'Continue'
+        $env:GOPATH = "$env:APPVEYOR_BUILD_FOLDER\\.gopath"
+        $env:GOCACHE = "$env:APPVEYOR_BUILD_FOLDER\\.gocache"
         $env:Path = "C:\go1.25\bin;$env:Path"
         foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin", "$env:USERPROFILE\go\bin")) {
           if (Test-Path $p) { $env:Path = "$p;$env:Path" }
@@ -142,6 +182,22 @@ install:
           cmd /c "go install github.com/wailsapp/wails/v2/cmd/wails@$env:WAILS_VERSION 2>&1"
           if ($LASTEXITCODE -ne 0) { throw "go install wails failed with exit code $LASTEXITCODE" }
         }
+        # Pre-download the component's Go modules while network
+        # access is expected; the build/test steps run with
+        # GOPROXY=off so a missing module fails fast instead of
+        # stalling a compile. Downloads go through cmd for the
+        # same stderr reason as the Wails install above, and
+        # GOPATH/GOCACHE (set at the top of this block) put them
+        # in the cached folders.
+        if ($env:COMPONENT -eq "client") {
+          cmd /c "cd /d $env:APPVEYOR_BUILD_FOLDER\\SeasAGI-Client\\src-app && go mod download 2>&1"
+          if ($LASTEXITCODE -ne 0) { throw "go mod download (client) failed with exit code $LASTEXITCODE" }
+        } else {
+          foreach ($m in @("platform-api", "relay-gateway", "shared")) {
+            cmd /c "cd /d $env:APPVEYOR_BUILD_FOLDER\\SeasAGI-Server\\$m && go mod download 2>&1"
+            if ($LASTEXITCODE -ne 0) { throw "go mod download ($m) failed with exit code $LASTEXITCODE" }
+          }
+        }
       }
 
 build_script:
@@ -153,6 +209,12 @@ build_script:
       cd "$APPVEYOR_BUILD_FOLDER"
       export PATH=/usr/local/go/bin:$PATH
       unset GOROOT
+      export GOPATH="$APPVEYOR_BUILD_FOLDER/.gopath"
+      export GOCACHE="$APPVEYOR_BUILD_FOLDER/.gocache"
+      export PATH="$GOPATH/bin:$PATH"
+      # Modules were pre-downloaded in the install step; forbid network
+      # fetches from here on so a missing module fails fast.
+      export GOPROXY=off
       # Vite 5 (client frontend, server admin) needs Node >= 18. AppVeyor
       # images carry several Node versions under nvm; select the pinned one
       # inside this step because env changes do not survive between steps.
@@ -163,10 +225,17 @@ build_script:
       fi
       node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' || { echo "ERROR: Node.js >= 18 required, found $(node --version)"; exit 1; }
       node --version
+      # A stalled compile once ate the whole 60-minute job timeout in
+      # silence (Ubuntu client, twice). Cap the build script at 30
+      # minutes on Linux so a hang fails fast with its log intact.
+      TIMEOUT=""
+      if [ "$(uname -s)" = "Linux" ] && command -v timeout >/dev/null 2>&1; then
+        TIMEOUT="timeout 1800"
+      fi
       if [ "$COMPONENT" = "client" ]; then
-        cd SeasAGI-Client && bash scripts/build.sh
+        cd SeasAGI-Client && $TIMEOUT bash scripts/build.sh
       else
-        cd SeasAGI-Server && bash scripts/build.sh
+        cd SeasAGI-Server && $TIMEOUT bash scripts/build.sh
       fi
   - ps: |
       # Windows only: AppVeyor also executes ps steps on its
@@ -182,6 +251,11 @@ build_script:
         # before PowerShell can see an error stream; the $LASTEXITCODE
         # check after the build still catches real failures.
         $ErrorActionPreference = 'Continue'
+        $env:GOPATH = "$env:APPVEYOR_BUILD_FOLDER\\.gopath"
+        $env:GOCACHE = "$env:APPVEYOR_BUILD_FOLDER\\.gocache"
+        # Modules were pre-downloaded in the install step; forbid
+        # network fetches from here on so a missing module fails fast.
+        $env:GOPROXY = "off"
         try { Install-Product node $env:NODE_VERSION } catch { Write-Host "Node selection skipped: $_" }
         if ([int]((node --version) -replace '^v(\d+)\..*', '$1') -lt 18) { throw \"Node.js >= 18 required for Vite 5, found $(node --version)\" }
         node --version
@@ -209,8 +283,18 @@ test_script:
       cd "$APPVEYOR_BUILD_FOLDER"
       export PATH=/usr/local/go/bin:$PATH
       unset GOROOT
+      export GOPATH="$APPVEYOR_BUILD_FOLDER/.gopath"
+      export GOCACHE="$APPVEYOR_BUILD_FOLDER/.gocache"
+      export PATH="$GOPATH/bin:$PATH"
+      export GOPROXY=off
       if [ "$COMPONENT" = "client" ]; then
-        cd SeasAGI-Client/src-app && go test ./... -timeout 300s
+        if [ "$(uname -s)" = "Darwin" ]; then
+          # build-macos.sh already ran the full client suite during
+          # the build step; do not run it a second time.
+          echo "client tests already ran inside build-macos.sh; skipping duplicate run"
+        else
+          cd SeasAGI-Client/src-app && go test ./... -timeout 300s
+        fi
       else
         (cd SeasAGI-Server/platform-api && go test ./... -timeout 300s)
         (cd SeasAGI-Server/relay-gateway && go test ./... -timeout 300s)
@@ -227,6 +311,9 @@ test_script:
         # $LASTEXITCODE checks after each run still fail the build on
         # real test failures.
         $ErrorActionPreference = 'Continue'
+        $env:GOPATH = "$env:APPVEYOR_BUILD_FOLDER\\.gopath"
+        $env:GOCACHE = "$env:APPVEYOR_BUILD_FOLDER\\.gocache"
+        $env:GOPROXY = "off"
         $env:Path = "C:\go1.25\bin;$env:Path"
         foreach ($p in @("C:\msys64\mingw64\bin", "C:\mingw64\bin", "C:\MinGW\bin", "C:\ProgramData\mingw64\mingw64\bin", "$env:USERPROFILE\go\bin")) {
           if (Test-Path $p) { $env:Path = "$p;$env:Path" }

@@ -166,22 +166,6 @@ export function FetchModelIndex(arg1) {
   return window['go']['main']['App']['FetchModelIndex'](arg1);
 }
 
-export function GetFreeChannelRewards() {
-  return window['go']['main']['App']['GetFreeChannelRewards']();
-}
-
-export function RedeemInviteCode(arg1) {
-  return window['go']['main']['App']['RedeemInviteCode'](arg1);
-}
-
-export function TrackSponsorEvent(arg1, arg2) {
-  return window['go']['main']['App']['TrackSponsorEvent'](arg1, arg2);
-}
-
-export function TrackFunnelEvent(arg1, arg2, arg3) {
-  return window['go']['main']['App']['TrackFunnelEvent'](arg1, arg2, arg3);
-}
-
 export function FetchModelStats() {
   return window['go']['main']['App']['FetchModelStats']();
 }
@@ -242,6 +226,10 @@ export function GetComboRouteMetrics() {
   return window['go']['main']['App']['GetComboRouteMetrics']();
 }
 
+export function GetContextCompactStats() {
+  return window['go']['main']['App']['GetContextCompactStats']();
+}
+
 export function GetDailyUsage(arg1) {
   return window['go']['main']['App']['GetDailyUsage'](arg1);
 }
@@ -256,6 +244,10 @@ export function GetEntitlement() {
 
 export function GetEvalScorecard(arg1) {
   return window['go']['main']['App']['GetEvalScorecard'](arg1);
+}
+
+export function GetFreeChannelRewards() {
+  return window['go']['main']['App']['GetFreeChannelRewards']();
 }
 
 export function GetGrantFallbackToBYOK() {
@@ -412,6 +404,14 @@ export function GetResponseCacheConfig() {
 
 export function GetResponseCacheStats() {
   return window['go']['main']['App']['GetResponseCacheStats']();
+}
+
+export function GetRouterBenchRuns() {
+  return window['go']['main']['App']['GetRouterBenchRuns']();
+}
+
+export function GetRouterBenchTasks() {
+  return window['go']['main']['App']['GetRouterBenchTasks']();
 }
 
 export function GetRuntimeStatus() {
@@ -630,6 +630,10 @@ export function RecordUsage(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['RecordUsage'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function RedeemInviteCode(arg1) {
+  return window['go']['main']['App']['RedeemInviteCode'](arg1);
+}
+
 export function RefreshChannelSubscriptionToken(arg1) {
   return window['go']['main']['App']['RefreshChannelSubscriptionToken'](arg1);
 }
@@ -684,6 +688,10 @@ export function RunDiagnostics() {
 
 export function RunEvalSuite(arg1) {
   return window['go']['main']['App']['RunEvalSuite'](arg1);
+}
+
+export function RunRouterBench(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RunRouterBench'](arg1, arg2, arg3);
 }
 
 export function SaveComboTemplate(arg1) {
@@ -746,6 +754,10 @@ export function SetByokPolicy(arg1) {
   return window['go']['main']['App']['SetByokPolicy'](arg1);
 }
 
+export function SetContextCompactSettings(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SetContextCompactSettings'](arg1, arg2, arg3, arg4);
+}
+
 export function SetDefaultComboName(arg1) {
   return window['go']['main']['App']['SetDefaultComboName'](arg1);
 }
@@ -796,26 +808,6 @@ export function SetPlatformAPIBaseURL(arg1) {
 
 export function SetRTKSettings(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SetRTKSettings'](arg1, arg2, arg3, arg4);
-}
-
-export function SetContextCompactSettings(arg1, arg2, arg3, arg4) {
-  return window['go']['main']['App']['SetContextCompactSettings'](arg1, arg2, arg3, arg4);
-}
-
-export function GetContextCompactStats() {
-  return window['go']['main']['App']['GetContextCompactStats']();
-}
-
-export function GetRouterBenchTasks() {
-  return window['go']['main']['App']['GetRouterBenchTasks']();
-}
-
-export function GetRouterBenchRuns() {
-  return window['go']['main']['App']['GetRouterBenchRuns']();
-}
-
-export function RunRouterBench(arg1, arg2, arg3) {
-  return window['go']['main']['App']['RunRouterBench'](arg1, arg2, arg3);
 }
 
 export function SetRateLimitConfig(arg1) {
@@ -944,6 +936,14 @@ export function TogglePlugin(arg1, arg2) {
 
 export function ToggleSkill(arg1, arg2) {
   return window['go']['main']['App']['ToggleSkill'](arg1, arg2);
+}
+
+export function TrackFunnelEvent(arg1, arg2, arg3) {
+  return window['go']['main']['App']['TrackFunnelEvent'](arg1, arg2, arg3);
+}
+
+export function TrackSponsorEvent(arg1, arg2) {
+  return window['go']['main']['App']['TrackSponsorEvent'](arg1, arg2);
 }
 
 export function UninstallSkill(arg1) {

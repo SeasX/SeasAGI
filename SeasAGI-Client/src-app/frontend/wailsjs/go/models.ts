@@ -530,6 +530,10 @@ export namespace config {
 	    locale: string;
 	    rtk_enabled: boolean;
 	    rtk_max_output_chars: number;
+	    context_compact_enabled: boolean;
+	    context_compact_max_tokens: number;
+	    context_compact_user_tokens: number;
+	    context_compact_tool_tokens: number;
 	    caveman_enabled: boolean;
 	    caveman_style: string;
 	    tls_fingerprint_profile?: string;
@@ -567,6 +571,10 @@ export namespace config {
 	        this.locale = source["locale"];
 	        this.rtk_enabled = source["rtk_enabled"];
 	        this.rtk_max_output_chars = source["rtk_max_output_chars"];
+	        this.context_compact_enabled = source["context_compact_enabled"];
+	        this.context_compact_max_tokens = source["context_compact_max_tokens"];
+	        this.context_compact_user_tokens = source["context_compact_user_tokens"];
+	        this.context_compact_tool_tokens = source["context_compact_tool_tokens"];
 	        this.caveman_enabled = source["caveman_enabled"];
 	        this.caveman_style = source["caveman_style"];
 	        this.tls_fingerprint_profile = source["tls_fingerprint_profile"];
@@ -1328,6 +1336,67 @@ export namespace reconciliation {
 		}
 	}
 	
+
+}
+
+export namespace routerbench {
+	
+	export class Run {
+	    id: string;
+	    created_at: string;
+	    strategy: string;
+	    model: string;
+	    tasks: number;
+	    success: number;
+	    failed: number;
+	    success_rate: number;
+	    avg_latency_ms: number;
+	    total_tokens: number;
+	    estimated_cost_usd: number;
+	    fallbacks: number;
+	    tasks_per_minute: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Run(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.created_at = source["created_at"];
+	        this.strategy = source["strategy"];
+	        this.model = source["model"];
+	        this.tasks = source["tasks"];
+	        this.success = source["success"];
+	        this.failed = source["failed"];
+	        this.success_rate = source["success_rate"];
+	        this.avg_latency_ms = source["avg_latency_ms"];
+	        this.total_tokens = source["total_tokens"];
+	        this.estimated_cost_usd = source["estimated_cost_usd"];
+	        this.fallbacks = source["fallbacks"];
+	        this.tasks_per_minute = source["tasks_per_minute"];
+	    }
+	}
+	export class Task {
+	    id: string;
+	    title: string;
+	    prompt: string;
+	    expect_contains: string[];
+	    task_type: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Task(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.prompt = source["prompt"];
+	        this.expect_contains = source["expect_contains"];
+	        this.task_type = source["task_type"];
+	    }
+	}
 
 }
 
