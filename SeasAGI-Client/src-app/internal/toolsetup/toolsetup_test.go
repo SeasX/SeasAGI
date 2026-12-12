@@ -284,10 +284,10 @@ func TestRevertWithoutApplyFails(t *testing.T) {
 func TestToolMatrix(t *testing.T) {
 	opts := testOptions(t)
 	all := Tools()
-	if len(all) != 11 {
-		t.Fatalf("want 11 tools, got %d", len(all))
+	if len(all) != 12 {
+		t.Fatalf("want 12 tools, got %d", len(all))
 	}
-	guided := map[Tool]bool{ToolCursor: true, ToolTrae: true, ToolCline: true, ToolQoder: true}
+	guided := map[Tool]bool{ToolCursor: true, ToolTrae: true, ToolCline: true, ToolQoder: true, ToolFreebuff: true}
 	for _, tool := range all {
 		st, err := Inspect(tool, opts)
 		if err != nil {
@@ -301,7 +301,7 @@ func TestToolMatrix(t *testing.T) {
 
 func TestGuidedToolsRejectApply(t *testing.T) {
 	opts := testOptions(t)
-	for _, tool := range []Tool{ToolCursor, ToolTrae, ToolCline, ToolQoder} {
+	for _, tool := range []Tool{ToolCursor, ToolTrae, ToolCline, ToolQoder, ToolFreebuff} {
 		if _, err := Apply(tool, opts); !errors.Is(err, ErrGuidedOnly) {
 			t.Fatalf("%s: want ErrGuidedOnly, got %v", tool, err)
 		}

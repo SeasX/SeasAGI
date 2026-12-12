@@ -5,6 +5,8 @@ import { useTeamStore } from "../stores/teamStore";
 import * as cmd from "../utils/commands";
 import { useTranslation } from "../i18n";
 import { formatPlanTier, normalizePlanTier } from "../utils/plan";
+import { summarizeFreeQuota } from "../utils/freeChannels";
+import { useFreeChannels } from "../hooks/useFreeChannels";
 
 /* --- Team Cost Snapshot (local store) --- */
 function TeamCostSnapshot() {
@@ -55,6 +57,9 @@ export function HomePage() {
   const setCloudUsage = useAppStore((s) => s.setCloudUsage);
   const setDefaultComboName = useAppStore((s) => s.setDefaultComboName);
   const { t } = useTranslation();
+  // Share the free-channel session with Token Market: same snapshot, no extra fetch when navigating.
+  const { freeChannels } = useFreeChannels({ autoLoad: auth.is_logged_in });
+  const freeQuota = summarizeFreeQuota(freeChannels);
 
   const [loadingCloud, setLoadingCloud] = useState(false);
   const [cloudError, setCloudError] = useState("");
@@ -221,6 +226,64 @@ export function HomePage() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {auth.is_logged_in && freeQuota.channels > 0 && (
+        <div className="section-card section-card-inline">
+          <div>
+            <strong>{t("home.freeQuotaTitle")}</strong>
+            <div className="text-dim">
+              {t("home.freeQuotaSummary", {
+                remaining: freeQuota.remaining,
+                limit: freeQuota.limit,
+                channels: freeQuota.channels,
+              })}
+              {freeQuota.resetAt
+                ? ` · ${t("home.freeQuotaReset", { time: new Date(freeQuota.resetAt).toLocaleString() })}`
+                : ""}
+            </div>
+          </div>
+          <button className="btn-primary btn-sm" onClick={() => navigate("/token-market")}>
+            {t("home.freeQuotaAction")}
+          </button>
+        </div>
+      )}
+
+      {!auth.is_logged_in && channels.length === 0 && (
+        <div className="section section-card">
+          <div className="section-heading">
+            <h2>{t("home.freeStartTitle")}</h2>
+            <p className="hint">{t("home.freeStartDesc")}</p>
+          </div>
+          <div className="hero-metrics" style={{ marginTop: 8 }}>
+            <div className="hero-metric-card">
+              <span className="hero-metric-label">{t("home.freeStartStep1")}</span>
+              <strong className="hero-metric-value" style={{ fontSize: 16 }}>{t("home.freeStartStep1Hint")}</strong>
+            </div>
+            <div className="hero-metric-card">
+              <span className="hero-metric-label">{t("home.freeStartStep2")}</span>
+              <strong className="hero-metric-value" style={{ fontSize: 16 }}>{t("home.freeStartStep2Hint")}</strong>
+            </div>
+            <div className="hero-metric-card">
+              <span className="hero-metric-label">{t("home.freeStartStep3")}</span>
+              <strong className="hero-metric-value" style={{ fontSize: 16 }}>{t("home.freeStartStep3Hint")}</strong>
+            </div>
+          </div>
+          <div className="action-bar" style={{ marginTop: 12 }}>
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                void cmd.trackFunnelEvent("onboarding_start", 0, "home");
+                navigate("/token-market");
+              }}
+            >
+              {t("home.freeStartBrowse")}
+            </button>
+            <button className="btn btn-secondary" onClick={() => navigate("/auth")}>
+              {t("home.freeStartLogin")}
+            </button>
           </div>
         </div>
       )}

@@ -519,6 +519,24 @@ func (s *Service) SetRTKConfig(enabled bool, maxOutputChars int) error {
 	return s.saveLocked()
 }
 
+// SetContextCompactConfig persists the session context compaction switch and budgets.
+// Non-positive budgets keep their previous values so the UI can send partial updates.
+func (s *Service) SetContextCompactConfig(enabled bool, maxTokens, userTokens, toolTokens int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.ContextCompactEnabled = enabled
+	if maxTokens > 0 {
+		s.config.ContextCompactMaxTokens = maxTokens
+	}
+	if userTokens > 0 {
+		s.config.ContextCompactUserTokens = userTokens
+	}
+	if toolTokens > 0 {
+		s.config.ContextCompactToolTokens = toolTokens
+	}
+	return s.saveLocked()
+}
+
 // SetCavemanConfig sets and persists the Caveman output trimming config.
 func (s *Service) SetCavemanConfig(enabled bool, style string) error {
 	s.mu.Lock()

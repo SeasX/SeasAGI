@@ -12,6 +12,7 @@ import {security} from '../models';
 import {mcp} from '../models';
 import {presets} from '../models';
 import {gateway} from '../models';
+import {routerbench} from '../models';
 import {sessions} from '../models';
 import {sync} from '../models';
 import {logs} from '../models';
@@ -97,7 +98,7 @@ export function FetchCloudCombos():Promise<Array<Record<string, any>>>;
 
 export function FetchEnterpriseChannels():Promise<Array<Record<string, any>>>;
 
-export function FetchFreeChannels():Promise<main.FreeChannelsResult>;
+export function FetchFreeChannels(arg1:string):Promise<main.FreeChannelsResult>;
 
 export function FetchMITMRoutingFromEnterprise():Promise<Record<string, any>>;
 
@@ -137,6 +138,8 @@ export function GetComboByName(arg1:string):Promise<config.ModelCombo>;
 
 export function GetComboRouteMetrics():Promise<Array<Record<string, any>>>;
 
+export function GetContextCompactStats():Promise<Record<string, any>>;
+
 export function GetDailyUsage(arg1:number):Promise<Array<usage.DailyUsage>>;
 
 export function GetDefaultComboName():Promise<string>;
@@ -144,6 +147,8 @@ export function GetDefaultComboName():Promise<string>;
 export function GetEntitlement():Promise<entitlement.Snapshot>;
 
 export function GetEvalScorecard(arg1:string):Promise<Record<string, any>>;
+
+export function GetFreeChannelRewards():Promise<Record<string, any>>;
 
 export function GetGrantFallbackToBYOK():Promise<boolean>;
 
@@ -226,6 +231,10 @@ export function GetRecommendedCombos():Promise<Array<Record<string, any>>>;
 export function GetResponseCacheConfig():Promise<config.ResponseCacheConfig>;
 
 export function GetResponseCacheStats():Promise<gateway.ResponseCacheStats>;
+
+export function GetRouterBenchRuns():Promise<Array<routerbench.Run>>;
+
+export function GetRouterBenchTasks():Promise<Array<routerbench.Task>>;
 
 export function GetRuntimeStatus():Promise<Record<string, any>>;
 
@@ -339,6 +348,8 @@ export function ReconcileProviderBill(arg1:main.ReconcileRequest):Promise<reconc
 
 export function RecordUsage(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number):Promise<void>;
 
+export function RedeemInviteCode(arg1:string):Promise<Record<string, any>>;
+
 export function RefreshChannelSubscriptionToken(arg1:string):Promise<providers.OAuthTokenStatus>;
 
 export function RefreshEntitlement():Promise<entitlement.Snapshot>;
@@ -366,6 +377,8 @@ export function RevertCodingToolSetup(arg1:string):Promise<void>;
 export function RunDiagnostics():Promise<Record<string, any>>;
 
 export function RunEvalSuite(arg1:string):Promise<Record<string, any>>;
+
+export function RunRouterBench(arg1:Array<string>,arg2:Array<string>,arg3:number):Promise<Record<string, any>>;
 
 export function SaveComboTemplate(arg1:config.ModelCombo):Promise<void>;
 
@@ -396,6 +409,8 @@ export function SetAttribution(arg1:config.AttributionConfig):Promise<void>;
 export function SetAutoLaunch(arg1:boolean):Promise<void>;
 
 export function SetByokPolicy(arg1:Record<string, any>):Promise<Record<string, any>>;
+
+export function SetContextCompactSettings(arg1:boolean,arg2:number,arg3:number,arg4:number):Promise<void>;
 
 export function SetDefaultComboName(arg1:string):Promise<void>;
 
@@ -490,6 +505,10 @@ export function ToggleMCPServer(arg1:string,arg2:boolean):Promise<void>;
 export function TogglePlugin(arg1:string,arg2:boolean):Promise<boolean>;
 
 export function ToggleSkill(arg1:string,arg2:boolean):Promise<void>;
+
+export function TrackFunnelEvent(arg1:string,arg2:number,arg3:string):Promise<Record<string, any>>;
+
+export function TrackSponsorEvent(arg1:string,arg2:string):Promise<Record<string, any>>;
 
 export function UninstallSkill(arg1:string):Promise<void>;
 

@@ -225,6 +225,10 @@ export interface AppConfig {
   locale: string;
   rtk_enabled: boolean;
   rtk_max_output_chars: number;
+  context_compact_enabled?: boolean;
+  context_compact_max_tokens?: number;
+  context_compact_user_tokens?: number;
+  context_compact_tool_tokens?: number;
   caveman_enabled: boolean;
   caveman_style: string;
   model_combos: ModelCombo[];
@@ -702,6 +706,8 @@ export interface ModelIndexEntry {
   output_price: number;
   consensus_score: number;
   detail_url: string;
+  // Operator-authored disclosure; empty means undisclosed (rendered explicitly, never blank).
+  data_policy?: string;
   source_key: string;
   updated_at: string;
 }

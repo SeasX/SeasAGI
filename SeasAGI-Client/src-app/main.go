@@ -85,6 +85,9 @@ func runHeadless() {
 	auth.SetPlatformAPIBaseURL(configSvc.GetPlatformAPIBaseURL())
 	logSvc := logs.NewService()
 	gatewaySvc := gateway.NewService(cfg.ListenPort, token, configSvc, authSvc, logSvc)
+	gatewaySvc.SetFreeChannelUsageHook(func(providerID string) {
+		_ = authSvc.ReportFreeChannelUsage(context.Background(), providerID)
+	})
 
 	if port := strings.TrimSpace(os.Getenv("SEASAGI_HEADLESS_CONTROL_PORT")); port != "" {
 		ctrl, err := startHeadlessControl(port, token, authSvc)
@@ -158,6 +161,9 @@ func runDesktop() {
 	logSvc := logs.NewService()
 	discoverySvc := discovery.NewService(configSvc)
 	gatewaySvc := gateway.NewService(cfg.ListenPort, accessToken, configSvc, authSvc, logSvc)
+	gatewaySvc.SetFreeChannelUsageHook(func(providerID string) {
+		_ = authSvc.ReportFreeChannelUsage(context.Background(), providerID)
+	})
 	mitmCADir := filepath.Join(mustHomeDir(), ".seasagi", "mitm")
 	mitmCA, mitmCAErr := mitm.NewCA(mitmCADir)
 	if mitmCAErr != nil {

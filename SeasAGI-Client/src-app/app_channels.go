@@ -37,9 +37,10 @@ type FreeChannelsResult struct {
 
 // FetchFreeChannels pulls the free channel list from the enterprise server (preferred) or the platform API.
 // Guests receive locked entries (no usable base_url) so the Token market can show what is available and prompt sign-in.
-func (a *App) FetchFreeChannels() FreeChannelsResult {
+// region (e.g. "CN") is forwarded so the enterprise server can apply region/compliance policies (P2-4).
+func (a *App) FetchFreeChannels(region string) FreeChannelsResult {
 	loggedIn := a.authSvc.IsLoggedIn()
-	seeds, err := a.authSvc.FetchFreeChannels(a.ctx)
+	seeds, err := a.authSvc.FetchFreeChannels(a.ctx, region)
 	if err != nil {
 		return FreeChannelsResult{LoggedIn: loggedIn, Channels: []map[string]any{}, Error: err.Error()}
 	}
@@ -95,6 +96,38 @@ func (a *App) FetchModelIndex(category string) map[string]any {
 
 func (a *App) ListChannels() ([]config.Channel, error) {
 	return a.configSvc.ListChannels()
+}
+
+// TrackFunnelEvent records one content-free funnel event (free -> registered -> paid).
+// Best effort: failures never reach the UI.
+func (a *App) TrackFunnelEvent(event string, channelID int, source string) map[string]any {
+	_ = a.authSvc.TrackFunnelEvent(a.ctx, event, channelID, source)
+	return map[string]any{"ok": true}
+}
+
+// TrackSponsorEvent records one impression or click on a sponsored free channel (P2-2).
+// Best effort: failures never reach the UI.
+func (a *App) TrackSponsorEvent(providerID, kind string) map[string]any {
+	_ = a.authSvc.ReportSponsorEvent(a.ctx, providerID, kind)
+	return map[string]any{"ok": true}
+}
+
+// GetFreeChannelRewards returns the caller's invite code, streak and bonus breakdown (P2-1).
+func (a *App) GetFreeChannelRewards() map[string]any {
+	data, err := a.authSvc.GetFreeChannelRewards(a.ctx)
+	if err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	return data
+}
+
+// RedeemInviteCode redeems an invite code and returns the granted bonus (P2-1).
+func (a *App) RedeemInviteCode(code string) map[string]any {
+	data, err := a.authSvc.RedeemInviteCode(a.ctx, code)
+	if err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	return data
 }
 
 func (a *App) SaveCustomChannel(channel config.Channel) (string, error) {

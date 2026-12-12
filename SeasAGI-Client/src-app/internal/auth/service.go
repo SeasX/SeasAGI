@@ -33,6 +33,14 @@ type Service struct {
 	info         AuthInfo
 	token        string
 	oauthRunning bool
+
+	// Free channel usage reporting: provider_id -> catalog row id, refreshed in the background
+	// of the first served request after the TTL expires.
+	freeChannelMu    sync.Mutex
+	freeChannelIDs   map[string]int
+	freeChannelIDsAt time.Time
+	// firstSuccessOnce keeps the activation event to one per process.
+	firstSuccessOnce sync.Once
 }
 
 // UseEphemeralCredentials makes the auth service use only in-process in-memory credentials: it neither reads nor writes the system keychain.
@@ -199,9 +207,14 @@ func (s *Service) FetchPlatformChannels(ctx context.Context) ([]map[string]inter
 // FetchFreeChannels fetches the free channel seed list from the enterprise server (preferred) or the platform API.
 // The enterprise server is preferred when ENTERPRISE_API_BASE_URL is configured; its public endpoint also serves
 // anonymous guests so they can see which channels exist before signing in.
-func (s *Service) FetchFreeChannels(ctx context.Context) ([]map[string]interface{}, error) {
+// The optional region (e.g. "CN") lets the server apply region/compliance policies (P2-4).
+func (s *Service) FetchFreeChannels(ctx context.Context, region ...string) ([]map[string]interface{}, error) {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	callerRegion := ""
+	if len(region) > 0 {
+		callerRegion = region[0]
 	}
 
 	reqCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
@@ -211,7 +224,7 @@ func (s *Service) FetchFreeChannels(ctx context.Context) ([]map[string]interface
 	// locked entries (empty base_url) for channels above the caller's access tier, so guests can browse.
 	enterpriseURL := enterpriseAPIBaseURL()
 	if enterpriseURL != "" {
-		data, err := s.fetchFreeChannelsFromPath(reqCtx, enterpriseURL, "/public/free-channels")
+		data, err := s.fetchFreeChannelsFromPath(reqCtx, enterpriseURL, "/public/free-channels", callerRegion)
 		// An "empty list" returned by the enterprise side is also a valid result (the admin has not released any channel yet), and must not fall back to the platform API,
 		// otherwise enterprise users would see the platform's built-in catalog, inconsistent with their audit results.
 		if err == nil {
@@ -277,13 +290,18 @@ func (s *Service) FetchEnterpriseChannels(ctx context.Context) ([]map[string]int
 
 // fetchFreeChannelsFrom fetches the free channel seed list from the given base URL.
 func (s *Service) fetchFreeChannelsFrom(ctx context.Context, baseURL string) ([]map[string]interface{}, error) {
-	return s.fetchFreeChannelsFromPath(ctx, baseURL, "/free-channels")
+	return s.fetchFreeChannelsFromPath(ctx, baseURL, "/free-channels", "")
 }
 
 // fetchFreeChannelsFromPath fetches the free channel list from baseURL+path.
 // The token is attached only when present, so the enterprise public endpoint also works for anonymous guests.
-func (s *Service) fetchFreeChannelsFromPath(ctx context.Context, baseURL, path string) ([]map[string]interface{}, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(baseURL, "/")+path, nil)
+// region, when set, is forwarded as ?region= so the server can apply compliance policies.
+func (s *Service) fetchFreeChannelsFromPath(ctx context.Context, baseURL, path, region string) ([]map[string]interface{}, error) {
+	endpoint := strings.TrimRight(baseURL, "/") + path
+	if region = strings.TrimSpace(region); region != "" {
+		endpoint += "?region=" + url.QueryEscape(region)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err
 	}

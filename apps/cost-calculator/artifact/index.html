@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SeasAGI Cost Calculator — cost per finished task</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:880px;margin:24px auto;padding:0 16px;color:#111}
+h1{font-size:22px} .sub{color:#555;line-height:1.5}
+label{display:block;margin:12px 0 4px;font-size:14px}
+input,select{width:100%;padding:8px;font-size:15px;box-sizing:border-box}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+table{width:100%;border-collapse:collapse;margin-top:16px}
+td,th{border-bottom:1px solid #ddd;padding:8px;text-align:right} td:first-child,th:first-child{text-align:left}
+.big{font-size:20px;font-weight:700}
+a{color:#111} footer{margin-top:32px;color:#666;font-size:13px;line-height:1.6}
+button{margin-top:16px;padding:10px 14px;font-size:15px;cursor:pointer}
+pre{background:#f5f5f5;padding:12px;overflow:auto;font-size:12px}
+</style></head><body>
+<h1>What does a finished task actually cost?</h1>
+<p class="sub">Unit price is not the bill. Retries cost money. Cache hits save money.
+This calculator puts both in the math, then shows the cost per finished task.</p>
+<div class="grid">
+<div>
+<label>Tasks per month</label><input id="tasks" type="number" value="10000">
+<label>Average input tokens per task</label><input id="inTok" type="number" value="8000">
+<label>Average output tokens per task</label><input id="outTok" type="number" value="1500">
+</div>
+<div>
+<label>Failure / retry rate (%)</label><input id="retry" type="number" value="15">
+<label>Cache hit rate (%)</label><input id="cache" type="number" value="30">
+<label>Routing: share of tasks on the cheap model (%)</label><input id="share" type="number" value="70">
+</div>
+</div>
+<div id="results"></div>
+<button id="exportBtn">Export this routing preset</button>
+<pre id="preset" style="display:none"></pre>
+<footer>Run the mix for real with <a href="https://seasagi.ai">SeasAGI</a> — one local gateway for every model, keys stay on your machine.
+Code: <a href="https://github.com/SeasX/SeasAGI">github.com/SeasX/SeasAGI</a><br>
+Prices: official list, snapshot 2026-12-11, from pricing/model-prices.yaml. No retries or cache in a vendor price page — that part is yours to measure.</footer>
+<script>var SNAPSHOT = {
+  "version": 1,
+  "generated_from": "pricing/model-prices.yaml",
+  "generated_at": "2026-12-11",
+  "note": "Price field only (official/canonical list). server_price overrides are internal and are never included.",
+  "models": [
+    {
+      "name": "claude-4-sonnet",
+      "provider": "",
+      "input_per_1m": 3.0,
+      "output_per_1m": 15.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "claude-opus-4-6",
+      "provider": "claude",
+      "input_per_1m": 5.0,
+      "output_per_1m": 25.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "claude-haiku-4-5",
+      "provider": "anthropic",
+      "input_per_1m": 1,
+      "output_per_1m": 5,
+      "source": "official list"
+    },
+    {
+      "name": "gpt-5",
+      "provider": "openai",
+      "input_per_1m": 1.25,
+      "output_per_1m": 10.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gpt-5-mini",
+      "provider": "openai",
+      "input_per_1m": 0.25,
+      "output_per_1m": 2.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gpt-5-nano",
+      "provider": "openai",
+      "input_per_1m": 0.05,
+      "output_per_1m": 0.4,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gpt-5.5",
+      "provider": "openai",
+      "input_per_1m": 5.0,
+      "output_per_1m": 30.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gemini-2.5-flash",
+      "provider": "gemini",
+      "input_per_1m": 0.3,
+      "output_per_1m": 2.5,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gemini-2.5-pro",
+      "provider": "google",
+      "input_per_1m": 1.25,
+      "output_per_1m": 10.0,
+      "source": "client usage table"
+    },
+    {
+      "name": "gemini-2.0-flash",
+      "provider": "google",
+      "input_per_1m": 0.1,
+      "output_per_1m": 0.4,
+      "source": "client optimizer table"
+    },
+    {
+      "name": "deepseek-chat",
+      "provider": "deepseek",
+      "input_per_1m": 0.27,
+      "output_per_1m": 1.1,
+      "source": "client usage table"
+    },
+    {
+      "name": "deepseek-v4-flash",
+      "provider": "",
+      "input_per_1m": 0.1,
+      "output_per_1m": 0.4,
+      "source": "client usage table"
+    },
+    {
+      "name": "deepseek-v4-pro",
+      "provider": "deepseek",
+      "input_per_1m": 0.5,
+      "output_per_1m": 2.0,
+      "source": "client usage table"
+    },
+    {
+      "name": "glm-5.3",
+      "provider": "glm",
+      "input_per_1m": 1.4,
+      "output_per_1m": 4.4,
+      "source": "server catalog (list price not yet verified)",
+      "cache_read_per_1m": 0.26
+    },
+    {
+      "name": "glm-5.3-flash",
+      "provider": "glm",
+      "input_per_1m": 0.15,
+      "output_per_1m": 0.5,
+      "source": "server catalog (list price not yet verified)",
+      "cache_read_per_1m": 0.03
+    },
+    {
+      "name": "glm-5.1",
+      "provider": "",
+      "input_per_1m": 0.8,
+      "output_per_1m": 3.0,
+      "source": "client usage table"
+    },
+    {
+      "name": "kimi-2.6",
+      "provider": "",
+      "input_per_1m": 1.0,
+      "output_per_1m": 4.0,
+      "source": "client usage table"
+    },
+    {
+      "name": "qwen-plus",
+      "provider": "qwen",
+      "input_per_1m": 0.8,
+      "output_per_1m": 2.0,
+      "source": "client optimizer table"
+    },
+    {
+      "name": "qwen-turbo",
+      "provider": "qwen",
+      "input_per_1m": 0.05,
+      "output_per_1m": 0.2,
+      "source": "server catalog (list price not yet verified)"
+    },
+    {
+      "name": "qwen-max",
+      "provider": "",
+      "input_per_1m": 2.0,
+      "output_per_1m": 6.0,
+      "source": "client optimizer table"
+    }
+  ]
+}
+;</script>
+<script>// SeasAGI cost engine — one shared engine, two shells:
+//   1. the Explore Artifact (this directory, hypothetical numbers typed by hand)
+//   2. the SeasAGI client cost module (later, real numbers from local logs)
+// Formulas live here only. Prices come from prices.snapshot.json, which is
+// generated from pricing/model-prices.yaml — never edit prices by hand here.
+//
+// Cost per finished task, not cost per token:
+//   attempts      = 1 / (1 - retryRate)        // failed tasks are retried until done
+//   effectiveIn   = inputTokens * (1 - cacheHitRate)
+//                 + inputTokens * cacheHitRate * (cacheReadPrice / inputPrice)
+//   rawTaskCost   = effectiveIn/1e6 * inputPer1M + outputTokens/1e6 * outputPer1M
+//   taskCost      = rawTaskCost * attempts
+//   monthlyCost   = taskCost * tasksPerMonth
+(function (global) {
+  "use strict";
+
+  function taskCost(model, opts) {
+    var inputTokens = +opts.inputTokens || 0;
+    var outputTokens = +opts.outputTokens || 0;
+    var retryRate = clampRate(opts.retryRate);
+    var cacheHitRate = clampRate(opts.cacheHitRate);
+    var cacheReadPer1M =
+      model.cache_read_per_1m != null ? model.cache_read_per_1m : model.input_per_1m * 0.1;
+    var effectiveInputCostPer1M =
+      model.input_per_1m * (1 - cacheHitRate) + cacheReadPer1M * cacheHitRate;
+    var raw =
+      (inputTokens / 1e6) * effectiveInputCostPer1M +
+      (outputTokens / 1e6) * model.output_per_1m;
+    var attempts = 1 / (1 - retryRate);
+    return { rawTaskCost: raw, taskCost: raw * attempts, attempts: attempts };
+  }
+
+  function monthly(model, opts) {
+    var t = taskCost(model, opts);
+    var tasks = +opts.tasksPerMonth || 0;
+    return {
+      taskCost: t.taskCost,
+      rawTaskCost: t.rawTaskCost,
+      attempts: t.attempts,
+      monthlyCost: t.taskCost * tasks,
+      tasksPerMonth: tasks,
+    };
+  }
+
+  // Mix: shareCheap of tasks go to the cheap model, the rest to the flagship.
+  function routedMix(flagship, cheap, opts, shareCheap) {
+    var share = clampRate(shareCheap);
+    var f = monthly(flagship, opts);
+    var c = monthly(cheap, opts);
+    var mixedMonthly = f.monthlyCost * (1 - share) + c.monthlyCost * share;
+    return {
+      monthlyCost: mixedMonthly,
+      taskCost: f.taskCost * (1 - share) + c.taskCost * share,
+      flagshipOnly: f.monthlyCost,
+      saving: f.monthlyCost - mixedMonthly,
+      savingPct: f.monthlyCost > 0 ? (f.monthlyCost - mixedMonthly) / f.monthlyCost : 0,
+      shareCheap: share,
+    };
+  }
+
+  function clampRate(v) {
+    v = +v || 0;
+    if (v < 0) return 0;
+    if (v > 0.95) return 0.95;
+    return v;
+  }
+
+  var api = { taskCost: taskCost, monthly: monthly, routedMix: routedMix };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  global.SeasAGICostEngine = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+var models = SNAPSHOT.models;
+function fmt(n){return "$" + n.toLocaleString(undefined,{maximumFractionDigits: n < 1 ? 4 : 2});}
+function opts(){return {tasksPerMonth:+tasks.value, inputTokens:+inTok.value, outputTokens:+outTok.value, retryRate:+retry.value/100, cacheHitRate:+cache.value/100};}
+function render(){
+  var o = opts();
+  var rows = models.map(function(m){ var r = SeasAGICostEngine.monthly(m,o); return {m:m, r:r}; }).sort(function(a,b){return a.r.taskCost-b.r.taskCost;});
+  var html = "<table><tr><th>Model</th><th>Cost / finished task</th><th>Monthly</th></tr>";
+  rows.forEach(function(x){ html += "<tr><td>"+x.m.name+"</td><td class='big'>"+fmt(x.r.taskCost)+"</td><td>"+fmt(x.r.monthlyCost)+"</td></tr>"; });
+  html += "</table>";
+  var flagship = rows[rows.length-1].m, cheap = rows[0].m;
+  // Routed mix is flagship-as-baseline vs the cheapest model as the cheap leg.
+  var mix = SeasAGICostEngine.routedMix(flagship, cheap, o, +share.value/100);
+  html += "<p>All on the priciest model ("+flagship.name+"): <b>"+fmt(mix.flagshipOnly)+"/mo</b>. Route "+share.value+"% of tasks to "+cheap.name+": <b>"+fmt(mix.monthlyCost)+"/mo</b>. Saving: <b>"+fmt(mix.saving)+"/mo ("+Math.round(mix.savingPct*100)+"%)</b>.</p>";
+  results.innerHTML = html;
+  window._preset = {flagship: flagship.name, cheap: cheap.name, shareCheap: +share.value/100, retryRate: o.retryRate, cacheHitRate: o.cacheHitRate, tasksPerMonth: o.tasksPerMonth};
+}
+document.querySelectorAll("input").forEach(function(el){ el.addEventListener("input", render); });
+exportBtn.onclick = function(){ preset.style.display="block"; preset.textContent = JSON.stringify(window._preset, null, 2) + "\n# Import this preset in SeasAGI to run the same mix on your real traffic."; };
+render();
+</script>
+</body></html>

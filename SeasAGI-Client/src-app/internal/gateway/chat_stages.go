@@ -156,6 +156,10 @@ func (s *Service) prepareChatRequest(w http.ResponseWriter, r *http.Request, req
 		req.Messages = rtk.ApplyPipelineToMessages(req.Messages, rtkPipeline)
 	}
 
+	// 会话上下文压缩（P1-2）：按 token 预算与 prompt cache 过期双触发，只改写历史消息，
+	// 保留 system 与最新一轮 user 原文，图片默认保留。
+	req.Messages = s.applyContextCompaction(req.Messages)
+
 	// Caveman/RTK 只改 canonical messages；这里把修改后的 messages 回写 raw 并重新
 	// 序列化 bytes，使 Grant 中继（直接转发 bytes）与 Passthrough（转发 raw）
 	// 两条路径同样拿到注入/压缩后的内容，模式与 DLP 一致。仅限 openai-chat 源格式：

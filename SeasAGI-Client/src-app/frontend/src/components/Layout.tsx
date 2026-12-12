@@ -5,6 +5,7 @@ import { useTranslation } from "../i18n";
 import { getAppConfig, getCloudBilling, getRuntimeStatus, fetchFreeChannels, platformRequest } from "../utils/commands";
 import { useConfigSync } from "../hooks/useConfigSync";
 import { useMarketStore } from "../stores/marketStore";
+import { normalizeFreeChannels } from "../utils/freeChannels";
 import seasagiIcon from "../assets/seasagi-icon.png";
 
 // Injected at build time from scripts/version.txt via VITE_APP_VERSION; falls back to the source default when not injected.
@@ -249,7 +250,11 @@ export function Layout({ children }: { children: ReactNode }) {
       try {
         const result = await fetchFreeChannels();
         if (!cancelled && result.logged_in && !result.error && Array.isArray(result.channels) && result.channels.length > 0) {
-          useMarketStore.getState().setFreeChannelsCache(result.channels);
+          // Seed the shared free-channel session so Token Market renders instantly (normalized shape required).
+          const normalized = normalizeFreeChannels(result.channels);
+          if (normalized.length > 0) {
+            useMarketStore.getState().setFreeChannelSession({ items: normalized, fetchedAt: Date.now(), guest: false });
+          }
         }
       } catch (err) {
         // It will retry when the Token Market page is opened; log here to avoid complete silence.

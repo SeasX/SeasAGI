@@ -210,6 +210,7 @@ export function ModelIndexPage() {
                 <th>{t("modelIndex.col.model")}</th>
                 <th>{t("modelIndex.col.release")}</th>
                 <th>{t("modelIndex.col.evidence")}</th>
+                <th>{t("modelIndex.col.dataPolicy")}</th>
                 <th>{t("modelIndex.col.input")}</th>
                 <th>{t("modelIndex.col.output")}</th>
                 <th>{t("modelIndex.col.score")}</th>
@@ -261,6 +262,13 @@ export function ModelIndexPage() {
                     <span className={`status-badge ${evidenceClass(e.evidence_status)}`}>
                       {evidenceLabel(e.evidence_status)}
                     </span>
+                  </td>
+                  <td>
+                    {e.data_policy ? (
+                      <span className="status-badge status-green">{e.data_policy}</span>
+                    ) : (
+                      <span className="status-badge status-dim">{t("modelIndex.dataPolicyUndisclosed")}</span>
+                    )}
                   </td>
                   <td>{fmtPrice(e.input_price)}</td>
                   <td>{fmtPrice(e.output_price)}</td>
