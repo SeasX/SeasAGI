@@ -34,6 +34,10 @@ export function CallMCPUpstreamTool(arg1, arg2) {
   return window['go']['main']['App']['CallMCPUpstreamTool'](arg1, arg2);
 }
 
+export function CancelActiveRequest(arg1) {
+  return window['go']['main']['App']['CancelActiveRequest'](arg1);
+}
+
 export function CancelChatCompletion(arg1) {
   return window['go']['main']['App']['CancelChatCompletion'](arg1);
 }
@@ -510,6 +514,10 @@ export function ImportCustomPreset(arg1) {
   return window['go']['main']['App']['ImportCustomPreset'](arg1);
 }
 
+export function InterruptActiveRound(arg1,arg2) {
+  return window['go']['main']['App']['InterruptActiveRound'](arg1,arg2);
+}
+
 export function InstallSkillFromGitHub(arg1, arg2) {
   return window['go']['main']['App']['InstallSkillFromGitHub'](arg1, arg2);
 }
@@ -524,6 +532,10 @@ export function IsMITMRunning() {
 
 export function IsTunnelRunning() {
   return window['go']['main']['App']['IsTunnelRunning']();
+}
+
+export function ListActiveRequestTraces() {
+  return window['go']['main']['App']['ListActiveRequestTraces']();
 }
 
 export function ListChannels() {

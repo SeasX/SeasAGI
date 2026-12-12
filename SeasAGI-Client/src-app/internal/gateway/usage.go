@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SeasAGI/SeasAGI-Client/internal/gateway/livetrace"
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
 
@@ -38,6 +39,9 @@ type usageCapture struct {
 
 	// responseID records the Responses response id, used for local continuation binding (P1-5).
 	responseID string
+
+	// trace receives first-byte commit and streaming progress for the live log page (may be nil).
+	trace *livetrace.Request
 }
 
 func newUsageCapture(w http.ResponseWriter, stream bool) *usageCapture {
@@ -61,11 +65,37 @@ func (c *usageCapture) WriteHeader(status int) {
 	c.ResponseWriter.WriteHeader(status)
 }
 
+// setTrace attaches the live trace that observes this response.
+func (c *usageCapture) setTrace(trace *livetrace.Request) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	c.trace = trace
+	c.mu.Unlock()
+}
+
+// observeWrite reports commit/progress to the live trace; it must be called without c.mu held so
+// the hub lock is never nested inside the capture lock. Error responses never count as committed.
+func (c *usageCapture) observeWrite(trace *livetrace.Request, first bool, status int, ttftMs int64) {
+	if trace == nil || status >= http.StatusBadRequest {
+		return
+	}
+	if first {
+		trace.Commit(ttftMs)
+	}
+	if c.stream {
+		trace.AddOutput()
+	}
+}
+
 func (c *usageCapture) Write(p []byte) (int, error) {
 	c.mu.Lock()
-	if c.ttftMs < 0 {
+	first := c.ttftMs < 0
+	if first {
 		c.ttftMs = time.Since(c.start).Milliseconds()
 	}
+	trace, status, ttftMs := c.trace, c.status, c.ttftMs
 	if !c.stream {
 		if c.raw.Len() < maxCapturedBody {
 			remaining := maxCapturedBody - c.raw.Len()
@@ -75,10 +105,12 @@ func (c *usageCapture) Write(p []byte) (int, error) {
 			c.raw.Write(p[:remaining])
 		}
 		c.mu.Unlock()
+		c.observeWrite(trace, first, status, ttftMs)
 		return c.ResponseWriter.Write(p)
 	}
 	out := c.processStreamLocked(p)
 	c.mu.Unlock()
+	c.observeWrite(trace, first, status, ttftMs)
 	if len(out) == 0 {
 		return len(p), nil
 	}

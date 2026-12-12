@@ -53,8 +53,11 @@ func (s *Service) startResponseJobWorker() {
 		return
 	}
 	s.responseJobOnce.Do(func() {
+		// Read the interval here, not inside the goroutine: a worker that starts late must not read
+		// the package variable while a later test overrides it (data race under -race).
+		interval := responseJobWorkerInterval
 		go func() {
-			ticker := time.NewTicker(responseJobWorkerInterval)
+			ticker := time.NewTicker(interval)
 			defer ticker.Stop()
 			for range ticker.C {
 				s.runResponseJobsOnce()

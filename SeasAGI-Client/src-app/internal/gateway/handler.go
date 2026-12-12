@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
+	"github.com/SeasAGI/SeasAGI-Client/internal/gateway/livetrace"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
 	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
@@ -246,6 +247,23 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	}
 	w = capture
 
+	// Live trace: from here on the request is visible on the log page while it runs. The trace
+	// context (cancellable from the log page) replaces the request context for all upstream work,
+	// and the persisted log reuses the same request id. traceOutcome is filled by the request-log
+	// defer below; finishLiveTrace (registered first, so it runs last) finalizes the trace.
+	requestID := newRequestID()
+	lt, traceCtx := s.liveTraces.Begin(r.Context(), livetrace.BeginInfo{
+		RequestID:      requestID,
+		LogicalModel:   req.Model,
+		RequestedModel: req.Model,
+		SourceProtocol: string(req.SourceFormat),
+		Stream:         req.Stream,
+	})
+	r = r.WithContext(traceCtx)
+	capture.setTrace(lt)
+	var traceOutcome livetrace.Outcome
+	defer func() { finishLiveTrace(lt, capture, traceCtx, traceOutcome) }()
+
 	// ENH-6: response cache. Only non-streaming text chat is cached; sensitive requests (PII/injection/entity hit),
 	// multimodal, and streaming requests never read or write the cache. Tool schemas are fingerprint-keyed (MAG-8).
 	// On a hit, write back directly and mark the response header.
@@ -258,8 +276,9 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(cached)
 			// Cache hits are also written to the request log and local usage stats, so requests never "disappear" during troubleshooting (a hit incurs no upstream cost).
+			traceOutcome = livetrace.Outcome{Status: livetrace.StatusSuccess, ChannelID: "cache", UpstreamModel: "cache"}
 			_ = s.logSvc.RecordLog(logs.RequestLog{
-				RequestID:        fmt.Sprintf("req_%d", time.Now().UnixNano()),
+				RequestID:        requestID,
 				CreatedAt:        time.Now().UTC().Format(time.RFC3339),
 				LogicalModelName: req.Model,
 				ChannelID:        "cache",
@@ -381,6 +400,11 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		normalizedModel = req.Model
 	}
 	req.Model = normalizedModel
+	liveMITMTarget := ""
+	if mitm.Intercepted {
+		liveMITMTarget = mitm.Target
+	}
+	lt.SetRouting(normalizedModel, liveMITMTarget)
 
 	// The target channel is known; overlay the per-channel rate limit override.
 	if len(plan) > 0 && !s.checkChannelRateLimit(w, plan[0].Channel.ChannelID) {
@@ -458,8 +482,23 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			mitmRequested = requestedModel
 			mitmResolved = mitm.ResolvedTarget
 		}
+		traceOutcome = livetrace.Outcome{
+			Status:        livetrace.StatusFailure,
+			ChannelID:     selectedChannelID,
+			UpstreamModel: selectedUpstreamModel,
+			RouteSteps:    traceStepsFromLog(routeSteps),
+		}
+		if status == "success" {
+			traceOutcome.Status = livetrace.StatusSuccess
+		}
+		if errMessage != nil {
+			traceOutcome.Error = *errMessage
+		}
+		if usageObj != nil {
+			traceOutcome.Usage = &livetrace.Usage{InputTokens: inputTokens, OutputTokens: outputTokens}
+		}
 		_ = s.logSvc.RecordLog(logs.RequestLog{
-			RequestID:          fmt.Sprintf("req_%d", time.Now().UnixNano()),
+			RequestID:          requestID,
 			CreatedAt:          time.Now().UTC().Format(time.RFC3339),
 			LogicalModelName:   req.Model,
 			ChannelID:          selectedChannelID,
@@ -509,6 +548,29 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			}
 		}
 	}()
+
+	// markCanceledAfterCommit: "cancel request" on the log page after the response was committed cuts
+	// the stream short, so the request must not be recorded as a success.
+	markCanceledAfterCommit := func() {
+		if lt.CanceledByUser() {
+			status = "failure"
+			code, message := "client_canceled", "request canceled by user while the response was being delivered"
+			errCode, errMessage = &code, &message
+		}
+	}
+	// abortIfCanceled stops the relay paths once the request is canceled (client gone or "cancel
+	// request"), instead of trying further relays or falling back to own-key channels.
+	abortIfCanceled := func() bool {
+		cause := r.Context().Err()
+		if cause == nil {
+			return false
+		}
+		status = "failure"
+		code, message := canceledResult(cause)
+		errCode, errMessage = &code, &message
+		writeJSONError(w, 499, message)
+		return true
+	}
 
 	// Prompt injection handling: block rejects directly (HTTP 4xx, usage not recorded), warn only logs and allows.
 	if injection.Detected {
@@ -619,13 +681,17 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			writeJSONError(w, http.StatusBadGateway, "token market relay url is not configured")
 			return
 		}
-		resp, gerr := s.forwardViaGrant(r.Context(), relayURL, mitm.GrantID, req.SourceFormat, "", r.URL.Path, bodyBytes)
+		resp, gerr := s.forwardViaGrantTraced(r.Context(), config.MarketGrantChannelPrefix+mitm.GrantID, relayURL, mitm.GrantID, req.SourceFormat, "", r.URL.Path, bodyBytes)
 		if gerr == nil {
 			status = "success"
 			selectedChannelID = config.MarketGrantChannelPrefix + mitm.GrantID
 			selectedChannelName = "Token Market Relay"
 			defer resp.Body.Close()
 			s.proxyResponse(w, resp)
+			markCanceledAfterCommit()
+			return
+		}
+		if abortIfCanceled() {
 			return
 		}
 		// P1: an explicit subscription route failure fails closed by default; silently falling back to BYOK is forbidden.
@@ -643,13 +709,17 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	grantRelayURL := s.configSvc.GetSelectedGrantRelayURL()
 	grantID := s.configSvc.GetSelectedGrantID()
 	if grantRelayURL != "" && grantID != "" && !mitm.Matched {
-		resp, err := s.forwardViaGrant(r.Context(), grantRelayURL, grantID, req.SourceFormat, "", r.URL.Path, bodyBytes)
+		resp, err := s.forwardViaGrantTraced(r.Context(), "grant_"+grantID, grantRelayURL, grantID, req.SourceFormat, "", r.URL.Path, bodyBytes)
 		if err == nil {
 			status = "success"
 			selectedChannelID = "grant_" + grantID
 			selectedChannelName = "Token Market Relay"
 			defer resp.Body.Close()
 			s.proxyResponse(w, resp)
+			markCanceledAfterCommit()
+			return
+		}
+		if abortIfCanceled() {
 			return
 		}
 		// P1: when a globally selected Grant fails, fail closed by default to avoid the user thinking they are consuming subscription quota.
@@ -670,11 +740,14 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		var lastGrantErr error
 		if marketFirst {
 			for _, step := range grantSteps {
+				if r.Context().Err() != nil {
+					break
+				}
 				gid := grantIDFromChannelID(step.Channel.ChannelID)
 				if gid == "" || step.Channel.BaseURL == "" {
 					continue
 				}
-				resp, gerr := s.forwardViaGrant(r.Context(), step.Channel.BaseURL, gid, req.SourceFormat,
+				resp, gerr := s.forwardViaGrantTraced(r.Context(), step.Channel.ChannelID, step.Channel.BaseURL, gid, req.SourceFormat,
 					step.UpstreamModel, r.URL.Path, bodyBytes)
 				if gerr != nil {
 					lastGrantErr = gerr
@@ -686,8 +759,12 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 				selectedUpstreamModel = step.UpstreamModel
 				defer resp.Body.Close()
 				s.proxyResponse(w, resp)
+				markCanceledAfterCommit()
 				return
 			}
+		}
+		if abortIfCanceled() {
+			return
 		}
 		// P1: when all explicit market steps in a Combo fail, fail closed by default (own-Key is used only if the user enables fallback).
 		if marketFirst && !s.configSvc.GetGrantFallbackToBYOK() {
@@ -748,6 +825,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	// Record success metrics for the combo
 	s.recordComboMetrics(normalizedModel, len(attempts), true)
 	writeChatResponse(w, resp, req, needsReasoning, debugTrace, routeSteps, intent)
+	markCanceledAfterCommit()
 }
 
 // injectDebugKeys attaches the execution-chain trace and recognized intent to a non-streaming JSON response for Playground diagnostics.
