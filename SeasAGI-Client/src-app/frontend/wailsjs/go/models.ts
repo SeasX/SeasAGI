@@ -35,6 +35,28 @@ export namespace auth {
 
 export namespace config {
 	
+	export class AgentResilienceConfig {
+	    enabled: boolean;
+	    hold_on_all_failed?: boolean;
+	    max_wait_sec?: number;
+	    retry_interval_ms?: number;
+	    max_retry_interval_ms?: number;
+	    failover_on_channel_errors?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentResilienceConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.hold_on_all_failed = source["hold_on_all_failed"];
+	        this.max_wait_sec = source["max_wait_sec"];
+	        this.retry_interval_ms = source["retry_interval_ms"];
+	        this.max_retry_interval_ms = source["max_retry_interval_ms"];
+	        this.failover_on_channel_errors = source["failover_on_channel_errors"];
+	    }
+	}
 	export class MarketNodeConfig {
 	    node_id?: string;
 	    node_url?: string;
@@ -57,6 +79,24 @@ export namespace config {
 	        this.enabled = source["enabled"];
 	    }
 	}
+	export class PricingSyncConfig {
+	    enabled: boolean;
+	    interval_hours: number;
+	    url?: string;
+	    timeout_seconds?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PricingSyncConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.interval_hours = source["interval_hours"];
+	        this.url = source["url"];
+	        this.timeout_seconds = source["timeout_seconds"];
+	    }
+	}
 	export class AttributionConfig {
 	    default_project_id?: string;
 	    default_cost_center?: string;
@@ -69,24 +109,6 @@ export namespace config {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.default_project_id = source["default_project_id"];
 	        this.default_cost_center = source["default_cost_center"];
-	    }
-	}
-	export class PricingSyncConfig {
-	    enabled: boolean;
-	    interval_hours: number;
-	    url?: string;
-	    timeout_seconds?: number;
-
-	    static createFrom(source: any = {}) {
-	        return new PricingSyncConfig(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.enabled = source["enabled"];
-	        this.interval_hours = source["interval_hours"];
-	        this.url = source["url"];
-	        this.timeout_seconds = source["timeout_seconds"];
 	    }
 	}
 	export class SemanticCandidate {
@@ -566,9 +588,11 @@ export namespace config {
 	    mitm_routing?: MITMRoutingConfig;
 	    semantic_routing?: SemanticRoutingConfig;
 	    attribution?: AttributionConfig;
+	    pricing_sync?: PricingSyncConfig;
 	    selected_grant_id?: string;
 	    selected_grant_relay_url?: string;
 	    grant_fallback_to_byok?: boolean;
+	    agent_resilience?: AgentResilienceConfig;
 	    market_node?: MarketNodeConfig;
 	
 	    static createFrom(source: any = {}) {
@@ -607,9 +631,11 @@ export namespace config {
 	        this.mitm_routing = this.convertValues(source["mitm_routing"], MITMRoutingConfig);
 	        this.semantic_routing = this.convertValues(source["semantic_routing"], SemanticRoutingConfig);
 	        this.attribution = this.convertValues(source["attribution"], AttributionConfig);
+	        this.pricing_sync = this.convertValues(source["pricing_sync"], PricingSyncConfig);
 	        this.selected_grant_id = source["selected_grant_id"];
 	        this.selected_grant_relay_url = source["selected_grant_relay_url"];
 	        this.grant_fallback_to_byok = source["grant_fallback_to_byok"];
+	        this.agent_resilience = this.convertValues(source["agent_resilience"], AgentResilienceConfig);
 	        this.market_node = this.convertValues(source["market_node"], MarketNodeConfig);
 	    }
 	
@@ -723,6 +749,7 @@ export namespace config {
 		    return a;
 		}
 	}
+	
 	
 	
 	
@@ -1831,11 +1858,11 @@ export namespace usage {
 	    online_model_count: number;
 	    static_model_count: number;
 	    override_model_count: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new PricingSyncStatus(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.auto_sync_enabled = source["auto_sync_enabled"];
