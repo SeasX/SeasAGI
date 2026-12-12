@@ -207,6 +207,10 @@ export function GetPluginHooks():Promise<Array<Record<string, any>>>;
 
 export function GetPresetByName(arg1:string):Promise<presets.ProviderPreset>;
 
+export function GetPricingSyncConfig():Promise<config.PricingSyncConfig>;
+
+export function GetPricingSyncStatus():Promise<usage.PricingSyncStatus>;
+
 export function GetProjectUsage():Promise<Array<usage.ProjectUsage>>;
 
 export function GetProviderHealthMetrics(arg1:string):Promise<Array<Record<string, any>>>;
@@ -425,6 +429,8 @@ export function SetOptimizationConfig(arg1:Record<string, any>):Promise<void>;
 
 export function SetPlatformAPIBaseURL(arg1:string):Promise<void>;
 
+export function SetPricingSyncConfig(arg1:config.PricingSyncConfig):Promise<usage.PricingSyncStatus>;
+
 export function SetRTKSettings(arg1:boolean,arg2:number,arg3:boolean,arg4:string):Promise<void>;
 
 export function SetRateLimitConfig(arg1:Record<string, any>):Promise<void>;
@@ -468,6 +474,8 @@ export function SyncAssetsToCloud(arg1:Array<Record<string, any>>):Promise<Recor
 export function SyncCustomChannelsToCloud(arg1:Array<Record<string, any>>):Promise<Record<string, any>>;
 
 export function SyncLocalDataToCloud():Promise<void>;
+
+export function SyncModelPricesNow():Promise<usage.PricingSyncStatus>;
 
 export function SyncOptimizationConfigFromCloud():Promise<Record<string, any>>;
 

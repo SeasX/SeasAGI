@@ -174,6 +174,15 @@ func initModelPricing() map[string]ModelPriceInfo {
 	return out
 }
 
+// RefreshPricing rebuilds the optimizer's price table from the shared catalog;
+// called after a runtime price sync so recommendations use the new prices.
+func (s *Service) RefreshPricing() {
+	pricing := initModelPricing()
+	s.mu.Lock()
+	s.pricing = pricing
+	s.mu.Unlock()
+}
+
 func (s *Service) GetOptimizationPlan(mode string, taskType string) *OptimizationPlan {
 	if mode == "" {
 		mode = ModeValueFirst

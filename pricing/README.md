@@ -66,3 +66,39 @@ the catalog files are preserved byte for byte.
 Add a row to `model-prices.yaml` and regenerate. To also route or serve the
 model, add its metadata entry to the server catalogs as usual — the pricing
 block will be filled in by the generator on the next run.
+
+## Runtime price sync (desktop client)
+
+The client also refreshes prices at runtime from
+[models.dev](https://models.dev/api.json)
+(`SeasAGI-Client/src-app/internal/usage/pricing_sync.go`). The generated table
+stays the offline fallback; a price lookup checks three layers in order:
+
+1. **User override**: rows the user saved via `SaveModelPricing` that differ
+   from the built-in table.
+2. **Online**: the last successful models.dev sync, cached in
+   `~/.seasagi/pricing_cache.json` (mode 0600, with `source` and
+   `last_updated_at`), so it survives offline restarts.
+3. **Static**: `pricing_data.go`, generated from this directory.
+
+If no name matches exactly, the lookup matches whole name segments, so
+`anthropic/claude-sonnet-4-5`, `us.anthropic.claude-…-v1:0`, dotted aliases
+(`claude-opus-5.5`) and dated ids still resolve. The most specific match wins.
+An ambiguous name falls through to the unknown-model policy.
+
+Online prices are authoritative. Once an override or the online snapshot
+prices a model, the static table never overrides it, even when it has a row
+with the same name, a dotted alias or a snapshot date. That means an upstream
+price change reaches billing without a code or table change. The static table
+only prices:
+
+- models the online layers do not list (or everything before the first sync);
+- a separately priced variant of the matched model that online lacks, i.e.
+  the base name plus a non-numeric segment such as `claude-opus-5-5-fast` or
+  `gpt-5-mini`.
+
+Sync runs at startup and then every 24h. Users can turn it off, change the
+interval, or point it at a mirror under the `pricing_sync` config key or on
+the Usage page. With sync off the client makes no background price requests.
+A failed sync keeps the previous snapshot. The server catalogs are not
+affected; they are still generated from `model-prices.yaml`.

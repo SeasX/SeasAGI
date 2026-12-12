@@ -37,6 +37,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/optimizer"
 	"github.com/SeasAGI/SeasAGI-Client/internal/presets"
 	"github.com/SeasAGI/SeasAGI-Client/internal/prompts"
+	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sessions"
 	"github.com/SeasAGI/SeasAGI-Client/internal/skills"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sync"
@@ -194,6 +195,12 @@ func runDesktop() {
 	sessionsSvc := sessions.NewService()
 	configioSvc := configio.NewService(configSvc)
 	optimizerSvc := optimizer.NewService(configSvc, usageSvc)
+	// Runtime model price sync: the cached snapshot is loaded synchronously (no
+	// network); the scheduler then syncs asynchronously when enabled.
+	pricingSyncer := usage.NewPricingSyncer(usage.DefaultCatalog, usage.DefaultPricingCachePath(), providers.NewOutboundHTTPClient(0))
+	pricingSyncer.OnUpdate(optimizerSvc.RefreshPricing)
+	optimizerSvc.RefreshPricing()
+	pricingSyncer.Start(lifecycleCtx, pricingSyncSettings(configSvc.GetPricingSyncConfig()))
 	app := NewApp(authSvc, configSvc, gatewaySvc, logSvc, discoverySvc, mcpSvc, promptsSvc, skillsSvc, usageSvc, optimizerSvc, deeplinkMgr, presetsSvc, syncMgr, sessionsSvc, configioSvc, localTokenStore)
 	// MCP tools read real runtime/usage/routing data rather than placeholder values.
 	app.BindMCPDataSource()
@@ -201,6 +208,7 @@ func runDesktop() {
 	// Inject the local access token when intercepting and forwarding, so intercepted SDK requests pass gateway auth.
 	mitmMgr.SetAccessToken(accessToken)
 	app.SetLogRotator(logRotator)
+	app.setPricingSyncer(pricingSyncer)
 	// P4-24: Periodically sync the MITM routing rules delivered by the enterprise in the background (skipped automatically when no enterprise server is configured).
 	mitm.StartEnterpriseRulesRefresher(lifecycleCtx, func() string {
 		if authSvc.IsLoggedIn() {

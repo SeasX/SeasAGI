@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppStore } from "../stores/appStore";
-import { getCloudUsage, getCloudBilling, getUsageSummary, getOverageUsage, getInvoices, getResponseCacheStats, getRecentUsageRecords, getShadowPricing, setShadowPricing, getProjectUsage, getAttribution, setAttribution, reconcileProviderBill } from "../utils/commands";
-import type { CloudUsage, CloudBilling, UsageSummary, OverageRecord, Invoice, ResponseCacheStats, UsageRecord, ProjectUsage, AttributionConfig, BillReconciliationReport } from "../utils/types";
+import { getCloudUsage, getCloudBilling, getUsageSummary, getOverageUsage, getInvoices, getResponseCacheStats, getRecentUsageRecords, getShadowPricing, setShadowPricing, getPricingSyncStatus, syncModelPricesNow, getPricingSyncConfig, setPricingSyncConfig, getProjectUsage, getAttribution, setAttribution, reconcileProviderBill } from "../utils/commands";
+import type { CloudUsage, CloudBilling, UsageSummary, OverageRecord, Invoice, ResponseCacheStats, UsageRecord, PricingSyncStatus, PricingSyncConfig, ProjectUsage, AttributionConfig, BillReconciliationReport } from "../utils/types";
 import { useTranslation } from "../i18n";
 
 export function UsagePage() {
@@ -38,6 +38,11 @@ export function UsagePage() {
   const [reconReport, setReconReport] = useState<BillReconciliationReport | null>(null);
   const [reconError, setReconError] = useState("");
   const [reconRunning, setReconRunning] = useState(false);
+  const [priceSync, setPriceSync] = useState<PricingSyncStatus | null>(null);
+  const [priceSyncConfig, setPriceSyncConfigState] = useState<PricingSyncConfig | null>(null);
+  const [priceSyncBusy, setPriceSyncBusy] = useState(false);
+  const [priceSyncError, setPriceSyncError] = useState("");
+  const [priceSyncNotice, setPriceSyncNotice] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -56,6 +61,8 @@ export function UsagePage() {
         getRecentUsageRecords(50).then(setUsageRecords).catch(() => undefined);
         getShadowPricing().then((p) => setShadowText(JSON.stringify(p || [], null, 2))).catch(() => undefined);
         getProjectUsage().then(setProjectUsage).catch(() => undefined);
+        getPricingSyncStatus().then(setPriceSync).catch(() => undefined);
+        getPricingSyncConfig().then(setPriceSyncConfigState).catch(() => undefined);
         getAttribution().then((a) => setAttributionState(a || {})).catch(() => undefined);
 
         // Overage usage is proxied to the platform by the Go backend; the frontend never holds or sends platform tokens directly
@@ -115,6 +122,38 @@ export function UsagePage() {
       setShadowSaving(false);
     }
   };
+
+  const handleSyncPricesNow = async () => {
+    setPriceSyncError("");
+    setPriceSyncNotice("");
+    setPriceSyncBusy(true);
+    try {
+      const st = await syncModelPricesNow();
+      setPriceSync(st);
+      setPriceSyncNotice(t("usage.priceSyncDone", { count: st.online_model_count }));
+    } catch (e: any) {
+      setPriceSyncError(e?.message || String(e));
+      getPricingSyncStatus().then(setPriceSync).catch(() => undefined);
+    } finally {
+      setPriceSyncBusy(false);
+    }
+  };
+
+  const handleToggleAutoPriceSync = async (enabled: boolean) => {
+    if (!priceSyncConfig) return;
+    setPriceSyncError("");
+    setPriceSyncNotice("");
+    const next = { ...priceSyncConfig, enabled };
+    setPriceSyncConfigState(next);
+    try {
+      setPriceSync(await setPricingSyncConfig(next));
+    } catch (e: any) {
+      setPriceSyncConfigState(priceSyncConfig);
+      setPriceSyncError(e?.message || String(e));
+    }
+  };
+
+  const formatSyncTime = (iso?: string) => (iso ? new Date(iso).toLocaleString() : t("usage.priceSyncNever"));
 
   const handleSaveAttribution = async () => {
     setAttributionError("");
@@ -220,6 +259,19 @@ export function UsagePage() {
         return t("usage.priceSourceSkipped");
       default:
         return source || "-";
+    }
+  };
+
+  const layerLabel = (layer?: string) => {
+    switch (layer) {
+      case "override":
+        return t("usage.priceLayerOverride");
+      case "online":
+        return t("usage.priceLayerOnline");
+      case "static":
+        return t("usage.priceLayerStatic");
+      default:
+        return "";
     }
   };
 
@@ -492,6 +544,64 @@ export function UsagePage() {
 
       <div className="section section-card">
         <div className="section-heading">
+          <h2>{t("usage.priceSyncTitle")}</h2>
+          <p className="hint">{t("usage.priceSyncHint")}</p>
+        </div>
+        {priceSync && (
+          <div className="routing-form-grid">
+            <div className="form-group">
+              <label>{t("usage.priceSyncLastUpdated")}</label>
+              <div>{formatSyncTime(priceSync.last_updated_at)}</div>
+            </div>
+            <div className="form-group">
+              <label>{t("usage.priceSyncModels")}</label>
+              <div>
+                {t("usage.priceSyncCounts", {
+                  online: priceSync.online_model_count,
+                  static: priceSync.static_model_count,
+                  override: priceSync.override_model_count,
+                })}
+              </div>
+            </div>
+            <div className="form-group">
+              <label>{t("usage.priceSyncSource")}</label>
+              <div style={{ fontFamily: "monospace", wordBreak: "break-all" }}>
+                {priceSync.online_model_count > 0 ? priceSync.source_url : t("usage.priceSyncBuiltinOnly")}
+              </div>
+            </div>
+            {priceSync.auto_sync_enabled && priceSync.next_sync_at && (
+              <div className="form-group">
+                <label>{t("usage.priceSyncNext")}</label>
+                <div>{formatSyncTime(priceSync.next_sync_at)}</div>
+              </div>
+            )}
+          </div>
+        )}
+        {priceSync?.last_error && (
+          <p className="hint" style={{ color: "var(--red)" }}>
+            {t("usage.priceSyncLastError", { error: priceSync.last_error })}
+          </p>
+        )}
+        {priceSyncError && <p className="hint" style={{ color: "var(--red)" }}>{priceSyncError}</p>}
+        {priceSyncNotice && <p className="hint" style={{ color: "var(--green)" }}>{priceSyncNotice}</p>}
+        <div className="settings-inline-actions" style={{ alignItems: "center", gap: 16 }}>
+          <button className="btn-primary" onClick={handleSyncPricesNow} disabled={priceSyncBusy || priceSync?.syncing}>
+            {priceSyncBusy || priceSync?.syncing ? t("usage.priceSyncRunning") : t("usage.priceSyncNow")}
+          </button>
+          <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={!!priceSyncConfig?.enabled}
+              disabled={!priceSyncConfig}
+              onChange={(e) => void handleToggleAutoPriceSync(e.target.checked)}
+            />
+            <span>{t("usage.priceSyncAuto", { hours: priceSyncConfig?.interval_hours ?? 24 })}</span>
+          </label>
+        </div>
+      </div>
+
+      <div className="section section-card">
+        <div className="section-heading">
           <h2>{t("usage.priceEvidenceTitle")}</h2>
           <p className="hint">{t("usage.priceEvidenceHint")}</p>
         </div>
@@ -527,8 +637,13 @@ export function UsagePage() {
                         <td style={cellStyle}>{rec.model}</td>
                         <td style={cellStyle}>{(rec.input_tokens + rec.output_tokens).toLocaleString()}</td>
                         <td style={cellStyle}>${(rec.cost_micro / 1_000_000).toFixed(4)}</td>
-                        <td style={cellStyle}>{sourceLabel(ev?.source || rec.pricing_status)}</td>
-                        <td style={{ ...cellStyle, fontFamily: "monospace" }}>{ev?.version || "-"}</td>
+                        <td style={cellStyle}>
+                          {sourceLabel(ev?.source || rec.pricing_status)}
+                          {ev?.layer ? ` · ${layerLabel(ev.layer)}` : ""}
+                        </td>
+                        <td style={{ ...cellStyle, fontFamily: "monospace" }} title={ev?.catalog_version || undefined}>
+                          {ev?.version || "-"}
+                        </td>
                         <td style={cellStyle}>
                           {delta != null
                             ? `${delta >= 0 ? "+" : ""}$${(delta / 1_000_000).toFixed(4)}`

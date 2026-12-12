@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -117,6 +117,14 @@ type PriceEvidence struct {
 	Price     ModelPricing `json:"price"`
 	CostMicro int64        `json:"cost_micro"`
 
+	// Layer is the catalog layer the price came from: override (user edit),
+	// online (synced models.dev snapshot) or static (built-in master table).
+	// Empty for fallback/skipped records.
+	Layer string `json:"layer,omitempty"`
+	// CatalogVersion identifies the online snapshot, e.g.
+	// "models.dev@2026-12-10T08:00:00Z"; set only when Layer is online.
+	CatalogVersion string `json:"catalog_version,omitempty"`
+
 	// Shadow price: comparison only, does not affect CostMicro.
 	ShadowPrice      *ModelPricing `json:"shadow_price,omitempty"`
 	ShadowCostMicro  *int64        `json:"shadow_cost_micro,omitempty"`
@@ -178,7 +186,19 @@ const (
 type Service struct {
 	mu      sync.RWMutex
 	records []UsageRecord
+	// pricing is the user's persisted price table. Rows identical to the static
+	// master table are not treated as overrides (see refreshOverridesLocked).
 	pricing []ModelPricing
+	// pricingEdited is true once the user saved the table (SavePricing). Until
+	// then the table is only a seeded copy of the static defaults: it is
+	// re-seeded on start-up and never treated as an override.
+	pricingEdited bool
+	// overrides indexes the rows of pricing the user actually changed; they
+	// take precedence over online and static prices.
+	overrides priceIndex
+	// catalog supplies the online layer and receives the override layer; nil
+	// (tests) means overrides + static only.
+	catalog *PriceCatalog
 	// shadowPricing is the shadow price list (P0-2): participates only in comparison, not settlement.
 	shadowPricing []ModelPricing
 	policy        UnknownModelPolicy
@@ -201,19 +221,23 @@ func NewService() *Service {
 		pricing: make([]ModelPricing, 0),
 		policy:  UnknownModelFallback,
 		path:    path,
+		catalog: DefaultCatalog,
 	}
 	svc.load()
 	svc.initDefaultPricing()
 	return svc
 }
 
-// persistLine is one line of the append-only usage log. Exactly one of the three
-// fields is set per line.
+// persistLine is one line of the append-only usage log. Exactly one of the
+// fields is set per line (PricingUserEdited travels with Pricing).
 type persistLine struct {
-	Record        *UsageRecord   `json:"record,omitempty"`
-	Pricing       []ModelPricing `json:"pricing,omitempty"`
-	ShadowPricing []ModelPricing `json:"shadow_pricing,omitempty"`
-	Policy        string         `json:"unknown_model_policy,omitempty"`
+	Record  *UsageRecord   `json:"record,omitempty"`
+	Pricing []ModelPricing `json:"pricing,omitempty"`
+	// PricingUserEdited marks Pricing as saved by the user rather than seeded
+	// from the built-in defaults; only edited tables yield price overrides.
+	PricingUserEdited bool           `json:"pricing_user_edited,omitempty"`
+	ShadowPricing     []ModelPricing `json:"shadow_pricing,omitempty"`
+	Policy            string         `json:"unknown_model_policy,omitempty"`
 }
 
 // load reads the usage log. New files are JSONL (one persistLine per line); a
@@ -230,10 +254,11 @@ func (s *Service) load() {
 	if len(data) == 0 {
 		return
 	}
-	if records, pricing, shadowPricing, policy, ok := parseJSONL(data); ok {
+	if records, pricing, pricingEdited, shadowPricing, policy, ok := parseJSONL(data); ok {
 		s.records = records
 		if len(pricing) > 0 {
 			s.pricing = pricing
+			s.pricingEdited = pricingEdited
 		}
 		s.shadowPricing = shadowPricing
 		if policy != "" {
@@ -259,9 +284,10 @@ func (s *Service) load() {
 // parseJSONL decodes the whole file as JSONL. It returns ok=false (without side
 // effects) as soon as any line is not a standalone JSON object, which signals a
 // legacy pretty-printed snapshot.
-func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, []ModelPricing, string, bool) {
+func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, bool, []ModelPricing, string, bool) {
 	records := make([]UsageRecord, 0)
 	var pricing []ModelPricing
+	pricingEdited := false
 	var shadowPricing []ModelPricing
 	policy := ""
 	sawLine := false
@@ -272,7 +298,7 @@ func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, []ModelPricing, str
 		}
 		var pl persistLine
 		if err := json.Unmarshal(line, &pl); err != nil {
-			return nil, nil, nil, "", false
+			return nil, nil, false, nil, "", false
 		}
 		sawLine = true
 		if pl.Record != nil {
@@ -280,6 +306,7 @@ func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, []ModelPricing, str
 		}
 		if len(pl.Pricing) > 0 {
 			pricing = pl.Pricing
+			pricingEdited = pl.PricingUserEdited
 		}
 		if len(pl.ShadowPricing) > 0 {
 			shadowPricing = pl.ShadowPricing
@@ -288,7 +315,7 @@ func parseJSONL(data []byte) ([]UsageRecord, []ModelPricing, []ModelPricing, str
 			policy = pl.Policy
 		}
 	}
-	return records, pricing, shadowPricing, policy, sawLine
+	return records, pricing, pricingEdited, shadowPricing, policy, sawLine
 }
 
 // normalizeRecordCost backfills CostMicro for legacy records: old files only
@@ -346,7 +373,7 @@ func (s *Service) persist() {
 		buf.Write(line)
 		buf.WriteByte('\n')
 	}
-	writeLine(persistLine{Pricing: s.pricing})
+	writeLine(persistLine{Pricing: s.pricing, PricingUserEdited: s.pricingEdited})
 	if len(s.shadowPricing) > 0 {
 		writeLine(persistLine{ShadowPricing: s.shadowPricing})
 	}
@@ -508,39 +535,59 @@ func (s *Service) GetAgentUsage() []AgentUsage {
 // master price file pricing/model-prices.yaml. Do not add price rows by hand:
 // edit the master file and run `cd pricing && go run ./gen-pricing all`.
 
-// lookupIn finds the pricing entry for model using exact match first, then the
-// longest prefix match (so "gpt-4o-mini-2024" resolves to gpt-4o-mini, not gpt-4o).
-func lookupIn(pricing []ModelPricing, model string) (ModelPricing, bool) {
-	for _, p := range pricing {
-		if p.Model == model {
-			return p, true
-		}
+// lookupPricingLocked resolves a model through the three price layers:
+// user override → synced online catalog → static master table.
+func (s *Service) lookupPricingLocked(model string) (ModelPricing, PriceLayer, bool) {
+	online := priceIndex{layer: PriceLayerOnline}
+	if s.catalog != nil {
+		online = s.catalog.onlineIndex()
 	}
-	var best ModelPricing
-	bestLen := -1
-	for _, p := range pricing {
-		if strings.HasPrefix(model, p.Model) && len(p.Model) > bestLen {
-			best = p
-			bestLen = len(p.Model)
-		}
-	}
-	if bestLen >= 0 {
-		return best, true
-	}
-	return ModelPricing{}, false
+	return resolveCatalog(model, s.overrides, online, staticPriceIndex())
 }
 
-// LookupPricing returns the canonical pricing entry for a model. It is used by
-// other packages (e.g. config routing) so that all cost estimates share one table.
-func LookupPricing(model string) (ModelPricing, bool) {
-	return lookupIn(defaultPricing, model)
+// refreshOverridesLocked recomputes the override layer from the persisted
+// table. Only a table the user saved yields overrides, and within it a row
+// counts only when the model is absent from the static table or its price
+// differs from the static row, so unchanged copies of the defaults never
+// shadow fresher online prices.
+func (s *Service) refreshOverridesLocked() {
+	if !s.pricingEdited {
+		s.overrides = buildPriceIndex(PriceLayerOverride, nil)
+		if s.catalog != nil {
+			s.catalog.SetOverrides(nil)
+		}
+		return
+	}
+	static := make(map[string]ModelPricing, len(defaultPricing))
+	for _, p := range defaultPricing {
+		static[normalizeModelName(p.Model)] = p
+	}
+	overrides := make([]ModelPricing, 0)
+	for _, p := range s.pricing {
+		if def, ok := static[normalizeModelName(p.Model)]; ok && samePrice(def, p) {
+			continue
+		}
+		overrides = append(overrides, p)
+	}
+	s.overrides = buildPriceIndex(PriceLayerOverride, overrides)
+	if s.catalog != nil {
+		s.catalog.SetOverrides(overrides)
+	}
 }
 
+// initDefaultPricing seeds the persisted table from the static defaults. A
+// table the user never saved is re-seeded, so installs that persisted an older
+// generation of the defaults pick up the current master table.
 func (s *Service) initDefaultPricing() {
-	if len(s.pricing) > 0 {
+	defer s.refreshOverridesLocked()
+	if s.pricingEdited && len(s.pricing) > 0 {
+		return
+	}
+	if slices.Equal(s.pricing, defaultPricing) {
 		return
 	}
 	s.pricing = append([]ModelPricing(nil), defaultPricing...)
+	s.pricingEdited = false
 	s.persist()
 }
 
@@ -624,7 +671,7 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	pricing, found := lookupIn(s.pricing, detail.Model)
+	pricing, layer, found := s.lookupPricingLocked(detail.Model)
 	estimated := !found
 	billingSkipped := false
 	pricingStatus := PricingStatusPriced
@@ -656,6 +703,12 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 		Unit:      "micro_usd_per_1m",
 		Price:     pricing,
 		CostMicro: costMicro,
+	}
+	if found {
+		evidence.Layer = string(layer)
+		if layer == PriceLayerOnline && s.catalog != nil {
+			evidence.CatalogVersion = s.catalog.onlineVersion()
+		}
 	}
 	if shadow, ok := s.lookupShadowPricingLocked(detail.Model); ok {
 		shadowCost := estimateCostMicro(detail, shadow)
@@ -938,6 +991,8 @@ func (s *Service) SavePricing(pricing []ModelPricing) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pricing = pricing
+	s.pricingEdited = true
+	s.refreshOverridesLocked()
 	s.persist()
 	return nil
 }

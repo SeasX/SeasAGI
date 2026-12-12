@@ -91,6 +91,14 @@ var sharedHTTPClient = &http.Client{Transport: sharedTransportSwitch, CheckRedir
 // metadataHTTPClient is used for short requests such as model listing, keeping an overall timeout.
 var metadataHTTPClient = &http.Client{Transport: sharedTransportSwitch, Timeout: 30 * time.Second, CheckRedirect: secureRedirectPolicy}
 
+// NewOutboundHTTPClient returns a client on the shared outbound Transport
+// (environment proxy, active TLS fingerprint profile) with the unified secure
+// redirect policy, for auxiliary fetches such as the model price sync. A zero
+// timeout leaves the deadline to the request context.
+func NewOutboundHTTPClient(timeout time.Duration) *http.Client {
+	return &http.Client{Transport: sharedTransportSwitch, Timeout: timeout, CheckRedirect: secureRedirectPolicy}
+}
+
 // secureRedirectPolicy is the unified outbound redirect policy: strip credentials on cross-host redirects and forbid https downgrades (CL-S10).
 func secureRedirectPolicy(req *http.Request, via []*http.Request) error {
 	return urlguard.SecureRedirect(req, via)

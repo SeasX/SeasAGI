@@ -107,6 +107,11 @@ optimizations.preset_enabled
 optimizations.sticky_enabled
 optimizations.sticky_ttl_sec
 platform_api_base_url
+pricing_sync
+pricing_sync.enabled
+pricing_sync.interval_hours
+pricing_sync.timeout_seconds
+pricing_sync.url
 rate_limit
 rate_limit.channel_overrides
 rate_limit.channel_overrides.max_concurrent

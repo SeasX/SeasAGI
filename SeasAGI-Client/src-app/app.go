@@ -74,6 +74,8 @@ type App struct {
 	mcpServer       *mcp.GatewayServer
 	mcpUpstream     *mcp.Manager
 	perfAuditor     *perf.Auditor
+	// pricingSyncer keeps runtime model prices (models.dev) fresh; nil when not wired.
+	pricingSyncer *usage.PricingSyncer
 	// pluginRegistry is the process-level plugin registry: the plugin page's listing and enable/disable operations must use the same instance,
 	// otherwise creating a new registry on each call leaves the page permanently empty and toggles falsely "succeed".
 	pluginRegistry *plugin.Registry

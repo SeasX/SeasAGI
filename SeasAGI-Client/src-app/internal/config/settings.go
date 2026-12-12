@@ -330,6 +330,57 @@ func (s *Service) SetAttribution(cfg AttributionConfig) error {
 	return s.saveLocked()
 }
 
+// Pricing sync defaults and bounds.
+const (
+	DefaultPricingSyncIntervalHours  = 24
+	DefaultPricingSyncTimeoutSeconds = 30
+	maxPricingSyncIntervalHours      = 24 * 30
+	maxPricingSyncTimeoutSeconds     = 300
+)
+
+func normalizePricingSync(cfg PricingSyncConfig) PricingSyncConfig {
+	cfg.URL = strings.TrimSpace(cfg.URL)
+	if cfg.IntervalHours <= 0 {
+		cfg.IntervalHours = DefaultPricingSyncIntervalHours
+	}
+	if cfg.IntervalHours > maxPricingSyncIntervalHours {
+		cfg.IntervalHours = maxPricingSyncIntervalHours
+	}
+	if cfg.TimeoutSeconds <= 0 {
+		cfg.TimeoutSeconds = DefaultPricingSyncTimeoutSeconds
+	}
+	if cfg.TimeoutSeconds > maxPricingSyncTimeoutSeconds {
+		cfg.TimeoutSeconds = maxPricingSyncTimeoutSeconds
+	}
+	return cfg
+}
+
+// GetPricingSyncConfig returns the model price sync config; automatic sync is
+// on by default (every 24h from the public models.dev catalog).
+func (s *Service) GetPricingSyncConfig() PricingSyncConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.config.PricingSync == nil {
+		return normalizePricingSync(PricingSyncConfig{Enabled: true})
+	}
+	return normalizePricingSync(*s.config.PricingSync)
+}
+
+// SetPricingSyncConfig validates and persists the price sync config. A custom
+// URL (mirror) must be HTTPS, or HTTP on loopback.
+func (s *Service) SetPricingSyncConfig(cfg PricingSyncConfig) error {
+	cfg = normalizePricingSync(cfg)
+	if cfg.URL != "" {
+		if err := urlguard.ValidateSecureURL(cfg.URL, true); err != nil {
+			return fmt.Errorf("invalid pricing sync url: %w", err)
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.PricingSync = &cfg
+	return s.saveLocked()
+}
+
 // GetResponseCacheConfig returns the response cache config; disabled by default.
 func (s *Service) GetResponseCacheConfig() ResponseCacheConfig {
 	s.mu.RLock()

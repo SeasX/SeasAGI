@@ -370,6 +370,14 @@ export function GetPresetByName(arg1) {
   return window['go']['main']['App']['GetPresetByName'](arg1);
 }
 
+export function GetPricingSyncConfig() {
+  return window['go']['main']['App']['GetPricingSyncConfig']();
+}
+
+export function GetPricingSyncStatus() {
+  return window['go']['main']['App']['GetPricingSyncStatus']();
+}
+
 export function GetProjectUsage() {
   return window['go']['main']['App']['GetProjectUsage']();
 }
@@ -806,6 +814,10 @@ export function SetPlatformAPIBaseURL(arg1) {
   return window['go']['main']['App']['SetPlatformAPIBaseURL'](arg1);
 }
 
+export function SetPricingSyncConfig(arg1) {
+  return window['go']['main']['App']['SetPricingSyncConfig'](arg1);
+}
+
 export function SetRTKSettings(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SetRTKSettings'](arg1, arg2, arg3, arg4);
 }
@@ -892,6 +904,10 @@ export function SyncCustomChannelsToCloud(arg1) {
 
 export function SyncLocalDataToCloud() {
   return window['go']['main']['App']['SyncLocalDataToCloud']();
+}
+
+export function SyncModelPricesNow() {
+  return window['go']['main']['App']['SyncModelPricesNow']();
 }
 
 export function SyncOptimizationConfigFromCloud() {
