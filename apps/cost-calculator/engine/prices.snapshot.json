@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "generated_from": "pricing/model-prices.yaml",
+  "generated_at": "2026-12-11",
+  "note": "Price field only (official/canonical list). server_price overrides are internal and are never included.",
+  "models": [
+    {
+      "name": "claude-4-sonnet",
+      "provider": "",
+      "input_per_1m": 3.0,
+      "output_per_1m": 15.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "claude-opus-4-6",
+      "provider": "claude",
+      "input_per_1m": 5.0,
+      "output_per_1m": 25.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "claude-haiku-4-5",
+      "provider": "anthropic",
+      "input_per_1m": 1,
+      "output_per_1m": 5,
+      "source": "official list"
+    },
+    {
+      "name": "gpt-5",
+      "provider": "openai",
+      "input_per_1m": 1.25,
+      "output_per_1m": 10.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gpt-5-mini",
+      "provider": "openai",
+      "input_per_1m": 0.25,
+      "output_per_1m": 2.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gpt-5-nano",
+      "provider": "openai",
+      "input_per_1m": 0.05,
+      "output_per_1m": 0.4,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gpt-5.5",
+      "provider": "openai",
+      "input_per_1m": 5.0,
+      "output_per_1m": 30.0,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gemini-2.5-flash",
+      "provider": "gemini",
+      "input_per_1m": 0.3,
+      "output_per_1m": 2.5,
+      "source": "official list, verified 2026-12-07"
+    },
+    {
+      "name": "gemini-2.5-pro",
+      "provider": "google",
+      "input_per_1m": 1.25,
+      "output_per_1m": 10.0,
+      "source": "client usage table"
+    },
+    {
+      "name": "gemini-2.0-flash",
+      "provider": "google",
+      "input_per_1m": 0.1,
+      "output_per_1m": 0.4,
+      "source": "client optimizer table"
+    },
+    {
+      "name": "deepseek-chat",
+      "provider": "deepseek",
+      "input_per_1m": 0.27,
+      "output_per_1m": 1.1,
+      "source": "client usage table"
+    },
+    {
+      "name": "deepseek-v4-flash",
+      "provider": "",
+      "input_per_1m": 0.1,
+      "output_per_1m": 0.4,
+      "source": "client usage table"
+    },
+    {
+      "name": "deepseek-v4-pro",
+      "provider": "deepseek",
+      "input_per_1m": 0.5,
+      "output_per_1m": 2.0,
+      "source": "client usage table"
+    },
+    {
+      "name": "glm-5.3",
+      "provider": "glm",
+      "input_per_1m": 1.4,
+      "output_per_1m": 4.4,
+      "source": "server catalog (list price not yet verified)",
+      "cache_read_per_1m": 0.26
+    },
+    {
+      "name": "glm-5.3-flash",
+      "provider": "glm",
+      "input_per_1m": 0.15,
+      "output_per_1m": 0.5,
+      "source": "server catalog (list price not yet verified)",
+      "cache_read_per_1m": 0.03
+    },
+    {
+      "name": "glm-5.1",
+      "provider": "",
+      "input_per_1m": 0.8,
+      "output_per_1m": 3.0,
+      "source": "client usage table"
+    },
+    {
+      "name": "kimi-2.6",
+      "provider": "",
+      "input_per_1m": 1.0,
+      "output_per_1m": 4.0,
+      "source": "client usage table"
+    },
+    {
+      "name": "qwen-plus",
+      "provider": "qwen",
+      "input_per_1m": 0.8,
+      "output_per_1m": 2.0,
+      "source": "client optimizer table"
+    },
+    {
+      "name": "qwen-turbo",
+      "provider": "qwen",
+      "input_per_1m": 0.05,
+      "output_per_1m": 0.2,
+      "source": "server catalog (list price not yet verified)"
+    },
+    {
+      "name": "qwen-max",
+      "provider": "",
+      "input_per_1m": 2.0,
+      "output_per_1m": 6.0,
+      "source": "client optimizer table"
+    }
+  ]
+}

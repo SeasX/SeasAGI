@@ -38,6 +38,9 @@ export function SettingsPage() {
   const [mitmToggling, setMitmToggling] = useState(false);
   const [mitmDomainTests, setMitmDomainTests] = useState<Record<string, { loading: boolean; result: Record<string, any> | null }>>({});
   const [rtkMaxCharsInput, setRtkMaxCharsInput] = useState("");
+  const [compactMaxInput, setCompactMaxInput] = useState("");
+  const [compactUserInput, setCompactUserInput] = useState("");
+  const [compactToolInput, setCompactToolInput] = useState("");
   const [gatewayPort, setGatewayPort] = useState(String(appConfig?.listen_port ?? 4318));
   const [gatewayPortError, setGatewayPortError] = useState("");
   const [gatewayPortNotice, setGatewayPortNotice] = useState("");
@@ -51,6 +54,17 @@ export function SettingsPage() {
     setRtkMaxCharsInput(String(appConfig?.rtk_max_output_chars || 8000));
   }, [appConfig?.rtk_max_output_chars]);
 
+  // Keep the compaction budgets in sync with persisted config.
+  useEffect(() => {
+    setCompactMaxInput(String(appConfig?.context_compact_max_tokens || 120000));
+    setCompactUserInput(String(appConfig?.context_compact_user_tokens || 50000));
+    setCompactToolInput(String(appConfig?.context_compact_tool_tokens || 20000));
+  }, [
+    appConfig?.context_compact_max_tokens,
+    appConfig?.context_compact_user_tokens,
+    appConfig?.context_compact_tool_tokens,
+  ]);
+
   const handleLogout = async () => {
     try {
       await cmd.logout();
@@ -58,6 +72,25 @@ export function SettingsPage() {
     } catch (e) {
       console.error(e);
     }
+  };
+
+  const commitCompactBudgets = () => {
+    const max = Number.parseInt(compactMaxInput, 10);
+    const user = Number.parseInt(compactUserInput, 10);
+    const tool = Number.parseInt(compactToolInput, 10);
+    if (!Number.isFinite(max) || max < 8000) {
+      setCompactMaxInput(String(appConfig?.context_compact_max_tokens || 120000));
+      return;
+    }
+    if (!Number.isFinite(user) || user < 1000) {
+      setCompactUserInput(String(appConfig?.context_compact_user_tokens || 50000));
+      return;
+    }
+    if (!Number.isFinite(tool) || tool < 1000) {
+      setCompactToolInput(String(appConfig?.context_compact_tool_tokens || 20000));
+      return;
+    }
+    void saveContextCompact({ max, user, tool });
   };
 
   const loadMITMState = async () => {
@@ -173,6 +206,29 @@ export function SettingsPage() {
 
   const toggleCavemanEnabled = () => {
     void saveRTKSettings({ caveman_enabled: !cavemanEnabled });
+  };
+
+  const compactEnabled = appConfig?.context_compact_enabled ?? false;
+
+  // Persist compaction settings: partial updates keep the other budgets intact.
+  const saveContextCompact = async (next: { enabled?: boolean; max?: number; user?: number; tool?: number }) => {
+    if (!appConfig) return;
+    const max = next.max ?? (Number.parseInt(compactMaxInput, 10) || appConfig.context_compact_max_tokens || 120000);
+    const user = next.user ?? (Number.parseInt(compactUserInput, 10) || appConfig.context_compact_user_tokens || 50000);
+    const tool = next.tool ?? (Number.parseInt(compactToolInput, 10) || appConfig.context_compact_tool_tokens || 20000);
+    const enabled = next.enabled ?? compactEnabled;
+    try {
+      await cmd.setContextCompactSettings(enabled, max, user, tool);
+      setAppConfig({
+        ...appConfig,
+        context_compact_enabled: enabled,
+        context_compact_max_tokens: max,
+        context_compact_user_tokens: user,
+        context_compact_tool_tokens: tool,
+      });
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const handleQuitApp = async () => {
@@ -398,6 +454,84 @@ export function SettingsPage() {
                 disabled={!rtkEnabled}
               />
               <p className="hint" style={{ marginTop: 6 }}>{t("settings.rtkMaxCharsHint")}</p>
+            </div>
+          </div>
+
+          <div className="tab-content section-card">
+            <div className="section-heading">
+              <h2>{t("settings.contextCompactTitle")}</h2>
+              <p className="hint">{t("settings.contextCompactHint")}</p>
+            </div>
+            <div
+              className={`settings-toggle-card settings-toggle-card-selectable${compactEnabled ? " is-active" : ""}`}
+              role="checkbox"
+              aria-checked={compactEnabled}
+              tabIndex={0}
+              onClick={() => void saveContextCompact({ enabled: !compactEnabled })}
+              onKeyDown={(event) =>
+                handleToggleCardKeyDown(event, () => void saveContextCompact({ enabled: !compactEnabled }))
+              }
+            >
+              <div>
+                <div className="settings-toggle-title">{t("settings.contextCompactTitle")}</div>
+                <div className="hint">{t("settings.contextCompactBadge")}</div>
+              </div>
+              <div className="form-checkbox" style={{ marginBottom: 0 }}>
+                <input
+                  type="checkbox"
+                  id="compactEnabled"
+                  checked={compactEnabled}
+                  onClick={(event) => event.stopPropagation()}
+                  onChange={(e) => void saveContextCompact({ enabled: e.target.checked })}
+                />
+                <label htmlFor="compactEnabled" onClick={(event) => event.stopPropagation()}>
+                  {t("settings.enable")}
+                </label>
+              </div>
+            </div>
+
+            <div className="form-row" style={{ marginTop: 16 }}>
+              <label htmlFor="compactMax">{t("settings.contextCompactMax")}</label>
+              <input
+                id="compactMax"
+                type="number"
+                min={8000}
+                step={10000}
+                value={compactMaxInput}
+                onChange={(e) => setCompactMaxInput(e.target.value)}
+                onBlur={commitCompactBudgets}
+                style={{ maxWidth: 200 }}
+                disabled={!compactEnabled}
+              />
+              <p className="hint" style={{ marginTop: 6 }}>{t("settings.contextCompactMaxHint")}</p>
+            </div>
+            <div className="form-row">
+              <label htmlFor="compactUser">{t("settings.contextCompactUser")}</label>
+              <input
+                id="compactUser"
+                type="number"
+                min={1000}
+                step={5000}
+                value={compactUserInput}
+                onChange={(e) => setCompactUserInput(e.target.value)}
+                onBlur={commitCompactBudgets}
+                style={{ maxWidth: 200 }}
+                disabled={!compactEnabled}
+              />
+            </div>
+            <div className="form-row">
+              <label htmlFor="compactTool">{t("settings.contextCompactTool")}</label>
+              <input
+                id="compactTool"
+                type="number"
+                min={1000}
+                step={5000}
+                value={compactToolInput}
+                onChange={(e) => setCompactToolInput(e.target.value)}
+                onBlur={commitCompactBudgets}
+                style={{ maxWidth: 200 }}
+                disabled={!compactEnabled}
+              />
             </div>
           </div>
         </div>

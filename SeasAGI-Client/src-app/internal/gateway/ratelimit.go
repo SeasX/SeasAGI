@@ -227,6 +227,11 @@ func (s *Service) checkChannelRateLimit(w http.ResponseWriter, channelID string)
 // recordUsageAndTokens records usage and backfills token consumption into the limiter's global and channel windows.
 func (s *Service) recordUsageAndTokens(c *usageCapture, meta usageMeta) {
 	tokens, costUSD := c.recordUsage(s.currentUsageService(), meta)
+	// Free channels imported from the Token market are client-direct, so the enterprise server
+	// only learns about their use from this report. Report once per successful request.
+	if status, _, _, _ := c.usageSnapshot(); status < http.StatusBadRequest {
+		s.notifyFreeChannelUsage(meta.ChannelID)
+	}
 	// ENH-5 post_call: run response-side content detection on non-streaming response bodies (log only, no rewrite).
 	if s.security != nil {
 		if _, _, _, body := c.usageSnapshot(); len(body) > 0 {

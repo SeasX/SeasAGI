@@ -187,6 +187,10 @@ func LoadOrDefault() (AppConfig, error) {
 		RTKEnabled:        true,
 		RTKMaxOutputChars: 8000,
 		CavemanStyle:      "concise",
+		// Context compaction stays off until the user enables it; budgets follow the Freebuff defaults.
+		ContextCompactMaxTokens:  120000,
+		ContextCompactUserTokens: 50000,
+		ContextCompactToolTokens: 20000,
 	})
 	if err := svc.load(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return svc.config, err

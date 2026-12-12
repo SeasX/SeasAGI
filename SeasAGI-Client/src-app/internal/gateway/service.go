@@ -14,6 +14,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/auth"
 	"github.com/SeasAGI/SeasAGI-Client/internal/cache"
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
+	"github.com/SeasAGI/SeasAGI-Client/internal/ctxcompact"
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
@@ -34,18 +35,23 @@ const (
 )
 
 type Service struct {
-	mu              sync.RWMutex
-	running         bool
-	listenPort      int
-	accessToken     string
-	server          *http.Server
-	configSvc       *config.Service
-	authSvc         *auth.Service
-	logSvc          *logs.Service
-	usageSvc        *usage.Service
-	security        *securityGuard
-	resolver        *routing.Resolver
-	rtkPipeline     *rtk.Pipeline
+	mu          sync.RWMutex
+	running     bool
+	listenPort  int
+	accessToken string
+	server      *http.Server
+	configSvc   *config.Service
+	authSvc     *auth.Service
+	logSvc      *logs.Service
+	usageSvc    *usage.Service
+	security    *securityGuard
+	resolver    *routing.Resolver
+	rtkPipeline *rtk.Pipeline
+	// Session context compaction (P1-2) is hot-reloaded from settings; the mutex also guards lastChatAt and stats.
+	compactMu       sync.RWMutex
+	compactOpts     ctxcompact.Options
+	lastChatAt      time.Time
+	compactStats    CompactStats
 	circuitBreakers map[string]*providers.CircuitBreaker
 	keyRotators     map[string]*providers.KeyRotator
 	cbMu            sync.RWMutex
@@ -78,11 +84,14 @@ type Service struct {
 	// ENH-6 response cache (non-streaming text chat only)
 	cacheMu          sync.Mutex
 	responseCacheMgr *cache.Manager
-	responseCacheCfg config.ResponseCacheConfig
-	cacheHits        int64
-	cacheMisses      int64
-	cacheSavedMicro  int64
-	cacheSavedTokens int64
+	// freeChannelUsageHook is called with the provider id of a free channel imported from the
+	// Token market after a successful request. The app wires it to the enterprise usage report.
+	freeChannelUsageHook func(string)
+	responseCacheCfg     config.ResponseCacheConfig
+	cacheHits            int64
+	cacheMisses          int64
+	cacheSavedMicro      int64
+	cacheSavedTokens     int64
 	// Three-dimension cache-hit accounting (MAG-8): request +1, quota/cost 0,
 	// tokens retained for audit only.
 	cacheHitAccount CacheHitAccount
@@ -189,6 +198,7 @@ func NewService(
 		logSvc:          logSvc,
 		resolver:        routing.NewResolver(configSvc),
 		rtkPipeline:     rtk.NewPipeline(cfg.RTKEnabled, cfg.RTKMaxOutputChars),
+		compactOpts:     compactOptionsFromConfig(cfg),
 		circuitBreakers: make(map[string]*providers.CircuitBreaker),
 		keyRotators:     make(map[string]*providers.KeyRotator),
 		penaltyMgr:      penaltyMgr,
@@ -501,6 +511,49 @@ func (s *Service) currentUsageService() *usage.Service {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.usageSvc
+}
+
+// SetFreeChannelUsageHook registers the callback that reports usage for Token-market free channels.
+func (s *Service) SetFreeChannelUsageHook(fn func(providerID string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.freeChannelUsageHook = fn
+}
+
+// freeChannelProviderFor returns the provider id when the channel was imported from the free
+// channel catalog, and "" for ordinary channels.
+func (s *Service) freeChannelProviderFor(channelID string) string {
+	if channelID == "" || s.configSvc == nil {
+		return ""
+	}
+	channels, err := s.configSvc.ListChannels()
+	if err != nil {
+		return ""
+	}
+	for _, ch := range channels {
+		if ch.ChannelID != channelID {
+			continue
+		}
+		if strings.EqualFold(strings.TrimSpace(ch.ProviderSpecificConfig["free_source"]), "token_market") {
+			return strings.TrimSpace(ch.ProviderType)
+		}
+		return ""
+	}
+	return ""
+}
+
+// notifyFreeChannelUsage fires the usage hook for a free-channel-backed request (best effort).
+func (s *Service) notifyFreeChannelUsage(channelID string) {
+	provider := s.freeChannelProviderFor(channelID)
+	if provider == "" {
+		return
+	}
+	s.mu.RLock()
+	hook := s.freeChannelUsageHook
+	s.mu.RUnlock()
+	if hook != nil {
+		go hook(provider)
+	}
 }
 
 // SetRTKConfig hot-reloads the RTK compression pipeline (takes effect immediately after saving in settings, without restarting the gateway).

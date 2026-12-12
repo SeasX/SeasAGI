@@ -16,6 +16,7 @@ const TOOL_LABEL_KEY: Record<string, string> = {
   hermes: "codingTools.hermes",
   openclaw: "codingTools.openClaw",
   workbuddy: "codingTools.workBuddy",
+  freebuff: "codingTools.freebuff",
 };
 
 const TOOL_PATH_KEY: Record<string, string> = {
@@ -186,6 +187,7 @@ export function CodingToolsPage() {
         {item.tool === "hermes" && <p className="hint">{t("codingTools.hermesHint")}</p>}
         {item.tool === "openclaw" && <p className="hint">{t("codingTools.openClawHint")}</p>}
         {item.tool === "workbuddy" && <p className="hint">{t("codingTools.workBuddyHint")}</p>}
+        {item.tool === "freebuff" && <p className="hint">{t("codingTools.freebuffHint")}</p>}
 
         <div className="coding-tool-actions">
           <button className="btn-secondary" onClick={() => handleCopy(item.tool)}>

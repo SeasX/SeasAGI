@@ -17,8 +17,13 @@ type AppConfig struct {
 	Locale            string `json:"locale"`
 	RTKEnabled        bool   `json:"rtk_enabled"`
 	RTKMaxOutputChars int    `json:"rtk_max_output_chars"`
-	CavemanEnabled    bool   `json:"caveman_enabled"`
-	CavemanStyle      string `json:"caveman_style"`
+	// Session context compaction (P1-2): off by default, enabled per user with explicit token budgets.
+	ContextCompactEnabled    bool   `json:"context_compact_enabled"`
+	ContextCompactMaxTokens  int    `json:"context_compact_max_tokens"`
+	ContextCompactUserTokens int    `json:"context_compact_user_tokens"`
+	ContextCompactToolTokens int    `json:"context_compact_tool_tokens"`
+	CavemanEnabled           bool   `json:"caveman_enabled"`
+	CavemanStyle             string `json:"caveman_style"`
 	// TLSFingerprintProfile is the outbound TLS fingerprint profile ("chrome_124" / "firefox_120"); an empty string means no disguise (Go default).
 	TLSFingerprintProfile string               `json:"tls_fingerprint_profile,omitempty"`
 	ModelCombos           []ModelCombo         `json:"model_combos,omitempty"`

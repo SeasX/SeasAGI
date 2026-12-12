@@ -47,6 +47,13 @@ export function ExecAnalysisPage() {
   const [labPrompt, setLabPrompt] = useState("");
   const [labModel, setLabModel] = useState("");
   const [labResult, setLabResult] = useState<any>(null);
+  const [compactStats, setCompactStats] = useState<Record<string, any> | null>(null);
+  // RouterBench (P1-1): fixed task set replayed against candidate models/combos; never affects live routing.
+  const [rbModels, setRbModels] = useState("");
+  const [rbRuns, setRbRuns] = useState<cmd.RouterBenchRun[]>([]);
+  const [rbTaskCount, setRbTaskCount] = useState(0);
+  const [rbRunning, setRbRunning] = useState(false);
+  const [rbError, setRbError] = useState("");
   const [labLoading, setLabLoading] = useState(false);
   const [comboNames, setComboNames] = useState<string[]>([]);
   // M4.5 Intent scenario distribution
@@ -75,8 +82,15 @@ export function ExecAnalysisPage() {
     loadMetrics();
     loadProviderHealth();
     loadIntentStats();
+    // Compaction counters come from the local gateway; a failure must not block the page.
+    cmd.getContextCompactStats().then(setCompactStats).catch(() => setCompactStats(null));
+    cmd.getRouterBenchRuns().then((runs) => setRbRuns(runs || [])).catch(() => {});
+    cmd.getRouterBenchTasks().then((tasks) => setRbTaskCount((tasks || []).length)).catch(() => {});
     cmd.listModelCombos().then((cs) => setComboNames((cs || []).map((c) => c.name))).catch(() => {});
-    cmd.getDefaultComboName().then((n) => setLabModel(n || "")).catch(() => {});
+    cmd.getDefaultComboName().then((n) => {
+      setLabModel(n || "");
+      if (n) setRbModels((cur) => cur || n);
+    }).catch(() => {});
   }, [loadMetrics, loadProviderHealth, loadIntentStats]);
 
   useEffect(() => {
@@ -84,6 +98,24 @@ export function ExecAnalysisPage() {
     const interval = setInterval(() => { loadMetrics(); loadProviderHealth(); loadIntentStats(); }, 5000);
     return () => clearInterval(interval);
   }, [autoRefresh, loadMetrics, loadProviderHealth, loadIntentStats]);
+
+  const runBench = async () => {
+    const models = rbModels.split(",").map((m) => m.trim()).filter(Boolean);
+    if (models.length === 0 || rbRunning) {
+      if (models.length === 0) setRbError(t("execAnalysis.routerBenchNeedModels"));
+      return;
+    }
+    setRbRunning(true);
+    setRbError("");
+    try {
+      await cmd.runRouterBench(models, [], 2);
+      setRbRuns((await cmd.getRouterBenchRuns()) || []);
+    } catch (e: any) {
+      setRbError(e?.message || String(e));
+    } finally {
+      setRbRunning(false);
+    }
+  };
 
   const formatPct = (v: number) => (v * 100).toFixed(1) + "%";
   const formatNum = (v: number) => v.toLocaleString();
@@ -116,6 +148,27 @@ export function ExecAnalysisPage() {
       </div>
 
       {error && <div className="error-msg">{error}</div>}
+
+      {compactStats && (
+        <div className="metrics-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 20 }}>
+          <div className="stat-card">
+            <div className="stat-label">{t("execAnalysis.compactPasses")}</div>
+            <div className="stat-value">{formatNum(Number(compactStats.passes) || 0)}</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">{t("execAnalysis.compactSummarized")}</div>
+            <div className="stat-value">{formatNum(Number(compactStats.summarized) || 0)}</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">{t("execAnalysis.compactTokensSaved")}</div>
+            <div className="stat-value" style={{ color: "var(--green)" }}>{formatNum(Number(compactStats.tokens_saved) || 0)}</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">{t("execAnalysis.compactLastSaved")}</div>
+            <div className="stat-value">{Number(compactStats.last_saved_percent) || 0}%</div>
+          </div>
+        </div>
+      )}
 
       {!loading && metrics.length === 0 && !error && (
         <div className="empty-state">
@@ -358,6 +411,55 @@ export function ExecAnalysisPage() {
           </div>
         </div>
       )}
+      {/* RouterBench (P1-1): repeatable strategy comparison, independent of live traffic */}
+      <div className="section section-card">
+        <h2 className="section-title">{t("execAnalysis.routerBench")}</h2>
+        <p className="hint">{t("execAnalysis.routerBenchHint", { count: rbTaskCount || 20 })}</p>
+        <div className="action-bar" style={{ marginBottom: 12 }}>
+          <input
+            value={rbModels}
+            onChange={(e) => setRbModels(e.target.value)}
+            placeholder={t("execAnalysis.routerBenchModels")}
+            style={{ minWidth: 320, fontSize: 13, padding: "6px 8px", borderRadius: 4 }}
+          />
+          <button className="btn-sm" onClick={runBench} disabled={rbRunning}>
+            {rbRunning ? t("execAnalysis.routerBenchRunning") : t("execAnalysis.routerBenchRun")}
+          </button>
+        </div>
+        {rbError && <div className="error-msg">{rbError}</div>}
+        {rbRuns.length === 0 ? (
+          <div className="empty-hint">{t("execAnalysis.routerBenchNoRuns")}</div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>{t("execAnalysis.routerBenchStrategy")}</th>
+                <th>{t("execAnalysis.routerBenchSuccessRate")}</th>
+                <th>{t("execAnalysis.routerBenchLatency")}</th>
+                <th>{t("execAnalysis.routerBenchTokens")}</th>
+                <th>{t("execAnalysis.routerBenchCost")}</th>
+                <th>{t("execAnalysis.routerBenchFallbacks")}</th>
+                <th>{t("execAnalysis.routerBenchWhen")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rbRuns.slice(0, 12).map((run) => (
+                <tr key={run.id}>
+                  <td style={{ fontFamily: "monospace", fontSize: 12 }}>{run.model || run.strategy}</td>
+                  <td style={{ color: run.success_rate >= 0.8 ? "var(--green)" : "var(--yellow)" }}>
+                    {formatPct(run.success_rate)} ({run.success}/{run.tasks})
+                  </td>
+                  <td>{run.avg_latency_ms} ms</td>
+                  <td>{formatNum(run.total_tokens)}</td>
+                  <td>${run.estimated_cost_usd.toFixed(4)}</td>
+                  <td>{run.fallbacks}</td>
+                  <td style={{ fontSize: 11, color: "var(--text-muted)" }}>{run.created_at.replace("T", " ").replace("Z", "")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }

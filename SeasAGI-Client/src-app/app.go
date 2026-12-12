@@ -30,6 +30,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/presets"
 	"github.com/SeasAGI/SeasAGI-Client/internal/prompts"
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
+	"github.com/SeasAGI/SeasAGI-Client/internal/routerbench"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 	"github.com/SeasAGI/SeasAGI-Client/internal/rtk"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sessions"
@@ -80,6 +81,8 @@ type App struct {
 	grantNotifier func(title, body string)
 	// grantWatcherRunning ensures only one goroutine polls the subscription status.
 	grantWatcherRunning int32
+	// routerBenchStore persists RouterBench rows (P1-1); never used for live routing.
+	routerBenchStore *routerbench.Store
 }
 
 func NewApp(
@@ -101,27 +104,28 @@ func NewApp(
 	localTokenStore *localtoken.Store,
 ) *App {
 	app := &App{
-		authSvc:         authSvc,
-		configSvc:       configSvc,
-		gatewaySvc:      gatewaySvc,
-		logSvc:          logSvc,
-		discoverySvc:    discoverySvc,
-		tunnelMgr:       tunnel.NewManager(4318),
-		mcpSvc:          mcpSvc,
-		promptsSvc:      promptsSvc,
-		skillsSvc:       skillsSvc,
-		usageSvc:        usageSvc,
-		optimizerSvc:    optimizerSvc,
-		deeplinkMgr:     deeplinkMgr,
-		presetsSvc:      presetsSvc,
-		syncMgr:         syncMgr,
-		sessionsSvc:     sessionsSvc,
-		configioSvc:     configioSvc,
-		localTokenStore: localTokenStore,
-		mcpServer:       mcp.NewGatewayServer(),
-		mcpUpstream:     mcp.NewManager(),
-		perfAuditor:     perf.NewAuditor(),
-		pluginRegistry:  plugin.NewRegistry(),
+		authSvc:          authSvc,
+		configSvc:        configSvc,
+		gatewaySvc:       gatewaySvc,
+		logSvc:           logSvc,
+		discoverySvc:     discoverySvc,
+		tunnelMgr:        tunnel.NewManager(4318),
+		mcpSvc:           mcpSvc,
+		promptsSvc:       promptsSvc,
+		skillsSvc:        skillsSvc,
+		usageSvc:         usageSvc,
+		optimizerSvc:     optimizerSvc,
+		deeplinkMgr:      deeplinkMgr,
+		presetsSvc:       presetsSvc,
+		syncMgr:          syncMgr,
+		sessionsSvc:      sessionsSvc,
+		configioSvc:      configioSvc,
+		localTokenStore:  localTokenStore,
+		mcpServer:        mcp.NewGatewayServer(),
+		mcpUpstream:      mcp.NewManager(),
+		perfAuditor:      perf.NewAuditor(),
+		pluginRegistry:   plugin.NewRegistry(),
+		routerBenchStore: &routerbench.Store{Path: routerbench.DefaultPath()},
 	}
 	// ENH-9 T1: wire upstream MCP tool injection into the gateway.
 	if gatewaySvc != nil {
@@ -358,6 +362,31 @@ func (a *App) SetRTKSettings(rtkEnabled bool, rtkMaxOutputChars int, cavemanEnab
 		a.gatewaySvc.SetRTKConfig(rtkEnabled, rtkMaxOutputChars)
 	}
 	return nil
+}
+
+// SetContextCompactSettings saves the session context compaction switch/budgets and hot-updates the gateway.
+func (a *App) SetContextCompactSettings(enabled bool, maxTokens, userTokens, toolTokens int) error {
+	if err := a.configSvc.SetContextCompactConfig(enabled, maxTokens, userTokens, toolTokens); err != nil {
+		return err
+	}
+	if a.gatewaySvc != nil {
+		a.gatewaySvc.SetContextCompactConfig(enabled, maxTokens, userTokens, toolTokens)
+	}
+	return nil
+}
+
+// GetContextCompactStats returns the accumulated session-compaction counters (no prompt content).
+func (a *App) GetContextCompactStats() map[string]any {
+	if a.gatewaySvc == nil {
+		return map[string]any{"passes": 0, "summarized": 0, "tokens_saved": 0, "last_saved_percent": 0}
+	}
+	st := a.gatewaySvc.GetContextCompactStats()
+	return map[string]any{
+		"passes":             st.Passes,
+		"summarized":         st.Summarized,
+		"tokens_saved":       st.TokensSaved,
+		"last_saved_percent": st.LastSavedPct,
+	}
 }
 
 // QuitApp is the settings page "Quit" button: sets the quit flag and actually exits the app (stops the gateway and background residency).

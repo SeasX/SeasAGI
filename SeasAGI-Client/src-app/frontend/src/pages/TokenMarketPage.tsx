@@ -2,87 +2,28 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   platformRequest,
-  fetchFreeChannels,
   listChannels,
   saveCustomChannel,
   describePlatformError,
   getPlatformArray,
   getPlatformData,
+  trackFunnelEvent,
+  getFreeChannelRewards,
+  redeemInviteCode,
+  trackSponsorEvent,
 } from "../utils/commands";
+import type { FreeChannelRewards } from "../utils/commands";
+import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
 import type { Channel } from "../utils/types";
+import type { FreeChannel, FreeFilterTab } from "../utils/freeChannels";
 import { useTranslation } from "../i18n";
 import { useMarketStore } from "../stores/marketStore";
 import { useAppStore } from "../stores/appStore";
-
-interface FreeChannel {
-  provider_id: string;
-  display_name: string;
-  auth_type: string;
-  base_url: string;
-  free_type: string;
-  monthly_tokens: string;
-  models: Array<{ model_id: string; model_name: string; capability: string }>;
-  description: string;
-  region?: string;
-  tags?: string;
-  // Server-side access gating: locked entries carry no usable base_url.
-  locked?: boolean;
-  access_state?: "open" | "login_required" | "upgrade_required" | "not_started" | "ended" | string;
-  access_tier?: string;
-  open_from?: string;
-  open_until?: string;
-  access_note?: string;
-}
+import { useFreeChannels } from "../hooks/useFreeChannels";
 
 type MarketViewMode = "card" | "list";
-type FreeFilterTab = "all" | "keyless" | "recurring-monthly" | "one-time-initial";
-
-const normalizeFreeType = (v: unknown): FreeFilterTab | "all" => {
-  if (v === "keyless" || v === "recurring-monthly" || v === "one-time-initial") return v;
-  return "all";
-};
 
 const normalizeBaseURL = (v: unknown): string => String(v || "").trim().replace(/\/+$/, "");
-
-// Normalize free channel data: drop dirty entries, fill in defaults, and dedupe by provider_id + base_url.
-// Locked entries are kept on purpose: guests should see what exists, they just cannot import it.
-const normalizeFreeChannels = (data: unknown): FreeChannel[] => {
-  if (!Array.isArray(data)) return [];
-  const seen = new Set<string>();
-  const out: FreeChannel[] = [];
-  for (const raw of data) {
-    if (!raw || typeof raw !== "object") continue;
-    const ch = raw as FreeChannel;
-    const providerId = String(ch.provider_id || "").trim();
-    const baseUrl = normalizeBaseURL(ch.base_url);
-    const locked = !!ch.locked;
-    if (!providerId) continue;
-    if (!baseUrl && !locked) continue;
-    const key = `${providerId}|${baseUrl.toLowerCase()}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const models = Array.isArray(ch.models)
-      ? ch.models
-          .filter((m) => m && (m.model_id || m.model_name))
-          .map((m) => ({
-            model_id: String(m.model_id || m.model_name),
-            model_name: m.model_name || String(m.model_id || ""),
-            capability: m.capability || "chat",
-          }))
-      : [];
-    out.push({
-      ...ch,
-      provider_id: providerId,
-      base_url: baseUrl,
-      auth_type: String(ch.auth_type || "noauth"),
-      free_type: normalizeFreeType(ch.free_type),
-      locked,
-      access_state: String(ch.access_state || (locked ? "login_required" : "open")),
-      models,
-    });
-  }
-  return out;
-};
 
 export function TokenMarketPage() {
   const { t } = useTranslation();
@@ -95,11 +36,20 @@ export function TokenMarketPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [freeChannels, setFreeChannels] = useState<FreeChannel[]>([]);
+  // Free channels come from the shared session (marketStore) so Home/Playground reuse the same snapshot.
+  const {
+    freeChannels,
+    freeLoading,
+    freeError,
+    freeLoggedIn,
+    reload: loadFreeChannels,
+  } = useFreeChannels({ trackView: true });
   const [freeFilterTab, setFreeFilterTab] = useState<FreeFilterTab>("all");
-  const [freeLoading, setFreeLoading] = useState(false);
-  const [freeError, setFreeError] = useState<string | null>(null);
-  const [freeLoggedIn, setFreeLoggedIn] = useState(false);
+  // Invite/streak rewards (P2-1): extra free allowance earned without ads.
+  const [rewards, setRewards] = useState<FreeChannelRewards | null>(null);
+  const [inviteInput, setInviteInput] = useState("");
+  const [redeemState, setRedeemState] = useState<{ ok: boolean; text: string } | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
   const channels = useAppStore((s) => s.channels);
   const [viewMode, setViewMode] = useState<MarketViewMode>("card");
   const setChannels = useAppStore((s) => s.setChannels);
@@ -107,10 +57,6 @@ export function TokenMarketPage() {
   // Free channel import status
   const [importingId, setImportingId] = useState<string | null>(null);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  // F7: Free channel cache from store
-  const freeChannelsCache = useMarketStore((s) => s.freeChannelsCache);
-  const freeChannelsCacheTime = useMarketStore((s) => s.freeChannelsCacheTime);
-  const setFreeChannelsCache = useMarketStore((s) => s.setFreeChannelsCache);
   // P11: search/filter/sort
   const [search, setSearch] = useState("");
   const [minPrice, setMinPrice] = useState("");
@@ -158,6 +104,8 @@ export function TokenMarketPage() {
 
   // Request sequence number: only the last initiated request may write state; stale responses are discarded (race protection).
   const requestSeq = useRef(0);
+  // Sponsored cards report one impression per channel per page view, never per re-render.
+  const sponsorSeen = useRef<Set<string>>(new Set());
 
   const fetchListings = async (pageNum: number, append: boolean) => {
     const reqId = ++requestSeq.current;
@@ -203,43 +151,6 @@ export function TokenMarketPage() {
     }
   };
 
-  // loadFreeChannels fetches free channels and distinguishes "not signed in / request failed / empty list" so the UI can render the matching empty state.
-  const loadFreeChannels = async (force = false) => {
-    setFreeLoading(true);
-    setFreeError(null);
-    const now = Date.now();
-    const cacheAge = now - (freeChannelsCacheTime ?? 0);
-    // Guests must never reuse a signed-in cache: it may contain usable base_urls obtained earlier.
-    if (isLoggedIn && !force && freeChannelsCache && freeChannelsCache.length > 0 && cacheAge < 5 * 60 * 1000) {
-      setFreeChannels(normalizeFreeChannels(freeChannelsCache));
-      setFreeLoggedIn(isLoggedIn);
-      setFreeLoading(false);
-      return;
-    }
-    try {
-      const result = await fetchFreeChannels();
-      setFreeLoggedIn(!!result.logged_in);
-      if (result.error) {
-        setFreeError(result.error);
-        setFreeChannels([]);
-        return;
-      }
-      const normalized = normalizeFreeChannels(result.channels);
-      setFreeChannels(normalized);
-      // Only signed-in results are cacheable; guest responses are always locked and context-dependent.
-      if (isLoggedIn && normalized.length > 0) {
-        setFreeChannelsCache(normalized);
-      } else {
-        setFreeChannelsCache([]);
-      }
-    } catch (e) {
-      setFreeError(e instanceof Error ? e.message : String(e));
-      setFreeChannels([]);
-    } finally {
-      setFreeLoading(false);
-    }
-  };
-
   useEffect(() => {
     // Guests may browse the free channel section, but market listings and balances require sign-in.
     if (isLoggedIn) {
@@ -248,11 +159,32 @@ export function TokenMarketPage() {
       fetchNotice();
       // Sync local channels to mark "imported" and allow model updates on re-import.
       listChannels().then((list) => setChannels(list)).catch(() => undefined);
+      // Invite/streak bonus summary; a missing enterprise endpoint simply hides the card.
+      getFreeChannelRewards()
+        .then((data) => setRewards(data.error ? null : data))
+        .catch(() => setRewards(null));
     } else {
       setLoading(false);
+      setRewards(null);
     }
-    loadFreeChannels();
+    // The shared hook loads on mount and on sign-in flips; a new listing filter forces a refresh.
+    if (filterKey > 0) void loadFreeChannels(true);
   }, [filterKey, isLoggedIn]);
+
+  // Report one impression per sponsored channel per page view (P2-2).
+  useEffect(() => {
+    for (const ch of freeChannels) {
+      if (!ch.sponsor_name || sponsorSeen.current.has(ch.provider_id)) continue;
+      sponsorSeen.current.add(ch.provider_id);
+      void trackSponsorEvent(ch.provider_id, "impression");
+    }
+  }, [freeChannels]);
+
+  const handleSponsorClick = (ch: FreeChannel) => {
+    if (!ch.sponsor_url) return;
+    void trackSponsorEvent(ch.provider_id, "click");
+    BrowserOpenURL(ch.sponsor_url);
+  };
 
   const handleSearch = () => {
     setPage(1);
@@ -315,13 +247,60 @@ export function TokenMarketPage() {
         return t("tokenMarket.freeLockNotStarted");
       case "ended":
         return t("tokenMarket.freeLockEnded");
+      case "exhausted":
+        return t("tokenMarket.freeLockExhausted");
+      case "region_blocked":
+        return t("tokenMarket.freeLockRegion");
       default:
         return t("tokenMarket.freeLockLogin");
     }
   };
 
   const handleLockedClick = (ch: FreeChannel) => {
-    navigate(ch.access_state === "upgrade_required" ? "/subscription" : "/auth");
+    const upgrade = ch.access_state === "upgrade_required" || ch.access_state === "exhausted";
+    void trackFunnelEvent(upgrade ? "upgrade_click" : "register_click", ch.id || 0, "token_market");
+    navigate(upgrade ? "/subscription" : "/auth");
+  };
+
+  const refreshRewards = () => {
+    getFreeChannelRewards()
+      .then((data) => setRewards(data.error ? null : data))
+      .catch(() => undefined);
+  };
+
+  const handleCopyInvite = async () => {
+    const code = rewards?.invite_code;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setRedeemState({ ok: true, text: t("tokenMarket.inviteCopied") });
+    } catch {
+      setRedeemState({ ok: false, text: t("tokenMarket.inviteCopyFailed") });
+    }
+  };
+
+  const handleRedeemInvite = async () => {
+    const code = inviteInput.trim();
+    if (!code || redeeming) return;
+    setRedeeming(true);
+    setRedeemState(null);
+    try {
+      const res = await redeemInviteCode(code);
+      if (res?.error) {
+        setRedeemState({ ok: false, text: String(res.error) });
+        return;
+      }
+      const amount = Number(res?.invitee_bonus || 0);
+      setRedeemState({ ok: true, text: t("tokenMarket.inviteRedeemed", { amount }) });
+      setInviteInput("");
+      // The extra allowance is part of each channel's quota_limit, so both views must refetch.
+      void loadFreeChannels(true);
+      refreshRewards();
+    } catch (err) {
+      setRedeemState({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setRedeeming(false);
+    }
   };
 
   // Free channel import: create a local custom channel; noauth channels are enabled on import,
@@ -511,6 +490,44 @@ export function TokenMarketPage() {
             {!freeLoggedIn && (
               <div className="token-market-free-guest">{t("tokenMarket.freeGuestBanner")}</div>
             )}
+            {freeLoggedIn && rewards && (
+              <div className="token-market-rewards">
+                <div className="token-market-rewards-head">
+                  <strong>{t("tokenMarket.inviteTitle")}</strong>
+                  <span className="token-market-rewards-code">
+                    <code>{rewards.invite_code}</code>
+                    <button className="btn btn-sm btn-outline" onClick={handleCopyInvite}>
+                      {t("common.copy")}
+                    </button>
+                  </span>
+                </div>
+                <div className="token-market-rewards-meta">
+                  <span>{t("tokenMarket.inviteInvited", { count: rewards.invited ?? 0 })}</span>
+                  <span>{t("tokenMarket.inviteBonus", { amount: rewards.bonus ?? 0 })}</span>
+                  <span>{t("tokenMarket.inviteStreak", { days: rewards.streak_days ?? 0 })}</span>
+                </div>
+                <div className="token-market-rewards-redeem">
+                  <input
+                    value={inviteInput}
+                    onChange={(e) => setInviteInput(e.target.value)}
+                    placeholder={t("tokenMarket.invitePlaceholder")}
+                    maxLength={32}
+                  />
+                  <button
+                    className="btn btn-sm"
+                    onClick={handleRedeemInvite}
+                    disabled={redeeming || !inviteInput.trim()}
+                  >
+                    {redeeming ? t("common.loading") : t("tokenMarket.inviteRedeem")}
+                  </button>
+                </div>
+                {redeemState && (
+                  <div className={redeemState.ok ? "token-market-rewards-ok" : "form-error"}>
+                    {redeemState.text}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="token-market-free-grid">
             {filteredFreeChannels.map((ch) => {
               const imported = isImported(ch);
@@ -550,6 +567,18 @@ export function TokenMarketPage() {
                     {ch.region && <span>{ch.region === "china" ? t("tokenMarket.regionChina") : t("tokenMarket.regionOverseas")}</span>}
                     {ch.monthly_tokens && <span>{t("tokenMarket.monthlyTokens")}: {ch.monthly_tokens}</span>}
                   </div>
+                  {ch.sponsor_name && (
+                    <div className="token-market-sponsor">
+                      <span className="token-market-sponsor-label">{t("tokenMarket.sponsorLabel")}</span>
+                      {ch.sponsor_url ? (
+                        <button type="button" className="token-market-sponsor-link" onClick={() => handleSponsorClick(ch)}>
+                          {ch.sponsor_name}
+                        </button>
+                      ) : (
+                        <span>{ch.sponsor_name}</span>
+                      )}
+                    </div>
+                  )}
                   {ch.models.length > 0 && (
                     <div className="token-market-tags">
                       {ch.models.map((model) => (
@@ -558,9 +587,47 @@ export function TokenMarketPage() {
                     </div>
                   )}
                   {ch.description && <p className="token-market-free-desc">{ch.description}</p>}
+                  {ch.region_notice && (
+                    <div className="token-market-free-window">{ch.region_notice}</div>
+                  )}
                   {ch.open_until && (
                     <div className="token-market-free-window">
                       {t("tokenMarket.freeOpenUntil")}: {ch.open_until.slice(0, 10)}
+                    </div>
+                  )}
+                  {(ch.quota_limit || 0) > 0 && (
+                    <div className="token-market-free-quota">
+                      <div className="free-quota-bar" aria-hidden="true">
+                        <span
+                          style={{
+                            width: `${Math.max(
+                              0,
+                              Math.min(
+                                100,
+                                ((ch.quota_remaining ?? ch.quota_limit ?? 0) / (ch.quota_limit || 1)) * 100,
+                              ),
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                      <div className="free-quota-text">
+                        <span>
+                          {t("tokenMarket.freeQuotaRemaining", {
+                            remaining: ch.quota_remaining ?? ch.quota_limit ?? 0,
+                            limit: ch.quota_limit ?? 0,
+                          })}
+                        </span>
+                        {!!ch.quota_bonus && (
+                          <span>{t("tokenMarket.freeQuotaBonus", { bonus: ch.quota_bonus })}</span>
+                        )}
+                        {ch.quota_reset_at && (
+                          <span>
+                            {t("tokenMarket.freeQuotaReset", {
+                              time: ch.quota_reset_at.slice(0, 16).replace("T", " "),
+                            })}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   )}
                   <div className="action-bar" style={{ gap: 8 }}>
