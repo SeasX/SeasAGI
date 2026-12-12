@@ -343,6 +343,11 @@ func AnthropicStreamToOpenAI(body io.ReadCloser, model string) io.ReadCloser {
 				if _, err := io.WriteString(writer, "data: [DONE]\n\n"); err != nil {
 					return err
 				}
+			case "error":
+				// An in-stream upstream error (e.g. overloaded_error) ends the stream as a read error
+				// instead of a synthesized "stop", so the gateway can fail over before the first
+				// output and never reports a failed generation as a normal completion.
+				return anthropicStreamError(data)
 			}
 			eventName = ""
 			return nil
@@ -370,12 +375,31 @@ func AnthropicStreamToOpenAI(body io.ReadCloser, model string) io.ReadCloser {
 			_ = writer.CloseWithError(err)
 			return
 		}
+		if !finished && !sentRole {
+			// The upstream closed before producing any output or stop reason: a truncated stream, not an
+			// empty answer. Close without a synthesized finish so the gateway can fail over.
+			return
+		}
 		if err := finish(""); err != nil {
 			_ = writer.CloseWithError(err)
 		}
 	}()
 
 	return reader
+}
+
+// anthropicStreamError builds the read error for an Anthropic `error` stream event.
+func anthropicStreamError(data string) error {
+	var payload struct {
+		Error struct {
+			Type    string `json:"type"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(data), &payload) == nil && (payload.Error.Type != "" || payload.Error.Message != "") {
+		return fmt.Errorf("anthropic stream error: %s: %s", payload.Error.Type, payload.Error.Message)
+	}
+	return fmt.Errorf("anthropic stream error: %s", data)
 }
 
 // writeChatChunk 以 SSE data 行写出一个 OpenAI chat.completion.chunk。
