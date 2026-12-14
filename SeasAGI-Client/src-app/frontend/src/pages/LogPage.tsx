@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAppStore } from "../stores/appStore";
 import * as cmd from "../utils/commands";
-import type { RequestLog } from "../utils/types";
+import type { LiveTrace, RequestLog } from "../utils/types";
 import { useTranslation } from "../i18n";
+import { FINISHED_LINGER_MS, isActiveTrace, useLiveTraces } from "../hooks/useLiveTraces";
+import { LiveTraceRow } from "../components/LiveTraceRow";
 
 interface LogFilterPreset {
   name: string;
@@ -58,10 +60,13 @@ export function LogPage() {
     };
   }, []);
 
-  const refreshLogs = useCallback(async () => {
+  // silent refreshes (triggered by finished live requests) keep the list on screen and never flash errors.
+  const refreshLogs = useCallback(async (silent = false) => {
     const reqId = ++requestSeq.current;
-    setLoading(true);
-    setLoadError(null);
+    if (!silent) {
+      setLoading(true);
+      setLoadError(null);
+    }
     try {
       const items = await cmd.listLogsFiltered(500, 0, statusFilter, channelFilter, "", "", "");
       if (!mountedRef.current || reqId !== requestSeq.current) return;
@@ -76,11 +81,35 @@ export function LogPage() {
       });
     } catch (e) {
       if (!mountedRef.current || reqId !== requestSeq.current) return;
-      setLoadError(e instanceof Error ? e.message : String(e));
+      if (!silent) setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       if (mountedRef.current && reqId === requestSeq.current) setLoading(false);
     }
   }, [channelFilter, setLogs, statusFilter]);
+
+  // Live request traces: pushed by the gateway while requests run. When one finishes its persisted
+  // record is already written, so the history reloads silently instead of waiting for a manual refresh.
+  const refreshRef = useRef(refreshLogs);
+  refreshRef.current = refreshLogs;
+  const { traces: liveTraces, unavailable: liveUnavailable, pruneExpired } = useLiveTraces({
+    onRequestFinished: () => void refreshRef.current(true),
+  });
+  const [now, setNow] = useState(() => Date.now());
+  const [liveBusy, setLiveBusy] = useState<string | null>(null);
+  const [liveActionError, setLiveActionError] = useState<string | null>(null);
+  const hasLiveTraces = Object.keys(liveTraces).length > 0;
+
+  // Tick once a second while anything live is shown: elapsed times advance and expired finished
+  // entries are dropped (which stops the ticker once nothing is left).
+  useEffect(() => {
+    if (!hasLiveTraces) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      pruneExpired(current);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [hasLiveTraces, pruneExpired]);
 
   // Refetch on page entry, filter change (search/status/channel/sort), or retry.
   useEffect(() => {
@@ -137,6 +166,64 @@ export function LogPage() {
       return true;
     })
     .sort((a, b) => (sortOrder === "newest" ? (b.created_at > a.created_at ? 1 : -1) : (a.created_at > b.created_at ? 1 : -1)));
+
+  const historyIds = useMemo(() => new Set(logs.map((log) => log.request_id)), [logs]);
+  const keyword = search.toLowerCase();
+  const liveRows = Object.values(liveTraces)
+    .filter((trace) => {
+      if (!isActiveTrace(trace)) {
+        // A finished request hands over to its persisted history record once that has loaded.
+        if (historyIds.has(trace.request_id)) return false;
+        const updated = Date.parse(trace.updated_at);
+        if (Number.isNaN(updated) || now - updated > FINISHED_LINGER_MS) return false;
+      }
+      if (mitmOnly && !trace.mitm_target) return false;
+      if (
+        keyword &&
+        ![trace.logical_model, trace.requested_model, trace.channel_id, trace.upstream_model, trace.error, trace.mitm_target].some((value) =>
+          value?.toLowerCase().includes(keyword),
+        )
+      ) {
+        return false;
+      }
+      // The persisted log records a canceled request as "failure".
+      const traceStatus = trace.status === "canceled" ? "failure" : trace.status;
+      if (statusFilter && traceStatus !== statusFilter) return false;
+      if (channelFilter && trace.channel_id !== channelFilter) return false;
+      return true;
+    })
+    .sort((a, b) => (sortOrder === "newest" ? b.started_at.localeCompare(a.started_at) : a.started_at.localeCompare(b.started_at)));
+  const activeLiveCount = liveRows.filter(isActiveTrace).length;
+
+  const toggleRoute = useCallback((requestId: string) => {
+    setExpandedRoute((current) => (current === requestId ? null : requestId));
+  }, []);
+
+  const runLiveAction = useCallback(async (requestId: string, action: () => Promise<void>) => {
+    setLiveBusy(requestId);
+    setLiveActionError(null);
+    try {
+      await action();
+    } catch (e) {
+      if (!mountedRef.current) return;
+      setLiveActionError(`${t("log.live.actionFailed")}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      if (mountedRef.current) setLiveBusy(null);
+    }
+  }, [t]);
+
+  const handleInterruptRound = useCallback(
+    (trace: LiveTrace) => void runLiveAction(trace.request_id, () => cmd.interruptActiveRound(trace.request_id, trace.round)),
+    [runLiveAction],
+  );
+
+  const handleCancelRequest = useCallback(
+    (trace: LiveTrace) => {
+      if (!window.confirm(t("log.live.confirmCancel"))) return;
+      void runLiveAction(trace.request_id, () => cmd.cancelActiveRequest(trace.request_id));
+    },
+    [runLiveAction, t],
+  );
 
   const successCount = filtered.filter((log) => log.status === "success").length;
   const failureCount = filtered.length - successCount;
@@ -408,6 +495,37 @@ export function LogPage() {
             <p className="hint">{t("log.total", { count: filtered.length })}</p>
           </div>
         </div>
+
+        {(liveRows.length > 0 || liveUnavailable) && (
+          <div className="log-live-section" aria-live="polite">
+            <div className="log-live-heading">
+              <h3>{t("log.live.title")}</h3>
+              {activeLiveCount > 0 && <span className="badge badge-blue">{t("log.live.activeCount", { count: activeLiveCount })}</span>}
+              <span className="hint">{liveUnavailable ? t("log.live.subscribeFailed") : t("log.live.hint")}</span>
+            </div>
+            {liveActionError && (
+              <div className="form-error" role="alert">
+                {liveActionError}
+              </div>
+            )}
+            {liveRows.length > 0 && (
+              <div className="log-list">
+                {liveRows.map((trace) => (
+                  <LiveTraceRow
+                    key={`live-${trace.request_id}`}
+                    trace={trace}
+                    now={now}
+                    expanded={expandedRoute === trace.request_id}
+                    busy={liveBusy === trace.request_id}
+                    onToggle={toggleRoute}
+                    onInterrupt={handleInterruptRound}
+                    onCancel={handleCancelRequest}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {loading ? (
           <div className="loading-state">{t("common.loading")}</div>

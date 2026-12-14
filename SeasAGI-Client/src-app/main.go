@@ -242,6 +242,9 @@ func runDesktop() {
 
 	shutdownDeps := func() {
 		shutdownOnce.Do(func() {
+			// Stop pushing live request traces to the closing window first. Only on app exit: the
+			// gateway itself restarts on network changes and must keep its hub.
+			gatewaySvc.LiveTraces().Close()
 			lifecycleCancel()
 			trayMgr.Stop()
 			_ = app.StopTunnel()
