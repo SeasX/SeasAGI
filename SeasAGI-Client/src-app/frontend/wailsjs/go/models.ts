@@ -854,7 +854,51 @@ export namespace gateway {
 }
 
 export namespace livetrace {
-
+	
+	export class Usage {
+	    input_tokens: number;
+	    output_tokens: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Usage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.input_tokens = source["input_tokens"];
+	        this.output_tokens = source["output_tokens"];
+	    }
+	}
+	export class Step {
+	    round: number;
+	    channel_id: string;
+	    upstream_model: string;
+	    target_protocol?: string;
+	    step_role?: string;
+	    within_step?: boolean;
+	    status: string;
+	    error?: string;
+	    started_at: string;
+	    latency_ms: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Step(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.round = source["round"];
+	        this.channel_id = source["channel_id"];
+	        this.upstream_model = source["upstream_model"];
+	        this.target_protocol = source["target_protocol"];
+	        this.step_role = source["step_role"];
+	        this.within_step = source["within_step"];
+	        this.status = source["status"];
+	        this.error = source["error"];
+	        this.started_at = source["started_at"];
+	        this.latency_ms = source["latency_ms"];
+	    }
+	}
 	export class Snapshot {
 	    request_id: string;
 	    seq: number;
@@ -878,11 +922,11 @@ export namespace livetrace {
 	    http_status?: number;
 	    usage?: Usage;
 	    error?: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Snapshot(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.request_id = source["request_id"];
@@ -908,7 +952,7 @@ export namespace livetrace {
 	        this.usage = this.convertValues(source["usage"], Usage);
 	        this.error = source["error"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -927,50 +971,7 @@ export namespace livetrace {
 		    return a;
 		}
 	}
-	export class Step {
-	    round: number;
-	    channel_id: string;
-	    upstream_model: string;
-	    target_protocol?: string;
-	    step_role?: string;
-	    within_step?: boolean;
-	    status: string;
-	    error?: string;
-	    started_at: string;
-	    latency_ms: number;
-
-	    static createFrom(source: any = {}) {
-	        return new Step(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.round = source["round"];
-	        this.channel_id = source["channel_id"];
-	        this.upstream_model = source["upstream_model"];
-	        this.target_protocol = source["target_protocol"];
-	        this.step_role = source["step_role"];
-	        this.within_step = source["within_step"];
-	        this.status = source["status"];
-	        this.error = source["error"];
-	        this.started_at = source["started_at"];
-	        this.latency_ms = source["latency_ms"];
-	    }
-	}
-	export class Usage {
-	    input_tokens: number;
-	    output_tokens: number;
-
-	    static createFrom(source: any = {}) {
-	        return new Usage(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.input_tokens = source["input_tokens"];
-	        this.output_tokens = source["output_tokens"];
-	    }
-	}
+	
 
 }
 

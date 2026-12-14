@@ -15,6 +15,7 @@ import {gateway} from '../models';
 import {routerbench} from '../models';
 import {sessions} from '../models';
 import {sync} from '../models';
+import {livetrace} from '../models';
 import {logs} from '../models';
 import {prompts} from '../models';
 import {skills} from '../models';
@@ -22,7 +23,6 @@ import {reconciliation} from '../models';
 import {logging} from '../models';
 import {mitm} from '../models';
 import {context} from '../models';
-import {livetrace} from '../models';
 
 export function AddMITMRule(arg1:string):Promise<void>;
 
@@ -280,11 +280,11 @@ export function ImportConfig(arg1:string):Promise<void>;
 
 export function ImportCustomPreset(arg1:Array<number>):Promise<void>;
 
-export function InterruptActiveRound(arg1:string,arg2:number):Promise<void>;
-
 export function InstallSkillFromGitHub(arg1:string,arg2:string):Promise<void>;
 
 export function InstallSkillFromLocal(arg1:string,arg2:string):Promise<void>;
+
+export function InterruptActiveRound(arg1:string,arg2:number):Promise<void>;
 
 export function IsMITMRunning():Promise<boolean>;
 

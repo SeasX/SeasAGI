@@ -4,6 +4,9 @@
 
 # SeasAGI
 
+[![GitHub stars](https://img.shields.io/github/stars/SeasX/SeasAGI?style=flat-square)](https://github.com/SeasX/SeasAGI/stargazers) [![License](https://img.shields.io/badge/license-GPL--3.0%20%2F%20AGPL--3.0-blue?style=flat-square)](LICENSE) [![Build status](https://ci.appveyor.com/api/projects/status/4g7grmbch142stvn?svg=true)](https://ci.appveyor.com/project/Neeke/seasx-seasagi)
+
+
 **Local LLM API Intelligent Gateway** — Open-source client + Server Open Core model, unified management of multiple LLM Provider channels, providing intelligent routing, session stickiness, cost optimization, full-chain observability, and team collaborative governance.
 
 > **Install SeasAGI, point Cursor / Claude Code at `http://127.0.0.1:4318/v1`, and your keys never leave your machine.**
@@ -11,7 +14,8 @@
 > One-click takeover of the LLM API behind any agent — no manual configuration.
 > Share idle subscription quota via the Token Market, and put multiple free channels to work together.
 
-<!-- TODO: add a 30-second demo GIF here showing install → add a key → Base URL change → first request in Cursor / Claude Code. No demo image exists in the repo yet, so don't link one until it's recorded. -->
+<!-- Demo GIF: record it following 推广计划/demo-gif-脚本.md, save the file as docs/demo-takeover.gif, then uncomment the line below. -->
+<!-- ![SeasAGI demo — one-click setup for Claude Code, then the first request flowing through the local gateway](docs/demo-takeover.gif) -->
 
 ## Download — v0.2.7
 

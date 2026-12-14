@@ -514,16 +514,16 @@ export function ImportCustomPreset(arg1) {
   return window['go']['main']['App']['ImportCustomPreset'](arg1);
 }
 
-export function InterruptActiveRound(arg1,arg2) {
-  return window['go']['main']['App']['InterruptActiveRound'](arg1,arg2);
-}
-
 export function InstallSkillFromGitHub(arg1, arg2) {
   return window['go']['main']['App']['InstallSkillFromGitHub'](arg1, arg2);
 }
 
 export function InstallSkillFromLocal(arg1, arg2) {
   return window['go']['main']['App']['InstallSkillFromLocal'](arg1, arg2);
+}
+
+export function InterruptActiveRound(arg1, arg2) {
+  return window['go']['main']['App']['InterruptActiveRound'](arg1, arg2);
 }
 
 export function IsMITMRunning() {
