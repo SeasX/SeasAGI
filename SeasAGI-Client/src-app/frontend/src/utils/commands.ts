@@ -1,4 +1,4 @@
-import type { Channel, DiscoveredModel, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, OptimizationScenariosState, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats, SemanticRoutingConfig, UsageRecord, ModelPricing, PricingSyncStatus, PricingSyncConfig, ProjectUsage, AttributionConfig, BillReconciliationReport, ReconcileRequest } from "../utils/types";
+import type { Channel, DiscoveredModel, LiveTrace, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, OptimizationScenariosState, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats, SemanticRoutingConfig, UsageRecord, ModelPricing, PricingSyncStatus, PricingSyncConfig, ProjectUsage, AttributionConfig, BillReconciliationReport, ReconcileRequest } from "../utils/types";
 
 export type LocalTokenStatus = { present: boolean; masked: string };
 
@@ -73,6 +73,9 @@ export interface ActiveGrant {
 }
 
 type WailsAppApi = {
+  ListActiveRequestTraces(): Promise<LiveTrace[]>;
+  InterruptActiveRound(requestId: string, round: number): Promise<void>;
+  CancelActiveRequest(requestId: string): Promise<void>;
   StartLocalGateway(): Promise<void>;
   StopLocalGateway(): Promise<void>;
   SetGatewayPort(port: number): Promise<void>;
@@ -557,6 +560,22 @@ export async function listLogsFiltered(
   keyword: string
 ): Promise<RequestLog[]> {
   return getAppApi().ListLogsFiltered(limit, offset, status, channelId, timeFrom, timeTo, keyword);
+}
+
+// Live request traces: initial snapshot of in-flight (and recently finished) requests; later
+// changes arrive through the gateway:trace_update event.
+export async function listActiveRequestTraces(): Promise<LiveTrace[]> {
+  return (await getAppApi().ListActiveRequestTraces()) || [];
+}
+
+// Abort the given upstream round of an in-flight request so the gateway fails over to the next channel.
+export async function interruptActiveRound(requestId: string, round: number): Promise<void> {
+  return getAppApi().InterruptActiveRound(requestId, round);
+}
+
+// Cancel an in-flight request entirely.
+export async function cancelActiveRequest(requestId: string): Promise<void> {
+  return getAppApi().CancelActiveRequest(requestId);
 }
 
 export async function updateDefaultModel(modelName: string, channelId: string): Promise<void> {

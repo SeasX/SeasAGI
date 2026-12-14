@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
+	"github.com/SeasAGI/SeasAGI-Client/internal/gateway/livetrace"
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
@@ -56,6 +57,8 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		return nil, nil, attempts, &providers.ProviderError{Type: "no_available_channel", Message: "no upstream channel available for this request", StatusCode: http.StatusServiceUnavailable}
 	}
 
+	// lt is the live trace of this request (nil when untracked, e.g. background jobs).
+	lt := livetrace.FromContext(ctx)
 	var lastErr error
 	var holdDeadline time.Time
 	backoff := time.Duration(policy.resilience.RetryIntervalMs) * time.Millisecond
@@ -86,21 +89,25 @@ func (s *Service) forwardRequest(ctx context.Context, candidates []routing.PlanS
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			attempts = append(attempts, logs.RouteStep{
+			holdStep := logs.RouteStep{
 				ChannelID: holdRouteChannel,
 				Status:    "hold_canceled",
 				Error:     "client canceled while waiting for an upstream channel to recover",
 				LatencyMs: time.Since(holdStart).Milliseconds(),
-			})
+			}
+			attempts = append(attempts, holdStep)
+			lt.AddStep(livetrace.StepInfo{ChannelID: holdRouteChannel}, holdStep.Status, holdStep.Error, holdStep.LatencyMs)
 			return nil, nil, attempts, clientCanceledError(ctx.Err())
 		case <-timer.C:
 		}
-		attempts = append(attempts, logs.RouteStep{
+		holdStep := logs.RouteStep{
 			ChannelID: holdRouteChannel,
 			Status:    "hold_wait",
 			Error:     "all candidates temporarily unavailable",
 			LatencyMs: time.Since(holdStart).Milliseconds(),
-		})
+		}
+		attempts = append(attempts, holdStep)
+		lt.AddStep(livetrace.StepInfo{ChannelID: holdRouteChannel}, holdStep.Status, holdStep.Error, holdStep.LatencyMs)
 		if backoff *= 2; backoff > maxBackoff {
 			backoff = maxBackoff
 		}
@@ -276,6 +283,7 @@ func clientCanceledError(cause error) error {
 func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, req *protocol.CanonicalRequest, sessionKey string,
 	optCfg config.OptimizationConfig, policy failoverPolicy, attempts *[]logs.RouteStep) passResult {
 	var res passResult
+	lt := livetrace.FromContext(ctx)
 
 	// Track step roles for within-step fallback detection
 	var prevStepRole string
@@ -288,12 +296,21 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 			WithinStep:    step.StepRole != "" && step.StepRole == prevStepRole,
 		}
 		prevStepRole = step.StepRole
+		traceInfo := traceStepInfo(step, attempt.WithinStep)
+		// round > 0 once this candidate reached the upstream stage (see StartRound below); the live
+		// trace then updates that round, otherwise the skipped hop is appended as-is.
+		round := 0
 
 		// Time each attempt uniformly: whether success, breaker open, config error, or concurrency limit, record this attempt's duration.
 		stepStart := time.Now()
 		recordAttempt := func() {
 			attempt.LatencyMs = time.Since(stepStart).Milliseconds()
 			*attempts = append(*attempts, attempt)
+			if round > 0 {
+				lt.FinishRound(round, attempt.Status, attempt.Error, attempt.LatencyMs)
+			} else {
+				lt.AddStep(traceInfo, attempt.Status, attempt.Error, attempt.LatencyMs)
+			}
 		}
 
 		if err := ctx.Err(); err != nil {
@@ -362,6 +379,10 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 		}
 
 		executor := providers.ResolveExecutor(providerCfg)
+		// Each upstream attempt is a live-trace round with its own context: the log page can abort
+		// just this round (InterruptActiveRound) to fail over to the next candidate immediately.
+		var roundCtx context.Context
+		roundCtx, round = lt.StartRound(ctx, traceInfo)
 		var upstreamResp *providers.UpstreamResponse
 		var execErr error
 		cooldownSkipped := 0
@@ -371,7 +392,7 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 			rotator := s.getKeyRotator(step.Channel.ChannelID, keyCandidates)
 			tried := make(map[string]bool, len(keyCandidates))
 			for k := 0; k < len(keyCandidates); k++ {
-				if ctx.Err() != nil {
+				if roundCtx.Err() != nil {
 					break
 				}
 				key := rotator.Next()
@@ -391,7 +412,7 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 				cfg := *providerCfg
 				cfg.APIKey = key
 				attemptStart := time.Now()
-				resp, err := executor.ChatCompletions(ctx, &cfg, &providers.UpstreamRequest{
+				resp, err := executor.ChatCompletions(roundCtx, &cfg, &providers.UpstreamRequest{
 					Model:    step.UpstreamModel,
 					Messages: messages,
 					Stream:   req.Stream,
@@ -424,7 +445,7 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 			}
 		} else {
 			attemptStart := time.Now()
-			upstreamResp, execErr = executor.ChatCompletions(ctx, providerCfg, &providers.UpstreamRequest{
+			upstreamResp, execErr = executor.ChatCompletions(roundCtx, providerCfg, &providers.UpstreamRequest{
 				Model:    step.UpstreamModel,
 				Messages: messages,
 				Stream:   req.Stream,
@@ -484,6 +505,17 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 			res.fatal = clientCanceledError(err)
 			res.step = &step
 			return res
+		}
+
+		// The user aborted this round from the log page: move on to the next candidate without
+		// blaming the channel (no breaker failure, no penalty, no hold).
+		if lt.Interrupted(round) {
+			releaseProbe()
+			attempt.Status = interruptedStatus
+			attempt.Error = "upstream attempt interrupted by user"
+			recordAttempt()
+			res.lastErr = &providers.ProviderError{Type: "interrupted", Message: "upstream attempt interrupted by user; no further candidate succeeded", StatusCode: http.StatusBadGateway}
+			continue
 		}
 
 		// The circuit breaker counts only server/network errors, avoiding a 4xx triggered by a single bad key from tripping the whole channel.
