@@ -250,6 +250,10 @@ export function GetEvalScorecard(arg1) {
   return window['go']['main']['App']['GetEvalScorecard'](arg1);
 }
 
+export function GetFactProjects() {
+  return window['go']['main']['App']['GetFactProjects']();
+}
+
 export function GetFreeChannelRewards() {
   return window['go']['main']['App']['GetFreeChannelRewards']();
 }
@@ -382,6 +386,10 @@ export function GetPricingSyncStatus() {
   return window['go']['main']['App']['GetPricingSyncStatus']();
 }
 
+export function GetProjectFacts(arg1) {
+  return window['go']['main']['App']['GetProjectFacts'](arg1);
+}
+
 export function GetProjectUsage() {
   return window['go']['main']['App']['GetProjectUsage']();
 }
@@ -426,6 +434,10 @@ export function GetRouterBenchTasks() {
   return window['go']['main']['App']['GetRouterBenchTasks']();
 }
 
+export function GetRoutingInstinct() {
+  return window['go']['main']['App']['GetRoutingInstinct']();
+}
+
 export function GetRuntimeStatus() {
   return window['go']['main']['App']['GetRuntimeStatus']();
 }
@@ -452,6 +464,10 @@ export function GetSessionMessages(arg1, arg2) {
 
 export function GetShadowPricing() {
   return window['go']['main']['App']['GetShadowPricing']();
+}
+
+export function GetStandingSummary() {
+  return window['go']['main']['App']['GetStandingSummary']();
 }
 
 export function GetSyncConfig() {
@@ -642,6 +658,10 @@ export function ReadCurrentPrompt(arg1) {
   return window['go']['main']['App']['ReadCurrentPrompt'](arg1);
 }
 
+export function RebuildProjectFacts(arg1) {
+  return window['go']['main']['App']['RebuildProjectFacts'](arg1);
+}
+
 export function ReconcileProviderBill(arg1) {
   return window['go']['main']['App']['ReconcileProviderBill'](arg1);
 }
@@ -668,6 +688,10 @@ export function Register(arg1, arg2, arg3) {
 
 export function RegisterMarketNode(arg1, arg2, arg3) {
   return window['go']['main']['App']['RegisterMarketNode'](arg1, arg2, arg3);
+}
+
+export function RegisterMarketNodeViaTunnel(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RegisterMarketNodeViaTunnel'](arg1, arg2, arg3);
 }
 
 export function RemoveKeyQuota() {
@@ -698,12 +722,20 @@ export function ResetResponseCache() {
   return window['go']['main']['App']['ResetResponseCache']();
 }
 
+export function RevertAllCodingToolSetups() {
+  return window['go']['main']['App']['RevertAllCodingToolSetups']();
+}
+
 export function RevertCodingToolSetup(arg1) {
   return window['go']['main']['App']['RevertCodingToolSetup'](arg1);
 }
 
 export function RunDiagnostics() {
   return window['go']['main']['App']['RunDiagnostics']();
+}
+
+export function RunDoctor() {
+  return window['go']['main']['App']['RunDoctor']();
 }
 
 export function RunEvalSuite(arg1) {
@@ -768,6 +800,10 @@ export function SetAttribution(arg1) {
 
 export function SetAutoLaunch(arg1) {
   return window['go']['main']['App']['SetAutoLaunch'](arg1);
+}
+
+export function SetBudgetGuardBlock(arg1) {
+  return window['go']['main']['App']['SetBudgetGuardBlock'](arg1);
 }
 
 export function SetByokPolicy(arg1) {
@@ -864,6 +900,10 @@ export function SetTLSFingerprintProfile(arg1) {
 
 export function SetUnknownModelPolicy(arg1) {
   return window['go']['main']['App']['SetUnknownModelPolicy'](arg1);
+}
+
+export function SetWebhookNotifyURL(arg1) {
+  return window['go']['main']['App']['SetWebhookNotifyURL'](arg1);
 }
 
 export function ShowMessage(arg1, arg2) {

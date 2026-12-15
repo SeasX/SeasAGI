@@ -56,6 +56,25 @@ export function MarketNodePanel() {
     }
   };
 
+  const handleEnableViaTunnel = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const next = await cmd.registerMarketNodeViaTunnel(
+        "cloudflare",
+        splitList(models),
+        splitList(protocols),
+      );
+      setStatus(next);
+      setNodeURL(String(next.node_url || ""));
+      setMessage({ ok: true, text: t("settings.marketNodeSaved") });
+    } catch (e) {
+      setMessage({ ok: false, text: getErrorMessage(e, t("settings.marketNodeSaveFailed")) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleDisable = async () => {
     setBusy(true);
     setMessage(null);
@@ -150,6 +169,9 @@ export function MarketNodePanel() {
         <div className="settings-inline-actions">
           <button className="btn-primary btn-sm" onClick={handleEnable} disabled={busy || !nodeURL.trim()}>
             {busy ? t("common.loading") : t("settings.marketNodeEnable")}
+          </button>
+          <button className="btn-secondary btn-sm" onClick={handleEnableViaTunnel} disabled={busy}>
+            {busy ? t("common.loading") : t("settings.marketNodeEnableViaTunnel")}
           </button>
           {enabled && (
             <button className="btn-danger btn-sm" onClick={handleDisable} disabled={busy}>

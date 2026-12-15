@@ -111,10 +111,16 @@ export function PlaygroundPage() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState("");
+  const [paramsOpen, setParamsOpen] = useState(false);
   const [temperature, setTemperature] = useState("");
   const [maxTokens, setMaxTokens] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // stickRef: auto-scroll only while the user is already near the bottom,
+  // so streaming output never yanks them away from reading history.
+  const stickRef = useRef(true);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   // sessionRef is incremented to detect "clear session": stale results are not written back after clearing, preventing messages from reappearing
   const sessionRef = useRef(0);
   // requestIdRef stores the current streaming request id for the stop button
@@ -211,7 +217,8 @@ export function PlaygroundPage() {
     } catch {
       // Non-Wails environments (e.g. browser preview) have no event channel; just ignore.
     }
-    return () => { if (off) off(); };
+  
+  return () => { if (off) off(); };
   }, []);
 
   // Persist text sessions (streaming messages are written after completion)
@@ -224,8 +231,34 @@ export function PlaygroundPage() {
   }, [messages]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (stickRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages]);
+
+  // Return focus to the composer when a reply finishes, so typing the
+  // follow-up needs no extra click.
+  const wasLoadingRef = useRef(false);
+  useEffect(() => {
+    if (wasLoadingRef.current && !loading && mode === "text") {
+      inputRef.current?.focus();
+    }
+    wasLoadingRef.current = loading;
+  }, [loading, mode]);
+
+  const handleMessagesScroll = () => {
+    const el = messagesRef.current;
+    if (!el) return;
+    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
+
+  const handleCopyMessage = (msg: ChatMessage) => {
+    try {
+      navigator.clipboard?.writeText(msg.content).catch(() => {});
+      setCopiedId(msg.id || null);
+      window.setTimeout(() => setCopiedId((cur) => (cur === msg.id ? null : cur)), 1500);
+    } catch {}
+  };
 
   // R2-3: whether the selected channel is a Token Market subscription virtual channel
   const selectedGrant = selectedChannel.startsWith(GRANT_CHANNEL_PREFIX)
@@ -248,8 +281,13 @@ export function PlaygroundPage() {
 
   // ── Text mode handlers ──
   const handleSend = async () => {
-    const text = input.trim();
+    await sendText(input);
+  };
+
+  const sendText = async (raw: string) => {
+    const text = raw.trim();
     if (!text || loading) return;
+    stickRef.current = true;
 
     const session = sessionRef.current;
     const userMsg: ChatMessage = { role: "user", content: text, ts: nowLabel(), id: newId() };
@@ -358,6 +396,90 @@ export function PlaygroundPage() {
     { key: "video", label: t("playground.mode.video"), icon: "🎬", disabled: true },
   ];
 
+  // Shared composer controls: the mode switch and the channel/model/combo
+  // selects live in the control row under the input, in both modes.
+  const modeTabsEl = (
+    <div className="playground-mode-tabs compact">
+      {modeTabs.map(tab => (
+        <button
+          key={tab.key}
+          className={`playground-mode-tab ${mode === tab.key ? "active" : ""}`}
+          onClick={() => { if (!tab.disabled && tab.key !== "video") setMode(tab.key as PlaygroundMode); }}
+          disabled={tab.disabled}
+          title={tab.disabled ? t("playground.video.disabled") : undefined}
+        >
+          <span className="playground-mode-icon">{tab.icon}</span>
+          <span>{tab.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const comboSelectEl = (
+    <select
+      value={selectedCombo}
+      onChange={(e) => {
+        setSelectedCombo(e.target.value);
+        if (e.target.value) { setSelectedChannel("auto"); setSelectedModel("auto"); }
+      }}
+      className="playground-select"
+    >
+      <option value="">{t("playground.noCombo")}</option>
+      {combos.map((c) => (
+        <option key={c.name} value={c.name}>{t("playground.comboWithSteps", { name: c.name, count: c.steps?.length || 0 })}</option>
+      ))}
+    </select>
+  );
+
+  const channelSelectEl = (
+    <select
+      value={selectedChannel}
+      onChange={(e) => {
+        const next = e.target.value;
+        setSelectedChannel(next);
+        setSelectedCombo("");
+        // Auto-select the subscription's first model when picking a subscription directly, saving one manual step.
+        if (next.startsWith(GRANT_CHANNEL_PREFIX)) {
+          const g = grants.find((x) => GRANT_CHANNEL_PREFIX + x.grant_id === next);
+          const first = (g?.models || []).map((m) => m.model_id).filter(Boolean)[0];
+          setSelectedModel(first || "auto");
+        } else {
+          setSelectedModel("auto");
+        }
+      }}
+      className="playground-select"
+      disabled={!!(mode === "text" && selectedCombo)}
+    >
+      <option value="auto">{t("playground.autoGatewayRouting")}</option>
+      {channels.filter(c => c.enabled).map((ch) => (
+        <option key={ch.channel_id} value={ch.channel_id}>{ch.display_name || ch.channel_id}</option>
+      ))}
+      {grants.length > 0 && (
+        <optgroup label={t("playground.marketGrantGroup")}>
+          {grants.map((g) => (
+            <option key={g.grant_id} value={GRANT_CHANNEL_PREFIX + g.grant_id}>
+              Grant {g.grant_id.slice(0, 12)} · ${Number(g.remaining_quota ?? 0).toFixed(2)}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </select>
+  );
+
+  const modelSelectEl = (
+    <select
+      value={selectedModel}
+      onChange={(e) => setSelectedModel(e.target.value)}
+      className="playground-select"
+      disabled={!!(mode === "text" && selectedCombo)}
+    >
+      <option value="auto">{t("playground.autoDefaultModel")}</option>
+      {availableModels.map((m) => (
+        <option key={m} value={m}>{m}</option>
+      ))}
+    </select>
+  );
+
   return (
     <div className="page playground-page">
       {/* Header */}
@@ -388,140 +510,24 @@ export function PlaygroundPage() {
         <div className="alert alert-warning playground-warning">{t("playground.gatewayNotRunning")}</div>
       )}
 
-      {/* Mode tabs */}
-      <div className="playground-mode-tabs">
-        {modeTabs.map(tab => (
-          <button
-            key={tab.key}
-            className={`playground-mode-tab ${mode === tab.key ? "active" : ""}`}
-            onClick={() => { if (!tab.disabled && tab.key !== "video") setMode(tab.key as PlaygroundMode); }}
-            disabled={tab.disabled}
-            title={tab.disabled ? t("playground.video.disabled") : undefined}
-          >
-            <span className="playground-mode-icon">{tab.icon}</span>
-            <span>{tab.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Shared toolbar */}
-      <div className="playground-toolbar section-card">
-        <div className="playground-toolbar-copy">
-          <h2 style={{ fontSize: "16px", marginBottom: "4px" }}>{t("playground.testConfigTitle")}</h2>
-          <p className="hint" style={{ fontSize: "12px" }}>{t("playground.testConfigHint")}</p>
-        </div>
-        <div className="playground-toolbar-actions">
-          {mode === "text" && (
-            <select
-              value={selectedCombo}
-              onChange={(e) => {
-                setSelectedCombo(e.target.value);
-                if (e.target.value) { setSelectedChannel("auto"); setSelectedModel("auto"); }
-              }}
-              className="select-input"
-              style={{ minWidth: 160, height: "32px", fontSize: "13px" }}
-            >
-              <option value="">{t("playground.noCombo")}</option>
-              {combos.map((c) => (
-                <option key={c.name} value={c.name}>{t("playground.comboWithSteps", { name: c.name, count: c.steps?.length || 0 })}</option>
-              ))}
-            </select>
-          )}
-          <select
-            value={selectedChannel}
-            onChange={(e) => {
-              const next = e.target.value;
-              setSelectedChannel(next);
-              setSelectedCombo("");
-              // Auto-select the subscription's first model when picking a subscription directly, saving one manual step.
-              if (next.startsWith(GRANT_CHANNEL_PREFIX)) {
-                const g = grants.find((x) => GRANT_CHANNEL_PREFIX + x.grant_id === next);
-                const first = (g?.models || []).map((m) => m.model_id).filter(Boolean)[0];
-                setSelectedModel(first || "auto");
-              } else {
-                setSelectedModel("auto");
-              }
-            }}
-            className="select-input"
-            style={{ minWidth: 160, height: "32px", fontSize: "13px" }}
-            disabled={!!(mode === "text" && selectedCombo)}
-          >
-            <option value="auto">{t("playground.autoGatewayRouting")}</option>
-            {channels.filter(c => c.enabled).map((ch) => (
-              <option key={ch.channel_id} value={ch.channel_id}>{ch.display_name || ch.channel_id}</option>
-            ))}
-            {grants.length > 0 && (
-              <optgroup label={t("playground.marketGrantGroup")}>
-                {grants.map((g) => (
-                  <option key={g.grant_id} value={GRANT_CHANNEL_PREFIX + g.grant_id}>
-                    Grant {g.grant_id.slice(0, 12)} · ${Number(g.remaining_quota ?? 0).toFixed(2)}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-          <select
-            value={selectedModel}
-            onChange={(e) => setSelectedModel(e.target.value)}
-            className="select-input"
-            style={{ height: "32px", fontSize: "13px" }}
-            disabled={!!(mode === "text" && selectedCombo)}
-          >
-            <option value="auto">{t("playground.autoDefaultModel")}</option>
-            {availableModels.map((m) => (
-              <option key={m} value={m}>{m}</option>
-            ))}
-          </select>
-          {mode === "text" && messages.length > 0 && (
-            <button className="btn-outline btn-sm" onClick={handleClear}>{t("playground.clear")}</button>
-          )}
-        </div>
-      </div>
-
       {/* ── Text mode ── */}
       {mode === "text" && (
         <div className="playground-chat-container">
-          <details className="playground-params section-card">
-            <summary>{t("playground.paramsTitle")}</summary>
-            <div className="playground-params-grid">
-              <label className="playground-param-field">
-                <span>{t("playground.systemPrompt")}</span>
-                <textarea
-                  value={systemPrompt}
-                  onChange={(e) => setSystemPrompt(e.target.value)}
-                  rows={2}
-                  placeholder={t("playground.systemPromptPlaceholder")}
-                  disabled={loading}
-                />
-              </label>
-              <label className="playground-param-field">
-                <span>{t("playground.temperature")}</span>
-                <input
-                  type="number" min="0" max="2" step="0.1"
-                  value={temperature}
-                  onChange={(e) => setTemperature(e.target.value)}
-                  placeholder="0.7"
-                  disabled={loading}
-                />
-              </label>
-              <label className="playground-param-field">
-                <span>{t("playground.maxTokens")}</span>
-                <input
-                  type="number" min="1" step="1"
-                  value={maxTokens}
-                  onChange={(e) => setMaxTokens(e.target.value)}
-                  placeholder="2048"
-                  disabled={loading}
-                />
-              </label>
-            </div>
-          </details>
 
-          <div className="playground-messages">
+          <div className="playground-messages" ref={messagesRef} onScroll={handleMessagesScroll}>
             {messages.length === 0 ? (
               <div className="empty-state playground-empty-state">
+                <div className="playground-empty-badge">💬</div>
                 <p className="playground-empty-title">{t("playground.emptyTitle")}</p>
                 <p className="text-dim">{t("playground.emptyHint", { model: selectedModel === "auto" ? t("playground.defaultModel") : selectedModel })}</p>
+                <p className="playground-chips-label">{t("playground.tryExample")}</p>
+                <div className="playground-chips">
+                  {[t("playground.example1"), t("playground.example2"), t("playground.example3")].map((ex) => (
+                    <button key={ex} className="playground-chip" onClick={() => sendText(ex)} disabled={loading}>
+                      {ex}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <>
@@ -534,8 +540,17 @@ export function PlaygroundPage() {
                       <div className="message-header">
                         <span className="message-author">{msg.role === "user" ? "User" : "SeasAGI"}</span>
                         <span className="message-time">{msg.ts || ""}</span>
+                        {msg.content && !msg.streaming && (
+                          <button
+                            className="message-copy-btn"
+                            onClick={() => handleCopyMessage(msg)}
+                            title={t("playground.copyCode")}
+                          >
+                            {copiedId === msg.id ? `✓ ${t("playground.copied")}` : t("playground.copyCode")}
+                          </button>
+                        )}
                       </div>
-                      <div className={`message-bubble ${msg.role === "user" ? "bubble-user" : msg.failed ? "bubble-error" : "bubble-assistant"}`}>
+                      <div className={`message-bubble ${msg.failed ? "bubble-error" : ""}`}>
                         <div className="message-content">
                           {msg.content ? <MessageContent content={msg.content} /> : null}
                           {msg.streaming && !msg.content && <div className="loading-dots"><span className="dot" /><span className="dot" /><span className="dot" /></div>}
@@ -566,31 +581,84 @@ export function PlaygroundPage() {
               </>
             )}
           </div>
-          <div className="playground-input-bar">
-            <div className="input-wrapper" style={{ flex: 1, position: "relative", display: "flex", alignItems: "center", gap: 8 }}>
-              <textarea
-                ref={inputRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={t("playground.inputPlaceholder")}
-                rows={1}
-                className="playground-textarea"
-                style={{ flex: 1, borderRadius: "8px", background: "#383a40", border: "none" }}
-                disabled={loading}
-                onInput={(e) => { const el = e.target as HTMLTextAreaElement; el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 160) + "px"; }}
-              />
+          {paramsOpen && (
+            <div className="playground-params section-card">
+              <div className="playground-params-grid">
+                <label className="playground-param-field">
+                  <span>{t("playground.systemPrompt")}</span>
+                  <textarea
+                    value={systemPrompt}
+                    onChange={(e) => setSystemPrompt(e.target.value)}
+                    rows={2}
+                    placeholder={t("playground.systemPromptPlaceholder")}
+                    disabled={loading}
+                  />
+                </label>
+                <label className="playground-param-field">
+                  <span>{t("playground.temperature")}</span>
+                  <input
+                    type="number" min="0" max="2" step="0.1"
+                    value={temperature}
+                    onChange={(e) => setTemperature(e.target.value)}
+                    placeholder="0.7"
+                    disabled={loading}
+                  />
+                </label>
+                <label className="playground-param-field">
+                  <span>{t("playground.maxTokens")}</span>
+                  <input
+                    type="number" min="1" step="1"
+                    value={maxTokens}
+                    onChange={(e) => setMaxTokens(e.target.value)}
+                    placeholder="2048"
+                    disabled={loading}
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
+          <div className="playground-composer-card">
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={t("playground.inputPlaceholder")}
+              rows={1}
+              className="playground-textarea playground-composer-input"
+              disabled={loading}
+              onInput={(e) => { const el = e.target as HTMLTextAreaElement; el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 160) + "px"; }}
+            />
+            <div className="playground-control-row">
+              {modeTabsEl}
+              {comboSelectEl}
+              {channelSelectEl}
+              {modelSelectEl}
+              <button
+                className={`playground-tool-btn ${paramsOpen ? "active" : ""}`}
+                onClick={() => setParamsOpen(v => !v)}
+                title={t("playground.paramsTitle")}
+              >
+                ⚙ {t("playground.params")}
+              </button>
+              <span className="playground-row-spacer" />
+              {messages.length > 0 && (
+                <button className="playground-tool-btn" onClick={handleClear}>{t("playground.clear")}</button>
+              )}
               {loading ? (
-                <button className="btn-outline btn-sm playground-send-btn" onClick={handleStop}>
-                  {t("playground.stop")}
+                <button className="playground-send-round playground-stop-btn" onClick={handleStop} title={t("playground.stop")} aria-label={t("playground.stop")}>
+                  <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="2" fill="currentColor" /></svg>
                 </button>
               ) : (
                 <button
-                  className="btn-primary btn-sm playground-send-btn"
+                  className="playground-send-round playground-send-btn"
                   onClick={handleSend}
                   disabled={!input.trim()}
+                  title={t("playground.send")}
+                  aria-label={t("playground.send")}
                 >
-                  {t("playground.send")}
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </button>
               )}
             </div>
@@ -600,47 +668,45 @@ export function PlaygroundPage() {
 
       {/* ── Image mode ── */}
       {mode === "image" && (
-        <div className="playground-gen-container section-card">
-          <div className="playground-gen-input-area">
+        <div className="playground-gen-container">
+          <div className="playground-composer-card">
             <textarea
               ref={imagePromptRef}
               value={imagePrompt}
               onChange={(e) => setImagePrompt(e.target.value)}
               placeholder={t("playground.image.promptPlaceholder")}
               rows={3}
-              className="playground-textarea"
+              className="playground-textarea playground-composer-input"
               disabled={imageLoading}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleImageGenerate(); } }}
               onInput={(e) => { const el = e.target as HTMLTextAreaElement; el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 200) + "px"; }}
             />
-            <div className="playground-gen-controls">
-              <div className="playground-gen-param">
-                <label className="playground-param-label">{t("playground.image.size")}</label>
-                <select value={imageSize} onChange={(e) => setImageSize(e.target.value)} className="select-input" disabled={imageLoading}>
-                  <option value="1024x1024">1024×1024</option>
-                  <option value="1024x1792">1024×1792</option>
-                  <option value="1792x1024">1792×1024</option>
-                  <option value="512x512">512×512</option>
-                  <option value="256x256">256×256</option>
-                </select>
-              </div>
-              <div className="playground-gen-param">
-                <label className="playground-param-label">{t("playground.image.count")}</label>
-                <select value={imageCount} onChange={(e) => setImageCount(Number(e.target.value))} className="select-input" disabled={imageLoading}>
-                  <option value={1}>1</option>
-                  <option value={2}>2</option>
-                  <option value={3}>3</option>
-                  <option value={4}>4</option>
-                </select>
-              </div>
-              <button className="btn-primary" onClick={handleImageGenerate} disabled={imageLoading || !imagePrompt.trim()}>
-                {imageLoading ? t("playground.image.generating") : t("playground.image.generate")}
-              </button>
+            <div className="playground-control-row">
+              {modeTabsEl}
+              {channelSelectEl}
+              {modelSelectEl}
+              <select value={imageSize} onChange={(e) => setImageSize(e.target.value)} className="playground-select" disabled={imageLoading} title={t("playground.image.size")}>
+                <option value="1024x1024">1024×1024</option>
+                <option value="1024x1792">1024×1792</option>
+                <option value="1792x1024">1792×1024</option>
+                <option value="512x512">512×512</option>
+                <option value="256x256">256×256</option>
+              </select>
+              <select value={imageCount} onChange={(e) => setImageCount(Number(e.target.value))} className="playground-select" disabled={imageLoading} title={t("playground.image.count")}>
+                <option value={1}>1</option>
+                <option value={2}>2</option>
+                <option value={3}>3</option>
+                <option value={4}>4</option>
+              </select>
+              <span className="playground-row-spacer" />
               {imageResults.length > 0 && (
-                <button className="btn-outline btn-sm" onClick={() => setImageResults([])} disabled={imageLoading}>
+                <button className="playground-tool-btn" onClick={() => setImageResults([])} disabled={imageLoading}>
                   {t("playground.clear")}
                 </button>
               )}
+              <button className="btn-primary playground-generate-btn" onClick={handleImageGenerate} disabled={imageLoading || !imagePrompt.trim()}>
+                {imageLoading ? t("playground.image.generating") : t("playground.image.generate")}
+              </button>
             </div>
           </div>
 

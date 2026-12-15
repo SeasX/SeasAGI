@@ -52,6 +52,19 @@ type AppConfig struct {
 	AgentResilience *AgentResilienceConfig `json:"agent_resilience,omitempty"`
 	// MarketNode is the A-side node (Inbound Relay) config; the shared secret is stored only in the system keychain, not in the config file.
 	MarketNode *MarketNodeConfig `json:"market_node,omitempty"`
+	// PluginEnabled records per-plugin enable overrides set on the Plugin
+	// Management page, keyed by plugin name (see internal/plugin names).
+	// A missing key means the plugin's default state; for context-compact /
+	// output-trim the RTKEnabled / CavemanEnabled fields above stay the
+	// mirrored execution state the gateway pipeline reads.
+	PluginEnabled map[string]bool `json:"plugin_enabled,omitempty"`
+	// BudgetGuardBlock turns the budget-guard plugin from warn-only into
+	// blocking once the monthly cost limit (RateLimit.MonthlyCostLimitUSD)
+	// is reached. Default false: warnings only.
+	BudgetGuardBlock bool `json:"budget_guard_block,omitempty"`
+	// WebhookNotifyURL is the webhook-notify plugin's target; empty means
+	// the plugin stays inert even when enabled.
+	WebhookNotifyURL string `json:"webhook_notify_url,omitempty"`
 }
 
 // AgentResilienceConfig is the "Agent resilience mode": while nothing has been written to the

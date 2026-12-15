@@ -19,8 +19,9 @@ interface SellerReviewData {
   avg_rating: number;
 }
 
-export function TokenListingDetailPage() {
-  const { id } = useParams<{ id: string }>();
+export function TokenListingDetailPage({ listingId, onClose }: { listingId?: string; onClose?: () => void }) {
+  const { id: paramId } = useParams<{ id: string }>();
+  const id = listingId ?? paramId;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [listing, setListing] = useState<MarketListing | null>(null);
@@ -152,7 +153,7 @@ export function TokenListingDetailPage() {
     <div className="page-container">
       <div className="page-header">
         <h1>{listing.token_label}</h1>
-        <button className="btn btn-secondary" onClick={() => navigate("/token-market")}>
+        <button className="btn btn-secondary" onClick={() => (onClose ? onClose() : navigate("/token-market"))}>
           ← {t("tokenMarket.backToMarket")}
         </button>
       </div>

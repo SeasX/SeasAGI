@@ -15,20 +15,15 @@ const translations: Record<Locale, Record<string, string>> = {
   ko,
 };
 
-function detectSystemLocale(): Locale {
-  const lang = navigator.language || "zh-CN";
-  if (lang.startsWith("zh")) return "zh-CN";
-  if (lang.startsWith("ja")) return "ja";
-  if (lang.startsWith("ko")) return "ko";
-  return "en";
-}
-
 function getSavedLocale(): Locale {
   try {
     const saved = localStorage.getItem(LOCALE_STORAGE_KEY) as Locale;
     if (saved && translations[saved]) return saved;
   } catch {}
-  return detectSystemLocale();
+  // First run: the product default language is English, whatever the
+  // OS language is. The user can switch in Settings; that choice is
+  // saved above and wins on the next start.
+  return DEFAULT_LOCALE;
 }
 
 function interpolate(template: string, params?: Record<string, string | number>): string {

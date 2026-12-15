@@ -7,6 +7,7 @@ import (
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
+	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 )
 
 // rateLimitGlobalKey is the global rate limit counter key; per-channel counter keys are prefixed with channelRateKey.
@@ -213,11 +214,18 @@ func (s *Service) checkChannelRateLimit(w http.ResponseWriter, channelID string)
 	if !cfg.Enabled || channelID == "" {
 		return true
 	}
+	// The rate-limit plugin's switch governs the gateway limiter.
+	if !s.pluginActive(plugin.NameRateLimit) {
+		return true
+	}
 	ov := cfg.ChannelOverrides[channelID]
 	if ov == nil {
 		return true
 	}
 	if ok, reason := s.rateLimiter.admit(channelRateKey(channelID), effectiveRateLimit(cfg, ov)); !ok {
+		s.emitPlugin(plugin.HookOnRateLimit, &plugin.PluginContext{
+			Metadata: map[string]interface{}{"channel_id": channelID, "source": "local_limiter"},
+		})
 		writeRateLimitError(w, reason)
 		return false
 	}

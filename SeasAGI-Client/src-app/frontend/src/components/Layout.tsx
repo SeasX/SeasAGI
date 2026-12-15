@@ -9,7 +9,7 @@ import { normalizeFreeChannels } from "../utils/freeChannels";
 import seasagiIcon from "../assets/seasagi-icon.png";
 
 // Injected at build time from scripts/version.txt via VITE_APP_VERSION; falls back to the source default when not injected.
-const appVersion = import.meta.env.VITE_APP_VERSION || "0.2.7";
+const appVersion = import.meta.env.VITE_APP_VERSION || "0.3.0";
 
 type AppIconName =
   | "home"
@@ -43,7 +43,6 @@ const navEntries: NavEntry[] = [
   { kind: "item", to: "/playground", label: "nav.playground", icon: "playground" },
   { kind: "item", to: "/coding-tools", label: "nav.codingTools", icon: "terminal" },
   { kind: "item", to: "/logs", label: "nav.logs", icon: "logs" },
-  { kind: "item", to: "/diagnostics", label: "nav.diagnostics", icon: "diagnostics" },
   { kind: "item", to: "/model-index", label: "nav.modelIndex", icon: "trophy" },
   { kind: "group", id: "data-security", label: "nav.dataSecurity", icon: "key", children: [
     { to: "/access-token", label: "nav.accessToken", icon: "key" },

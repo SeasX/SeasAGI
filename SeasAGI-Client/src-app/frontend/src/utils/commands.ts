@@ -31,6 +31,15 @@ export interface CodingToolStatus {
   envSnippet?: string;
 }
 
+// CodingToolRevertResult is one tool's outcome in a restore-all run.
+export interface CodingToolRevertResult {
+  tool: string;
+  configPath: string;
+  reverted: boolean;
+  skipped: boolean;
+  error?: string;
+}
+
 // EntitlementSnapshot is the capability entitlement currently in effect on the client:
 // capabilities issued by /license/entitlement are merged with local defaults; verified=true means Ed25519 signature verification passed.
 export interface EntitlementSnapshot {
@@ -115,6 +124,11 @@ type WailsAppApi = {
   GetComboRouteMetrics(): Promise<any[]>;
   SimulateIntentRouting(prompt: string, model: string): Promise<any>;
   GetIntentScenarioStats(): Promise<any[]>;
+  GetRoutingInstinct(): Promise<Record<string, any>>;
+  GetStandingSummary(): Promise<Record<string, any>>;
+  GetFactProjects(): Promise<string[]>;
+  GetProjectFacts(project: string): Promise<any[]>;
+  RebuildProjectFacts(app: string): Promise<Record<string, any>>;
   GetDefaultComboName(): Promise<string>;
   SetDefaultComboName(name: string): Promise<void>;
   GetComboByName(name: string): Promise<ModelCombo>;
@@ -143,6 +157,7 @@ type WailsAppApi = {
   GetCodingToolSetups(): Promise<CodingToolStatus[]>;
   ApplyCodingToolSetup(tool: string): Promise<CodingToolStatus>;
   RevertCodingToolSetup(tool: string): Promise<void>;
+  RevertAllCodingToolSetups(): Promise<CodingToolRevertResult[]>;
   CopyCodingToolSnippet(tool: string): Promise<void>;
   OpenLogsDirectory(): Promise<void>;
   ResetLocalAccessToken(): Promise<LocalTokenStatus>;
@@ -220,6 +235,7 @@ type WailsAppApi = {
   GetMITMEnvHint(): Promise<Record<string, string>>;
   TestMITMDomain(domain: string): Promise<Record<string, any>>;
   RunDiagnostics(): Promise<Record<string, any>>;
+  RunDoctor(): Promise<Record<string, any>>;
   SetTLSFingerprintProfile(profile: string): Promise<void>;
   ListEvalSuites(): Promise<Record<string, any>[]>;
   CreateEvalSuite(suite: Record<string, any>): Promise<Record<string, any>>;
@@ -227,6 +243,8 @@ type WailsAppApi = {
   GetEvalScorecard(suiteID: string): Promise<Record<string, any>>;
   ListPlugins(): Promise<Record<string, any>[]>;
   TogglePlugin(pluginName: string, enabled: boolean): Promise<boolean>;
+  SetBudgetGuardBlock(block: boolean): Promise<void>;
+  SetWebhookNotifyURL(url: string): Promise<void>;
   GetPluginHooks(): Promise<Record<string, any>[]>;
   GetPluginAuditLog(): Promise<Record<string, any>[]>;
   GetMITMTargets(): Promise<Record<string, any>[]>;
@@ -254,6 +272,7 @@ type WailsAppApi = {
   GetRateLimitConfig(): Promise<Record<string, any>>;
   SetRateLimitConfig(config: Record<string, any>): Promise<void>;
   RegisterMarketNode(nodeURL: string, models: string[], protocols: string[]): Promise<Record<string, any>>;
+  RegisterMarketNodeViaTunnel(tunnelType: string, models: string[], protocols: string[]): Promise<Record<string, any>>;
   GetMarketNodeStatus(): Promise<Record<string, any>>;
   DisableMarketNode(): Promise<void>;
   GetSecurityConfig(): Promise<SecurityConfig>;
@@ -606,6 +625,10 @@ export async function revertCodingToolSetup(tool: string): Promise<void> {
   return getAppApi().RevertCodingToolSetup(tool);
 }
 
+export async function revertAllCodingToolSetups(): Promise<CodingToolRevertResult[]> {
+  return getAppApi().RevertAllCodingToolSetups();
+}
+
 export async function copyCodingToolSnippet(tool: string): Promise<void> {
   return getAppApi().CopyCodingToolSnippet(tool);
 }
@@ -932,6 +955,26 @@ export async function getIntentScenarioStats(): Promise<any[]> {
   return getAppApi().GetIntentScenarioStats();
 }
 
+export async function getRoutingInstinct(): Promise<Record<string, any>> {
+  return getAppApi().GetRoutingInstinct();
+}
+
+export async function getStandingSummary(): Promise<Record<string, any>> {
+  return getAppApi().GetStandingSummary();
+}
+
+export async function getFactProjects(): Promise<string[]> {
+  return getAppApi().GetFactProjects();
+}
+
+export async function getProjectFacts(project: string): Promise<any[]> {
+  return getAppApi().GetProjectFacts(project);
+}
+
+export async function rebuildProjectFacts(app: string): Promise<Record<string, any>> {
+  return getAppApi().RebuildProjectFacts(app);
+}
+
 export async function getDefaultComboName(): Promise<string> {
   return getAppApi().GetDefaultComboName();
 }
@@ -1020,6 +1063,10 @@ export async function runDiagnostics(): Promise<Record<string, any>> {
   return getAppApi().RunDiagnostics();
 }
 
+export async function runDoctor(): Promise<Record<string, any>> {
+  return getAppApi().RunDoctor();
+}
+
 export async function setTLSFingerprintProfile(profile: string): Promise<void> {
   return getAppApi().SetTLSFingerprintProfile(profile);
 }
@@ -1042,6 +1089,14 @@ export async function getEvalScorecard(suiteID: string): Promise<Record<string, 
 
 export async function listPlugins(): Promise<Record<string, any>[]> {
   return getAppApi().ListPlugins();
+}
+
+export async function setBudgetGuardBlock(block: boolean): Promise<void> {
+  return getAppApi().SetBudgetGuardBlock(block);
+}
+
+export async function setWebhookNotifyURL(url: string): Promise<void> {
+  return getAppApi().SetWebhookNotifyURL(url);
 }
 
 export async function togglePlugin(pluginName: string, enabled: boolean): Promise<boolean> {
@@ -1203,6 +1258,14 @@ export async function registerMarketNode(
   protocols: string[],
 ): Promise<Record<string, any>> {
   return getAppApi().RegisterMarketNode(nodeURL, models, protocols);
+}
+
+export async function registerMarketNodeViaTunnel(
+  tunnelType: string,
+  models: string[],
+  protocols: string[],
+): Promise<Record<string, any>> {
+  return getAppApi().RegisterMarketNodeViaTunnel(tunnelType, models, protocols);
 }
 
 export async function getMarketNodeStatus(): Promise<Record<string, any>> {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/auth"
 	"github.com/SeasAGI/SeasAGI-Client/internal/buildinfo"
+	"github.com/SeasAGI/SeasAGI-Client/internal/builtins"
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/configio"
 	"github.com/SeasAGI/SeasAGI-Client/internal/deeplink"
@@ -35,6 +36,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/rtk"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sessions"
 	"github.com/SeasAGI/SeasAGI-Client/internal/skills"
+	"github.com/SeasAGI/SeasAGI-Client/internal/summary"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sync"
 	"github.com/SeasAGI/SeasAGI-Client/internal/tunnel"
 	"github.com/SeasAGI/SeasAGI-Client/internal/urlguard"
@@ -138,6 +140,10 @@ func NewApp(
 		// The plugin hooks and the plugin management page share the same registry instance, so enabling/disabling takes effect on gateway forwarding immediately.
 		gatewaySvc.SetPluginRegistry(app.pluginRegistry)
 	}
+	// Built-in plugins (Plugin Management page): thin adapters over existing
+	// subsystems, registered once here so the page, the gateway gates and
+	// the MCP list_plugins tool all see the same set.
+	builtins.RegisterAll(app.pluginRegistry, builtins.Deps{Config: configSvc, Usage: usageSvc})
 	// MAG-11: MCP tool calls are recorded in the unified usage stream so tool
 	// usage is observable next to model usage. Both the built-in server and the
 	// upstream manager own a router; install the bridge on each.
@@ -251,6 +257,43 @@ func (a *App) SimulateIntentRouting(prompt string, model string) map[string]any 
 // GetIntentScenarioStats returns the intent scenario distribution statistics (M4.5).
 func (a *App) GetIntentScenarioStats() []map[string]any {
 	return a.logSvc.GetIntentScenarioStats()
+}
+
+// GetRoutingInstinct returns the routing-instinct table (channel ×
+// scenario performance distilled from recent request logs, with sample
+// sizes and Wilson confidence) plus per-scenario channel suggestions.
+// Suggest mode only: nothing here changes routing automatically.
+func (a *App) GetRoutingInstinct() map[string]any {
+	entries, err := a.logSvc.ListLogs(500, 0)
+	if err != nil {
+		return map[string]any{"stats": []routing.ChannelScenarioStat{}, "suggestions": map[string][]routing.ChannelScenarioStat{}}
+	}
+	stats := routing.BuildInstinct(entries)
+	suggestions := make(map[string][]routing.ChannelScenarioStat)
+	for _, st := range stats {
+		if _, done := suggestions[st.Scenario]; done {
+			continue
+		}
+		if ranked := routing.SuggestForScenario(stats, st.Scenario, 5); len(ranked) > 0 {
+			suggestions[st.Scenario] = ranked
+		}
+	}
+	return map[string]any{"stats": stats, "suggestions": suggestions}
+}
+
+// GetStandingSummary returns the standing summary snapshot: channel
+// health profiles and the user preference profile, each with its
+// evidence counts and the snapshot's generation time. The snapshot is
+// shared (UI and routing read the same one) and refreshes at most once
+// a minute through summary.DefaultStore.
+func (a *App) GetStandingSummary() summary.Summary {
+	return summary.DefaultStore().Get(func() ([]logs.RequestLog, []routing.ChannelScenarioStat) {
+		entries, err := a.logSvc.ListLogs(500, 0)
+		if err != nil {
+			return nil, nil
+		}
+		return entries, routing.BuildInstinct(entries)
+	})
 }
 
 // GetCloudSyncStatus returns the cloud sync status (version hash and conflicts are computed from the real local config).

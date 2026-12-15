@@ -19,11 +19,23 @@
 
 ## Download — v0.2.7
 
-**[Download SeasAGI v0.2.7 for macOS, Linux, and Windows](https://github.com/SeasX/SeasAGI/releases)**
+**[Download SeasAGI v0.2.7 for macOS and Windows](https://github.com/SeasX/SeasAGI/releases)**
+
+- macOS (Apple Silicon): [SeasAGI-0.2.7-darwin-arm64.dmg](https://github.com/SeasX/SeasAGI/releases/download/0.2.7/SeasAGI-0.2.7-darwin-arm64.dmg)
+- macOS (Intel): [SeasAGI-0.2.7-darwin-amd64.dmg](https://github.com/SeasX/SeasAGI/releases/download/0.2.7/SeasAGI-0.2.7-darwin-amd64.dmg)
+- Windows: the v0.2.7 Windows installer is still being built — watch the [releases page](https://github.com/SeasX/SeasAGI/releases)
 
 Latest release: v0.2.7 (2026-12-06) — One-click setup for 11 coding tools, plus client and server usability hardening.
 
+Linux desktop installers are not published yet — build the client from source with `SeasAGI-Client/scripts/build-linux.sh`. The server binaries for Linux are included in every release.
+
 The desktop client **runs on its own** — all local gateway features work without a server. The server is optional, for remote channels, usage sync, and team governance.
+
+## Documentation
+
+- [Quick Start](docs/quickstart.md) — install, connect a tool, run the first request, and read the cost panel.
+- [Security Model](docs/security-model.md) — where keys live, the MITM trust boundary, and Token Market custody.
+- [Changelog](CHANGELOG.md) — what changed in each version; [Release Process](docs/release-process.md) — the biweekly cadence and the release checklist.
 
 ## Quick Start — 2 minutes
 
@@ -34,14 +46,32 @@ The desktop client **runs on its own** — all local gateway features work witho
 
 That's it. No environment variables, no secrets to generate, no server to deploy for the client.
 
-## One-click setup for 11 coding tools
+## One-click setup for 12 coding tools
 
 Open **Coding Tools** in the client: it writes the config for you (with backup, drift detection, and revert) or gives you the exact parameters to paste.
 
-- **Written automatically (7):** Claude Code, Codex CLI, OpenCode, GitHub Copilot, Hermes Agent, OpenClaw, WorkBuddy
-- **Guided — copy the parameters (4):** Cursor, Trae, Cline, Qoder (their configs live in a GUI or encrypted store, so SeasAGI never writes them)
+| Tool | Setup | Notes |
+|---|---|---|
+| Claude Code | One-click write | Config written with managed merge, backup, revert |
+| Codex CLI | One-click write | Managed block in `config.toml` |
+| OpenCode | One-click write | Managed merge, backup, revert |
+| GitHub Copilot | One-click write | VS Code custom endpoint + CLI env |
+| Hermes Agent | One-click write | Simple `model:` block in YAML |
+| OpenClaw | One-click write | Managed merge, backup, revert |
+| WorkBuddy | One-click write | Managed merge, backup, revert |
+| Cursor | Guided | Config lives in the GUI — SeasAGI shows the exact values to paste |
+| Trae | Guided | Same — paste values, nothing is written |
+| Cline | Guided | Same — paste values, nothing is written |
+| Qoder | Guided | Same — paste values, nothing is written |
+| Freebuff | Guided | Configured in the CLI via `/byok` — SeasAGI shows the exact values |
 
-Claude Code uses the gateway root `http://127.0.0.1:4318` (the SDK appends `/v1/messages`); OpenAI-compatible tools use `http://127.0.0.1:4318/v1`. Full matrix and per-tool snippets: [Coding tools setup](SeasAGI-Client/README.md#one-click-coding-tool-setup-11-tools).
+Guided tools keep their configuration in a GUI or an encrypted store, so SeasAGI never writes those files. You get the exact base URL, key, and model id to paste instead.
+
+Claude Code uses the gateway root `http://127.0.0.1:4318` (the SDK appends `/v1/messages`); OpenAI-compatible tools use `http://127.0.0.1:4318/v1`. Full matrix and per-tool snippets: [Coding tools setup](SeasAGI-Client/README.md#one-click-coding-tool-setup-12-tools).
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=SeasX/SeasAGI&type=Date)](https://star-history.com/#SeasX/SeasAGI&Date)
 
 If the gateway fails to start, the client now says why — for example, the port is already in use — instead of silently staying offline.
 

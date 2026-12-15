@@ -131,6 +131,10 @@ func (f *fakeDataSource) SessionSnapshot() (map[string]interface{}, error) {
 	return map[string]interface{}{"version": "test"}, nil
 }
 
+func (f *fakeDataSource) ListPlugins() ([]map[string]interface{}, error) {
+	return []map[string]interface{}{{"name": "request-audit", "enabled": true}}, nil
+}
+
 func (f *fakeDataSource) DBHealthCheck() (map[string]interface{}, error) {
 	return map[string]interface{}{"status": "ok"}, nil
 }
@@ -239,12 +243,12 @@ func TestMCPAuditLog(t *testing.T) {
 	}
 }
 
-func TestMCPToolListContains19(t *testing.T) {
+func TestMCPToolListContains20(t *testing.T) {
 	server := NewGatewayServer()
 	tools := server.ListTools()
 
-	if len(tools) != 19 {
-		t.Fatalf("应有 19 个核心 tool，实际 %d", len(tools))
+	if len(tools) != 20 {
+		t.Fatalf("应有 20 个核心 tool，实际 %d", len(tools))
 	}
 
 	// Verify the key tools exist
@@ -268,8 +272,8 @@ func TestMCPToolListContains19(t *testing.T) {
 func TestGatewayServerCatalogDeduplicates(t *testing.T) {
 	server := NewGatewayServer()
 	before := len(server.ToolCatalog().List())
-	if before != 19 {
-		t.Fatalf("expected 19 catalog entries, got %d", before)
+	if before != 20 {
+		t.Fatalf("expected 20 catalog entries, got %d", before)
 	}
 
 	server.RegisterTool(MCPTool{Name: "get_health", Description: "overwrite"})

@@ -406,6 +406,28 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	}
 	lt.SetRouting(normalizedModel, liveMITMTarget)
 
+	// Plugin surface: model selection and combo resolution are observable
+	// hook points (session-sticky and friends hang off them).
+	if s.pluginRegistry != nil {
+		planChannels := make([]string, 0, len(plan))
+		for _, step := range plan {
+			planChannels = append(planChannels, step.Channel.ChannelID)
+		}
+		selectCtx := &plugin.PluginContext{
+			RequestID: requestID,
+			Model:     normalizedModel,
+			Metadata: map[string]interface{}{
+				"requested_model": requestedModel,
+				"channels":        planChannels,
+			},
+		}
+		s.emitPlugin(plugin.HookOnModelSelect, selectCtx)
+		s.emitPlugin(plugin.HookOnComboResolve, selectCtx)
+		if req.Stream {
+			s.emitPlugin(plugin.HookOnStreamStart, selectCtx)
+		}
+	}
+
 	// The target channel is known; overlay the per-channel rate limit override.
 	if len(plan) > 0 && !s.checkChannelRateLimit(w, plan[0].Channel.ChannelID) {
 		return
@@ -533,6 +555,46 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			ProjectID:   projectID,
 			CostCenter:  costCenter,
 		})
+
+		// Plugin surface: the finished request fires onResponse (plus
+		// onStreamEnd for streams) or onError; quota-shaped failures also
+		// fire onQuotaExhaust so quota-watch / webhook-notify can react.
+		if s.pluginRegistry != nil {
+			meta := map[string]interface{}{
+				"status":        status,
+				"http_status":   httpStatus,
+				"channel_id":    selectedChannelID,
+				"input_tokens":  inputTokens,
+				"output_tokens": outputTokens,
+			}
+			if errCode != nil {
+				meta["error_code"] = *errCode
+			}
+			doneCtx := &plugin.PluginContext{
+				RequestID: requestID,
+				Model:     req.Model,
+				Provider:  selectedProvider,
+				Metadata:  meta,
+			}
+			if status == "success" {
+				s.emitPlugin(plugin.HookOnResponse, doneCtx)
+				if req.Stream {
+					s.emitPlugin(plugin.HookOnStreamEnd, doneCtx)
+				}
+			} else {
+				s.pluginRegistry.RunOnError(doneCtx)
+				quotaHit := httpStatus == http.StatusPaymentRequired
+				if errCode != nil && strings.Contains(strings.ToLower(*errCode), "quota") {
+					quotaHit = true
+				}
+				if errMessage != nil && strings.Contains(strings.ToLower(*errMessage), "quota") {
+					quotaHit = true
+				}
+				if quotaHit {
+					s.emitPlugin(plugin.HookOnQuotaExhaust, doneCtx)
+				}
+			}
+		}
 
 		// P1-5 register the continuation binding on a successful response; only routing metadata is stored, never the body.
 		if forcedSourceFormat == protocol.FormatOpenAIResponses && s.responseBindings != nil {
@@ -804,6 +866,12 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		s.recordComboMetrics(normalizedModel, len(attempts), status == "success")
 		providerErr, ok := forwardErr.(*providers.ProviderError)
 		if ok {
+			s.emitPlugin(plugin.HookOnProviderError, &plugin.PluginContext{
+				RequestID: requestID,
+				Model:     req.Model,
+				Provider:  selectedProvider,
+				Metadata:  map[string]interface{}{"error_type": providerErr.Type, "status_code": providerErr.StatusCode},
+			})
 			code := providerErr.Type
 			message := s.security.sanitizeError(secCfg, providerErr.Message)
 			errCode = &code

@@ -1,0 +1,8 @@
+{
+  "name": "hello-audit",
+  "version": "0.1.0",
+  "author": "SeasAGI contributors",
+  "description": "Example third-party plugin package: declares an onResponse audit hook. Manifest-only sample for the local install path.",
+  "hooks": ["onResponse"],
+  "entry": ""
+}

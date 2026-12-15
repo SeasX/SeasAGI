@@ -23,6 +23,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/middleware"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/ops"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/policy"
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/policyguard"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/ratelimit"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/relay"
 	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/secpolicy"
@@ -205,11 +206,13 @@ func BuildRouter() (*gin.Engine, error) {
 	relayGroup := r.Group("/relay")
 	relayGroup.Use(middleware.AuthRequired())
 	relayGroup.Use(limiter.Middleware())
+	relayGroup.Use(policyguard.Middleware(policyguard.FromEnv()))
 	registerRelayRoutes(relayGroup)
 
 	v1Group := r.Group("/v1")
 	v1Group.Use(middleware.AuthRequired())
 	v1Group.Use(limiter.Middleware())
+	v1Group.Use(policyguard.Middleware(policyguard.FromEnv()))
 	registerRelayRoutes(v1Group)
 
 	return r, nil

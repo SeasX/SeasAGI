@@ -13,9 +13,11 @@
 
 ## ダウンロード — v0.2.7
 
-**[SeasAGI v0.2.7 をダウンロード（macOS / Linux / Windows）](https://github.com/SeasX/SeasAGI/releases)**
+**[SeasAGI v0.2.7 をダウンロード（macOS / Windows）](https://github.com/SeasX/SeasAGI/releases)**
 
 最新リリース：v0.2.7（2026-12-06）— 11 種のコーディングツールをワンクリック接続、クライアント／サーバーの使い勝手を強化。
+
+Linux 向けデスクトップインストーラは未公開です。クライアントは `SeasAGI-Client/scripts/build-linux.sh` でソースからビルドできます。サーバーの Linux バイナリは各リリースに含まれています。
 
 デスクトップクライアントは**単体で動作**します — すべてのローカルゲートウェイ機能はサーバーなしで利用できます。サーバーは任意で、リモートチャネル、使用量同期、チームガバナンスに使用します。
 

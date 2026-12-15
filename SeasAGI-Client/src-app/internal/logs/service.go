@@ -266,6 +266,22 @@ func (s *Service) RecordLog(log RequestLog) error {
 		log.CreatedAt = time.Now().Format(time.RFC3339)
 	}
 
+	// Redact free-text fields before the record is hashed or persisted:
+	// upstream error text and route traces can echo API keys, email
+	// addresses, or phone numbers, and the on-disk log must not keep them
+	// in the clear. Redaction happens before hashing so the hash chain
+	// covers exactly what is stored.
+	log.RouteTrace = logging.RedactText(log.RouteTrace)
+	log.AppliedConstraints = logging.RedactText(log.AppliedConstraints)
+	log.RequestPayload = logging.RedactText(log.RequestPayload)
+	if log.ErrorMessage != nil {
+		redacted := logging.RedactText(*log.ErrorMessage)
+		log.ErrorMessage = &redacted
+	}
+	for i := range log.RouteSteps {
+		log.RouteSteps[i].Error = logging.RedactText(log.RouteSteps[i].Error)
+	}
+
 	// Compute the tamper-evident hash chain: PrevHash points to the hash of the current newest record.
 	log.PrevHash = genesisHash
 	if len(s.logs) > 0 {

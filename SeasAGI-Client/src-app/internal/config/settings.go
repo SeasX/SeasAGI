@@ -581,7 +581,7 @@ func (s *Service) GetPlatformAPIBaseURL() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.config.PlatformAPIBaseURL == "" {
-		return "https://SeasAGI.ai/api/v1"
+		return defaultPlatformAPIBaseURL
 	}
 	return s.config.PlatformAPIBaseURL
 }
@@ -796,4 +796,31 @@ func (s *Service) GetSetting(key string) string {
 		return fmt.Sprintf("%d", s.config.LogRetentionDays)
 	}
 	return ""
+}
+
+// SetPluginEnabled persists one plugin's enable override (Plugin Management page).
+func (s *Service) SetPluginEnabled(name string, enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.config.PluginEnabled == nil {
+		s.config.PluginEnabled = make(map[string]bool)
+	}
+	s.config.PluginEnabled[name] = enabled
+	return s.saveLocked()
+}
+
+// SetBudgetGuardBlock persists the budget-guard plugin's blocking mode.
+func (s *Service) SetBudgetGuardBlock(block bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.BudgetGuardBlock = block
+	return s.saveLocked()
+}
+
+// SetWebhookNotifyURL persists the webhook-notify plugin's target URL.
+func (s *Service) SetWebhookNotifyURL(rawURL string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.WebhookNotifyURL = strings.TrimSpace(rawURL)
+	return s.saveLocked()
 }

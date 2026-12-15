@@ -594,6 +594,9 @@ export namespace config {
 	    grant_fallback_to_byok?: boolean;
 	    agent_resilience?: AgentResilienceConfig;
 	    market_node?: MarketNodeConfig;
+	    plugin_enabled?: Record<string, boolean>;
+	    budget_guard_block?: boolean;
+	    webhook_notify_url?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppConfig(source);
@@ -637,6 +640,9 @@ export namespace config {
 	        this.grant_fallback_to_byok = source["grant_fallback_to_byok"];
 	        this.agent_resilience = this.convertValues(source["agent_resilience"], AgentResilienceConfig);
 	        this.market_node = this.convertValues(source["market_node"], MarketNodeConfig);
+	        this.plugin_enabled = source["plugin_enabled"];
+	        this.budget_guard_block = source["budget_guard_block"];
+	        this.webhook_notify_url = source["webhook_notify_url"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -789,6 +795,59 @@ export namespace discovery {
 
 }
 
+export namespace doctor {
+	
+	export class Result {
+	    name: string;
+	    status: string;
+	    detail: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Result(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.status = source["status"];
+	        this.detail = source["detail"];
+	    }
+	}
+	export class Report {
+	    results: Result[];
+	    worst: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Report(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.results = this.convertValues(source["results"], Result);
+	        this.worst = source["worst"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace entitlement {
 	
 	export class Snapshot {
@@ -820,6 +879,55 @@ export namespace entitlement {
 	        this.source = source["source"];
 	        this.updated_at = source["updated_at"];
 	    }
+	}
+
+}
+
+export namespace factbase {
+	
+	export class Fact {
+	    project: string;
+	    kind: string;
+	    text: string;
+	    evidence: number;
+	    sessions: number;
+	    // Go type: time
+	    first_seen: any;
+	    // Go type: time
+	    last_seen: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new Fact(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.project = source["project"];
+	        this.kind = source["kind"];
+	        this.text = source["text"];
+	        this.evidence = source["evidence"];
+	        this.sessions = source["sessions"];
+	        this.first_seen = this.convertValues(source["first_seen"], null);
+	        this.last_seen = this.convertValues(source["last_seen"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
@@ -1715,6 +1823,120 @@ export namespace skills {
 
 }
 
+export namespace summary {
+	
+	export class ChannelHealth {
+	    channel_id: string;
+	    status: string;
+	    samples: number;
+	    success_rate: number;
+	    rate_limit_rate: number;
+	    avg_duration_ms: number;
+	    last_seen_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChannelHealth(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.channel_id = source["channel_id"];
+	        this.status = source["status"];
+	        this.samples = source["samples"];
+	        this.success_rate = source["success_rate"];
+	        this.rate_limit_rate = source["rate_limit_rate"];
+	        this.avg_duration_ms = source["avg_duration_ms"];
+	        this.last_seen_at = source["last_seen_at"];
+	    }
+	}
+	export class CountedItem {
+	    name: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new CountedItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.count = source["count"];
+	    }
+	}
+	export class PreferenceProfile {
+	    top_models: CountedItem[];
+	    top_scenarios: CountedItem[];
+	    scenario_picks: Record<string, string>;
+	
+	    static createFrom(source: any = {}) {
+	        return new PreferenceProfile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.top_models = this.convertValues(source["top_models"], CountedItem);
+	        this.top_scenarios = this.convertValues(source["top_scenarios"], CountedItem);
+	        this.scenario_picks = source["scenario_picks"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Summary {
+	    // Go type: time
+	    generated_at: any;
+	    evidence_samples: number;
+	    channels: ChannelHealth[];
+	    preferences: PreferenceProfile;
+	
+	    static createFrom(source: any = {}) {
+	        return new Summary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.generated_at = this.convertValues(source["generated_at"], null);
+	        this.evidence_samples = source["evidence_samples"];
+	        this.channels = this.convertValues(source["channels"], ChannelHealth);
+	        this.preferences = this.convertValues(source["preferences"], PreferenceProfile);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace sync {
 	
 	export class SyncConfig {
@@ -1762,6 +1984,26 @@ export namespace sync {
 
 export namespace toolsetup {
 	
+	export class RevertResult {
+	    tool: string;
+	    configPath: string;
+	    reverted: boolean;
+	    skipped: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RevertResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.tool = source["tool"];
+	        this.configPath = source["configPath"];
+	        this.reverted = source["reverted"];
+	        this.skipped = source["skipped"];
+	        this.error = source["error"];
+	    }
+	}
 	export class Status {
 	    tool: string;
 	    strategy: string;

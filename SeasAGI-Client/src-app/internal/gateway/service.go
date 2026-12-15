@@ -127,6 +127,27 @@ func (s *Service) SetPluginRegistry(registry *plugin.Registry) {
 	s.mcpMu.Unlock()
 }
 
+// pluginActive reports whether a built-in plugin currently governs its
+// gateway behavior. A plugin that is not registered at all (bare gateway
+// in tests, headless mode) counts as active: core behavior must never
+// silently depend on plugin registration.
+func (s *Service) pluginActive(name string) bool {
+	if s.pluginRegistry == nil {
+		return true
+	}
+	if s.pluginRegistry.GetPlugin(name) == nil {
+		return true
+	}
+	return s.pluginRegistry.IsEnabled(name)
+}
+
+// emitPlugin fires a non-blocking plugin hook, if a registry is installed.
+func (s *Service) emitPlugin(event plugin.HookEvent, ctx *plugin.PluginContext) {
+	if s.pluginRegistry != nil {
+		s.pluginRegistry.EmitHook(event, ctx)
+	}
+}
+
 // SetMCPToolProvider registers an upstream MCP tool provider.
 func (s *Service) SetMCPToolProvider(fn func() []map[string]any) {
 	s.mcpMu.Lock()

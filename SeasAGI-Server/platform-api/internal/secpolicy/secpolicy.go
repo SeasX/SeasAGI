@@ -3,6 +3,7 @@ package secpolicy
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"strings"
 
@@ -78,17 +79,7 @@ func ValidateStartup() {
 		ensureSecrets()
 	}
 
-	var missing, weak []string
-	for _, name := range requiredSecrets {
-		val := strings.TrimSpace(os.Getenv(name))
-		if val == "" {
-			missing = append(missing, name)
-			continue
-		}
-		if reason := weakSecretReason(name, val); reason != "" {
-			weak = append(weak, name+" ("+reason+")")
-		}
-	}
+	missing, weak := secretProblems()
 
 	if len(missing) == 0 && len(weak) == 0 {
 		return
@@ -111,6 +102,49 @@ func ValidateStartup() {
 		_ = logErrorf("FATAL: weak secrets: %v", weak)
 	}
 	logFatal("Startup aborted: required secrets are missing or weak in production mode. Set explicit strong values in .env before starting.")
+}
+
+// secretProblems scans the required secret environment variables and returns
+// the names that are missing and the names that are set but weak (with the
+// reason appended). It only reads the environment; callers decide how to
+// report the result.
+func secretProblems() (missing, weak []string) {
+	for _, name := range requiredSecrets {
+		val := strings.TrimSpace(os.Getenv(name))
+		if val == "" {
+			missing = append(missing, name)
+			continue
+		}
+		if reason := weakSecretReason(name, val); reason != "" {
+			weak = append(weak, name+" ("+reason+")")
+		}
+	}
+	return missing, weak
+}
+
+// CheckStartupSecrets returns an error describing missing or weak required
+// secrets, or nil when startup may proceed. Unlike ValidateStartup it never
+// logs and never exits, so the caller can surface the problem on stderr —
+// the file logger is not initialized yet at this point of startup, and
+// before this check existed a production start without secrets exited with
+// code 1 and no message anywhere. Development mode returns nil because
+// ValidateStartup auto-generates the secrets there.
+func CheckStartupSecrets() error {
+	if devMode() {
+		return nil
+	}
+	missing, weak := secretProblems()
+	if len(missing) == 0 && len(weak) == 0 {
+		return nil
+	}
+	var parts []string
+	if len(missing) > 0 {
+		parts = append(parts, "missing required secrets: "+strings.Join(missing, ", "))
+	}
+	if len(weak) > 0 {
+		parts = append(parts, "weak secrets: "+strings.Join(weak, ", "))
+	}
+	return fmt.Errorf("%s. Set explicit strong values in .env before starting", strings.Join(parts, "; "))
 }
 
 // weakSecretReason returns a non-empty string if the secret value is weak.

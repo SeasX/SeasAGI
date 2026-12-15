@@ -17,6 +17,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
+	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
@@ -148,7 +149,7 @@ func holdWait(backoff time.Duration, nextReady, deadline time.Time) time.Duratio
 // orderCandidates applies session stickiness, health filtering, enterprise-first ordering and
 // penalty sorting to the routing plan.
 func (s *Service) orderCandidates(candidates []routing.PlanStep, sessionKey string, optCfg config.OptimizationConfig) []routing.PlanStep {
-	if optCfg.StickyEnabled {
+	if optCfg.StickyEnabled && s.pluginActive(plugin.NameSessionSticky) {
 		candidates = s.resolver.ReorderBySession(candidates, sessionKey)
 	}
 
@@ -537,7 +538,27 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 		attempt.Error = s.sanitizeClientError(errMsg)
 		res.lastErr = execErr
 
+		// Plugin surface: an upstream 429 fires onRateLimit, and the
+		// failover-429 plugin's switch decides whether it may fail over
+		// to the next candidate at all.
+		var pe429 *providers.ProviderError
+		is429 := errors.As(execErr, &pe429) && pe429.StatusCode == http.StatusTooManyRequests
+		if is429 {
+			s.emitPlugin(plugin.HookOnRateLimit, &plugin.PluginContext{
+				RequestID: "",
+				Model:     req.Model,
+				Provider:  step.Channel.ProviderType,
+				Metadata:  map[string]interface{}{"channel_id": step.Channel.ChannelID},
+			})
+		}
 		outcome := policy.judge(execErr)
+		if outcome.retry && is429 && !s.pluginActive(plugin.NameFailover429) {
+			attempt.Status = "failure"
+			recordAttempt()
+			res.fatal = execErr
+			res.step = &step
+			return res
+		}
 		if outcome.retry {
 			attempt.Status = "retryable_failure"
 			var pe *providers.ProviderError

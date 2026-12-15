@@ -814,6 +814,37 @@ body{background:#08090a;color:#f3f4f5;}
     </div>
   </section>
 
+  <section class="section" id="plugins">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">PLUGINS</span>
+        <h2 class="section-title"><span class="lang-zh-i">11 个默认插件，装好就能用</span><span class="lang-en-i">11 built-in plugins, ready out of the box</span><span class="lang-ja-i">11 個の組み込みプラグイン、すぐに使えます</span><span class="lang-ko-i">내장 플러그인 11개, 설치 즉시 사용</span></h2>
+        <p><span class="lang-zh-i">全部在客户端的 Plugin Management 里统一开关和配置。7 个默认开启，4 个涉及改内容或拦截请求的默认关闭，由你打开。</span><span class="lang-en-i">All of them are switched and configured in one place: the client’s Plugin Management page. Seven are on by default; the four that change content or block requests are off until you turn them on.</span><span class="lang-ja-i">すべてクライアントの Plugin Management で一元的にオン/オフと設定を行います。7 個はデフォルトでオン、内容を変更したりリクエストをブロックする 4 個はデフォルトでオフです。</span><span class="lang-ko-i">모두 클라이언트의 Plugin Management에서 한곳에서 켜고 끄고 설정합니다. 7개는 기본 켜짐, 내용을 바꾸거나 요청을 차단하는 4개는 기본 꺼짐입니다.</span></p>
+      </div>
+      <div class="cmp-table-wrap">
+        <table class="cmp-table">
+          <thead>
+            <tr><th><span class="lang-zh-i">插件</span><span class="lang-en-i">Plugin</span><span class="lang-ja-i">プラグイン</span><span class="lang-ko-i">플러그인</span></th><th><span class="lang-zh-i">作用</span><span class="lang-en-i">What it does</span><span class="lang-ja-i">役割</span><span class="lang-ko-i">역할</span></th><th><span class="lang-zh-i">默认</span><span class="lang-en-i">Default</span><span class="lang-ja-i">デフォルト</span><span class="lang-ko-i">기본값</span></th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>request-audit</code></td><td><span class="lang-zh-i">请求审计</span><span class="lang-en-i">Request audit</span><span class="lang-ja-i">リクエスト監査</span><span class="lang-ko-i">요청 감사</span></td><td><span class="lang-zh-i">开</span><span class="lang-en-i">On</span><span class="lang-ja-i">オン</span><span class="lang-ko-i">켜짐</span></td></tr>
+            <tr><td><code>redact-guard</code></td><td><span class="lang-zh-i">脱敏守卫</span><span class="lang-en-i">Redaction guard</span><span class="lang-ja-i">秘情報ガード</span><span class="lang-ko-i">비밀 보호</span></td><td><span class="lang-zh-i">开</span><span class="lang-en-i">On</span><span class="lang-ja-i">オン</span><span class="lang-ko-i">켜짐</span></td></tr>
+            <tr><td><code>rate-limit</code></td><td><span class="lang-zh-i">限流保护</span><span class="lang-en-i">Rate limiting</span><span class="lang-ja-i">レート制限</span><span class="lang-ko-i">속도 제한</span></td><td><span class="lang-zh-i">开</span><span class="lang-en-i">On</span><span class="lang-ja-i">オン</span><span class="lang-ko-i">켜짐</span></td></tr>
+            <tr><td><code>failover-429</code></td><td><span class="lang-zh-i">429 自动降级</span><span class="lang-en-i">429 failover</span><span class="lang-ja-i">429 フェイルオーバー</span><span class="lang-ko-i">429 페일오버</span></td><td><span class="lang-zh-i">开</span><span class="lang-en-i">On</span><span class="lang-ja-i">オン</span><span class="lang-ko-i">켜짐</span></td></tr>
+            <tr><td><code>quota-watch</code></td><td><span class="lang-zh-i">配额观察</span><span class="lang-en-i">Quota watch</span><span class="lang-ja-i">クォータ監視</span><span class="lang-ko-i">할당량 감시</span></td><td><span class="lang-zh-i">开</span><span class="lang-en-i">On</span><span class="lang-ja-i">オン</span><span class="lang-ko-i">켜짐</span></td></tr>
+            <tr><td><code>cost-attribution</code></td><td><span class="lang-zh-i">成本归因</span><span class="lang-en-i">Cost attribution</span><span class="lang-ja-i">コスト帰属</span><span class="lang-ko-i">비용 귀속</span></td><td><span class="lang-zh-i">开</span><span class="lang-en-i">On</span><span class="lang-ja-i">オン</span><span class="lang-ko-i">켜짐</span></td></tr>
+            <tr><td><code>session-sticky</code></td><td><span class="lang-zh-i">会话粘性</span><span class="lang-en-i">Session stickiness</span><span class="lang-ja-i">セッション固定</span><span class="lang-ko-i">세션 고정</span></td><td><span class="lang-zh-i">开</span><span class="lang-en-i">On</span><span class="lang-ja-i">オン</span><span class="lang-ko-i">켜짐</span></td></tr>
+            <tr><td><code>context-compact</code></td><td><span class="lang-zh-i">上下文压缩</span><span class="lang-en-i">Context compaction</span><span class="lang-ja-i">コンテキスト圧縮</span><span class="lang-ko-i">컨텍스트 압축</span></td><td><span class="lang-zh-i">关</span><span class="lang-en-i">Off</span><span class="lang-ja-i">オフ</span><span class="lang-ko-i">꺼짐</span></td></tr>
+            <tr><td><code>output-trim</code></td><td><span class="lang-zh-i">输出修剪</span><span class="lang-en-i">Output trim</span><span class="lang-ja-i">出力トリミング</span><span class="lang-ko-i">출력 다듬기</span></td><td><span class="lang-zh-i">关</span><span class="lang-en-i">Off</span><span class="lang-ja-i">オフ</span><span class="lang-ko-i">꺼짐</span></td></tr>
+            <tr><td><code>budget-guard</code></td><td><span class="lang-zh-i">预算守卫</span><span class="lang-en-i">Budget guard</span><span class="lang-ja-i">予算ガード</span><span class="lang-ko-i">예산 보호</span></td><td><span class="lang-zh-i">关</span><span class="lang-en-i">Off</span><span class="lang-ja-i">オフ</span><span class="lang-ko-i">꺼짐</span></td></tr>
+            <tr><td><code>webhook-notify</code></td><td><span class="lang-zh-i">Webhook 通知</span><span class="lang-en-i">Webhook notify</span><span class="lang-ja-i">Webhook 通知</span><span class="lang-ko-i">Webhook 알림</span></td><td><span class="lang-zh-i">关</span><span class="lang-en-i">Off</span><span class="lang-ja-i">オフ</span><span class="lang-ko-i">꺼짐</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+
   <section class="section" id="core-features">
     <div class="container">
       <div class="section-head">

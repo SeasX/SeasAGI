@@ -105,17 +105,35 @@ func RedactPayload(data interface{}) interface{} {
 }
 
 var (
-	bearerPattern = regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9._\-+/=]{8,}`)
-	tokenPattern  = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z_\-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})`)
+	bearerPattern    = regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9._\-+/=]{8,}`)
+	tokenPattern     = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z_\-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,})`)
+	emailPattern     = regexp.MustCompile(`([A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]*@([A-Za-z0-9.\-]+\.[A-Za-z]{2,})`)
+	cnPhonePattern   = regexp.MustCompile(`\b(1[3-9]\d)\d{4}(\d{4})\b`)
+	intlPhonePattern = regexp.MustCompile(`(\+\d{1,3}[- ]\d{2,4}[- ])\d{2,}[- ](\d{4})\b`)
+	usPhonePattern   = regexp.MustCompile(`(\(\d{3}\)\s?\d{3}-)\d{4}\b`)
 )
 
 // RedactBearerToken redacts all Bearer tokens and common key formats in a string (CL-S13).
 func RedactBearerToken(s string) string {
+	return RedactText(s)
+}
+
+// RedactText masks secrets and personal identifiers in free text before it
+// is persisted: bearer tokens and common API-key formats are replaced
+// outright; email addresses keep their first character and domain; phone
+// numbers keep their prefix and last digits. Redaction is preferred over
+// blocking: the surrounding text stays readable for troubleshooting.
+func RedactText(s string) string {
 	if s == "" {
 		return s
 	}
 	s = bearerPattern.ReplaceAllString(s, "Bearer [REDACTED]")
-	return tokenPattern.ReplaceAllString(s, "[REDACTED]")
+	s = tokenPattern.ReplaceAllString(s, "[REDACTED]")
+	s = emailPattern.ReplaceAllString(s, "${1}***@${2}")
+	s = cnPhonePattern.ReplaceAllString(s, "${1}****${2}")
+	s = intlPhonePattern.ReplaceAllString(s, "${1}****${2}")
+	s = usPhonePattern.ReplaceAllString(s, "${1}****")
+	return s
 }
 
 // SerializePayloadForStorage serializes a payload and truncates it to the maximum length.

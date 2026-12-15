@@ -11,15 +11,18 @@ import {entitlement} from '../models';
 import {security} from '../models';
 import {mcp} from '../models';
 import {presets} from '../models';
+import {factbase} from '../models';
 import {gateway} from '../models';
 import {routerbench} from '../models';
 import {sessions} from '../models';
+import {summary} from '../models';
 import {sync} from '../models';
 import {livetrace} from '../models';
 import {logs} from '../models';
 import {prompts} from '../models';
 import {skills} from '../models';
 import {reconciliation} from '../models';
+import {doctor} from '../models';
 import {logging} from '../models';
 import {mitm} from '../models';
 import {context} from '../models';
@@ -148,6 +151,8 @@ export function GetEntitlement():Promise<entitlement.Snapshot>;
 
 export function GetEvalScorecard(arg1:string):Promise<Record<string, any>>;
 
+export function GetFactProjects():Promise<Array<string>>;
+
 export function GetFreeChannelRewards():Promise<Record<string, any>>;
 
 export function GetGrantFallbackToBYOK():Promise<boolean>;
@@ -214,6 +219,8 @@ export function GetPricingSyncConfig():Promise<config.PricingSyncConfig>;
 
 export function GetPricingSyncStatus():Promise<usage.PricingSyncStatus>;
 
+export function GetProjectFacts(arg1:string):Promise<Array<factbase.Fact>>;
+
 export function GetProjectUsage():Promise<Array<usage.ProjectUsage>>;
 
 export function GetProviderHealthMetrics(arg1:string):Promise<Array<Record<string, any>>>;
@@ -236,6 +243,8 @@ export function GetRouterBenchRuns():Promise<Array<routerbench.Run>>;
 
 export function GetRouterBenchTasks():Promise<Array<routerbench.Task>>;
 
+export function GetRoutingInstinct():Promise<Record<string, any>>;
+
 export function GetRuntimeStatus():Promise<Record<string, any>>;
 
 export function GetSecurityConfig():Promise<config.SecurityConfig>;
@@ -249,6 +258,8 @@ export function GetSession(arg1:string,arg2:string):Promise<sessions.Session>;
 export function GetSessionMessages(arg1:string,arg2:string):Promise<Array<sessions.Message>>;
 
 export function GetShadowPricing():Promise<Array<usage.ModelPricing>>;
+
+export function GetStandingSummary():Promise<summary.Summary>;
 
 export function GetSyncConfig():Promise<sync.SyncConfig>;
 
@@ -344,6 +355,8 @@ export function QuitApp():Promise<void>;
 
 export function ReadCurrentPrompt(arg1:string):Promise<string>;
 
+export function RebuildProjectFacts(arg1:string):Promise<Record<string, any>>;
+
 export function ReconcileProviderBill(arg1:main.ReconcileRequest):Promise<reconciliation.Report>;
 
 export function RecordUsage(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number):Promise<void>;
@@ -357,6 +370,8 @@ export function RefreshEntitlement():Promise<entitlement.Snapshot>;
 export function Register(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function RegisterMarketNode(arg1:string,arg2:Array<string>,arg3:Array<string>):Promise<Record<string, any>>;
+
+export function RegisterMarketNodeViaTunnel(arg1:string,arg2:Array<string>,arg3:Array<string>):Promise<Record<string, any>>;
 
 export function RemoveKeyQuota():Promise<void>;
 
@@ -372,9 +387,13 @@ export function ResetOptimizationScenario(arg1:string):Promise<Record<string, an
 
 export function ResetResponseCache():Promise<void>;
 
+export function RevertAllCodingToolSetups():Promise<Array<toolsetup.RevertResult>>;
+
 export function RevertCodingToolSetup(arg1:string):Promise<void>;
 
 export function RunDiagnostics():Promise<Record<string, any>>;
+
+export function RunDoctor():Promise<doctor.Report>;
 
 export function RunEvalSuite(arg1:string):Promise<Record<string, any>>;
 
@@ -407,6 +426,8 @@ export function SetActiveOptimizationScenario(arg1:string):Promise<Record<string
 export function SetAttribution(arg1:config.AttributionConfig):Promise<void>;
 
 export function SetAutoLaunch(arg1:boolean):Promise<void>;
+
+export function SetBudgetGuardBlock(arg1:boolean):Promise<void>;
 
 export function SetByokPolicy(arg1:Record<string, any>):Promise<Record<string, any>>;
 
@@ -455,6 +476,8 @@ export function SetShadowPricing(arg1:Array<usage.ModelPricing>):Promise<void>;
 export function SetTLSFingerprintProfile(arg1:string):Promise<void>;
 
 export function SetUnknownModelPolicy(arg1:string):Promise<void>;
+
+export function SetWebhookNotifyURL(arg1:string):Promise<void>;
 
 export function ShowMessage(arg1:string,arg2:string):Promise<void>;
 

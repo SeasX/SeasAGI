@@ -9,7 +9,7 @@ export const SUPPORTED_LOCALES: { code: Locale; label: string }[] = [
   { code: "ko", label: "한국어" },
 ];
 
-export const DEFAULT_LOCALE: Locale = "zh-CN";
+export const DEFAULT_LOCALE: Locale = "en";
 
 interface I18nContextValue {
   locale: Locale;

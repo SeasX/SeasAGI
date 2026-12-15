@@ -19,6 +19,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
+	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 	"github.com/SeasAGI/SeasAGI-Client/internal/rtk"
@@ -146,19 +147,21 @@ func (s *Service) prepareChatRequest(w http.ResponseWriter, r *http.Request, req
 		}
 	}
 
-	if cfg.CavemanEnabled {
+	if cfg.CavemanEnabled && s.pluginActive(plugin.NameOutputTrim) {
 		req.Messages = rtk.CavemanInjectIntoCanonical(req.Messages, true, cfg.CavemanStyle)
 	}
 
 	// RTK：压缩请求中回传的工具结果（role=tool），降低上游 token 消耗
 	rtkPipeline := s.currentRTKPipeline()
-	if rtkPipeline != nil && rtkPipeline.Enabled {
+	if rtkPipeline != nil && rtkPipeline.Enabled && s.pluginActive(plugin.NameContextCompact) {
 		req.Messages = rtk.ApplyPipelineToMessages(req.Messages, rtkPipeline)
 	}
 
 	// 会话上下文压缩（P1-2）：按 token 预算与 prompt cache 过期双触发，只改写历史消息，
 	// 保留 system 与最新一轮 user 原文，图片默认保留。
-	req.Messages = s.applyContextCompaction(req.Messages)
+	if s.pluginActive(plugin.NameContextCompact) {
+		req.Messages = s.applyContextCompaction(req.Messages)
+	}
 
 	// Caveman/RTK 只改 canonical messages；这里把修改后的 messages 回写 raw 并重新
 	// 序列化 bytes，使 Grant 中继（直接转发 bytes）与 Passthrough（转发 raw）

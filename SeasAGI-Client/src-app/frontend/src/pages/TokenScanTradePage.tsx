@@ -5,9 +5,9 @@ import { platformRequest, asPlatformRecord } from "../utils/commands";
 import { useTranslation } from "../i18n";
 import { useMarketStore, type MarketOrder } from "../stores/marketStore";
 
-export function TokenScanTradePage() {
+export function TokenScanTradePage({ orderId: orderIdProp, onDone, onClose }: { orderId?: string; onDone?: () => void; onClose?: () => void }) {
   const [searchParams] = useSearchParams();
-  const orderId = searchParams.get("order") || "";
+  const orderId = orderIdProp || searchParams.get("order") || "";
   const { t } = useTranslation();
   const navigate = useNavigate();
   const setTradeSession = useMarketStore((s) => s.setTradeSession);
@@ -70,7 +70,8 @@ export function TokenScanTradePage() {
         throw new Error(String(errData.error || `HTTP ${resp.status}`));
       }
       const data = asPlatformRecord(resp.body);
-      navigate(`/token-market/my-orders`, { state: { confirmedOrder: data.data } });
+      if (onDone) onDone();
+      else navigate(`/token-market/my-orders`, { state: { confirmedOrder: data.data } });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -88,7 +89,8 @@ export function TokenScanTradePage() {
         const errData = asPlatformRecord(resp.body);
         throw new Error(String(errData.error || `HTTP ${resp.status}`));
       }
-      navigate("/token-market");
+      if (onClose) onClose();
+      else navigate("/token-market");
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {

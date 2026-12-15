@@ -1,21 +1,17 @@
 import { useState, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { ComboPage } from "./ComboPage";
 import { OptimizationPage } from "./OptimizationPage";
-import { ExecAnalysisPage } from "./ExecAnalysisPage";
-import { EvalPage } from "./EvalPage";
 import { useAppStore } from "../stores/appStore";
 import * as cmd from "../utils/commands";
 import { useTranslation } from "../i18n";
 
-type WorkbenchTab = "combos" | "optimization" | "templates" | "analysis" | "eval";
+type WorkbenchTab = "combos" | "optimization" | "templates";
 
 const TAB_LABEL_KEYS: Record<WorkbenchTab, string> = {
   combos: "workbench.tab.combos",
   optimization: "workbench.tab.optimization",
   templates: "workbench.tab.templates",
-  analysis: "workbench.tab.analysis",
-  eval: "workbench.tab.eval",
 };
 
 type TaskType = "general_chat" | "tool_calling" | "structured_output" | "long_context" | "vision";
@@ -42,7 +38,7 @@ export function OptimizationWorkbenchPage() {
   const { t } = useTranslation();
   const initialTab = (searchParams.get("tab") as WorkbenchTab) || "combos";
   const [activeTab, setActiveTab] = useState<WorkbenchTab>(
-    ["combos", "optimization", "templates", "analysis", "eval"].includes(initialTab) ? initialTab : "combos"
+    ["combos", "optimization", "templates"].includes(initialTab) ? initialTab : "combos"
   );
   const [activeTaskType, setActiveTaskType] = useState<TaskType>("general_chat");
   const [activeScenario, setActiveScenario] = useState("");
@@ -50,7 +46,7 @@ export function OptimizationWorkbenchPage() {
 
   useEffect(() => {
     const tab = searchParams.get("tab") as WorkbenchTab;
-    if (tab && ["combos", "optimization", "templates", "analysis", "eval"].includes(tab) && tab !== activeTab) {
+    if (tab && ["combos", "optimization", "templates"].includes(tab) && tab !== activeTab) {
       setActiveTab(tab);
     }
   }, [searchParams]);
@@ -66,6 +62,13 @@ export function OptimizationWorkbenchPage() {
       })
       .catch(() => undefined);
   }, [setTaskProfiles]);
+
+  // Execution analysis and evals moved to the Usage page; links that still
+  // point at the old workbench tabs land there instead.
+  const requestedTab = searchParams.get("tab");
+  if (requestedTab === "analysis" || requestedTab === "eval") {
+    return <Navigate to={`/usage?tab=${requestedTab}`} replace />;
+  }
 
   const switchTab = (tab: WorkbenchTab) => {
     setActiveTab(tab);
@@ -120,7 +123,7 @@ export function OptimizationWorkbenchPage() {
       </div>
 
       <div className="tab-bar">
-        {(["combos", "optimization", "templates", "analysis", "eval"] as WorkbenchTab[]).map((tab) => (
+        {(["combos", "optimization", "templates"] as WorkbenchTab[]).map((tab) => (
           <button
             key={tab}
             className={activeTab === tab ? "active" : ""}
@@ -177,8 +180,6 @@ export function OptimizationWorkbenchPage() {
           />
         )}
         {activeTab === "templates" && <ComboPage embedded showTemplatesTab />}
-        {activeTab === "analysis" && <ExecAnalysisPage />}
-        {activeTab === "eval" && <EvalPage />}
       </div>
     </div>
   );

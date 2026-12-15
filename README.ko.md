@@ -13,9 +13,11 @@
 
 ## 다운로드 — v0.2.7
 
-**[SeasAGI v0.2.7 다운로드 (macOS / Linux / Windows)](https://github.com/SeasX/SeasAGI/releases)**
+**[SeasAGI v0.2.7 다운로드 (macOS / Windows)](https://github.com/SeasX/SeasAGI/releases)**
 
 최신 릴리스: v0.2.7 (2026-12-06) — 11종 코딩 도구 원클릭 연결, 클라이언트·서버 사용성 전면 강화.
+
+Linux 데스크톱 설치 파일은 아직 공개되지 않았습니다. 클라이언트는 `SeasAGI-Client/scripts/build-linux.sh`로 소스에서 빌드할 수 있고, 서버 Linux 바이너리는 모든 릴리스에 포함되어 있습니다.
 
 데스크톱 클라이언트는 **독립적으로 실행**됩니다 — 모든 로컬 게이트웨이 기능은 서버 없이 작동합니다. 서버는 선택 사항이며 원격 채널, 사용량 동기화, 팀 거버넌스에 사용합니다.
 

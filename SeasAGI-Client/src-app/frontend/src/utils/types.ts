@@ -231,6 +231,9 @@ export interface AppConfig {
   context_compact_tool_tokens?: number;
   caveman_enabled: boolean;
   caveman_style: string;
+  plugin_enabled?: Record<string, boolean>;
+  budget_guard_block?: boolean;
+  webhook_notify_url?: string;
   model_combos: ModelCombo[];
   combo_templates: ModelCombo[];
   platform_api_base_url: string;

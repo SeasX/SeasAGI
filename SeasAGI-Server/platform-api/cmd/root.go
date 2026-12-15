@@ -44,6 +44,12 @@ import (
 var adminAssets embed.FS
 
 func Execute() error {
+	// Check secrets before anything else and return the problem as an error:
+	// the file logger is not initialized yet, so ValidateStartup's fatal log
+	// alone would leave the process exiting silently with no visible reason.
+	if err := secpolicy.CheckStartupSecrets(); err != nil {
+		return err
+	}
 	secpolicy.ValidateStartup()
 
 	dbPath := os.Getenv("DB_PATH")

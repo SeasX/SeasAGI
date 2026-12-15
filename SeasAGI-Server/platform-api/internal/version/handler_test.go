@@ -41,8 +41,8 @@ func TestCheck(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response failed: %v", err)
 	}
-	if payload["version"] != "0.2.7" {
-		t.Fatalf("version = %v, want 0.2.7", payload["version"])
+	if payload["version"] != "0.3.0" {
+		t.Fatalf("version = %v, want 0.3.0", payload["version"])
 	}
 	if payload["minimum_version"] != "0.1.0" {
 		t.Fatalf("minimum_version = %v, want 0.1.0", payload["minimum_version"])

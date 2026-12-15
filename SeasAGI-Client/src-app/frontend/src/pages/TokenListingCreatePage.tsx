@@ -43,7 +43,7 @@ const PROTOCOLS = ["openai-chat", "openai-responses", "anthropic", "gemini"];
 let modelRowSeq = 0;
 const nextModelRowKey = () => `model-row-${++modelRowSeq}`;
 
-export function TokenListingCreatePage() {
+export function TokenListingCreatePage({ onDone, onCancel }: { onDone?: () => void; onCancel?: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
@@ -211,7 +211,8 @@ export function TokenListingCreatePage() {
       if (resp.status >= 400) {
         throw new Error(String(asPlatformRecord(resp.body).error || `HTTP ${resp.status}`));
       }
-      navigate("/token-market/my-listings");
+      if (onDone) onDone();
+      else navigate("/token-market/my-listings");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -487,7 +488,7 @@ export function TokenListingCreatePage() {
         {error && <div className="form-error">{error}</div>}
 
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => navigate("/token-market")}>
+          <button type="button" className="btn btn-secondary" onClick={() => (onCancel ? onCancel() : navigate("/token-market"))}>
             {t("common.cancel")}
           </button>
           <button type="submit" className="btn btn-primary" disabled={loading}>
