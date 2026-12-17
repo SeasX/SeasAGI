@@ -4,7 +4,7 @@
 
 # SeasAGI
 
-[![GitHub stars](https://img.shields.io/github/stars/SeasX/SeasAGI?style=flat-square)](https://github.com/SeasX/SeasAGI/stargazers) [![License](https://img.shields.io/badge/license-GPL--3.0%20%2F%20AGPL--3.0-blue?style=flat-square)](LICENSE) [![Build status](https://ci.appveyor.com/api/projects/status/4g7grmbch142stvn?svg=true)](https://ci.appveyor.com/project/Neeke/seasx-seasagi)
+[![GitHub stars](https://img.shields.io/github/stars/SeasX/SeasAGI?style=flat-square)](https://github.com/SeasX/SeasAGI/stargazers) [![License](https://img.shields.io/badge/license-GPL--3.0%20%2F%20AGPL--3.0-blue?style=flat-square)](LICENSE) [![Build status](https://ci.appveyor.com/api/projects/status/4g7grmbch142stvn?svg=true)](https://ci.appveyor.com/project/Neeke/seasx-seasagi) [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/SZNAXZ4J7M)
 
 
 **Local LLM API Intelligent Gateway** — Open-source client + Server Open Core model, unified management of multiple LLM Provider channels, providing intelligent routing, session stickiness, cost optimization, full-chain observability, and team collaborative governance.
@@ -337,6 +337,7 @@ bash SeasAGI-Server-Enterprise/scripts/build.sh
 
 ## Community
 
+- [Discord](https://discord.gg/SZNAXZ4J7M) — Release feedback, integration questions, and chat with other users
 - [GitHub Issues](https://github.com/SeasX/SeasAGI/issues) — Report bugs / Submit suggestions
 - [GitHub Releases](https://github.com/SeasX/SeasAGI/releases) — Download latest version
 

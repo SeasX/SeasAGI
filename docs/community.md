@@ -25,7 +25,8 @@ description to use:
 
 ## Discord
 
-A Discord server is the planned intake channel for release feedback and
-integration questions. Opening it is an account action by the project
-owner; until it exists, GitHub Issues is the intake channel and this
-file is where the Discord invite link will be recorded once live.
+The SeasAGI Discord server is the intake channel for release feedback
+and integration questions: https://discord.gg/SZNAXZ4J7M
+
+GitHub Issues remains the channel for bug reports and feature requests
+that need a durable record.

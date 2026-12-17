@@ -1,0 +1,47 @@
+{
+  "name": "SeasAGI Platform API",
+  "description": "The external API of the SeasAGI enterprise server, hosted at https://SeasAGI.ai/api/v1. It is the control plane behind the SeasAGI client and Token Market: account registration and login, the model catalog, the account's channels and routing combos, subscription plans, usage records, and Token Market grants. It also serves OpenAI-compatible model inference at /chat/completions with a platform API key. Most endpoints require a platform account token (Bearer).",
+  "humanURL": "https://seasagi.ai/",
+  "baseURL": "https://SeasAGI.ai/api/v1",
+  "tags": [
+    "AI",
+    "LLM",
+    "gateway",
+    "model catalog",
+    "token market",
+    "accounts",
+    "open source"
+  ],
+  "properties": [
+    {
+      "type": "OpenAPI",
+      "url": "https://raw.githubusercontent.com/SeasX/SeasAGI/main/docs/openapi.yaml"
+    },
+    {
+      "type": "Documentation",
+      "url": "https://seasagi.ai/"
+    },
+    {
+      "type": "Support",
+      "url": "https://github.com/SeasX/SeasAGI/issues"
+    }
+  ],
+  "contact": [
+    {
+      "FN": "SeasAGI",
+      "url": "https://github.com/SeasX/SeasAGI"
+    }
+  ],
+  "maintainers": [
+    {
+      "FN": "SeasAGI contributors",
+      "url": "https://github.com/SeasX/SeasAGI"
+    }
+  ],
+  "created": "2026-12-14",
+  "modified": "2026-12-15",
+  "specificationVersion": "0.14",
+  "apis": [],
+  "include": [],
+  "image": "https://seasagi.ai/assets/seasagi-icon.png"
+}
