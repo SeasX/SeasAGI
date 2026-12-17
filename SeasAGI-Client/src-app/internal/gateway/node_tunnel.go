@@ -122,11 +122,12 @@ func runTunnelOnce(ctx context.Context, relayBase, nodeID string, svc *Service) 
 		line, err := reader.ReadBytes('\n')
 		if len(line) > 0 {
 			line = bytes.TrimRight(line, "\n")
-			if len(line) > 0 && !bytes.Contains(line, []byte(`"ping"`)) {
-				var frame tunnelRequestFrame
-				if json.Unmarshal(line, &frame) == nil && frame.Type == "request" {
-					go executeTunnelRequest(ctx, relayBase, nodeID, secret, svc, frame)
-				}
+			// Dispatch on the parsed frame type — a substring check
+			// for "ping" would also swallow a request frame whose
+			// headers happen to contain that literal (TM-14).
+			var frame tunnelRequestFrame
+			if len(line) > 0 && json.Unmarshal(line, &frame) == nil && frame.Type == "request" {
+				go executeTunnelRequest(ctx, relayBase, nodeID, secret, svc, frame)
 			}
 		}
 		if err != nil {

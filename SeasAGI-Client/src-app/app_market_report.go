@@ -71,6 +71,20 @@ func (a *App) ensureDeviceID() string {
 	return id
 }
 
+// marketReportID derives the idempotency key for one activity report.
+// It must depend ONLY on fields that are identical across a retry of
+// the same window — device, window start, role, grant, model. An
+// earlier version also hashed the window end and the counts: when a
+// report reached the server but its response was lost, the retry
+// produced a fresh ID and the server double-counted the window
+// (TM-12). Counts are excluded for the same reason: restored entries
+// may merge with newer activity before the retry goes out.
+func marketReportID(deviceID string, windowStart time.Time, e gateway.MarketActivityEntry) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%s|%s|%s",
+		deviceID, windowStart.Format(time.RFC3339), e.Role, e.GrantID, e.Model)))
+	return hex.EncodeToString(sum[:16])
+}
+
 // StartMarketReporter runs the 30s reporting loop for the app's
 // lifetime. Safe to call more than once.
 func (a *App) startMarketReporter(ctx context.Context) {
@@ -121,11 +135,8 @@ func (a *App) marketReportTick() {
 	windowStart := a.reportWindowStart
 	reports := make([]map[string]any, 0, len(entries))
 	for _, e := range entries {
-		sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%s|%s|%s|%s|%d|%d",
-			deviceID, windowStart.Format(time.RFC3339), now.Format(time.RFC3339),
-			e.Role, e.GrantID, e.Model, e.Requests, e.InputTokens+e.OutputTokens)))
 		reports = append(reports, map[string]any{
-			"client_report_id": hex.EncodeToString(sum[:16]),
+			"client_report_id": marketReportID(deviceID, windowStart, e),
 			"role":             e.Role,
 			"device_id":        deviceID,
 			"grant_id":         e.GrantID,
