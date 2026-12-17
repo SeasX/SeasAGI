@@ -26,6 +26,7 @@ type Item = {
 
 type Subscriber = {
   subscription_id: string;
+  grant_id?: string;
   buyer_user_id: string;
   token_label?: string;
   price: number;
@@ -56,6 +57,9 @@ export function TokenProviderEarningsPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirmSubId, setConfirmSubId] = useState<string | null>(null);
+  const [usageGrantId, setUsageGrantId] = useState<string | null>(null);
+  const [usage, setUsage] = useState<{ requests: number; input_tokens: number; output_tokens: number; cost_usd: number; by_model: { key: string; requests: number; input_tokens: number; output_tokens: number; cost_usd: number }[] } | null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
   const load = async () => {
@@ -90,6 +94,27 @@ export function TokenProviderEarningsPage() {
     void load();
   }, []);
 
+  const toggleUsage = async (grantId: string) => {
+    if (usageGrantId === grantId) {
+      setUsageGrantId(null);
+      setUsage(null);
+      return;
+    }
+    setUsageGrantId(grantId);
+    setUsage(null);
+    setUsageLoading(true);
+    try {
+      const resp = await platformRequest("GET", `/token-market/provider/grants/${grantId}/usage?window=30d`);
+      const body = asPlatformRecord(resp.body);
+      if (resp.status >= 400) throw new Error(String(body.error || `HTTP ${resp.status}`));
+      setUsage((body.data || null) as typeof usage);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setUsageLoading(false);
+    }
+  };
+
   const confirm = async (id: string) => {
     setConfirming(true);
     try {
@@ -107,6 +132,16 @@ export function TokenProviderEarningsPage() {
     <div className="page-container">
       <div className="page-header">
         <h1>{t("tokenMarket.providerEarnings")}</h1>
+      </div>
+
+      {/* TM-5: settlement lands in the platform balance (spendable on
+          other tokens today); cash withdrawal is a future feature and
+          is marked as such instead of pretending to exist. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
+        <button className="btn btn-ghost" disabled title={t("tokenMarket.withdrawFutureNote")}>
+          {t("tokenMarket.withdraw")}
+        </button>
+        <span className="form-hint" style={{ margin: 0 }}>{t("tokenMarket.withdrawFutureNote")}</span>
       </div>
 
       {error && <div className="form-error">{error}</div>}
@@ -161,6 +196,11 @@ export function TokenProviderEarningsPage() {
                 <td>{t(STATUS_KEY[s.status] || "tokenMarket.status")}</td>
                 <td>{s.current_period_end || "-"}</td>
                 <td>
+                  {s.grant_id && (
+                    <button className="btn btn-ghost" onClick={() => void toggleUsage(s.grant_id!)} disabled={usageLoading}>
+                      {t("tokenMarket.usageDetail")}
+                    </button>
+                  )}
                   {s.status === "pending" && (
                     <button
                       className="btn btn-primary"
@@ -175,6 +215,44 @@ export function TokenProviderEarningsPage() {
             ))}
           </tbody>
         </table>
+      )}
+
+      {usageGrantId && (
+        <div style={{ marginTop: 16 }}>
+          <h3>{t("tokenMarket.usageDetail")} · 30d</h3>
+          {usageLoading && <p className="form-hint">{t("common.loading")}</p>}
+          {usage && (
+            <>
+              <p className="form-hint">
+                {t("tokenMarket.requests")}: {usage.requests} · {t("tokenMarket.inputTokens")}: {usage.input_tokens} · {t("tokenMarket.outputTokens")}: {usage.output_tokens} · {t("tokenMarket.usageCost")}: {usage.cost_usd.toFixed(4)}
+              </p>
+              {usage.by_model.length > 0 && (
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>{t("tokenMarket.tokenLabel")}</th>
+                      <th>{t("tokenMarket.requests")}</th>
+                      <th>{t("tokenMarket.inputTokens")}</th>
+                      <th>{t("tokenMarket.outputTokens")}</th>
+                      <th>{t("tokenMarket.usageCost")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {usage.by_model.map((m) => (
+                      <tr key={m.key}>
+                        <td>{m.key || "-"}</td>
+                        <td>{m.requests}</td>
+                        <td>{m.input_tokens}</td>
+                        <td>{m.output_tokens}</td>
+                        <td>{m.cost_usd.toFixed(4)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </>
+          )}
+        </div>
       )}
 
       <h2 style={{ marginTop: 32 }}>{t("tokenMarket.payoutBatches")}</h2>

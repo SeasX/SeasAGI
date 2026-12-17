@@ -1926,7 +1926,6 @@
   "settings.takeover.restored": "已还原",
   "settings.takeover.notRestored": "未还原",
   "settings.saved": "已保存",
-  "settings.saveFailed": "保存失败",
   "settings.guardrailTitle": "内容治理",
   "settings.guardrailHint": "在请求进入与响应返回阶段执行内置规则，可选择只告警、脱敏或直接阻断。",
   "settings.guardrailPII": "敏感信息脱敏",
@@ -2310,5 +2309,16 @@
   "log.live.step.interrupted": "已人工中止",
   "log.live.step.retry": "失败，切换下一渠道",
   "log.live.step.skipped": "已跳过",
-  "log.live.step.hold": "等待渠道恢复"
+  "log.live.step.hold": "等待渠道恢复",
+  "tokenMarket.usageDetail": "调用明细",
+  "tokenMarket.requests": "请求数",
+  "tokenMarket.inputTokens": "输入 Token",
+  "tokenMarket.outputTokens": "输出 Token",
+  "tokenMarket.usageCost": "用量成本 (USD)",
+  "settings.marketNodeTransport": "连接方式",
+  "settings.marketNodeTransportUrl": "公网直连",
+  "settings.marketNodeTransportTunnel": "出站隧道（无需公网 IP）",
+  "settings.marketNodeTunnelHint": "客户端主动连接企业中继，买家请求经隧道下发到本机执行。不需要公网地址、端口映射或入站访问；凭证始终只留在这台机器上。",
+  "tokenMarket.withdraw": "提现",
+  "tokenMarket.withdrawFutureNote": "提现功能将在后续版本实现。当前收益直接进入平台余额，可用于购买其他 Token。"
 }

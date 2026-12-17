@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	stdsync "sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -85,6 +87,12 @@ type App struct {
 	grantNotifier func(title, body string)
 	// grantWatcherRunning ensures only one goroutine polls the subscription status.
 	grantWatcherRunning int32
+	// TM-4/TM-6/TM-7 runtime state: tunnel lifecycle + reporter.
+	tunnelMu          stdsync.Mutex
+	tunnelCancel      context.CancelFunc
+	reporterRunning   int32
+	reportWindowStart time.Time
+	clientTimezone    string
 	// routerBenchStore persists RouterBench rows (P1-1); never used for live routing.
 	routerBenchStore *routerbench.Store
 }

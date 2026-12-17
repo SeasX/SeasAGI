@@ -694,6 +694,10 @@ export function RegisterMarketNodeViaTunnel(arg1, arg2, arg3) {
   return window['go']['main']['App']['RegisterMarketNodeViaTunnel'](arg1, arg2, arg3);
 }
 
+export function RegisterTunnelMarketNode(arg1, arg2) {
+  return window['go']['main']['App']['RegisterTunnelMarketNode'](arg1, arg2);
+}
+
 export function RemoveKeyQuota() {
   return window['go']['main']['App']['RemoveKeyQuota']();
 }
@@ -788,6 +792,10 @@ export function SearchSessions(arg1, arg2, arg3) {
 
 export function SelectDirectory() {
   return window['go']['main']['App']['SelectDirectory']();
+}
+
+export function SetClientTimezone(arg1) {
+  return window['go']['main']['App']['SetClientTimezone'](arg1);
 }
 
 export function SetActiveOptimizationScenario(arg1) {

@@ -75,7 +75,14 @@ func (s *Service) NodeProxy(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r = r.WithContext(context.WithValue(r.Context(), nodeAuthCtxKey{}, true))
-	s.handleChat(w, r, formatForPath(path))
+	// TM-6: count what this node served for the 30s activity report
+	// (grant + upstream model come from the relay's signed headers).
+	capture := &usageCaptureWriter{ResponseWriter: w}
+	s.handleChat(capture, r, formatForPath(path))
+	if grantID := r.Header.Get("X-Grant-Id"); grantID != "" {
+		in, out := extractUsage(capture.tail)
+		recordMarketActivity("seller", grantID, r.Header.Get(nodeHeaderModel), in, out)
+	}
 }
 
 // verifyNodeSignature validates HMAC-SHA256(secret, ts + "\n" + path + "\n" + sha256(body)) and the time window.

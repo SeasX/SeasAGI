@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useAppStore } from "../stores/appStore";
 import { useTranslation } from "../i18n";
-import { getAppConfig, getCloudBilling, getRuntimeStatus, fetchFreeChannels, platformRequest } from "../utils/commands";
+import { getAppConfig, getCloudBilling, getRuntimeStatus, fetchFreeChannels, platformRequest, setClientTimezone } from "../utils/commands";
 import { useConfigSync } from "../hooks/useConfigSync";
 import { useMarketStore } from "../stores/marketStore";
 import { normalizeFreeChannels } from "../utils/freeChannels";
@@ -154,6 +154,17 @@ export function Layout({ children }: { children: ReactNode }) {
       return next;
     });
   };
+
+  // TM-7: hand the exact IANA timezone to the backend for the
+  // presence heartbeat's geography derivation.
+  useEffect(() => {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz) void setClientTimezone(tz).catch(() => undefined);
+    } catch {
+      // Intl unavailable — the backend falls back to OS detection.
+    }
+  }, []);
 
   // Auto-expand group containing current route
   useEffect(() => {

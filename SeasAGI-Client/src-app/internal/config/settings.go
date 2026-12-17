@@ -635,6 +635,21 @@ func (s *Service) GetSelectedGrantRelayURL() string {
 	return s.config.SelectedGrantRelayURL
 }
 
+// GetDeviceID returns the persistent installation id used for
+// presence and activity reporting (TM-6/TM-7); empty until set.
+func (s *Service) GetDeviceID() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.config.DeviceID
+}
+
+func (s *Service) SetDeviceID(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.DeviceID = id
+	return s.saveLocked()
+}
+
 // SetMarketGrantStatuses updates the latest known status of Token market Grants, so routing maps channel health based on it (R2-2).
 func (s *Service) SetMarketGrantStatuses(statuses map[string]string) {
 	s.mu.Lock()

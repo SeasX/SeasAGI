@@ -391,7 +391,18 @@ func (a *App) RegisterMarketNode(nodeURL string, models, protocols []string) (ma
 		return nil, fmt.Errorf("node URL must start with http:// or https://")
 	}
 
-	data, err := a.registerNodeOnPlatform(nodeURL, models, protocols)
+	return a.registerMarketNodeCommon(nodeURL, "url", models, protocols)
+}
+
+// RegisterTunnelMarketNode registers the node in TM-4 outbound-tunnel
+// mode: no public URL is needed — this client dials out to the relay
+// and serves market requests over that connection.
+func (a *App) RegisterTunnelMarketNode(models, protocols []string) (map[string]any, error) {
+	return a.registerMarketNodeCommon("", "tunnel", models, protocols)
+}
+
+func (a *App) registerMarketNodeCommon(nodeURL, transport string, models, protocols []string) (map[string]any, error) {
+	data, err := a.registerNodeOnPlatform(nodeURL, transport, models, protocols)
 	if err != nil {
 		return nil, err
 	}
@@ -399,6 +410,7 @@ func (a *App) RegisterMarketNode(nodeURL string, models, protocols []string) (ma
 		cfg := config.MarketNodeConfig{
 			NodeID:        nodeID,
 			NodeURL:       nodeURL,
+			Transport:     transport,
 			ListenPort:    a.gatewaySvc.GetListenPort(),
 			Models:        models,
 			WireProtocols: protocols,
@@ -409,6 +421,7 @@ func (a *App) RegisterMarketNode(nodeURL string, models, protocols []string) (ma
 		}
 	}
 	a.startNodeHeartbeat()
+	a.startNodeTunnel()
 	return a.GetMarketNodeStatus(), nil
 }
 
@@ -419,6 +432,7 @@ func (a *App) GetMarketNodeStatus() map[string]any {
 		"enabled":         cfg.Enabled && gateway.NodeSecretConfigured(),
 		"node_id":         cfg.NodeID,
 		"node_url":        cfg.NodeURL,
+		"transport":       cfg.Transport,
 		"models":          cfg.Models,
 		"wire_protocols":  cfg.WireProtocols,
 		"listen_port":     a.gatewaySvc.GetListenPort(),
@@ -444,6 +458,7 @@ func (a *App) DisableMarketNode() error {
 		// A platform-side deregistration failure does not block the local shutdown, avoiding a residual key staying usable.
 		_, _, _ = a.authSvc.DoPlatformRequest(http.MethodDelete, "/nodes/me", nil)
 	}
+	a.stopNodeTunnel()
 	_ = keychain.DeleteSecret(marketNodeSecretName)
 	gateway.SetNodeSecret("")
 	cfg := a.configSvc.GetMarketNodeConfig()
@@ -455,20 +470,25 @@ func (a *App) DisableMarketNode() error {
 // restoreMarketNode restores the node key at startup and resumes the heartbeat; if the key is missing it attempts to register again.
 func (a *App) restoreMarketNode() {
 	cfg := a.configSvc.GetMarketNodeConfig()
-	if !cfg.Enabled || strings.TrimSpace(cfg.NodeURL) == "" {
+	if !cfg.Enabled {
+		return
+	}
+	if cfg.Transport != "tunnel" && strings.TrimSpace(cfg.NodeURL) == "" {
 		return
 	}
 	if secret, err := keychain.GetSecret(marketNodeSecretName); err == nil && secret != "" {
 		gateway.SetNodeSecret(secret)
 		a.startNodeHeartbeat()
+		a.startNodeTunnel()
 		return
 	}
 	go func() {
 		if !a.authSvc.IsLoggedIn() {
 			return
 		}
-		if _, err := a.registerNodeOnPlatform(cfg.NodeURL, cfg.Models, cfg.WireProtocols); err == nil {
+		if _, err := a.registerNodeOnPlatform(cfg.NodeURL, cfg.Transport, cfg.Models, cfg.WireProtocols); err == nil {
 			a.startNodeHeartbeat()
+			a.startNodeTunnel()
 		}
 	}()
 }
@@ -487,22 +507,27 @@ func (a *App) startNodeHeartbeat() {
 				return
 			case <-ticker.C:
 				cfg := a.configSvc.GetMarketNodeConfig()
-				if !cfg.Enabled || strings.TrimSpace(cfg.NodeURL) == "" {
+				if !cfg.Enabled || (cfg.Transport != "tunnel" && strings.TrimSpace(cfg.NodeURL) == "") {
 					return
 				}
-				_, _ = a.registerNodeOnPlatform(cfg.NodeURL, cfg.Models, cfg.WireProtocols)
+				_, _ = a.registerNodeOnPlatform(cfg.NodeURL, cfg.Transport, cfg.Models, cfg.WireProtocols)
+				a.startNodeTunnel()
 			}
 		}
 	}()
 }
 
 // registerNodeOnPlatform calls the platform registration API and writes the returned shared secret to the keychain and gateway.
-func (a *App) registerNodeOnPlatform(nodeURL string, models, protocols []string) (map[string]any, error) {
+func (a *App) registerNodeOnPlatform(nodeURL, transport string, models, protocols []string) (map[string]any, error) {
 	if !a.authSvc.IsLoggedIn() {
 		return nil, fmt.Errorf("not logged in")
 	}
+	if transport != "tunnel" {
+		transport = "url"
+	}
 	payload, err := json.Marshal(map[string]any{
 		"node_url":       nodeURL,
+		"transport":      transport,
 		"display_name":   "SeasAGI Client Node",
 		"models":         models,
 		"wire_protocols": protocols,

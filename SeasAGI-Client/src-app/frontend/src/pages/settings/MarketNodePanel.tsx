@@ -9,6 +9,7 @@ export function MarketNodePanel() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<Record<string, any> | null>(null);
   const [nodeURL, setNodeURL] = useState("");
+  const [transport, setTransport] = useState<"url" | "tunnel">("url");
   const [models, setModels] = useState("");
   const [protocols, setProtocols] = useState("openai-chat");
   const [busy, setBusy] = useState(false);
@@ -25,6 +26,7 @@ export function MarketNodePanel() {
       const s = await cmd.getMarketNodeStatus();
       setStatus(s);
       setNodeURL(String(s.node_url || ""));
+      setTransport(s.transport === "tunnel" ? "tunnel" : "url");
       setModels(Array.isArray(s.models) ? s.models.join(", ") : "");
       const proto = Array.isArray(s.wire_protocols) && s.wire_protocols.length > 0 ? s.wire_protocols : ["openai-chat"];
       setProtocols(proto.join(", "));
@@ -41,11 +43,13 @@ export function MarketNodePanel() {
     setBusy(true);
     setMessage(null);
     try {
-      const next = await cmd.registerMarketNode(
-        nodeURL.trim(),
-        splitList(models),
-        splitList(protocols),
-      );
+      const next = transport === "tunnel"
+        ? await cmd.registerTunnelMarketNode(splitList(models), splitList(protocols))
+        : await cmd.registerMarketNode(
+            nodeURL.trim(),
+            splitList(models),
+            splitList(protocols),
+          );
       setStatus(next);
       setNodeURL(String(next.node_url || nodeURL));
       setMessage({ ok: true, text: t("settings.marketNodeSaved") });
@@ -132,15 +136,37 @@ export function MarketNodePanel() {
           </div>
         )}
         <div className="form-group">
-          <label>{t("settings.marketNodeUrlLabel")}</label>
-          <input
-            className="form-input"
-            value={nodeURL}
-            onChange={(e) => setNodeURL(e.target.value)}
-            placeholder="https://your-node.example.com"
-          />
-          <p className="hint">{t("settings.marketNodeUrlHint")}</p>
+          <label>{t("settings.marketNodeTransport")}</label>
+          <div className="settings-inline-actions">
+            <button
+              className={transport === "url" ? "btn-primary btn-sm" : "btn-ghost btn-sm"}
+              onClick={() => setTransport("url")}
+              type="button"
+            >
+              {t("settings.marketNodeTransportUrl")}
+            </button>
+            <button
+              className={transport === "tunnel" ? "btn-primary btn-sm" : "btn-ghost btn-sm"}
+              onClick={() => setTransport("tunnel")}
+              type="button"
+            >
+              {t("settings.marketNodeTransportTunnel")}
+            </button>
+          </div>
+          {transport === "tunnel" && <p className="hint">{t("settings.marketNodeTunnelHint")}</p>}
         </div>
+        {transport === "url" && (
+          <div className="form-group">
+            <label>{t("settings.marketNodeUrlLabel")}</label>
+            <input
+              className="form-input"
+              value={nodeURL}
+              onChange={(e) => setNodeURL(e.target.value)}
+              placeholder="https://your-node.example.com"
+            />
+            <p className="hint">{t("settings.marketNodeUrlHint")}</p>
+          </div>
+        )}
         <div className="form-group">
           <label>{t("settings.marketNodeModels")}</label>
           <input
@@ -167,7 +193,7 @@ export function MarketNodePanel() {
           </div>
         )}
         <div className="settings-inline-actions">
-          <button className="btn-primary btn-sm" onClick={handleEnable} disabled={busy || !nodeURL.trim()}>
+          <button className="btn-primary btn-sm" onClick={handleEnable} disabled={busy || (transport === "url" && !nodeURL.trim())}>
             {busy ? t("common.loading") : t("settings.marketNodeEnable")}
           </button>
           <button className="btn-secondary btn-sm" onClick={handleEnableViaTunnel} disabled={busy}>

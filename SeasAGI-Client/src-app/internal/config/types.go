@@ -44,6 +44,7 @@ type AppConfig struct {
 	PricingSync           *PricingSyncConfig `json:"pricing_sync,omitempty"`
 	SelectedGrantID       string             `json:"selected_grant_id,omitempty"`
 	SelectedGrantRelayURL string             `json:"selected_grant_relay_url,omitempty"`
+	DeviceID              string             `json:"device_id,omitempty"`
 	// When GrantFallbackToBYOK is true, fall back to the user's own Key after an explicit subscription Grant forward fails;
 	// defaults to false (fail closed) so users don't think they're using subscription quota while actually consuming their own Key.
 	GrantFallbackToBYOK bool `json:"grant_fallback_to_byok,omitempty"`
@@ -152,6 +153,7 @@ func (c AgentResilienceConfig) ChannelFailoverEnabled() bool {
 type MarketNodeConfig struct {
 	NodeID        string   `json:"node_id,omitempty"`
 	NodeURL       string   `json:"node_url,omitempty"`
+	Transport     string   `json:"transport,omitempty"` // url (default) | tunnel
 	ListenPort    int      `json:"listen_port,omitempty"`
 	Models        []string `json:"models,omitempty"`
 	WireProtocols []string `json:"wire_protocols,omitempty"`

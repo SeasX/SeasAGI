@@ -875,6 +875,17 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 		resp.Body.Close()
 		return nil, parseGrantRelayError(resp.StatusCode, bodyBytes)
 	}
+	// TM-6: count this consumption for the 30s activity report. The
+	// tail reader extracts the usage object when the body completes.
+	model := upstreamModel
+	if model == "" {
+		var probe struct {
+			Model string `json:"model"`
+		}
+		_ = json.Unmarshal(bodyBytes, &probe)
+		model = probe.Model
+	}
+	resp.Body = &usageTailReader{ReadCloser: resp.Body, grantID: grantID, model: model}
 	return resp, nil
 }
 

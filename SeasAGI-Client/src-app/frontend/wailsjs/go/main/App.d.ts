@@ -370,6 +370,7 @@ export function RefreshEntitlement():Promise<entitlement.Snapshot>;
 export function Register(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function RegisterMarketNode(arg1:string,arg2:Array<string>,arg3:Array<string>):Promise<Record<string, any>>;
+export function RegisterTunnelMarketNode(arg1:Array<string>,arg2:Array<string>):Promise<Record<string, any>>;
 
 export function RegisterMarketNodeViaTunnel(arg1:string,arg2:Array<string>,arg3:Array<string>):Promise<Record<string, any>>;
 
@@ -421,6 +422,7 @@ export function SearchSessions(arg1:string,arg2:string,arg3:number):Promise<Arra
 
 export function SelectDirectory():Promise<string>;
 
+export function SetClientTimezone(arg1:string):Promise<void>;
 export function SetActiveOptimizationScenario(arg1:string):Promise<Record<string, any>>;
 
 export function SetAttribution(arg1:config.AttributionConfig):Promise<void>;

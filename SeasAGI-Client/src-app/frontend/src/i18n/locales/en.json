@@ -1926,7 +1926,6 @@
   "settings.takeover.restored": "Restored",
   "settings.takeover.notRestored": "Not restored",
   "settings.saved": "Saved",
-  "settings.saveFailed": "Save failed",
   "settings.guardrailTitle": "Content Governance",
   "settings.guardrailHint": "Run built-in rules before requests and after responses. Choose warn-only, mask, or block.",
   "settings.guardrailPII": "PII masking",
@@ -2310,5 +2309,16 @@
   "log.live.step.interrupted": "Aborted by user",
   "log.live.step.retry": "Failed, switching",
   "log.live.step.skipped": "Skipped",
-  "log.live.step.hold": "Waiting for recovery"
+  "log.live.step.hold": "Waiting for recovery",
+  "tokenMarket.usageDetail": "Usage detail",
+  "tokenMarket.requests": "Requests",
+  "tokenMarket.inputTokens": "Input tokens",
+  "tokenMarket.outputTokens": "Output tokens",
+  "tokenMarket.usageCost": "Usage cost (USD)",
+  "settings.marketNodeTransport": "Connection mode",
+  "settings.marketNodeTransportUrl": "Public URL (direct)",
+  "settings.marketNodeTransportTunnel": "Outbound tunnel (no public IP needed)",
+  "settings.marketNodeTunnelHint": "This client dials out to the enterprise relay and serves market requests over that connection. No public address, port forwarding or inbound access required; credentials never leave this machine.",
+  "tokenMarket.withdraw": "Withdraw",
+  "tokenMarket.withdrawFutureNote": "Withdrawals arrive in a later version. Earnings are credited to your platform balance and can be used to buy other tokens."
 }

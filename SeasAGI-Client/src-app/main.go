@@ -316,6 +316,7 @@ func runDesktop() {
 			}
 			// R1-2: Periodically refresh the subscription status (routing health + expiry/exhaustion reminders).
 			go app.StartMarketGrantWatcher(lifecycleCtx)
+			go app.startMarketReporter(lifecycleCtx)
 			go network.WatchSystemEvents(lifecycleCtx)
 		},
 		OnShutdown: func(_ context.Context) {
