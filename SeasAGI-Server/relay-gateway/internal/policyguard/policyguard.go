@@ -26,8 +26,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 	"github.com/gin-gonic/gin"
+
+	"github.com/SeasAGI/SeasAGI-Server/relay-gateway/internal/logging"
 )
 
 // Tier is a finding's enforcement level.
