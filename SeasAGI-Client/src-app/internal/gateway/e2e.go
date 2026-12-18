@@ -13,6 +13,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -447,8 +448,33 @@ func (r *e2eDecryptReader) Read(p []byte) (int, error) {
 	return r.plain.Read(p)
 }
 
+// maxE2EFrameLine bounds one framed line (a 32KB plaintext chunk is
+// ~44KB in base64; 2MB is generous headroom) so a broken or hostile
+// node cannot make the buyer buffer an unbounded line (TM-23,
+// review hardening).
+const maxE2EFrameLine = 2 << 20
+
+func (r *e2eDecryptReader) readFrameLine() ([]byte, error) {
+	var buf []byte
+	for {
+		frag, err := r.scanner.ReadSlice('\n')
+		buf = append(buf, frag...)
+		if len(buf) > maxE2EFrameLine {
+			return nil, errors.New("sealed response frame exceeds size limit")
+		}
+		switch err {
+		case nil:
+			return buf, nil
+		case bufio.ErrBufferFull:
+			continue
+		default:
+			return buf, err
+		}
+	}
+}
+
 func (r *e2eDecryptReader) nextFrame() error {
-	line, err := r.scanner.ReadBytes('\n')
+	line, err := r.readFrameLine()
 	if len(line) == 0 {
 		return err
 	}

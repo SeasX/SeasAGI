@@ -851,18 +851,26 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 	// TM-18: seal the request when the seller's node publishes an
 	// E2E key. The relay then handles only the envelope; the seller
 	// requires-E2E case fails closed when no key is available.
+	// TM-21 (review): E2E v1 is carried by the chat completions
+	// endpoint only — the relay rejects sealed envelopes elsewhere.
+	// Non-chat grant calls keep their plaintext behavior unless the
+	// seller requires E2E, which fails here with a clear error
+	// instead of sending a call the relay would reject anyway.
 	sealed := false
 	var sealRespKey []byte
 	var sealReqID string
+	sealable := grantRelayPath(sourceFormat, requestedPath) == "/relay/chat/completions"
 	if info := s.e2eInfoForGrant(grantID); info != nil {
 		switch {
-		case info.PubKey != "":
+		case sealable && info.PubKey != "":
 			envBytes, respKey, reqID, serr := sealE2ERequest(info.PubKey, grantID, body)
 			if serr != nil {
 				return nil, fmt.Errorf("sealing market request failed: %w", serr)
 			}
 			body = envBytes
 			sealed, sealRespKey, sealReqID = true, respKey, reqID
+		case info.Required && !sealable:
+			return nil, fmt.Errorf("seller requires end-to-end encryption, which this endpoint cannot carry yet (chat completions only)")
 		case info.Required:
 			return nil, fmt.Errorf("seller requires end-to-end encryption but no node key is available for this grant")
 		}

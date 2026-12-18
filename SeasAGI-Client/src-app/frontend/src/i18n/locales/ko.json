@@ -2323,6 +2323,7 @@
   "settings.marketNodeE2EOptional": "Seal when the buyer supports it",
   "settings.marketNodeE2ERequired": "Require sealed calls",
   "settings.marketNodeE2EHint": "Call content is encrypted on the buyer's machine and only opened here; the relay never sees prompts or completions, and settles from a signed usage receipt. Requiring sealed calls rejects plaintext market traffic to this node.",
+  "settings.marketNodeE2EPubkey": "Node public key",
   "tokenMarket.withdraw": "출금",
   "tokenMarket.withdrawFutureNote": "출금 기능은 이후 버전에서 제공됩니다. 수익은 플랫폼 잔액으로 적립되며 다른 토큰 구매에 사용할 수 있습니다."
 }

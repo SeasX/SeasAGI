@@ -2323,6 +2323,7 @@
   "settings.marketNodeE2EOptional": "Seal when the buyer supports it",
   "settings.marketNodeE2ERequired": "Require sealed calls",
   "settings.marketNodeE2EHint": "Call content is encrypted on the buyer's machine and only opened here; the relay never sees prompts or completions, and settles from a signed usage receipt. Requiring sealed calls rejects plaintext market traffic to this node.",
+  "settings.marketNodeE2EPubkey": "Node public key",
   "tokenMarket.withdraw": "Withdraw",
   "tokenMarket.withdrawFutureNote": "Withdrawals arrive in a later version. Earnings are credited to your platform balance and can be used to buy other tokens."
 }

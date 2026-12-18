@@ -193,6 +193,14 @@ export function MarketNodePanel() {
             </button>
           </div>
           <p className="hint">{t("settings.marketNodeE2EHint")}</p>
+          {status?.e2e_pubkey ? (
+            <p className="hint">
+              {t("settings.marketNodeE2EPubkey")}:{" "}
+              <span className="mono">
+                {status.e2e_pubkey.slice(0, 12)}…{status.e2e_pubkey.slice(-6)}
+              </span>
+            </p>
+          ) : null}
         </div>
         {transport === "url" && (
           <div className="form-group">

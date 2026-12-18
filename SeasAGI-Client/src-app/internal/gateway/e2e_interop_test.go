@@ -185,3 +185,144 @@ func verifyAttestForTest(t *testing.T, value string) {
 		t.Fatalf("attestation timestamp off by %ds", delta)
 	}
 }
+
+// TM-23 (review): a single frame line beyond the cap must surface a
+// read error instead of buffering without bound.
+func TestE2EDecryptRejectsOversizedFrame(t *testing.T) {
+	_, respKey, _, err := sealE2ERequest(mustNodeKeyPair(t), "grt_big", []byte(`{"model":"m"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	huge := strings.Repeat("A", maxE2EFrameLine+1024)
+	r := newE2EDecryptReader(io.NopCloser(strings.NewReader(huge)), respKey, "grt_big", "req")
+	buf := make([]byte, 4096)
+	_, err = r.Read(buf)
+	if err == nil || !strings.Contains(err.Error(), "size limit") {
+		t.Fatalf("expected size-limit error, got %v", err)
+	}
+}
+
+// TM-21/26 (review): a sealed call carried over the TM-4 tunnel —
+// the combination the direct interop test does not cover. The relay
+// (faked) pushes the envelope down the tunnel; response frames must
+// contain no plaintext, carry the terminal attestation, and decrypt
+// back to the upstream completion on the buyer side.
+func TestE2ESealedOverTunnel(t *testing.T) {
+	privB64, pubB64, kerr := GenerateNodeE2EKeyPair() // returns (priv, pub)
+	if kerr != nil {
+		t.Fatal(kerr)
+	}
+	SetNodeE2EPrivateKey(privB64)
+	defer SetNodeE2EPrivateKey("")
+
+	upstream, rec := newRecordingUpstream(t, "/v1/chat/completions", "TUNNEL-SEALED-COMPLETION-5e2f")
+	svc := newIntegrationGateway(t, writeIntegrationConfig(t, upstream.URL, nil))
+	withNodeSecret(t, "node-secret")
+
+	relay := &fakeTunnelRelay{secret: "node-secret", nodeID: "nd_tun1", framesCh: make(chan tunnelResponseFrame, 32)}
+	srv := httptest.NewServer(relay.handler())
+	defer srv.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go RunNodeTunnel(ctx, srv.URL, "nd_tun1", svc)
+
+	prompt := []byte(`{"model":"test-model","messages":[{"role":"user","content":"TUNNEL-SEALED-PROMPT-8b1d"}]}`)
+	envBytes, respKey, envReqID, err := sealE2ERequest(pubB64, "grt_tunnele2e", prompt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodPost, "http://node.local/node/v1/chat/completions", strings.NewReader(string(envBytes)))
+	req.Header.Set("X-SeasAGI-E2E", "1")
+	req.Header.Set("X-Grant-Id", "grt_tunnele2e")
+	req.Header.Set("X-SeasAGI-Request-Id", "relay-req-tunnele2e")
+	signNodeRequest(req, "node-secret", envBytes)
+	frame := tunnelRequestFrame{
+		Type: "request", RequestID: "tun_e2e1", Method: "POST",
+		Path: "/node/v1/chat/completions", Headers: map[string]string{},
+		BodyB64: base64.StdEncoding.EncodeToString(envBytes),
+	}
+	for k, vs := range req.Header {
+		if len(vs) > 0 {
+			frame.Headers[k] = vs[0]
+		}
+	}
+	relay.pushRequest(t, frame)
+
+	var assembled strings.Builder
+	deadline := time.After(10 * time.Second)
+loop:
+	for {
+		select {
+		case fr := <-relay.framesCh:
+			if fr.BodyB64 != "" {
+				chunk, _ := base64.StdEncoding.DecodeString(fr.BodyB64)
+				assembled.Write(chunk)
+			}
+			if fr.Error != "" {
+				t.Fatalf("tunnel error frame: %s", fr.Error)
+			}
+			if fr.Final {
+				break loop
+			}
+		case <-deadline:
+			t.Fatal("timed out waiting for tunnel response frames")
+		}
+	}
+	wire := assembled.String()
+	if strings.Contains(wire, "TUNNEL-SEALED-COMPLETION-5e2f") || strings.Contains(wire, "TUNNEL-SEALED-PROMPT-8b1d") {
+		t.Fatalf("tunnel frames leaked plaintext: %s", wire)
+	}
+	if !strings.Contains(wire, `"attest"`) {
+		t.Fatalf("tunnel frames missing terminal attestation: %s", wire)
+	}
+	// The seller's upstream saw the decrypted prompt.
+	last := rec.last(t)
+	foundPrompt := false
+	for _, m := range last.Messages {
+		if c, _ := m.Content.(string); strings.Contains(c, "TUNNEL-SEALED-PROMPT-8b1d") {
+			foundPrompt = true
+		}
+	}
+	if !foundPrompt {
+		t.Fatalf("seller upstream did not receive the decrypted prompt: %+v", last)
+	}
+	// The buyer recovers the completion.
+	plain, err := io.ReadAll(newE2EDecryptReader(io.NopCloser(strings.NewReader(wire)), respKey, "grt_tunnele2e", envReqID))
+	if err != nil {
+		t.Fatalf("buyer decrypt over tunnel frames: %v", err)
+	}
+	if !strings.Contains(string(plain), "TUNNEL-SEALED-COMPLETION-5e2f") {
+		t.Fatalf("buyer recovered unexpected plaintext: %s", plain)
+	}
+	// The terminal attestation verifies against the node secret and
+	// binds the relay's request id and the grant.
+	lines := strings.Split(strings.TrimSpace(wire), "\n")
+	var lastFrame struct {
+		Attest string `json:"attest"`
+	}
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &lastFrame); err != nil || lastFrame.Attest == "" {
+		t.Fatalf("last frame is not an attestation frame: %s", lines[len(lines)-1])
+	}
+	parts := strings.Split(lastFrame.Attest, ".")
+	raw, _ := base64.RawURLEncoding.DecodeString(parts[0])
+	var att usageAttestation
+	if err := json.Unmarshal(raw, &att); err != nil {
+		t.Fatal(err)
+	}
+	if att.RequestID != "relay-req-tunnele2e" || att.GrantID != "grt_tunnele2e" {
+		t.Fatalf("attestation binding wrong: %+v", att)
+	}
+	if buildUsageAttestation("node-secret", att) != lastFrame.Attest {
+		t.Fatal("attestation MAC does not verify")
+	}
+}
+
+func mustNodeKeyPair(t *testing.T) string {
+	t.Helper()
+	_, pub, err := GenerateNodeE2EKeyPair() // returns (priv, pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pub
+}

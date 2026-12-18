@@ -2323,6 +2323,7 @@
   "settings.marketNodeE2EOptional": "买家支持时加密",
   "settings.marketNodeE2ERequired": "强制加密调用",
   "settings.marketNodeE2EHint": "调用内容在买家机器上加密、只在这台机器上打开；服务端看不到提示词和回复内容，按签名用量回执结账。选强制后，明文的市场调用会被拒绝。",
+  "settings.marketNodeE2EPubkey": "节点公钥",
   "tokenMarket.withdraw": "提现",
   "tokenMarket.withdrawFutureNote": "提现功能将在后续版本实现。当前收益直接进入平台余额，可用于购买其他 Token。"
 }
