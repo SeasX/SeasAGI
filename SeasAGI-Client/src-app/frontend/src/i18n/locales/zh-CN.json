@@ -2319,6 +2319,10 @@
   "settings.marketNodeTransportUrl": "公网直连",
   "settings.marketNodeTransportTunnel": "出站隧道（无需公网 IP）",
   "settings.marketNodeTunnelHint": "客户端主动连接企业中继，买家请求经隧道下发到本机执行。不需要公网地址、端口映射或入站访问；凭证始终只留在这台机器上。",
+  "settings.marketNodeE2E": "端到端加密",
+  "settings.marketNodeE2EOptional": "买家支持时加密",
+  "settings.marketNodeE2ERequired": "强制加密调用",
+  "settings.marketNodeE2EHint": "调用内容在买家机器上加密、只在这台机器上打开；服务端看不到提示词和回复内容，按签名用量回执结账。选强制后，明文的市场调用会被拒绝。",
   "tokenMarket.withdraw": "提现",
   "tokenMarket.withdrawFutureNote": "提现功能将在后续版本实现。当前收益直接进入平台余额，可用于购买其他 Token。"
 }

@@ -372,6 +372,8 @@ export function Register(arg1:string,arg2:string,arg3:string):Promise<void>;
 export function RegisterMarketNode(arg1:string,arg2:Array<string>,arg3:Array<string>):Promise<Record<string, any>>;
 export function RegisterTunnelMarketNode(arg1:Array<string>,arg2:Array<string>):Promise<Record<string, any>>;
 
+export function SetMarketNodeE2ERequired(arg1:boolean):Promise<Record<string, any>>;
+
 export function RegisterMarketNodeViaTunnel(arg1:string,arg2:Array<string>,arg3:Array<string>):Promise<Record<string, any>>;
 
 export function RemoveKeyQuota():Promise<void>;

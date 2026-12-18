@@ -158,6 +158,10 @@ type MarketNodeConfig struct {
 	Models        []string `json:"models,omitempty"`
 	WireProtocols []string `json:"wire_protocols,omitempty"`
 	Enabled       bool     `json:"enabled"`
+	// TM-18: seller requires end-to-end encrypted calls on this
+	// node (the node keypair itself lives in the system keychain,
+	// never in this file).
+	E2ERequired bool `json:"e2e_required,omitempty"`
 }
 
 // RateLimitConfig is the global rate limit config, modeled after OmniRoute's per-connection rateLimitOverrides.

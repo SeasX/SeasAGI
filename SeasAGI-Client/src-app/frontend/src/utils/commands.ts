@@ -272,8 +272,9 @@ type WailsAppApi = {
   GetRateLimitConfig(): Promise<Record<string, any>>;
   SetRateLimitConfig(config: Record<string, any>): Promise<void>;
   RegisterMarketNode(nodeURL: string, models: string[], protocols: string[]): Promise<Record<string, any>>;
-  RegisterMarketNodeViaTunnel(tunnelType: string, models: string[], protocols: string[]): Promise<Record<string, any>>;
   RegisterTunnelMarketNode(models: string[], protocols: string[]): Promise<Record<string, any>>;
+  SetMarketNodeE2ERequired(required: boolean): Promise<Record<string, any>>;
+  RegisterMarketNodeViaTunnel(tunnelType: string, models: string[], protocols: string[]): Promise<Record<string, any>>;
   SetClientTimezone(tz: string): Promise<void>;
   GetMarketNodeStatus(): Promise<Record<string, any>>;
   DisableMarketNode(): Promise<void>;
@@ -1262,19 +1263,25 @@ export async function registerMarketNode(
   return getAppApi().RegisterMarketNode(nodeURL, models, protocols);
 }
 
+export async function registerTunnelMarketNode(
+  models: string[],
+  protocols: string[],
+): Promise<Record<string, any>> {
+  return getAppApi().RegisterTunnelMarketNode(models, protocols);
+}
+
+export async function setMarketNodeE2ERequired(
+  required: boolean,
+): Promise<Record<string, any>> {
+  return getAppApi().SetMarketNodeE2ERequired(required);
+}
+
 export async function registerMarketNodeViaTunnel(
   tunnelType: string,
   models: string[],
   protocols: string[],
 ): Promise<Record<string, any>> {
   return getAppApi().RegisterMarketNodeViaTunnel(tunnelType, models, protocols);
-}
-
-export async function registerTunnelMarketNode(
-  models: string[],
-  protocols: string[],
-): Promise<Record<string, any>> {
-  return getAppApi().RegisterTunnelMarketNode(models, protocols);
 }
 
 export async function setClientTimezone(tz: string): Promise<void> {

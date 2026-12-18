@@ -698,6 +698,10 @@ export function RegisterTunnelMarketNode(arg1, arg2) {
   return window['go']['main']['App']['RegisterTunnelMarketNode'](arg1, arg2);
 }
 
+export function SetMarketNodeE2ERequired(arg1) {
+  return window['go']['main']['App']['SetMarketNodeE2ERequired'](arg1);
+}
+
 export function RemoveKeyQuota() {
   return window['go']['main']['App']['RemoveKeyQuota']();
 }

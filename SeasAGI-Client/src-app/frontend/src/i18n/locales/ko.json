@@ -2319,6 +2319,10 @@
   "settings.marketNodeTransportUrl": "공인 URL(직접)",
   "settings.marketNodeTransportTunnel": "아웃바운드 터널(공인 IP 불필요)",
   "settings.marketNodeTunnelHint": "이 클라이언트가 기업 릴레이로 아웃바운드 연결을 맺고 그 연결을 통해 요청을 처리합니다. 공인 주소나 포트 포워딩이 필요 없으며, 자격 증명은 이 기기를 떠나지 않습니다.",
+  "settings.marketNodeE2E": "End-to-end encryption",
+  "settings.marketNodeE2EOptional": "Seal when the buyer supports it",
+  "settings.marketNodeE2ERequired": "Require sealed calls",
+  "settings.marketNodeE2EHint": "Call content is encrypted on the buyer's machine and only opened here; the relay never sees prompts or completions, and settles from a signed usage receipt. Requiring sealed calls rejects plaintext market traffic to this node.",
   "tokenMarket.withdraw": "출금",
   "tokenMarket.withdrawFutureNote": "출금 기능은 이후 버전에서 제공됩니다. 수익은 플랫폼 잔액으로 적립되며 다른 토큰 구매에 사용할 수 있습니다."
 }

@@ -848,12 +848,35 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 		}
 	}
 
+	// TM-18: seal the request when the seller's node publishes an
+	// E2E key. The relay then handles only the envelope; the seller
+	// requires-E2E case fails closed when no key is available.
+	sealed := false
+	var sealRespKey []byte
+	var sealReqID string
+	if info := s.e2eInfoForGrant(grantID); info != nil {
+		switch {
+		case info.PubKey != "":
+			envBytes, respKey, reqID, serr := sealE2ERequest(info.PubKey, grantID, body)
+			if serr != nil {
+				return nil, fmt.Errorf("sealing market request failed: %w", serr)
+			}
+			body = envBytes
+			sealed, sealRespKey, sealReqID = true, respKey, reqID
+		case info.Required:
+			return nil, fmt.Errorf("seller requires end-to-end encryption but no node key is available for this grant")
+		}
+	}
+
 	url := strings.TrimRight(relayURL, "/") + grantRelayPath(sourceFormat, requestedPath)
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if sealed {
+		req.Header.Set(e2eHeader, "1")
+	}
 	req.Header.Set("Authorization", "Bearer "+s.authSvc.GetPlatformToken())
 	req.Header.Set("X-Grant-Id", grantID)
 	if upstreamModel != "" {
@@ -871,9 +894,14 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 		return nil, err
 	}
 	if resp.StatusCode >= 400 {
-		bodyBytes, _ := io.ReadAll(resp.Body)
+		errBody, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		return nil, parseGrantRelayError(resp.StatusCode, bodyBytes)
+		if sealed {
+			if plain, perr := io.ReadAll(newE2EDecryptReader(io.NopCloser(bytes.NewReader(errBody)), sealRespKey, grantID, sealReqID)); perr == nil && len(plain) > 0 {
+				errBody = plain
+			}
+		}
+		return nil, parseGrantRelayError(resp.StatusCode, errBody)
 	}
 	// TM-6: count this consumption for the 30s activity report. The
 	// tail reader extracts the usage object when the body completes.
@@ -885,8 +913,58 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 		_ = json.Unmarshal(bodyBytes, &probe)
 		model = probe.Model
 	}
+	if sealed {
+		// TM-18: the tail reader must see plaintext (it extracts
+		// usage for the TM-6 buyer report), so decryption sits
+		// directly on the wire body.
+		resp.Body = newE2EDecryptReader(resp.Body, sealRespKey, grantID, sealReqID)
+	}
 	resp.Body = &usageTailReader{ReadCloser: resp.Body, grantID: grantID, model: model}
 	return resp, nil
+}
+
+// grantE2EInfo mirrors the platform's per-grant E2E view
+// (GET /token-market/grants/:id/e2e-key).
+type grantE2EInfo struct {
+	Available bool   `json:"available"`
+	Required  bool   `json:"e2e_required"`
+	PubKey    string `json:"e2e_pubkey"`
+	NodeID    string `json:"node_id"`
+}
+
+type cachedE2EInfo struct {
+	info *grantE2EInfo
+	at   time.Time
+}
+
+// e2eInfoForGrant fetches (and briefly caches) the seller node's
+// E2E parameters for a grant. A fetch error serves the last known
+// value when one exists — a seller's require-E2E stance must not be
+// forgotten just because the platform hiccuped.
+func (s *Service) e2eInfoForGrant(grantID string) *grantE2EInfo {
+	s.e2eInfoMu.Lock()
+	defer s.e2eInfoMu.Unlock()
+	if s.e2eInfoCache == nil {
+		s.e2eInfoCache = make(map[string]*cachedE2EInfo)
+	}
+	if hit, ok := s.e2eInfoCache[grantID]; ok && time.Since(hit.at) < time.Minute {
+		return hit.info
+	}
+	status, raw, err := s.authSvc.DoPlatformRequest(http.MethodGet, "/token-market/grants/"+grantID+"/e2e-key", nil)
+	if err == nil && status < 400 {
+		var payload struct {
+			Data grantE2EInfo `json:"data"`
+		}
+		if json.Unmarshal(raw, &payload) == nil {
+			info := payload.Data
+			s.e2eInfoCache[grantID] = &cachedE2EInfo{info: &info, at: time.Now()}
+			return &info
+		}
+	}
+	if hit, ok := s.e2eInfoCache[grantID]; ok {
+		return hit.info
+	}
+	return nil
 }
 
 // grantRelayPath selects the relay endpoint by source protocol.

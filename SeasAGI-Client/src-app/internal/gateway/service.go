@@ -61,6 +61,10 @@ type Service struct {
 	healthChecker   *providers.HealthChecker
 	healthCtx       context.Context
 	healthCancel    context.CancelFunc
+	// TM-18: per-grant E2E key info cache (seller node public key +
+	// requirement), refreshed from the platform at most every minute.
+	e2eInfoMu    sync.Mutex
+	e2eInfoCache map[string]*cachedE2EInfo
 	// Combo metrics tracking
 	comboMetrics map[string]*ComboRouteMetrics
 	metricsMu    sync.RWMutex

@@ -10,6 +10,7 @@ export function MarketNodePanel() {
   const [status, setStatus] = useState<Record<string, any> | null>(null);
   const [nodeURL, setNodeURL] = useState("");
   const [transport, setTransport] = useState<"url" | "tunnel">("url");
+  const [e2eRequired, setE2eRequired] = useState(false);
   const [models, setModels] = useState("");
   const [protocols, setProtocols] = useState("openai-chat");
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,7 @@ export function MarketNodePanel() {
       setStatus(s);
       setNodeURL(String(s.node_url || ""));
       setTransport(s.transport === "tunnel" ? "tunnel" : "url");
+      setE2eRequired(Boolean(s.e2e_required));
       setModels(Array.isArray(s.models) ? s.models.join(", ") : "");
       const proto = Array.isArray(s.wire_protocols) && s.wire_protocols.length > 0 ? s.wire_protocols : ["openai-chat"];
       setProtocols(proto.join(", "));
@@ -71,6 +73,21 @@ export function MarketNodePanel() {
       );
       setStatus(next);
       setNodeURL(String(next.node_url || ""));
+      setMessage({ ok: true, text: t("settings.marketNodeSaved") });
+    } catch (e) {
+      setMessage({ ok: false, text: getErrorMessage(e, t("settings.marketNodeSaveFailed")) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleE2EChange = async (required: boolean) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const next = await cmd.setMarketNodeE2ERequired(required);
+      setStatus(next);
+      setE2eRequired(Boolean(next.e2e_required));
       setMessage({ ok: true, text: t("settings.marketNodeSaved") });
     } catch (e) {
       setMessage({ ok: false, text: getErrorMessage(e, t("settings.marketNodeSaveFailed")) });
@@ -154,6 +171,28 @@ export function MarketNodePanel() {
             </button>
           </div>
           {transport === "tunnel" && <p className="hint">{t("settings.marketNodeTunnelHint")}</p>}
+        </div>
+        <div className="form-group">
+          <label>{t("settings.marketNodeE2E")}</label>
+          <div className="settings-inline-actions">
+            <button
+              className={!e2eRequired ? "btn-primary btn-sm" : "btn-ghost btn-sm"}
+              onClick={() => void handleE2EChange(false)}
+              disabled={busy}
+              type="button"
+            >
+              {t("settings.marketNodeE2EOptional")}
+            </button>
+            <button
+              className={e2eRequired ? "btn-primary btn-sm" : "btn-ghost btn-sm"}
+              onClick={() => void handleE2EChange(true)}
+              disabled={busy}
+              type="button"
+            >
+              {t("settings.marketNodeE2ERequired")}
+            </button>
+          </div>
+          <p className="hint">{t("settings.marketNodeE2EHint")}</p>
         </div>
         {transport === "url" && (
           <div className="form-group">

@@ -2319,6 +2319,10 @@
   "settings.marketNodeTransportUrl": "公開URL（直接）",
   "settings.marketNodeTransportTunnel": "アウトバウンドトンネル（公開IP不要）",
   "settings.marketNodeTunnelHint": "このクライアントが企業リレーへ外向きに接続し、その接続経由でリクエストを処理します。公開アドレスやポート開放は不要で、認証情報がこのマシンから出ることはありません。",
+  "settings.marketNodeE2E": "エンドツーエンド暗号化",
+  "settings.marketNodeE2EOptional": "買い手が対応していれば暗号化",
+  "settings.marketNodeE2ERequired": "暗号化を必須にする",
+  "settings.marketNodeE2EHint": "呼び出し内容は買い手のマシンで暗号化され、このマシンでのみ開かれます。リレーはプロンプトや応答を見ず、署名付き使用量レシートで精算します。必須にすると平文のマーケット呼び出しは拒否されます。",
   "tokenMarket.withdraw": "出金",
   "tokenMarket.withdrawFutureNote": "出金機能は今後のバージョンで提供予定です。収益はプラットフォーム残高に入金され、他のトークンの購入に使えます。"
 }
