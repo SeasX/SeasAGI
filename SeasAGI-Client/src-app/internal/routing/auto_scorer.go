@@ -1,5 +1,11 @@
 package routing
 
+// NOTE (2026-12-18, Combo review CB-4): the AutoScorer below is an
+// experimental implementation that is NOT wired into production routing —
+// no caller outside this file and its tests. Live candidate ordering is
+// sortCandidatesByPolicy (stability/cost/latency/throughput/free_first).
+// Do not read this file as evidence of a shipped "auto" strategy.
+
 // ScoringFactor is a scoring factor
 type ScoringFactor string
 

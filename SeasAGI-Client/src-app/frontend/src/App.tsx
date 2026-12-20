@@ -12,10 +12,10 @@ import { AccessTokenPage } from "./pages/AccessTokenPage";
 import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { TeamWorkspacePage } from "./pages/TeamWorkspacePage";
 import { EnterprisePortalPage } from "./pages/EnterprisePortalPage";
-import { PlaygroundPage } from "./pages/PlaygroundPage";
 import { TokenMarketHubPage, TokenListingRedirect, TokenScanTradeRedirect } from "./pages/TokenMarketHubPage";
 import { TranslatorPage } from "./pages/TranslatorPage";
 import { PluginsPage } from "./pages/PluginsPage";
+import { MessagesPage } from "./pages/MessagesPage";
 import { CodingToolsPage } from "./pages/CodingToolsPage";
 import { Layout } from "./components/Layout";
 
@@ -38,7 +38,7 @@ export default function App() {
             <Route path="/subscription" element={<SubscriptionPage />} />
             <Route path="/team" element={<TeamWorkspacePage />} />
             <Route path="/enterprise" element={<EnterprisePortalPage />} />
-            <Route path="/playground" element={<PlaygroundPage />} />
+            <Route path="/playground" element={<Navigate to="/logs?tab=playground" replace />} />
             <Route path="/coding-tools" element={<CodingToolsPage />} />
             <Route path="/token-market" element={<TokenMarketHubPage />} />
             <Route path="/model-index" element={<ModelIndexPage />} />
@@ -52,6 +52,7 @@ export default function App() {
             <Route path="/token-market/provider-earnings" element={<Navigate to="/token-market?tab=earnings" replace />} />
             <Route path="/translator" element={<TranslatorPage />} />
             <Route path="/diagnostics" element={<Navigate to="/logs?tab=diagnostics" replace />} />
+            <Route path="/messages" element={<MessagesPage />} />
             <Route path="/plugins" element={<PluginsPage />} />
           </Routes>
         </Layout>

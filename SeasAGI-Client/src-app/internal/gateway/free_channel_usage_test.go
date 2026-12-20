@@ -1,11 +1,14 @@
 package gateway
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
+	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
+	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 )
 
 // newFreeChannelGateway builds a gateway whose config knows one Token-market free channel and
@@ -77,5 +80,24 @@ func TestNotifyFreeChannelUsageCallsHook(t *testing.T) {
 	case provider := <-got:
 		t.Fatalf("hook called for ordinary channel: %q", provider)
 	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+// R2-D5 pre-flight: with the quota hook reporting the free channel
+// blocked, forwardRequest skips it and surfaces the quota error
+// instead of dispatching upstream.
+func TestForwardSkipsQuotaExhaustedFreeChannel(t *testing.T) {
+	svc := newFreeChannelGateway(t)
+	svc.SetFreeChannelQuotaHook(func(providerID string) bool { return providerID == "cerebras" })
+	steps := []routing.PlanStep{{
+		Channel:       config.Channel{ChannelID: "free-1", ProviderType: "cerebras", BaseURL: "https://free.example.com", Enabled: true},
+		UpstreamModel: "llama-3.3-70b",
+	}}
+	_, _, attempts, err := svc.forwardRequest(context.Background(), steps, &protocol.CanonicalRequest{}, "")
+	if err == nil {
+		t.Fatal("expected an error when the only candidate is quota-blocked")
+	}
+	if len(attempts) != 1 || attempts[0].Status != "free_quota_exhausted" {
+		t.Fatalf("expected one free_quota_exhausted attempt, got %+v", attempts)
 	}
 }

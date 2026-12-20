@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/seasagi-icon.png">
+
+<!-- Primary Meta -->
+<title>对比 — SeasAGI</title>
+<meta name="title" content="对比 — SeasAGI">
+<meta name="description" content="SeasAGI 对比 9Router、cc-switch、FreeLLMAPI：功能与定位逐项对比，只列优势，清晰对比。">
+<meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,智能路由,API Key 管理,成本优化,开源 AI 网关,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
+<meta name="author" content="SeasAGI">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="language" content="zh-CN">
+<meta name="rating" content="general">
+<meta name="distribution" content="global">
+<meta name="theme-color" content="#0A0F1A">
+<link rel="canonical" href="https://SeasAGI.ai/zh/compare.html">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://SeasAGI.ai/zh/compare.html">
+<meta property="og:title" content="对比 — SeasAGI">
+<meta property="og:description" content="SeasAGI 对比 9Router、cc-switch、FreeLLMAPI：功能与定位逐项对比，只列优势，清晰对比。">
+<meta property="og:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="SeasAGI Logo">
+<meta property="og:site_name" content="SeasAGI">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="对比 — SeasAGI">
+<meta name="twitter:description" content="SeasAGI 对比 9Router、cc-switch、FreeLLMAPI：功能与定位逐项对比，只列优势，清晰对比。">
+<meta name="twitter:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta name="twitter:image:alt" content="SeasAGI Logo">
+
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://SeasAGI.ai/compare.html">
+<link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/compare.html">
+<link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/compare.html">
+<link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/compare.html">
+<link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/compare.html">
+
+<!-- Performance -->
+<link rel="preload" href="../assets/fonts-zh.css" as="style">
+<link rel="stylesheet" href="../assets/fonts-zh.css">
+<link rel="preconnect" href="https://github.com">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="preconnect" href="https://discord.com">
+<link rel="dns-prefetch" href="https://discord.com">
+
+<!-- Structured Data -->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "对比 — SeasAGI",
+  "url": "https://SeasAGI.ai/zh/compare.html",
+  "inLanguage": "zh-CN",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "SeasAGI",
+    "url": "https://SeasAGI.ai/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="SeasAGI">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="features.html">功能</a>
+      <a href="architecture.html">架构</a>
+      <a href="compare.html" class="active" aria-current="page">对比</a>
+      <a href="channels.html">通道</a>
+      <a href="coding-tools.html">工具接入</a>
+      <a href="model-index.html">指数</a>
+      <a href="opensource.html">开源</a>
+      <a href="pricing.html">定价</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener" aria-label="GitHub">⭐</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener" aria-label="Discord">💬</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="index.html#download">下载客户端</a>
+    <button class="lang-btn" id="langToggle">日本語</button>
+    <button class="lang-btn" id="menuToggle" type="button">Menu</button>
+  </div>
+</header>
+
+<aside class="side-panel" id="sidePanel" aria-hidden="true">
+  <h3>SeasAGI workspace</h3>
+  <p>One environment for models, channels, and the work between them.</p>
+  <div class="side-tabs"><button class="active" type="button">Today</button><button type="button">Channels</button><button type="button">Settings</button></div>
+  <div class="side-empty">Nothing needs your attention right now.</div>
+</aside>
+
+<main>
+<section class="section" id="compare">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">COMPARISON</span>
+        <h1 class="section-title">竞品优势对比</h1>
+        <p class="section-desc">SeasAGI vs 9Router / cc-switch / FreeLLMAPI — 只列优势，清晰对比</p>
+      </div>
+      <div class="cmp-grid">
+        <article class="cmp-card" data-featured>
+          <div class="cmp-card-head"><span class="cmp-card-icon"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="32" height="32"></span><div><div class="cmp-card-name">SeasAGI</div><span class="cmp-card-tag">Go</span><span class="cmp-card-tag">TypeScript</span></div></div>
+          <p class="cmp-card-desc">开源客户端 + 社区版云端 + 企业版云端的分层 AI 网关平台</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> 桌面原生应用（Wails + 系统托盘 + 自动更新）</li>
+            <li><span class="adv-mark">✓</span> 客户端本地代理，直连 Provider，无服务端瓶颈</li>
+            <li><span class="adv-mark">✓</span> 会话粘滞路由（SHA1 + 30min TTL）</li>
+            <li><span class="adv-mark">✓</span> 动态 429 惩罚降级 + 排序预设</li>
+            <li><span class="adv-mark">✓</span> 完整多租户 + 支付 + 套餐门控</li>
+            <li><span class="adv-mark">✓</span> 18 执行器 + 6 协议翻译 + 多模态扁平化</li>
+            <li><span class="adv-mark">✓</span> MITM 一键接管 AI API 流量</li>
+            <li><span class="adv-mark">✓</span> RTK / Caveman Token 压缩 + 语义缓存</li>
+            <li><span class="adv-mark">✓</span> Fusion 路由 + 模型族回退 + Reasoning Replay</li>
+            <li><span class="adv-mark">✓</span> 诊断中心 + TLS 指纹伪装 + 智能熔断</li>
+            <li><span class="adv-mark">✓</span> Eval 评估 + Plugin Hook + MCP Gateway</li>
+            <li><span class="adv-mark">✓</span> 审计/风控/告警 + i18n 四语言</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">9️⃣</span><div><div class="cmp-card-name">9Router</div><span class="cmp-card-tag">Rust</span></div></div>
+          <p class="cmp-card-desc">Rust 实现的高性能 LLM API 路由器</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Rust 原生高性能，内存安全</li>
+            <li><span class="adv-mark">✓</span> 轻量级单二进制部署</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无桌面客户端，无本地网关代理</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无多租户/计费/支付体系</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无会话粘滞/动态惩罚/健康检查</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无协议翻译/OAuth</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">⚡</span><div><div class="cmp-card-name">cc-switch</div><span class="cmp-card-tag">Go</span></div></div>
+          <p class="cmp-card-desc">Go 实现的 LLM API 切换代理</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Go 实现，部署简单</li>
+            <li><span class="adv-mark">✓</span> 基础模型切换与代理</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无桌面客户端，无本地网关</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无多租户/计费/支付</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无智能路由/Combo/会话粘滞</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无可视化/分析/成本估算</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">🆓</span><div><div class="cmp-card-name">FreeLLMAPI</div><span class="cmp-card-tag">Node.js</span><span class="cmp-card-tag">TypeScript</span></div></div>
+          <p class="cmp-card-desc">自托管 LLM API 网关，前后端 TypeScript 统一栈</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> 前后端 TypeScript 统一栈，开发效率高</li>
+            <li><span class="adv-mark">✓</span> 动态 429 惩罚降级 + Fallback 排序预设</li>
+            <li><span class="adv-mark">✓</span> 丰富的分析可视化 + Playground</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无桌面客户端，服务端代理有单点瓶颈</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无多租户/计费/支付</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 无协议翻译/OAuth/Keychain</li>
+          </ul>
+        </article>
+      </div>
+      <div class="cmp-table-wrap">
+        <table class="cmp-table">
+          <thead><tr>
+            <th>能力维度</th>
+            <th>SeasAGI</th><th>9Router</th><th>cc-switch</th><th>FreeLLMAPI</th>
+          </tr></thead>
+          <tbody>
+            <tr><td>桌面原生客户端</td><td class="cmp-yes">✓ Wails</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>本地网关代理</td><td class="cmp-yes">✓ 直连</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-partial">△ 服务端</td></tr>
+            <tr><td>会话粘滞路由</td><td class="cmp-yes">✓ SHA1</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓ SHA1</td></tr>
+            <tr><td>动态 429 惩罚</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Key 健康检查</td><td class="cmp-yes">✓ 5min</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>per-key Cooldown</td><td class="cmp-yes">✓ 120s</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>多租户 + 支付</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>协议翻译</td><td class="cmp-yes">✓ 6 种</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>OAuth PKCE</td><td class="cmp-yes">✓ 4 Provider</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Keychain 安全存储</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>成本估算</td><td class="cmp-yes">✓ GPT-4o</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>错误分类分布</td><td class="cmp-yes">✓ 7 类</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>请求时间线</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Playground</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Combo 拖拽排序</td><td class="cmp-yes">✓ @dnd-kit</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓ @dnd-kit</td></tr>
+            <tr><td>Token 市场</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>服务端管理面鉴权 / 生产密钥 fail-fast</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Token 压缩 / 语义缓存</td><td class="cmp-yes">✓ RTK + Caveman</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Fusion 路由 / 模型族回退</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Responses API 翻译</td><td class="cmp-yes">✓ 双向</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>A2A / per-key 配额 / CLI</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>审计/风控/告警</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>诊断中心 / 代理体检</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>TLS 指纹伪装 / 智能熔断</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Eval 评估 / 性能审计</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Plugin Hook / MCP Gateway</td><td class="cmp-yes">✓ 14+20</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>i18n</td><td class="cmp-yes">✓ 4 语言</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+      <p class="footer-tagline">本地 LLM API 智能网关</p>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">产品</h4>
+      <a href="features.html">功能特性</a>
+      <a href="model-index.html">AI 模型指数</a>
+      <a href="index.html#download">下载客户端</a>
+      <a href="pricing.html">定价方案</a>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">资源</h4>
+      <a href="https://SeasAGI.ai" target="_blank" rel="noopener">官网</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span class="footer-copy">© 2026 SeasAGI. 客户端 GPL 3.0 · 云端社区版 AGPL 3.0 · 企业版闭源</span>
+    <span><a href="./privacy.html">隐私政策</a> · <a href="./terms.html">服务条款</a> · <a href="https://github.com/SeasX/SeasAGI/blob/main/LICENSE" target="_blank" rel="noopener">许可证</a></span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="entModal">
+  <div class="modal-box">
+    <div class="modal-close">&times;</div>
+    <h3>企业版咨询</h3>
+    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">填写以下信息，我们的团队将在 2 个工作日内与您联系。</p>
+    <form id="entForm">
+      <div class="form-row"><input type="text" name="contact" placeholder="联系人" required/></div>
+      <div class="form-row"><input type="email" name="email" placeholder="邮箱" required/></div>
+      <div class="form-row"><input type="text" name="cname" placeholder="公司名称" required/></div>
+      <div class="form-row"><input type="text" name="tsize" placeholder="团队规模"/></div>
+      <div class="form-row"><input type="text" name="ucase" placeholder="使用场景"/></div>
+      <div class="form-row"><textarea name="msg" rows="3" placeholder="补充说明"></textarea></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">提交</button>
+    </form>
+  </div>
+</div>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

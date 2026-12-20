@@ -27,13 +27,26 @@ var (
 	oauthPollInterval = time.Second
 )
 
-// FetchOAuthProviders fetches the third-party login methods configured on the enterprise server (used by the frontend to render buttons dynamically).
-// When ENTERPRISE_API_BASE_URL is not configured, it returns an empty list and the register/login pages do not show third-party login buttons.
-func (s *Service) FetchOAuthProviders() ([]OAuthProvider, error) {
-	base := enterpriseAPIBaseURL()
-	if base == "" {
-		return nil, nil
+// oauthBaseURL resolves the server the OAuth flow talks to (2026-12-18).
+// An explicit ENTERPRISE_API_BASE_URL wins. Otherwise the flow falls
+// back to the platform API base — whose default is the SeasAGI.ai
+// service, i.e. the enterprise deployment — because desktop users never
+// set the enterprise variable, and without the fallback the one-click
+// buttons could never appear. A server that does not offer OAuth
+// answers 404 on the providers endpoint, which FetchOAuthProviders maps
+// to an empty list, so self-hosted community servers keep hiding the
+// buttons (capability detection instead of an env gate).
+func oauthBaseURL() string {
+	if base := enterpriseAPIBaseURL(); base != "" {
+		return base
 	}
+	return platformAPIBaseURL()
+}
+
+// FetchOAuthProviders fetches the third-party login methods configured on the server (used by the frontend to render buttons dynamically).
+// A server without the OAuth feature (404) yields an empty list and the register/login pages do not show third-party login buttons.
+func (s *Service) FetchOAuthProviders() ([]OAuthProvider, error) {
+	base := oauthBaseURL()
 
 	reqCtx, cancel := context.WithTimeout(context.Background(), oauthHTTPTimeout)
 	defer cancel()
@@ -53,6 +66,9 @@ func (s *Service) FetchOAuthProviders() ([]OAuthProvider, error) {
 		Providers []OAuthProvider `json:"providers"`
 		Error     string          `json:"error"`
 	}
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, nil
+	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, err
 	}
@@ -67,10 +83,10 @@ func (s *Service) FetchOAuthProviders() ([]OAuthProvider, error) {
 
 // StartOAuthLogin runs the third-party OAuth login flow mediated by the enterprise server:
 // 1. Request the enterprise server to create an authorization session and get the authorize redirect URL to open in the browser;
-// 2. Open the browser at the enterprise server's authorize redirect page (the enterprise server 302s to Google/GitHub, then on callback exchanges the code and issues a platform JWT);
+// 2. Open the browser at the enterprise server's authorize redirect page (the enterprise server 302s to Google/GitHub/HuggingFace, then on callback exchanges the code and issues a platform JWT);
 // 3. Poll the enterprise server for the login state and persist it.
 func (s *Service) StartOAuthLogin(providerName string) error {
-	if providerName != "google" && providerName != "github" {
+	if providerName != "google" && providerName != "github" && providerName != "huggingface" {
 		return fmt.Errorf("unsupported oauth provider: %s", providerName)
 	}
 
@@ -116,9 +132,9 @@ func (s *Service) StartOAuthLogin(providerName string) error {
 
 // authorizeOAuth requests the enterprise server to create an OAuth session and returns the session ID and the authorize redirect URL to open in the browser.
 func (s *Service) authorizeOAuth(provider string) (sessionID, authorizeURL string, err error) {
-	base := enterpriseAPIBaseURL()
+	base := oauthBaseURL()
 	if base == "" {
-		return "", "", fmt.Errorf("enterprise api base url is not configured")
+		return "", "", fmt.Errorf("oauth server base url is not configured")
 	}
 
 	payload, err := json.Marshal(map[string]string{"provider": provider})
@@ -126,7 +142,13 @@ func (s *Service) authorizeOAuth(provider string) (sessionID, authorizeURL strin
 		return "", "", err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, base+"/auth/oauth/authorize", bytes.NewReader(payload))
+	// ON-11 (2026-12-18): every OAuth HTTP call carries the shared
+	// timeout — authorize/poll previously used a bare request, so one
+	// black-holed connection wedged oauthRunning=true and blocked all
+	// later one-click logins until the app restarted.
+	reqCtx, cancel := context.WithTimeout(context.Background(), oauthHTTPTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, base+"/auth/oauth/authorize", bytes.NewReader(payload))
 	if err != nil {
 		return "", "", err
 	}
@@ -178,9 +200,9 @@ func (s *Service) pollOAuthToken(sessionID string) (string, error) {
 
 // pollOnce performs a single poll. When done is true, token carries the platform JWT (completed) or err explains the failure.
 func (s *Service) pollOnce(sessionID string) (token string, done bool, err error) {
-	base := enterpriseAPIBaseURL()
+	base := oauthBaseURL()
 	if base == "" {
-		return "", false, fmt.Errorf("enterprise api base url is not configured")
+		return "", false, fmt.Errorf("oauth server base url is not configured")
 	}
 
 	payload, err := json.Marshal(map[string]string{"session_id": sessionID})
@@ -188,7 +210,9 @@ func (s *Service) pollOnce(sessionID string) (token string, done bool, err error
 		return "", false, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, base+"/auth/oauth/poll", bytes.NewReader(payload))
+	reqCtx, cancel := context.WithTimeout(context.Background(), oauthHTTPTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, base+"/auth/oauth/poll", bytes.NewReader(payload))
 	if err != nil {
 		return "", false, err
 	}

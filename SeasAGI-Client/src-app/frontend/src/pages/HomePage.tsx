@@ -478,6 +478,16 @@ export function HomePage() {
         </button>
       </div>
 
+      <div className="section-card coding-tools-entry">
+        <div>
+          <h2>{t("home.modelIndexTitle")}</h2>
+          <p className="hint">{t("home.modelIndexHint")}</p>
+        </div>
+        <button className="btn-primary" onClick={() => navigate("/model-index")}>
+          {t("home.modelIndexAction")}
+        </button>
+      </div>
+
       <div className="section-heading">
         <h2>{t("home.availableChannels")}</h2>
         <p className="hint">{t("home.availableChannelsHint")}</p>

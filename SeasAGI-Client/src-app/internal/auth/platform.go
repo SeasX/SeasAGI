@@ -224,6 +224,16 @@ func (s *Service) FetchOverageUsage() (*OverageUsage, error) {
 // It returns (HTTP status code, raw response body, error). error only indicates local failures (not logged in / request construction failure / network unreachable);
 // 4xx/5xx returned by the platform are passed through faithfully via the status code so callers can handle them with the original semantics.
 func (s *Service) DoPlatformRequest(method, path string, body []byte) (int, []byte, error) {
+	return s.DoPlatformRequestContext(context.Background(), method, path, body)
+}
+
+// DoPlatformRequestContext is DoPlatformRequest with a caller-supplied
+// context: when the context ends (deadline or cancel), the in-flight
+// HTTP request is aborted and its connection closed. Background loops
+// that must never hang on a stuck platform — the 10-minute heartbeat
+// above all — pass a bounded context so a dead connection frees both
+// the client goroutine and the server-side connection.
+func (s *Service) DoPlatformRequestContext(ctx context.Context, method, path string, body []byte) (int, []byte, error) {
 	if !s.IsLoggedIn() {
 		return 0, nil, fmt.Errorf("not logged in")
 	}
@@ -232,7 +242,7 @@ func (s *Service) DoPlatformRequest(method, path string, body []byte) (int, []by
 	}
 
 	doOnce := func(payload []byte, clientPub string) (*http.Response, error) {
-		req, err := http.NewRequest(method, platformAPIBaseURL()+path, bytes.NewReader(payload))
+		req, err := http.NewRequestWithContext(ctx, method, platformAPIBaseURL()+path, bytes.NewReader(payload))
 		if err != nil {
 			return nil, err
 		}

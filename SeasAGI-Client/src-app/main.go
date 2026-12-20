@@ -88,6 +88,7 @@ func runHeadless() {
 	gatewaySvc.SetFreeChannelUsageHook(func(providerID string) {
 		_ = authSvc.ReportFreeChannelUsage(context.Background(), providerID)
 	})
+	gatewaySvc.SetFreeChannelQuotaHook(authSvc.FreeChannelBlocked)
 
 	if port := strings.TrimSpace(os.Getenv("SEASAGI_HEADLESS_CONTROL_PORT")); port != "" {
 		ctrl, err := startHeadlessControl(port, token, authSvc)
@@ -164,6 +165,7 @@ func runDesktop() {
 	gatewaySvc.SetFreeChannelUsageHook(func(providerID string) {
 		_ = authSvc.ReportFreeChannelUsage(context.Background(), providerID)
 	})
+	gatewaySvc.SetFreeChannelQuotaHook(authSvc.FreeChannelBlocked)
 	mitmCADir := filepath.Join(mustHomeDir(), ".seasagi", "mitm")
 	mitmCA, mitmCAErr := mitm.NewCA(mitmCADir)
 	if mitmCAErr != nil {
@@ -247,7 +249,6 @@ func runDesktop() {
 			gatewaySvc.LiveTraces().Close()
 			lifecycleCancel()
 			trayMgr.Stop()
-			_ = app.StopTunnel()
 			_ = app.StopMITM()
 			gatewaySvc.Stop()
 			logRotator.Stop()
@@ -317,6 +318,7 @@ func runDesktop() {
 			// R1-2: Periodically refresh the subscription status (routing health + expiry/exhaustion reminders).
 			go app.StartMarketGrantWatcher(lifecycleCtx)
 			go app.startMarketReporter(lifecycleCtx)
+			go app.startHeartbeat(lifecycleCtx)
 			go network.WatchSystemEvents(lifecycleCtx)
 		},
 		OnShutdown: func(_ context.Context) {

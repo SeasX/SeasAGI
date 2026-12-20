@@ -32,7 +32,6 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/sync"
 	tlsfp "github.com/SeasAGI/SeasAGI-Client/internal/tls"
 	"github.com/SeasAGI/SeasAGI-Client/internal/toolsetup"
-	"github.com/SeasAGI/SeasAGI-Client/internal/tunnel"
 	"github.com/SeasAGI/SeasAGI-Client/internal/updater"
 )
 
@@ -505,51 +504,6 @@ func (a *App) GetLocale() string {
 		return "en"
 	}
 	return val
-}
-
-func (a *App) StartTunnel(tunnelType string) error {
-	return a.tunnelMgr.Start(a.ctx, tunnel.TunnelType(tunnelType))
-}
-
-func (a *App) StopTunnel() error {
-	return a.tunnelMgr.Stop()
-}
-
-func (a *App) IsTunnelRunning() bool {
-	return a.tunnelMgr.IsRunning()
-}
-
-func (a *App) GetTunnelStatus() map[string]any {
-	return a.tunnelMgr.GetStatus()
-}
-
-func (a *App) GetTunnelURL() string {
-	return a.tunnelMgr.GetURL()
-}
-
-// RegisterMarketNodeViaTunnel is the NAT-traversal path for market nodes:
-// it opens a public tunnel to the local gateway (Cloudflare or Tailscale),
-// waits for the tunnel's public URL, and registers that URL as the node
-// address. A seller behind home or office NAT needs no public IP and no
-// manually copied tunnel URL. If a tunnel is already running its URL is
-// reused; the tunnel keeps running afterwards because the relay reaches
-// the node through it.
-func (a *App) RegisterMarketNodeViaTunnel(tunnelType string, models, protocols []string) (map[string]any, error) {
-	if !a.tunnelMgr.IsRunning() {
-		if err := a.tunnelMgr.Start(a.ctx, tunnel.TunnelType(tunnelType)); err != nil {
-			return nil, fmt.Errorf("start tunnel: %w", err)
-		}
-	}
-	deadline := time.Now().Add(30 * time.Second)
-	for {
-		if url := strings.TrimSpace(a.tunnelMgr.GetURL()); url != "" {
-			return a.RegisterMarketNode(url, models, protocols)
-		}
-		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("tunnel did not publish a public URL within 30s; check the tunnel and retry")
-		}
-		time.Sleep(500 * time.Millisecond)
-	}
 }
 
 func (a *App) ListMCPServers() []mcp.MCPServer {

@@ -390,6 +390,20 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	}
 
 	// 阶段 7 路由规划 → 转发 → 记账（defer）→ 写回响应。
+	sessionKey := s.resolver.GetSessionKey(req.Messages)
+	intent.SessionKey = sessionKey
+	if mitm.Matched {
+		// An explicit MITM rule is a manual route choice: it voids any
+		// tier the classifier locked for this session and combo.
+		// ON-2 (2026-12-18): the lock is keyed by combo.Name, but the
+		// request may address the combo by logical name or combo id —
+		// resolve it first or the forget silently misses.
+		if combo, ok := s.configSvc.GetModelComboForRuntime(req.Model); ok {
+			s.resolver.ForgetTierSession(sessionKey, combo.Name)
+		} else {
+			s.resolver.ForgetTierSession(sessionKey, req.Model)
+		}
+	}
 	normalizedModel, plan, err := s.resolver.ResolveChatPlan(req.Model, taskType, intent)
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
@@ -456,7 +470,6 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	// Note: needsReasoning cannot be predicted with the "preferred channel" (CL-14) -- when falling back to other providers
 	// it would inject the wrong reasoning placeholder/merge reasoning. Recompute after the actually used channel is determined (see usedStep below).
 	start := time.Now()
-	sessionKey := s.resolver.GetSessionKey(req.Messages)
 	status := "failure"
 	var errCode *string
 	var errMessage *string
@@ -666,10 +679,11 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			writeJSONError(w, http.StatusBadRequest, message)
 			return
 		}
+		fusionStart := time.Now()
 		fusedText, fusionSteps, fusionErr := s.executeFusion(r.Context(), plan, combo, req.Messages)
 		routeSteps = fusionSteps
 		routeTrace = summarizeAttemptTrace(fusionSteps)
-		s.recordComboMetrics(normalizedModel, len(fusionSteps), fusionErr == nil)
+		s.recordComboMetrics(normalizedModel, len(fusionSteps), fusionErr == nil, time.Since(fusionStart).Milliseconds())
 		if fusionErr != nil {
 			status = "failure"
 			code := "fusion_error"
@@ -849,6 +863,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
+	forwardStart := time.Now()
 	resp, usedStep, attempts, forwardErr := s.forwardRequest(r.Context(), plan, req, sessionKey)
 	routeSteps = attempts
 	routeTrace = summarizeAttemptTrace(attempts)
@@ -863,7 +878,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		protocol.NeedsReasoningContent(usedStep.Channel.ProviderType, usedStep.UpstreamModel)
 	if forwardErr != nil {
 		// Record failure metrics for the combo
-		s.recordComboMetrics(normalizedModel, len(attempts), status == "success")
+		s.recordComboMetrics(normalizedModel, len(attempts), status == "success", time.Since(forwardStart).Milliseconds())
 		providerErr, ok := forwardErr.(*providers.ProviderError)
 		if ok {
 			s.emitPlugin(plugin.HookOnProviderError, &plugin.PluginContext{
@@ -891,7 +906,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 
 	status = "success"
 	// Record success metrics for the combo
-	s.recordComboMetrics(normalizedModel, len(attempts), true)
+	s.recordComboMetrics(normalizedModel, len(attempts), true, time.Since(forwardStart).Milliseconds())
 	writeChatResponse(w, resp, req, needsReasoning, debugTrace, routeSteps, intent)
 	markCanceledAfterCommit()
 }

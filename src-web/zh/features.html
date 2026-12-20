@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/seasagi-icon.png">
+
+<!-- Primary Meta -->
+<title>功能特性 — SeasAGI</title>
+<meta name="title" content="功能特性 — SeasAGI">
+<meta name="description" content="SeasAGI 核心功能：为 AI 基础设施而生的核心能力——智能路由、会话粘性、成本优化与可观测，统一管理多家模型通道。">
+<meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,智能路由,API Key 管理,成本优化,开源 AI 网关,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
+<meta name="author" content="SeasAGI">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="language" content="zh-CN">
+<meta name="rating" content="general">
+<meta name="distribution" content="global">
+<meta name="theme-color" content="#0A0F1A">
+<link rel="canonical" href="https://SeasAGI.ai/zh/features.html">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://SeasAGI.ai/zh/features.html">
+<meta property="og:title" content="功能特性 — SeasAGI">
+<meta property="og:description" content="SeasAGI 核心功能：为 AI 基础设施而生的核心能力——智能路由、会话粘性、成本优化与可观测，统一管理多家模型通道。">
+<meta property="og:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="SeasAGI Logo">
+<meta property="og:site_name" content="SeasAGI">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="功能特性 — SeasAGI">
+<meta name="twitter:description" content="SeasAGI 核心功能：为 AI 基础设施而生的核心能力——智能路由、会话粘性、成本优化与可观测，统一管理多家模型通道。">
+<meta name="twitter:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta name="twitter:image:alt" content="SeasAGI Logo">
+
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://SeasAGI.ai/features.html">
+<link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/features.html">
+<link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/features.html">
+<link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/features.html">
+<link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/features.html">
+
+<!-- Performance -->
+<link rel="preload" href="../assets/fonts-zh.css" as="style">
+<link rel="stylesheet" href="../assets/fonts-zh.css">
+<link rel="preconnect" href="https://github.com">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="preconnect" href="https://discord.com">
+<link rel="dns-prefetch" href="https://discord.com">
+
+<!-- Structured Data -->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "功能特性 — SeasAGI",
+  "url": "https://SeasAGI.ai/zh/features.html",
+  "inLanguage": "zh-CN",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "SeasAGI",
+    "url": "https://SeasAGI.ai/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="SeasAGI">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="features.html" class="active" aria-current="page">功能</a>
+      <a href="architecture.html">架构</a>
+      <a href="compare.html">对比</a>
+      <a href="channels.html">通道</a>
+      <a href="coding-tools.html">工具接入</a>
+      <a href="model-index.html">指数</a>
+      <a href="opensource.html">开源</a>
+      <a href="pricing.html">定价</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener" aria-label="GitHub">⭐</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener" aria-label="Discord">💬</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="index.html#download">下载客户端</a>
+    <button class="lang-btn" id="langToggle">日本語</button>
+    <button class="lang-btn" id="menuToggle" type="button">Menu</button>
+  </div>
+</header>
+
+<aside class="side-panel" id="sidePanel" aria-hidden="true">
+  <h3>SeasAGI workspace</h3>
+  <p>One environment for models, channels, and the work between them.</p>
+  <div class="side-tabs"><button class="active" type="button">Today</button><button type="button">Channels</button><button type="button">Settings</button></div>
+  <div class="side-empty">Nothing needs your attention right now.</div>
+</aside>
+
+<main>
+<section class="section" id="core-features">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">CORE FEATURES</span>
+        <h1 class="section-title">为 AI 基础设施而生的核心能力</h1>
+        <p class="section-desc">从协议适配到智能路由，从成本优化到隐私安全，SeasAGI 覆盖 LLM 网关的每一个环节。</p>
+      </div>
+      <div class="feature-block">
+        <div class="feature-text">
+          <span class="eyebrow">UNIFIED GATEWAY</span>
+          <h3 class="feature-title">一个端点，兼容所有 Provider</h3>
+          <p class="feature-desc">暴露 OpenAI 兼容的 localhost:4318/v1，无需修改现有客户端。内置 18 个执行器 + 6 个转换器，自动适配协议差异。</p>
+        </div>
+        <div class="feature-visual">
+          <div class="fv fv-gateway">
+            <div class="fv-chips"><span class="chip">OpenAI</span><span class="chip">Anthropic</span><span class="chip">Gemini</span><span class="chip">DeepSeek</span><span class="chip">Ollama</span></div>
+            <div class="fv-endpoint"><code>localhost:4318/v1</code></div>
+          </div>
+        </div>
+      </div>
+      <div class="feature-block feature-block-reverse">
+        <div class="feature-visual">
+          <div class="fv fv-chain">
+            <div class="chain-step primary"><strong>Primary</strong><span>OpenAI</span></div>
+            <div class="chain-link">429 惩罚降级 ↓</div>
+            <div class="chain-step backup"><strong>Backup</strong><span>Anthropic</span></div>
+            <div class="chain-link">仍失败 → 兜底 ↓</div>
+            <div class="chain-step fallback"><strong>Fallback</strong>Ollama 本地</div>
+          </div>
+        </div>
+        <div class="feature-text">
+          <span class="eyebrow">SMART ROUTING</span>
+          <h3 class="feature-title">Combo 步骤链，自动降级不停机</h3>
+          <p class="feature-desc">配置主 → 备 → 兜底链路。429 触发 PenaltyManager 惩罚与冷却，会话粘性保证对话不中断。</p>
+        </div>
+      </div>
+      <div class="feature-block">
+        <div class="feature-text">
+          <span class="eyebrow">LOCAL-FIRST</span>
+          <h3 class="feature-title">API Key 永不上传</h3>
+          <p class="feature-desc">Key 仅存本地 Keychain，请求直连 Provider。恒定时间比较防止时序攻击，开源可审计。</p>
+        </div>
+        <div class="feature-visual">
+          <div class="fv fv-local">
+            <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
+              <path d="M60 12l36 14v30c0 26-18 42-36 52-18-10-36-26-36-52V26z" fill="#1A2136" stroke="#22C55E" stroke-width="2.5"></path>
+              <path d="M48 60l8 8 18-18" fill="none" stroke="#22C55E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+              <rect x="52" y="46" width="16" height="14" rx="3" fill="none" stroke="#06B6D4" stroke-width="2.5"></rect>
+              <path d="M55 46v-4a5 5 0 0110 0v4" fill="none" stroke="#06B6D4" stroke-width="2.5"></path>
+            </svg>
+            <div class="fv-local-text"><strong>本地 Keychain</strong><span>请求直连 Provider</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<section class="section section-surface" id="features-more">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">MORE CAPABILITIES</span>
+        <h2 class="section-title">不止于路由，覆盖完整治理链路</h2>
+      </div>
+      <div class="bento-grid">
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"></path></svg></span><h3 class="card-title">成本优化引擎</h3><p class="card-desc">按模型/渠道分组分析，任务类型差异化建议，四种快速策略一键预设。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg></span><h3 class="card-title">全链路可观测性</h3><p class="card-desc">错误分类分布、请求时间线、链路诊断、Recharts 可视化、成本估算，一目了然。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3M4 17v3h3M20 7V4h-3M20 17v3h-3M9 9h6v6H9z"></path></svg></span><h3 class="card-title">Combo 优化工作台</h3><p class="card-desc">我的方案 / 优化建议 / 模板中心 / 执行分析，四个标签页，Combo 拖拽排序。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"></path></svg></span><h3 class="card-title">Playground 即时测试</h3><p class="card-desc">内置聊天测试 UI，Combo 选择器 + 执行链可视化 + 步骤回退状态，边配边测。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20"></path></svg></span><h3 class="card-title">多语言 i18n</h3><p class="card-desc">中文 / 英文 / 日文 / 韩文四语言界面，服务全球开发者团队。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></span><h3 class="card-title">自动健康检查与熔断</h3><p class="card-desc">5 分钟探测 + 自动禁用，逐 Key Cooldown + 熔断器 + 指数退避，保障稳定性。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path></svg></span><h3 class="card-title">MITM 一键接管</h3><p class="card-desc">一键开启 MITM 代理，自动安装 CA 证书 + 设置系统代理，透明接管 AI API 流量路由到本地网关。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h14a2 2 0 012 2z"></path><path d="M7 12h10"></path></svg></span><h3 class="card-title">Token 压缩 + 语义缓存</h3><p class="card-desc">RTK / Caveman 压缩管线与语义缓存，减少冗余 token、截断低价值上下文，提升幂等请求命中率。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"></path><path d="M7 7l10 10M17 7L7 17"></path></svg></span><h3 class="card-title">Fusion 路由 + 协议翻译</h3><p class="card-desc">Fusion 并发候选、模型族回退、Reasoning Replay，Chat Completions / Responses API 双向转换。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"></path></svg></span><h3 class="card-title">系统诊断中心</h3><p class="card-desc">端口、连通性、证书、代理残留、出口 IP 和 TLS 状态统一面板，问题更快发现与修复。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7v10l10 5 10-5V7L12 2z"></path><path d="M2 7l10 5 10-5"></path><path d="M12 22V12"></path></svg></span><h3 class="card-title">TLS 指纹伪装 + 智能熔断</h3><p class="card-desc">自动适配更接近真实客户端的 TLS 指纹，异常时自动熔断与恢复，通道更稳。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path></svg></span><h3 class="card-title">Eval 评估 + 性能审计</h3><p class="card-desc">上线前量化效果，运行中持续看延迟和瓶颈，让路由决策有数据支撑。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg></span><h3 class="card-title">Plugin Hook + MCP Gateway</h3><p class="card-desc">14 个 Hook + 20 个 MCP 工具，把路由、拦截和自动化能力开放出来，按业务流程扩展。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"></path><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"></path></svg></span><h3 class="card-title">Open Core 云端</h3><p class="card-desc">Server 分社区版（AGPL 3.0 基础控制面 + 中继）与企业版（计费、治理、Admin Dashboard），客户端可独立运行。</p></article>
+        <article class="card bento-card"><span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"></path><path d="M3 6h18M16 10a4 4 0 01-8 0"></path></svg></span><h3 class="card-title">Token 市场</h3><p class="card-desc">闲置订阅额度按周共享：模型级单价、容量位并发、平台周结（5% 中继费）、原生协议透传与 A 端节点；管理后台提供看板、告警与争议裁定。</p></article>
+      </div>
+    </div>
+  </section>
+
+<section class="section" id="plugins">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">PLUGINS</span>
+        <h2 class="section-title">11 个默认插件，装好就能用</h2>
+        <p>全部在客户端的 Plugin Management 里统一开关和配置。7 个默认开启，4 个涉及改内容或拦截请求的默认关闭，由你打开。</p>
+      </div>
+      <div class="cmp-table-wrap">
+        <table class="cmp-table">
+          <thead>
+            <tr><th>插件</th><th>作用</th><th>默认</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>request-audit</code></td><td>请求审计</td><td>开</td></tr>
+            <tr><td><code>redact-guard</code></td><td>脱敏守卫</td><td>开</td></tr>
+            <tr><td><code>rate-limit</code></td><td>限流保护</td><td>开</td></tr>
+            <tr><td><code>failover-429</code></td><td>429 自动降级</td><td>开</td></tr>
+            <tr><td><code>quota-watch</code></td><td>配额观察</td><td>开</td></tr>
+            <tr><td><code>cost-attribution</code></td><td>成本归因</td><td>开</td></tr>
+            <tr><td><code>session-sticky</code></td><td>会话粘性</td><td>开</td></tr>
+            <tr><td><code>context-compact</code></td><td>上下文压缩</td><td>关</td></tr>
+            <tr><td><code>output-trim</code></td><td>输出修剪</td><td>关</td></tr>
+            <tr><td><code>budget-guard</code></td><td>预算守卫</td><td>关</td></tr>
+            <tr><td><code>webhook-notify</code></td><td>Webhook 通知</td><td>关</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+      <p class="footer-tagline">本地 LLM API 智能网关</p>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">产品</h4>
+      <a href="#core-features">功能特性</a>
+      <a href="model-index.html">AI 模型指数</a>
+      <a href="index.html#download">下载客户端</a>
+      <a href="pricing.html">定价方案</a>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">资源</h4>
+      <a href="https://SeasAGI.ai" target="_blank" rel="noopener">官网</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span class="footer-copy">© 2026 SeasAGI. 客户端 GPL 3.0 · 云端社区版 AGPL 3.0 · 企业版闭源</span>
+    <span><a href="./privacy.html">隐私政策</a> · <a href="./terms.html">服务条款</a> · <a href="https://github.com/SeasX/SeasAGI/blob/main/LICENSE" target="_blank" rel="noopener">许可证</a></span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="entModal">
+  <div class="modal-box">
+    <div class="modal-close">&times;</div>
+    <h3>企业版咨询</h3>
+    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">填写以下信息，我们的团队将在 2 个工作日内与您联系。</p>
+    <form id="entForm">
+      <div class="form-row"><input type="text" name="contact" placeholder="联系人" required/></div>
+      <div class="form-row"><input type="email" name="email" placeholder="邮箱" required/></div>
+      <div class="form-row"><input type="text" name="cname" placeholder="公司名称" required/></div>
+      <div class="form-row"><input type="text" name="tsize" placeholder="团队规模"/></div>
+      <div class="form-row"><input type="text" name="ucase" placeholder="使用场景"/></div>
+      <div class="form-row"><textarea name="msg" rows="3" placeholder="补充说明"></textarea></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">提交</button>
+    </form>
+  </div>
+</div>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

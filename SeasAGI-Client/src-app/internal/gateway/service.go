@@ -92,6 +92,10 @@ type Service struct {
 	// freeChannelUsageHook is called with the provider id of a free channel imported from the
 	// Token market after a successful request. The app wires it to the enterprise usage report.
 	freeChannelUsageHook func(string)
+	// freeChannelQuotaHook is the pre-flight counterpart (R2-D5): it
+	// reports whether the latest catalog snapshot marks a free channel
+	// unusable, so forwardRequest can skip it before dispatching.
+	freeChannelQuotaHook func(string) bool
 	responseCacheCfg     config.ResponseCacheConfig
 	cacheHits            int64
 	cacheMisses          int64
@@ -578,6 +582,26 @@ func (s *Service) freeChannelProviderFor(channelID string) string {
 		return ""
 	}
 	return ""
+}
+
+// SetFreeChannelQuotaHook registers the pre-flight free-channel gate
+// (R2-D5). Nil (the default) means no gating.
+func (s *Service) SetFreeChannelQuotaHook(fn func(providerID string) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.freeChannelQuotaHook = fn
+}
+
+// freeChannelBlocked asks the quota hook whether this provider's free
+// channel is currently unusable (locked / quota exhausted / ended).
+func (s *Service) freeChannelBlocked(providerID string) bool {
+	if providerID == "" {
+		return false
+	}
+	s.mu.RLock()
+	hook := s.freeChannelQuotaHook
+	s.mu.RUnlock()
+	return hook != nil && hook(providerID)
 }
 
 // notifyFreeChannelUsage fires the usage hook for a free-channel-backed request (best effort).

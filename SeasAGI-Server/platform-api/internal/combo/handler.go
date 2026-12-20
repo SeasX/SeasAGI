@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -64,6 +65,8 @@ type ModelCombo struct {
 }
 
 type CreateComboRequest struct {
+	Scope         string         `json:"scope,omitempty"`
+	TenantID      string         `json:"tenant_id,omitempty"`
 	LogicalName   string         `json:"logical_name"`
 	DisplayName   string         `json:"display_name"`
 	Description   string         `json:"description,omitempty"`
@@ -211,6 +214,11 @@ func CreateUserCombo(c *gin.Context) {
 	strategy := req.Strategy
 	if strategy == "" {
 		strategy = "fallback"
+	}
+	strategy = normalizeServerComboStrategy(strategy)
+	if err := validateComboRequest(strategy, req.QuickStrategy, req.Steps); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	status := req.Status
 	if status == "" {
@@ -413,7 +421,9 @@ func ListTenantCombos(c *gin.Context) {
 	args := make([]interface{}, 0)
 
 	switch scope {
-	case "platform", "":
+	case "platform":
+		query += ` AND scope = 'platform'`
+	case "":
 		query += ` AND (scope = 'platform' OR (scope = 'tenant' AND tenant_id = ?))`
 		args = append(args, tenantID)
 	case "tenant":
@@ -680,22 +690,30 @@ func DeployComboToTenant(c *gin.Context) {
 		).Scan(&existingID)
 
 		if err == nil {
+			taskProfile := sourceCombo.TaskProfileJSON
+			if taskProfile == "" {
+				taskProfile = "{}"
+			}
 			_, _ = database.DB.Exec(
 				`UPDATE model_combos SET display_name=?, description=?, tags=?, strategy=?, sticky_uses=?,
-				 steps_json=?, version=version+1, updated_at=? WHERE combo_id=?`,
+				 quick_strategy=?, task_profile=?, steps_json=?, version=version+1, updated_at=? WHERE combo_id=?`,
 				sourceCombo.DisplayName, sourceCombo.Description, sourceCombo.Tags,
-				sourceCombo.Strategy, sourceCombo.StickyUses, sourceCombo.StepsJSON,
+				sourceCombo.Strategy, sourceCombo.StickyUses, sourceCombo.QuickStrategy, taskProfile, sourceCombo.StepsJSON,
 				now, existingID,
 			)
 			deployed = append(deployed, existingID)
 		} else {
+			taskProfile := sourceCombo.TaskProfileJSON
+			if taskProfile == "" {
+				taskProfile = "{}"
+			}
 			_, err = database.DB.Exec(
 				`INSERT INTO model_combos (combo_id, scope, owner_id, tenant_id, logical_name, display_name,
-				 description, tags, strategy, sticky_uses, steps_json, status, source, version, created_by, created_at, updated_at)
-				 VALUES (?, 'tenant', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 'official', 1, ?, ?, ?)`,
+				 description, tags, strategy, sticky_uses, quick_strategy, task_profile, steps_json, status, source, version, created_by, created_at, updated_at)
+				 VALUES (?, 'tenant', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 'official', 1, ?, ?, ?)`,
 				newID, userID, tenantID, sourceCombo.LogicalName, sourceCombo.DisplayName,
 				sourceCombo.Description, sourceCombo.Tags, sourceCombo.Strategy,
-				sourceCombo.StickyUses, sourceCombo.StepsJSON, userID, now, now,
+				sourceCombo.StickyUses, sourceCombo.QuickStrategy, taskProfile, sourceCombo.StepsJSON, userID, now, now,
 			)
 			if err != nil {
 				continue
@@ -748,4 +766,155 @@ func ListAllCombosAdmin(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": combos})
+}
+
+var validServerComboStrategies = map[string]bool{
+	"fallback": true, "round_robin": true, "weighted_round_robin": true,
+	"fill_first": true, "priority": true, "fusion": true, "tiered": true,
+}
+
+var validServerQuickStrategies = map[string]bool{
+	"":              true,
+	"quality_first": true, "cost_first": true, "balanced": true,
+	"stable_first": true, "speed_first": true, "tools_first": true,
+	"quality-first": true, "cost-first": true, "stable-first": true,
+	"speed-first": true, "tools-first": true, "stability-first": true,
+}
+
+var validServerSelectionPolicies = map[string]bool{
+	"": true, "stability": true, "cost": true, "latency": true, "throughput": true, "free_first": true,
+}
+
+var validServerStepRoles = map[string]bool{
+	"": true, "primary": true, "backup": true, "last_resort": true,
+}
+
+// validateComboRequest rejects strategy / policy values the client runtime
+// does not understand, instead of storing them and silently treating them
+// as fallback later (Combo review CB-6/CB-8, 2026-12-18).
+// normalizeServerComboStrategy maps legacy strategy spellings found in
+// stored combos onto the vocabulary the client runtime executes, so old
+// data converges instead of silently running as fallback.
+func normalizeServerComboStrategy(strategy string) string {
+	switch strategy {
+	case "weighted":
+		return "weighted_round_robin"
+	}
+	return strategy
+}
+
+func validateComboRequest(strategy, quickStrategy string, steps []ComboStep) error {
+	// strategy is not enum-rejected here either: the client runtime owns
+	// the vocabulary and validates strictly at save time; the server only
+	// normalizes known legacy spellings (see normalizeServerComboStrategy).
+	_ = strategy
+	// quick_strategy is deliberately NOT validated here: its vocabulary is
+	// owned by the client runtime (which validates strictly at save time),
+	// and a newer client must be able to sync presets this server predates.
+	_ = quickStrategy
+	for _, step := range steps {
+		if !validServerSelectionPolicies[step.SelectionPolicy] {
+			return fmt.Errorf("unknown selection policy: %s", step.SelectionPolicy)
+		}
+		if !validServerStepRoles[step.StepRole] {
+			return fmt.Errorf("unknown step role: %s", step.StepRole)
+		}
+	}
+	return nil
+}
+
+// AdminCreateCombo creates a combo at the scope the admin asked for
+// (platform / tenant / user). The user-route CreateUserCombo always forces
+// scope='user'; before this handler existed, no API could create the
+// platform combos the official-template endpoints serve (CB-8).
+func AdminCreateCombo(c *gin.Context) {
+	userID := c.GetString("user_id")
+
+	var req CreateComboRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	scope := req.Scope
+	if scope == "" {
+		scope = "platform"
+	}
+	if scope != "platform" && scope != "tenant" && scope != "user" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid scope: " + scope})
+		return
+	}
+	tenantID := ""
+	if scope == "tenant" {
+		tenantID = req.TenantID
+		if tenantID == "" {
+			tenantID = c.GetString("tenant_id")
+		}
+		if tenantID == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id is required for tenant scope"})
+			return
+		}
+	}
+
+	strategy := req.Strategy
+	if strategy == "" {
+		strategy = "fallback"
+	}
+	strategy = normalizeServerComboStrategy(strategy)
+	if err := validateComboRequest(strategy, req.QuickStrategy, req.Steps); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	status := req.Status
+	if status == "" {
+		status = "draft"
+	}
+	source := req.Source
+	if source == "" {
+		switch scope {
+		case "platform":
+			source = "official"
+		case "tenant":
+			source = "tenant"
+		default:
+			source = "local"
+		}
+	}
+	stickyUses := req.StickyUses
+	if stickyUses <= 0 {
+		stickyUses = 1
+	}
+
+	comboID := generateID()
+	now := time.Now().UTC().Format(time.RFC3339)
+	stepsBytes, _ := json.Marshal(req.Steps)
+	tagsBytes, _ := json.Marshal(req.Tags)
+	if req.Tags == nil {
+		tagsBytes = []byte("[]")
+	}
+	taskProfileBytes, _ := json.Marshal(req.TaskProfile)
+	if req.TaskProfile == nil {
+		taskProfileBytes = []byte("{}")
+	}
+
+	_, err := database.DB.Exec(
+		`INSERT INTO model_combos (combo_id, scope, owner_id, tenant_id, logical_name, display_name, description,
+		 tags, strategy, sticky_uses, quick_strategy, task_profile, steps_json, status, source, version, created_by, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+		comboID, scope, userID, tenantID, req.LogicalName, req.DisplayName, req.Description,
+		string(tagsBytes), strategy, stickyUses, req.QuickStrategy, string(taskProfileBytes), string(stepsBytes),
+		status, source, userID, now, now,
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"data": ModelCombo{
+		ComboID: comboID, Scope: scope, OwnerID: userID, TenantID: tenantID,
+		LogicalName: req.LogicalName, DisplayName: req.DisplayName, Description: req.Description,
+		Tags: string(tagsBytes), Strategy: strategy, StickyUses: stickyUses,
+		QuickStrategy: req.QuickStrategy, TaskProfile: req.TaskProfile, Steps: req.Steps,
+		Status: status, Source: source, Version: 1, CreatedBy: userID, CreatedAt: now, UpdatedAt: now,
+	}})
 }

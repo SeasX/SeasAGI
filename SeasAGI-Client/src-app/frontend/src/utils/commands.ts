@@ -208,16 +208,12 @@ type WailsAppApi = {
   ClearLogs(): Promise<void>;
   DeleteSession(app: string, sessionID: string): Promise<void>;
   SyncPlatformChannels(): Promise<void>;
+  SetPlatformChannelEnabled(channelID: string, enabled: boolean): Promise<void>;
   SyncLocalDataToCloud(): Promise<void>;
   OpenInBrowser(url: string): Promise<void>;
   CreateCheckoutSession(planId: string, quantity?: number): Promise<Record<string, any>>;
   GetPlatformAPIBaseURL(): Promise<string>;
   SetPlatformAPIBaseURL(url: string): Promise<void>;
-  StartTunnel(tunnelType: string): Promise<void>;
-  StopTunnel(): Promise<void>;
-  IsTunnelRunning(): Promise<boolean>;
-  GetTunnelStatus(): Promise<Record<string, unknown>>;
-  GetTunnelURL(): Promise<string>;
   GetProviderHealthMetrics(providerId?: string): Promise<ProviderHealthMetric[]>;
   GetProviderHealthSummary(): Promise<ProviderHealthSummary[]>;
   GetByokPolicies(): Promise<BYOKPolicy[]>;
@@ -274,8 +270,10 @@ type WailsAppApi = {
   RegisterMarketNode(nodeURL: string, models: string[], protocols: string[]): Promise<Record<string, any>>;
   RegisterTunnelMarketNode(models: string[], protocols: string[]): Promise<Record<string, any>>;
   SetMarketNodeE2ERequired(required: boolean): Promise<Record<string, any>>;
-  RegisterMarketNodeViaTunnel(tunnelType: string, models: string[], protocols: string[]): Promise<Record<string, any>>;
   SetClientTimezone(tz: string): Promise<void>;
+  GetClientMessages(): Promise<ClientMessageItem[]>;
+  GetUnreadClientMessageCount(): Promise<number>;
+  AckClientMessage(id: string, action: string): Promise<void>;
   GetMarketNodeStatus(): Promise<Record<string, any>>;
   DisableMarketNode(): Promise<void>;
   GetSecurityConfig(): Promise<SecurityConfig>;
@@ -374,6 +372,10 @@ export async function refreshChannelSubscriptionToken(channelId: string): Promis
 
 export async function syncPlatformChannels(): Promise<void> {
   return getAppApi().SyncPlatformChannels();
+}
+
+export async function setPlatformChannelEnabled(channelID: string, enabled: boolean): Promise<void> {
+  return getAppApi().SetPlatformChannelEnabled(channelID, enabled);
 }
 
 export async function syncCustomChannelsToCloud(channels: Record<string, any>[]): Promise<{ message: string; count: number }> {
@@ -759,26 +761,6 @@ export async function setLocale(locale: string): Promise<void> {
 
 export async function getLocale(): Promise<string> {
   return getAppApi().GetLocale();
-}
-
-export async function startTunnel(tunnelType: string): Promise<void> {
-  return getAppApi().StartTunnel(tunnelType);
-}
-
-export async function stopTunnel(): Promise<void> {
-  return getAppApi().StopTunnel();
-}
-
-export async function isTunnelRunning(): Promise<boolean> {
-  return getAppApi().IsTunnelRunning();
-}
-
-export async function getTunnelStatus(): Promise<Record<string, unknown>> {
-  return getAppApi().GetTunnelStatus();
-}
-
-export async function getTunnelURL(): Promise<string> {
-  return getAppApi().GetTunnelURL();
 }
 
 export async function getOfficialComboTemplates(): Promise<ModelCombo[]> {
@@ -1276,16 +1258,35 @@ export async function setMarketNodeE2ERequired(
   return getAppApi().SetMarketNodeE2ERequired(required);
 }
 
-export async function registerMarketNodeViaTunnel(
-  tunnelType: string,
-  models: string[],
-  protocols: string[],
-): Promise<Record<string, any>> {
-  return getAppApi().RegisterMarketNodeViaTunnel(tunnelType, models, protocols);
-}
-
 export async function setClientTimezone(tz: string): Promise<void> {
   return getAppApi().SetClientTimezone(tz);
+}
+
+// ClientMessageItem is one server→client message (private message or
+// ad) as delivered by the heartbeat (MSG-4/5, 2026-12-18).
+export interface ClientMessageItem {
+  id: string;
+  kind: string; // dm | ad
+  title: string;
+  body: string;
+  link_url?: string;
+  created_at: string;
+  expires_at?: string;
+  delivered_at?: string;
+  read_at?: string;
+  dismissed_at?: string;
+}
+
+export async function getClientMessages(): Promise<ClientMessageItem[]> {
+  return getAppApi().GetClientMessages();
+}
+
+export async function getUnreadClientMessageCount(): Promise<number> {
+  return getAppApi().GetUnreadClientMessageCount();
+}
+
+export async function ackClientMessage(id: string, action: "read" | "dismiss"): Promise<void> {
+  return getAppApi().AckClientMessage(id, action);
 }
 
 export async function getMarketNodeStatus(): Promise<Record<string, any>> {

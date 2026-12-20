@@ -23,7 +23,7 @@ export function SettingsPage() {
   const { t, locale, setLocale } = useTranslation();
 
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<"account" | "routing" | "mitm" | "market-node" | "security" | "advanced">("account");
+  const [activeTab, setActiveTab] = useState<"account" | "routing" | "mitm" | "market-node" | "security" | "advanced" | "tools">("account");
   const [routingStrategy, setRoutingStrategy] = useState(appConfig?.routing_strategy || "fallback");
   const [stickyUses, setStickyUses] = useState(appConfig?.sticky_channel_use || 3);
   const [platformApiURL, setPlatformApiURL] = useState("");
@@ -71,7 +71,7 @@ export function SettingsPage() {
   // P3-16: support the ?tab=mitm deep link (jumped from the log page's "create mapping rule").
   useEffect(() => {
     const tab = searchParams.get("tab");
-    const valid = ["account", "routing", "mitm", "market-node", "security", "advanced"];
+    const valid = ["account", "routing", "mitm", "market-node", "security", "advanced", "tools"];
     if (tab && valid.includes(tab)) {
       setActiveTab(tab as typeof activeTab);
     }
@@ -158,6 +158,7 @@ export function SettingsPage() {
         <button className={activeTab === "market-node" ? "active" : ""} onClick={() => setActiveTab("market-node")}>{t("settings.marketNode")}</button>
         <button className={activeTab === "security" ? "active" : ""} onClick={() => setActiveTab("security")}>{t("settings.securityTab")}</button>
         <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>{t("settings.advanced")}</button>
+        <button className={activeTab === "tools" ? "active" : ""} onClick={() => setActiveTab("tools")}>{t("settings.tools")}</button>
       </div>
 
       {activeTab === "account" && (
@@ -583,6 +584,20 @@ export function SettingsPage() {
         <div className="settings-stack">
           <LogRotationPanel />
           <CloudSyncPanel />
+        </div>
+      )}
+
+      {activeTab === "tools" && (
+        <div className="settings-stack">
+          <div className="section-card">
+            <h3>{t("settings.tools")}</h3>
+            <p className="hint">{t("settings.toolsHint")}</p>
+            <div className="settings-tool-links">
+              <NavLink to="/access-token" className="settings-tool-link"><span>{t("nav.accessToken")}</span><span aria-hidden="true">→</span></NavLink>
+              <NavLink to="/coding-tools" className="settings-tool-link"><span>{t("nav.codingTools")}</span><span aria-hidden="true">→</span></NavLink>
+              <NavLink to="/plugins" className="settings-tool-link"><span>{t("nav.plugins")}</span><span aria-hidden="true">→</span></NavLink>
+            </div>
+          </div>
         </div>
       )}
     </div>

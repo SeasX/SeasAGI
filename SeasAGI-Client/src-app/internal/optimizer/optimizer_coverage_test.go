@@ -95,12 +95,12 @@ func TestGetOptimizationPlan_AllModesAndTaskTypes(t *testing.T) {
 	if r := findRec(plan.Recommendations, "gpt-4-turbo", "deepseek-v4-pro"); r == nil {
 		t.Fatalf("expected open-model recommendation gpt-4-turbo -> deepseek-v4-pro")
 	}
-	// At corrected list prices gpt-5 (1.25/10, quality 11) is the cheapest
-	// quality-preserving alternative to claude-3-opus - cheaper than gpt-4o
-	// and higher quality. (With the old wrong gpt-5 price of 5/20 this
-	// recommendation used to land on gpt-4o.)
-	if r := findRec(plan.Recommendations, "claude-3-opus", "gpt-5"); r == nil {
-		t.Fatalf("expected cheaper recommendation claude-3-opus -> gpt-5")
+	// Value mode prefers an open model when one matches on quality: since
+	// glm-5.3 joined the quality table (CB-11, quality 10 = claude-3-opus,
+	// input 1.4 vs opus ~15), the open branch lands on glm-5.3. Before
+	// glm-5.3 was rated, this was gpt-5 (1.25/10, quality 11).
+	if r := findRec(plan.Recommendations, "claude-3-opus", "glm-5.3"); r == nil {
+		t.Fatalf("expected open-model recommendation claude-3-opus -> glm-5.3")
 	}
 	if !hasRecFrom(plan.Recommendations, "gemini-1.5-flash") {
 		t.Fatalf("expected an upgrade recommendation from gemini-1.5-flash")
@@ -118,8 +118,32 @@ func TestGetOptimizationPlan_AllModesAndTaskTypes(t *testing.T) {
 	if qPlan.Strategy != ModeQualityFirst {
 		t.Fatalf("quality plan strategy = %q", qPlan.Strategy)
 	}
-	if r := findRec(qPlan.Recommendations, "gpt-4o", "claude-4-opus"); r == nil {
-		t.Fatalf("expected quality recommendation gpt-4o -> claude-4-opus")
+	// Quality-first picks a highest-rated model in the pool. Since CB-11
+	// the pool includes priced catalog models with tier-proxy quality, and
+	// the tier table rates the claude-fable-5 family at 13 — above
+	// claude-4-opus (12), which was the winner when the pool was limited
+	// to the hand-rated quality table. Family members can tie at the top
+	// (fable-5 and fable-5-1 have tied on price and quality since the
+	// 2026-12-10 price verification), so assert the target carries the
+	// pool's max quality instead of naming one SKU.
+	maxQ := 0
+	for _, p := range svc.pricing {
+		if p.Quality > maxQ {
+			maxQ = p.Quality
+		}
+	}
+	var qRec *Recommendation
+	for i := range qPlan.Recommendations {
+		if qPlan.Recommendations[i].FromModel == "gpt-4o" {
+			qRec = &qPlan.Recommendations[i]
+			break
+		}
+	}
+	if qRec == nil {
+		t.Fatalf("expected a quality recommendation from gpt-4o")
+	}
+	if got := svc.pricing[qRec.ToModel].Quality; got != maxQ {
+		t.Fatalf("quality recommendation gpt-4o -> %s has quality %d, want pool max %d", qRec.ToModel, got, maxQ)
 	}
 
 	// Auto strategy, high savings => cost_optimized.

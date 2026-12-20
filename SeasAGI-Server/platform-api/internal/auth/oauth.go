@@ -44,6 +44,11 @@ type OAuthProviderInfo struct {
 type oauthUserInfo struct {
 	ProviderUserID string
 	Email          string
+	// EmailVerified is the provider's own verification flag for the
+	// returned email (OIDC email_verified / GitHub verified entry). The
+	// email-binding path refuses unverified emails (ON-1, 2026-12-18):
+	// binding by an unverified address is an account-takeover vector.
+	EmailVerified bool
 }
 
 const oauthHTTPTimeout = 15 * time.Second
@@ -173,9 +178,9 @@ func AuthorizeOAuth(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": i18n.TFromContext(c, "auth.tokenGenerationFailed")})
 		return
 	}
-	// Google uses server-side PKCE (S256) to protect the authorization code; GitHub OAuth App does not support PKCE.
+	// Google and HuggingFace use server-side PKCE (S256) to protect the authorization code; GitHub OAuth App does not support PKCE.
 	codeVerifier := ""
-	if cfg.Name == "google" {
+	if cfg.Name == "google" || cfg.Name == "huggingface" {
 		if codeVerifier, err = randomHex(32); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": i18n.TFromContext(c, "auth.tokenGenerationFailed")})
 			return
@@ -226,6 +231,10 @@ func StartOAuth(c *gin.Context) {
 		params.Set("code_challenge_method", "S256")
 	case "github":
 		params.Set("scope", "read:user user:email")
+	case "huggingface":
+		params.Set("scope", "openid profile email")
+		params.Set("code_challenge", oauthS256CodeChallenge(sess.CodeVerifier))
+		params.Set("code_challenge_method", "S256")
 	}
 	c.Redirect(http.StatusFound, cfg.AuthorizeURL+"?"+params.Encode())
 }
@@ -275,7 +284,7 @@ func OAuthCallback(c *gin.Context) {
 		return
 	}
 
-	userID, err := findOrCreateUserByIdentityFn(cfg.Name, info.ProviderUserID, info.Email)
+	userID, err := findOrCreateUserByIdentityFn(cfg.Name, info.ProviderUserID, info.Email, info.EmailVerified)
 	if err != nil {
 		fail(i18n.TFromContext(c, "auth.tokenGenerationFailed"))
 		return
@@ -350,6 +359,15 @@ func resolveProvider(name string) (*oauthProviderConfig, bool) {
 			UserInfoURL:  "https://api.github.com/user",
 			EmailsURL:    "https://api.github.com/user/emails",
 		}, true
+	case "huggingface":
+		return &oauthProviderConfig{
+			Name:         "huggingface",
+			ClientID:     os.Getenv("HUGGINGFACE_CLIENT_ID"),
+			ClientSecret: os.Getenv("HUGGINGFACE_CLIENT_SECRET"),
+			AuthorizeURL: "https://huggingface.co/oauth/authorize",
+			TokenURL:     "https://huggingface.co/oauth/token",
+			UserInfoURL:  "https://huggingface.co/oauth/userinfo",
+		}, true
 	}
 	return nil, false
 }
@@ -357,7 +375,7 @@ func resolveProvider(name string) (*oauthProviderConfig, bool) {
 // listConfiguredProviders returns providers with both client_id and client_secret configured.
 func listConfiguredProviders() []OAuthProviderInfo {
 	providers := []OAuthProviderInfo{}
-	for _, name := range []string{"google", "github"} {
+	for _, name := range []string{"google", "github", "huggingface"} {
 		if cfg, ok := resolveProvider(name); ok && cfg.ClientID != "" && cfg.ClientSecret != "" {
 			providers = append(providers, OAuthProviderInfo{Name: cfg.Name, ClientID: cfg.ClientID})
 		}
@@ -439,10 +457,11 @@ func fetchUserInfo(cfg *oauthProviderConfig, accessToken string) (*oauthUserInfo
 
 	info := &oauthUserInfo{}
 	switch cfg.Name {
-	case "google":
+	case "google", "huggingface":
 		var payload struct {
-			Sub   string `json:"sub"`
-			Email string `json:"email"`
+			Sub           string `json:"sub"`
+			Email         string `json:"email"`
+			EmailVerified bool   `json:"email_verified"`
 		}
 		if err := json.Unmarshal(body, &payload); err != nil {
 			return nil, err
@@ -452,6 +471,7 @@ func fetchUserInfo(cfg *oauthProviderConfig, accessToken string) (*oauthUserInfo
 		}
 		info.ProviderUserID = payload.Sub
 		info.Email = payload.Email
+		info.EmailVerified = payload.EmailVerified
 	case "github":
 		var payload struct {
 			ID    int64  `json:"id"`
@@ -471,6 +491,10 @@ func fetchUserInfo(cfg *oauthProviderConfig, accessToken string) (*oauthUserInfo
 				return nil, err
 			}
 			info.Email = email
+			// fetchGitHubPrimaryEmail only returns a primary + verified entry.
+			info.EmailVerified = true
+		} else {
+			info.EmailVerified = githubEmailIsVerified(cfg, accessToken, info.Email)
 		}
 	default:
 		return nil, fmt.Errorf("unsupported provider")
@@ -529,8 +553,33 @@ func oauthGetJSON(endpoint, accessToken string) ([]byte, error) {
 	return body, nil
 }
 
+// githubEmailIsVerified reports whether /user/emails lists the address as
+// verified for this GitHub account. Fetch/parse failure counts as
+// unverified (fail closed for the binding decision).
+func githubEmailIsVerified(cfg *oauthProviderConfig, accessToken, email string) bool {
+	body, err := oauthGetJSON(cfg.EmailsURL, accessToken)
+	if err != nil {
+		return false
+	}
+	var emails []struct {
+		Email    string `json:"email"`
+		Verified bool   `json:"verified"`
+	}
+	if err := json.Unmarshal(body, &emails); err != nil {
+		return false
+	}
+	for _, e := range emails {
+		if e.Verified && strings.EqualFold(e.Email, email) {
+			return true
+		}
+	}
+	return false
+}
+
 // findOrCreateUserByIdentity resolves the platform account in order: reuse by identity -> bind by email -> create new user.
-func findOrCreateUserByIdentity(provider, providerUserID, email string) (string, error) {
+// Email-based binding and new-account creation require a provider-verified
+// email (ON-1, 2026-12-18); identity reuse does not consult the email.
+func findOrCreateUserByIdentity(provider, providerUserID, email string, emailVerified bool) (string, error) {
 	if database.DB == nil {
 		return "", fmt.Errorf("database not initialized")
 	}
@@ -546,6 +595,10 @@ func findOrCreateUserByIdentity(provider, providerUserID, email string) (string,
 	).Scan(&userID)
 	if err == nil {
 		return userID, nil
+	}
+
+	if !emailVerified {
+		return "", fmt.Errorf("provider email is not verified; refusing to bind or create an account by email")
 	}
 
 	// If a platform account with the same email already exists, bind the identity instead of creating a new one.

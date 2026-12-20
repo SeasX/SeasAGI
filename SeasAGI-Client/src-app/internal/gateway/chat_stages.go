@@ -197,6 +197,27 @@ func extractRouteHints(body *chatBody, req *protocol.CanonicalRequest, mitm mitm
 	}
 	// v0.2.0: 场景化意图识别（Fast Path 启发式），驱动 Combo 按需适配路由
 	intent := routing.DetectIntent(req.Messages)
+	// Refine the complexity tier with what only the raw body shows: tool
+	// definitions and structured-output requirements (both bar the simple
+	// tier — see routing.ClassifyComplexity).
+	{
+		toolCount := 0
+		structured := false
+		if rawBody != nil {
+			if tools, ok := rawBody["tools"].([]any); ok {
+				toolCount = len(tools)
+			}
+			if _, ok := rawBody["response_format"]; ok {
+				structured = true
+			}
+		}
+		if toolCount > 0 || structured {
+			cx := routing.ClassifyComplexity(req.Messages, intent, toolCount, structured)
+			intent.Complexity = cx.Tier
+			intent.ComplexityScore = cx.Score
+			intent.ComplexityReasons = cx.Reasons
+		}
+	}
 	if taskType == "" || taskType == "chat" {
 		// Auto-detect task type from message content when not explicitly set
 		if intent.TaskType != "chat" {

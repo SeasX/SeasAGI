@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="./assets/favicon.png">
+<link rel="apple-touch-icon" href="./assets/seasagi-icon.png">
+
+<!-- Primary Meta -->
+<title>Architecture — SeasAGI</title>
+<meta name="title" content="Architecture — SeasAGI">
+<meta name="description" content="Three steps to connect all providers Download from GitHub Releases for macOS / Windows / Linux, launch the local gateway in one click.">
+<meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
+<meta name="author" content="SeasAGI">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="language" content="en">
+<meta name="rating" content="general">
+<meta name="distribution" content="global">
+<meta name="theme-color" content="#0A0F1A">
+<link rel="canonical" href="https://SeasAGI.ai/architecture.html">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://SeasAGI.ai/architecture.html">
+<meta property="og:title" content="Architecture — SeasAGI">
+<meta property="og:description" content="Three steps to connect all providers Download from GitHub Releases for macOS / Windows / Linux, launch the local gateway in one click.">
+<meta property="og:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="SeasAGI Logo">
+<meta property="og:site_name" content="SeasAGI">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Architecture — SeasAGI">
+<meta name="twitter:description" content="Three steps to connect all providers Download from GitHub Releases for macOS / Windows / Linux, launch the local gateway in one click.">
+<meta name="twitter:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta name="twitter:image:alt" content="SeasAGI Logo">
+
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://SeasAGI.ai/architecture.html">
+<link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/architecture.html">
+<link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/architecture.html">
+<link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/architecture.html">
+<link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/architecture.html">
+
+<!-- Performance -->
+<link rel="preload" href="./assets/fonts-en.css" as="style">
+<link rel="stylesheet" href="./assets/fonts-en.css">
+<link rel="preconnect" href="https://github.com">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="preconnect" href="https://discord.com">
+<link rel="dns-prefetch" href="https://discord.com">
+
+<!-- Structured Data -->
+
+
+<link rel="stylesheet" href="./assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Architecture — SeasAGI",
+  "url": "https://SeasAGI.ai/architecture.html",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "SeasAGI",
+    "url": "https://SeasAGI.ai/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="SeasAGI">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="features.html">Features</a>
+      <a href="architecture.html" class="active" aria-current="page">Architecture</a>
+      <a href="compare.html">Compare</a>
+      <a href="channels.html">Channels</a>
+      <a href="coding-tools.html">Coding Tools</a>
+      <a href="model-index.html">Index</a>
+      <a href="opensource.html">Open Source</a>
+      <a href="pricing.html">Pricing</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener" aria-label="GitHub">⭐</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener" aria-label="Discord">💬</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="index.html#download">Download</a>
+    <button class="lang-btn" id="langToggle">中文</button>
+    <button class="lang-btn" id="menuToggle" type="button">Menu</button>
+  </div>
+</header>
+
+<aside class="side-panel" id="sidePanel" aria-hidden="true">
+  <h3>SeasAGI workspace</h3>
+  <p>One environment for models, channels, and the work between them.</p>
+  <div class="side-tabs"><button class="active" type="button">Today</button><button type="button">Channels</button><button type="button">Settings</button></div>
+  <div class="side-empty">Nothing needs your attention right now.</div>
+</aside>
+
+<main>
+<section class="section section-surface" id="quickstart">
+    <div class="container">
+      <div class="section-head" id="architecture">
+        <span class="eyebrow">HOW IT WORKS</span>
+        <h1 class="section-title">Three steps to connect all providers</h1>
+      </div>
+      <div class="steps-row">
+        <article class="card"><span class="step-num">01</span><h3 class="step-title">Install & Launch</h3><p class="card-desc">Download from GitHub Releases for macOS / Windows / Linux, launch the local gateway in one click.</p></article>
+        <article class="card"><span class="step-num">02</span><h3 class="step-title">Add Provider Keys</h3><p class="card-desc">Add OpenAI, Anthropic, Gemini keys in channel management. All keys stored only in local Keychain.</p></article>
+        <article class="card"><span class="step-num">03</span><h3 class="step-title">Switch Base URL</h3><p class="card-desc">Change any API client's Base URL to http://127.0.0.1:4318/v1 and enjoy smart routing.</p></article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+      <p class="footer-tagline">Local LLM API Smart Gateway</p>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">Product</h4>
+      <a href="features.html">Features</a>
+      <a href="model-index.html">AI Model Index</a>
+      <a href="index.html#download">Download</a>
+      <a href="pricing.html">Pricing</a>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">Resources</h4>
+      <a href="https://SeasAGI.ai" target="_blank" rel="noopener">Website</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span class="footer-copy">© 2026 SeasAGI. Client GPL 3.0 · Cloud Community AGPL 3.0 · Enterprise Closed Source</span>
+    <span><a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="https://github.com/SeasX/SeasAGI/blob/main/LICENSE" target="_blank" rel="noopener">License</a></span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="entModal">
+  <div class="modal-box">
+    <div class="modal-close">&times;</div>
+    <h3>Enterprise Inquiry</h3>
+    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">Fill out the form and our team will contact you within 2 business days.</p>
+    <form id="entForm">
+      <div class="form-row"><input type="text" name="contact" placeholder="Your name" required/></div>
+      <div class="form-row"><input type="email" name="email" placeholder="Email" required/></div>
+      <div class="form-row"><input type="text" name="cname" placeholder="Company" required/></div>
+      <div class="form-row"><input type="text" name="tsize" placeholder="Team size"/></div>
+      <div class="form-row"><input type="text" name="ucase" placeholder="Use case"/></div>
+      <div class="form-row"><textarea name="msg" rows="3" placeholder="Additional message"></textarea></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Submit</button>
+    </form>
+  </div>
+</div>
+
+<script src="./assets/app.js"></script>
+</body>
+</html>

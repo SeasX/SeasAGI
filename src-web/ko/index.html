@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/seasagi-icon.png">
+
+<!-- Primary Meta -->
+<title>SeasAGI — 로컬에 정박, 글로벌로 항해.</title>
+<meta name="title" content="SeasAGI — 로컬에 정박, 글로벌로 항해.">
+<meta name="description" content="당신의 여러 Agent와 방대한 글로벌 Token 연산력 사이에, SeasAGI는 당신의 로컬 모항입니다 — 원클릭 연결, 지능형 라우팅, 자동 장애 조치, 무료 채널로 Token 마켓을 모든 개발자가 직접 사용할 수 있는 AI 인프라로 만듭니다.">
+<meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,智能路由,API Key 管理,成本优化,开源 AI 网关,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
+<meta name="author" content="SeasAGI">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="language" content="ko">
+<meta name="rating" content="general">
+<meta name="distribution" content="global">
+<meta name="theme-color" content="#0A0F1A">
+<link rel="canonical" href="https://SeasAGI.ai/ko/">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://SeasAGI.ai/ko/">
+<meta property="og:title" content="SeasAGI — 로컬에 정박, 글로벌로 항해.">
+<meta property="og:description" content="당신의 여러 Agent와 방대한 글로벌 Token 연산력 사이에, SeasAGI는 당신의 로컬 모항입니다 — 원클릭 연결, 지능형 라우팅, 자동 장애 조치, 무료 채널로 Token 마켓을 모든 개발자가 직접 사용할 수 있는 AI 인프라로 만듭니다.">
+<meta property="og:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="SeasAGI Logo">
+<meta property="og:site_name" content="SeasAGI">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="ja_JP">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SeasAGI — 로컬에 정박, 글로벌로 항해.">
+<meta name="twitter:description" content="당신의 여러 Agent와 방대한 글로벌 Token 연산력 사이에, SeasAGI는 당신의 로컬 모항입니다 — 원클릭 연결, 지능형 라우팅, 자동 장애 조치, 무료 채널로 Token 마켓을 모든 개발자가 직접 사용할 수 있는 AI 인프라로 만듭니다.">
+<meta name="twitter:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta name="twitter:image:alt" content="SeasAGI Logo">
+
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://SeasAGI.ai/">
+<link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/">
+<link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/">
+<link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/">
+<link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/">
+
+<!-- Performance -->
+<link rel="preload" href="../assets/fonts-ko.css" as="style">
+<link rel="stylesheet" href="../assets/fonts-ko.css">
+<link rel="preconnect" href="https://github.com">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="preconnect" href="https://discord.com">
+<link rel="dns-prefetch" href="https://discord.com">
+
+<!-- Structured Data -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "name": "SeasAGI",
+      "url": "https://SeasAGI.ai/",
+      "logo": "https://SeasAGI.ai/assets/seasagi-icon.png",
+      "sameAs": [
+        "https://github.com/SeasX/SeasAGI",
+        "https://discord.gg/SZNAXZ4J7M"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "name": "SeasAGI",
+      "url": "https://SeasAGI.ai/",
+      "inLanguage": "ko"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "SeasAGI",
+      "operatingSystem": "macOS, Windows, Linux",
+      "applicationCategory": "DeveloperApplication",
+      "description": "당신의 여러 Agent와 방대한 글로벌 Token 연산력 사이에, SeasAGI는 당신의 로컬 모항입니다 — 원클릭 연결, 지능형 라우팅, 자동 장애 조치, 무료 채널로 Token 마켓을 모든 개발자가 직접 사용할 수 있는 AI 인프라로 만듭니다.",
+      "url": "https://SeasAGI.ai/",
+      "downloadUrl": "https://github.com/SeasX/SeasAGI/releases",
+      "codeRepository": "https://github.com/SeasX/SeasAGI",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "availableLanguage": [
+        "zh-CN",
+        "en",
+        "ja",
+        "ko"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "ko",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "SeasAGI는 LiteLLM과 어떻게 다른가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "SeasAGI는 로컬 우선 데스크톱 클라이언트 아키텍처를 사용하여 API Key가 기기를 벗어나지 않습니다. Combo 체인, 429 페널티 페일오버, 세션 스티키 라우팅을 기본 지원하며 Go로 구축되어 더 높은 성능을 제공합니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "API Key는 정말 업로드되지 않나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "네. SeasAGI-Client는 API Key를 OS Keychain에 저장합니다. 요청은 로컬 게이트웨이에서 Provider로 직접 전송되며, 클라우드 서버는 Key에 접근하지 않습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "서버를 자체 호스팅할 수 있나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "네. SeasAGI-Server Community Edition은 Go + Gin으로 구축되었으며 원클릭 빌드 스크립트, systemd/nginx 배포 가이드, SQLite/MySQL 두 가지 저장소를 제공하고 AGPL 3.0 라이선스를 따릅니다. 프로덕션에서는 시작 시 JWT_SECRET, JWT_REFRESH_SECRET, ADMIN_SECRET, SEASAGI_DATA_KEY를 검증하며(엔터프라이즈는 INTERNAL_API_TOKEN, SEASAGI_SNAPSHOT_KEY, SEASAGI_MARKET_SIGNING_KEY 추가), 누락되었거나 change-me 기본값이면 시작을 거부합니다. CORS는 CORS_ALLOWED_ORIGINS 정확 허용 목록만 통과시키고, 커뮤니티 관리 API는 ADMIN_SECRET 자격 증명을 요구하며, 엔터프라이즈 콘솔은 ADMIN_SECRET을 12시간 HttpOnly 세션 쿠키로 교환해 장기 키를 브라우저에 남기지 않습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "어떤 Provider를 지원하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "18개 프로바이더 실행기: OpenAI, Azure, Anthropic, Gemini, DeepSeek, Grok, Mistral, OpenRouter, Vertex, Ollama, Relay 및 중국 프로바이더(Zhipu GLM, Moonshot Kimi, MiniMax, Xiaomi MiMo, ByteDance Doubao, Tencent Hunyuan, Alibaba Qwen). 추가로 28+ 무료 채널 시드(GLM-4-Flash, OpenRouter free 시리즈, DuckDuckGo 등)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "어떤 무료 모델을 사용할 수 있나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "영구 무료: GLM-4-Flash / GLM-4.5-Flash(무제한); OpenRouter free 시리즈: Nemotron 3 Ultra, GLM 5.2, Inkling, Laguna S(20 req/min, 200 req/day); Keyless 채널: DuckDuckGo AI Chat, Felo, AI Horde, OpenCode Free; 가입 보너스: DeepSeek 500만 tokens, Xiaomi $2, ByteDance 50만/모델, Alibaba 100만/모델."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "MITM 원클릭 제어란?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "MITM 원클릭 제어를 통해 IDE 설정 변경 없이 Cursor, GitHub Copilot, Claude Code, Trae, Windsurf 등 15+ AI 코딩 도구의 API 트래픽을 투명하게 가로채 로컬 게이트웨이로 라우팅할 수 있습니다. 23+ 프로바이더 도메인(중국 프로바이더 포함) 지원. CA 인증서 설치만으로 바로 사용 가능."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "세션 스티키 라우팅이란 무엇인가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "세션 스티키 라우팅은 첫 번째 사용자 메시지의 SHA1 해시를 기반으로 같은 대화의 모든 후속 요청을 동일한 모델로 라우팅하여 컨텍스트 단절을 방지합니다. 30분 TTL이 자동 만료됩니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "경쟁 제품 대비 장점은?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "SeasAGI는 네이티브 데스크톱 클라이언트 + 로컬 게이트웨이 프록시(Provider 직접 연결)를 제공하는 유일한 솔루션입니다. 완전한 멀티테넌트 + 결제, 6종 프로토콜 트랜스레이터 + OAuth PKCE도 유일하게 지원합니다. 추가로 MITM, Token 압축, Fusion 라우팅, TLS 핑거프린트, Eval, Plugin/MCP 등의 고급 기능을 제공합니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "어떻게 시작하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "1. GitHub Releases에서 다운로드 → 2. Provider 채널 추가 → 3. Base URL을 http://127.0.0.1:4318/v1로 변경 → 4. 스마트 라우팅을 즐기세요!"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "오픈소스 버전에 제한이 있나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "오픈소스 클라이언트(GPL 3.0)는 기능 제한이 없으며 영구적으로 완전 무료입니다. 커뮤니티 서버(AGPL 3.0)는 기본 컨트롤 플레인과 릴레이를 제공하여 자체 호스팅이 가능합니다. 엔터프라이즈 버전(폐쇄 소스)은 릴레이 게이트웨이, 사용량 동기화, 거버넌스, 관리 대시보드를 제공합니다. 로컬 클라이언트는 구독이 필요하지 않습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "할당량을 초과하면 어떻게 되나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "각 플랜에는 월간 요청 할당량이 포함됩니다. 초과분은 투명한 사용량 기반 요금으로 청구됩니다. BYOK로 요금을 피하거나 Teams/Enterprise로 업그레이드하여 더 높은 할당량을 받을 수 있습니다. Token Market에서 다른 사용자의 미사용 API Key를 구매할 수도 있습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Token Market이란 무엇인가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Token 마켓은 SeasAGI의 구독 할당량 공유 플랫폼입니다. 판매자는 미사용 할당량을 주 단위로 등록(모델별 단가 + 주간 한도)하고 여러 구매자가 용량 슬롯으로 하나의 계정을 공유합니다. 플랫폼이 구독료를 먼저 수취하고 다음 주에 판매자에게 정산하며 5% 중계 서비스 수수료를 부과합니다. OpenAI Chat / Anthropic / Responses / Gemini를 네이티브로 전달하고 업스트림 usage로 실시간 계측합니다. A 측 노드 모드로 OAuth 자격 증명은 판매자 기기에 보관되며, 만료 시 잔여 일수 비례 환불과 위약금이 적용되고 구매자 분쟁은 관리자 화면에서 판정됩니다. 등록 전 서버가 판매자 자격 증명으로 4개 프로토콜 실사용 능력을 검증하며, 실패하면 listing 생성과 주문·구독이 모두 차단됩니다. 구독 수익에는 T+72h 홀드백이 있어 기간 내 전액 환불, 이후 미사용 할당량 기준으로 환불되며, 구독은 등록 시 선언한 모델만 호출할 수 있고 클라이언트가 위조한 X-Upstream-Model은 무효입니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "서버 보안 기준은 무엇인가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "키 fail-fast: 프로덕션에서 필수 키(커뮤니티 4개, 엔터프라이즈 7개, 배포 문서 참조)가 없거나 change-me 기본값이면 서버가 시작을 거부합니다. 커뮤니티 /api/v1/admin/*와 엔터프라이즈 /ops/* 모두 인증이 필요하며(커뮤니티는 Bearer ADMIN_SECRET, 엔터프라이즈 릴레이도 ADMIN_SECRET 검증), 엔터프라이즈 콘솔은 ADMIN_SECRET을 12시간 HttpOnly 세션 쿠키로 교환해 장기 키를 브라우저에 남기지 않습니다. CORS_ALLOWED_ORIGINS 정확 허용 목록(쉼표 구분, 기본은 루프백만, 프로덕션에서 * 거부)과 설정 가능한 요청 본문 상한(MAX_REQUEST_BODY_BYTES / RELAY_MAX_REQUEST_BODY_BYTES), 노드 등록과 다이얼 시 이중 SSRF 검증으로 사설망·루프백·클라우드 메타데이터·DNS rebinding을 거부합니다. 자금은 마이크로 USD 정수 연산과 MySQL DECIMAL(18,6)으로 처리하고, 주간 정산은 기간 중복 시간에 비례해 분배하며 환불은 판매자 정산에서 제외하고, 사용량/정산 멱등 키는 서버가 생성합니다. 구독은 등록 시 선언한 모델만 호출할 수 있어 클라이언트가 위조한 X-Upstream-Model은 무효입니다. 요청 봉투는 전송 기밀성만 제공하고 기기 바인딩은 감사 단서일 뿐이며, 둘 다 인증 경계가 아닙니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "기여하려면 어떻게 하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "클라이언트는 완전한 오픈소스(GPL 3.0)입니다. 모든 기여를 환영합니다! 리포지토리에 Star와 Fork를 하고, 버그나 제안을 Issue로 등록하며, PR을 생성하여 코드를 개선해 주세요. 자세한 내용은 GitHub 리포지토리의 CONTRIBUTING.md를 참조하세요."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="#top" aria-label="SeasAGI">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="features.html">기능</a>
+      <a href="architecture.html">아키텍처</a>
+      <a href="compare.html">비교</a>
+      <a href="channels.html">채널</a>
+      <a href="coding-tools.html">도구 연결</a>
+      <a href="model-index.html">지수</a>
+      <a href="opensource.html">오픈소스</a>
+      <a href="pricing.html">요금</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener" aria-label="GitHub">⭐</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener" aria-label="Discord">💬</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="#download">다운로드</a>
+    <button class="lang-btn" id="langToggle">English</button>
+    <button class="lang-btn" id="menuToggle" type="button">Menu</button>
+  </div>
+</header>
+
+<aside class="side-panel" id="sidePanel" aria-hidden="true">
+  <h3>SeasAGI workspace</h3>
+  <p>One environment for models, channels, and the work between them.</p>
+  <div class="side-tabs"><button class="active" type="button">Today</button><button type="button">Channels</button><button type="button">Settings</button></div>
+  <div class="side-empty">Nothing needs your attention right now.</div>
+</aside>
+
+<main>
+<section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-sea" aria-hidden="true">
+      <svg viewBox="0 0 1600 220" preserveAspectRatio="none" focusable="false">
+        <defs><linearGradient id="seaGlow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".08"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0,70 C220,26 420,110 800,66 C1180,24 1420,108 1600,66 L1600,220 L0,220 Z" fill="url(#seaGlow)"/>
+        <path d="M0,70 C220,26 420,110 800,66 C1180,24 1420,108 1600,66" fill="none" stroke="#22d3ee" stroke-opacity=".28" stroke-width="1.2"/>
+        <path d="M0,110 C240,68 430,150 800,112 C1170,74 1430,148 1600,108" fill="none" stroke="#22c55e" stroke-opacity=".16" stroke-width="1.2"/>
+        <path d="M0,150 C260,110 440,190 800,152 C1160,116 1440,188 1600,148" fill="none" stroke="#ffffff" stroke-opacity=".06" stroke-width="1"/>
+      </svg>
+    </div>
+    <div class="container hero-inner">
+      <div class="hero-text">
+        <span class="badge"><span class="badge-dot"></span>오픈소스 · 로컬 우선 · 프라이버시 보호</span>
+        <h1 class="hero-title">로컬에 정박, 글로벌로 항해.</h1>
+        <p class="hero-subtitle">당신의 여러 Agent와 방대한 글로벌 Token 연산력 사이에, SeasAGI는 당신의 로컬 모항입니다 — 원클릭 연결, 지능형 라우팅, 자동 장애 조치, 무료 채널로 Token 마켓을 모든 개발자가 직접 사용할 수 있는 AI 인프라로 만듭니다.</p>
+        <div class="hero-benefits" aria-label="Developer benefits"><span class="hero-benefit"><strong>One API</strong> · 11+ tools</span><span class="hero-benefit"><strong>Free channels</strong> · lower cost</span><span class="hero-benefit"><strong>Failover</strong> · no 429 dead ends</span><span class="hero-benefit"><strong>Local keys</strong> · private by default</span></div>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="#download">무료 다운로드</a>
+          <a class="btn btn-ghost" href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub에서 보기</a>
+          <a class="btn btn-ghost" href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord 참여</a>
+          <a href="https://www.producthunt.com/products/seasagi?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-seasagi" target="_blank" rel="noopener noreferrer"><img alt="SeasAGI - Open-source: Local LLM API Intelligent Gateway | Product Hunt" width="250" height="54" src="./assets/producthunt-badge.svg"></a>
+        </div>
+      </div>
+      <div class="hero-visual architecture-visual" aria-label="SeasAGI architecture">
+        <div class="architecture-grid">
+          <div class="architecture-column agent-column">
+            <div class="architecture-kicker">YOUR AGENTS</div>
+            <div class="architecture-node"><strong>Claude Code</strong><span>Anthropic protocol</span></div>
+            <div class="architecture-node"><strong>Cursor</strong><span>IDE agent</span></div>
+            <div class="architecture-node"><strong>Codex</strong><span>OpenAI protocol</span></div>
+            <div class="architecture-more">+ 8 more tools</div>
+          </div>
+          <div class="architecture-route">
+            <span class="route-line"></span><span class="route-packet packet-one"></span>
+            <span class="route-line"></span><span class="route-packet packet-two"></span>
+          </div>
+          <div class="architecture-core">
+            <div class="core-orbit orbit-one"></div><div class="core-orbit orbit-two"></div>
+            <div class="core-card"><span class="core-label">ONE-CLICK PORT</span><strong>SeasAGI</strong><code>127.0.0.1:4318</code></div>
+            <div class="core-services"><span>Router</span><span>Combo</span><span>Fallback</span></div>
+          </div>
+          <div class="architecture-route route-right">
+            <span class="route-line"></span><span class="route-packet packet-three"></span>
+            <span class="route-line"></span><span class="route-packet packet-four"></span>
+          </div>
+          <div class="architecture-column market-column">
+            <div class="architecture-kicker">TOKEN MARKET</div>
+            <div class="architecture-node provider-node"><strong>Paid capacity</strong><span>OpenAI · Claude · Gemini</span></div>
+            <div class="architecture-node provider-node"><strong>Shared quota</strong><span>Price · slots · concurrency</span></div>
+            <div class="architecture-node free-node"><strong>Free channels</strong><span>Available capacity · 0 cost</span></div>
+            <div class="architecture-more">Usage metering · settlement · disputes</div>
+          </div>
+        </div>
+        <div class="architecture-governance">
+          <div class="governance-card security"><strong>SECURITY GOVERNANCE</strong><span>Keychain · auth · policy · audit</span></div>
+          <div class="governance-card observe"><strong>OBSERVABILITY</strong><span>Trace · health · cost · alerts</span></div>
+        </div>
+        <div class="architecture-footer"><span class="status-pulse"></span><span>One API surface</span><i></i><span>Local keys</span><i></i><span>Best available route</span></div>
+      </div>
+      <div class="platform-strip" aria-label="Supported providers"><span>Claude Code</span><span>Cursor</span><span>Codex</span><span>OpenAI</span><span>Anthropic</span><span>Gemini</span><span>Free Channels</span></div>
+    </div>
+  </section>
+
+<section class="section section-surface" id="problem">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">PROBLEM</span>
+        <h2 class="section-title">AI 개발자가 매일 직면하는 3가지 페인포인트</h2>
+        <p class="section-desc">다중 Key 관리부터 429 레이트 리미트, 비용 블랙홀에 이르기까지, 기존 도구로는 이 세 가지를 동시에 해결할 수 없습니다.</p>
+      </div>
+      <div class="pain-grid">
+        <article class="card">
+          <span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h8m0 0v-3m0 3v3"></path></svg></span>
+          <h3 class="card-title">다중 Key 관리 혼란</h3>
+          <p class="card-desc">Provider마다 Key가 필요하고, 설정 파일이 흩어져 있어, 팀 공유 시 권한 관리와 감사가 불가능합니다.</p>
+        </article>
+        <article class="card">
+          <span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span>
+          <h3 class="card-title">429 레이트 리미트로 인한 워크플로우 중단</h3>
+          <p class="card-desc">모델 서비스 제공자가 빈번하게 429를 반환하고, 자동 장애 조치 메커니즘이 없어 대화 도중 강제 중단되어 경험이 단편화됩니다.</p>
+        </article>
+        <article class="card">
+          <span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 00-2 2v8a2 2 0 002 2h14v-4"></path><path d="M18 12h2"></path></svg></span>
+          <h3 class="card-title">비용 블랙홀, 통제 불가</h3>
+          <p class="card-desc">모델마다 단가 차이가 크고, 사용량이 각 플랫폼에 분산되어, 월말 청구서가 나와야 초과 분을 알 수 있습니다.</p>
+        </article>
+      </div>
+      <div class="solution-banner">
+        <div>
+          <h3 class="solution-title">SeasAGI는 하나의 데스크톱 클라이언트로 모든 문제를 해결합니다</h3>
+          <p class="solution-desc">로컬 게이트웨이 + 지능형 라우팅 + 비용 대시보드의 올인원. 오픈소스, 무료, 프라이버시 보호.</p>
+        </div>
+        <a class="btn btn-primary" href="#download">지금 다운로드</a>
+      </div>
+      </div>
+    </div>
+  </section>
+
+<section class="section" id="free-models">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">FREE</span>
+        <h2 class="section-title">무료 모델 존</h2>
+        <p class="section-desc">영구 무료, 가입 보너스, 월간 반복, Keyless 채널 — 제로 비용으로 AI 경험</p>
+      </div>
+      <div class="feature-grid cols-4">
+        <div class="card model-card"><span class="model-tag free">영구 무료</span><h3>GLM-4-Flash</h3><p class="model-meta">Zhipu · 128K ctx</p><p class="model-caps">무제한 · keyless</p></div>
+        <div class="card model-card"><span class="model-tag free">영구 무료</span><h3>GLM-4.5-Flash</h3><p class="model-meta">Zhipu · 128K ctx</p><p class="model-caps">무제한 · keyless</p></div>
+        <div class="card model-card"><span class="model-tag free">Free</span><h3>Nemotron 3 Ultra</h3><p class="model-meta">OpenRouter · 1M ctx</p><p class="model-caps">20 req/min · 200 req/day</p></div>
+        <div class="card model-card"><span class="model-tag free">Free</span><h3>GLM 5.2</h3><p class="model-meta">OpenRouter · 256K ctx</p><p class="model-caps">20 req/min · 200 req/day</p></div>
+        <div class="card model-card"><span class="model-tag free">Free</span><h3>Inkling</h3><p class="model-meta">OpenRouter · 262K ctx</p><p class="model-caps">20 req/min · 200 req/day</p></div>
+        <div class="card model-card"><span class="model-tag free">Free</span><h3>Laguna S 2.1</h3><p class="model-meta">OpenRouter · 262K ctx</p><p class="model-caps">20 req/min · 200 req/day</p></div>
+        <div class="card model-card"><span class="model-tag free">가입 크레딧</span><h3>DeepSeek</h3><p class="model-meta">전체 모델 · 500만 토큰</p><p class="model-caps">one-time-initial</p></div>
+        <div class="card model-card"><span class="model-tag free">가입 크레딧</span><h3>Xiaomi MiMo</h3><p class="model-meta">전체 모델 · $2 크레딧</p><p class="model-caps">one-time-initial</p></div>
+        <div class="card model-card"><span class="model-tag free">Keyless</span><h3>DuckDuckGo AI</h3><p class="model-meta">web-cookie · 무제한</p><p class="model-caps">GPT-4o · Llama · Claude</p></div>
+        <div class="card model-card"><span class="model-tag free">Keyless</span><h3>Felo</h3><p class="model-meta">web-cookie · 무제한</p><p class="model-caps">멀티 모델 라우팅</p></div>
+        <div class="card model-card"><span class="model-tag free">매월 무료</span><h3>ERNIE Speed</h3><p class="model-meta">Baidu · recurring</p><p class="model-caps">monthly recurring</p></div>
+        <div class="card model-card"><span class="model-tag free">매월 무료</span><h3>Hunyuan Lite</h3><p class="model-meta">Tencent · recurring</p><p class="model-caps">monthly recurring</p></div>
+      </div>
+    </div>
+  </section>
+
+<section class="section section-surface" id="mitm">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">MITM PROXY</span>
+        <h2 class="section-title">모든 AI 코딩 도구를 원클릭으로 제어</h2>
+        <p class="section-desc">IDE 설정 변경 불필요. MITM 프록시가 Cursor, Copilot, Claude Code, Trae 등의 API 트래픽을 투명하게 가로채 로컬 게이트웨이로 라우팅하여 멀티 프로바이더 전환과 비용 관리를 구현.</p>
+      </div>
+      <div class="feature-grid cols-3">
+        <div class="card bento-card">
+          <h3 class="card-title">15+ 프록시 타겟</h3>
+          <p class="card-desc">Cursor / GitHub Copilot / Codex / Zed / Claude Code / Trae / Windsurf / Continue / Cline / Augment / Codeium / Cody 등</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">CA 인증서 신뢰</h3>
+          <p class="card-desc">원클릭 루트 CA 설치 → 자동 도메인 인증서 서명 → 투명 HTTPS 프록시. 모두 로컬에서 완료, 수동 설정 불필요.</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">23+ 도메인 가로채기</h3>
+          <p class="card-desc">OpenAI / Anthropic / Google / DeepSeek / Zhipu / Moonshot / MiniMax / Xiaomi / ByteDance / Tencent / Alibaba / Baidu 등 주요 API 도메인 커버.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<section class="section" id="token-market">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">MARKETPLACE</span>
+        <h2 class="section-title">개발자를 위한 Token 구독 공유 마켓</h2>
+        <p class="section-desc">미사용 구독 할당량을 주 단위로 다른 개발자와 공유: 모델별 가격, 용량 슬롯, 주간 정산과 5% 중계 서비스 수수료, 네이티브 프로토콜 전달.</p>
+      </div>
+      <div class="feature-grid cols-3">
+        <div class="card bento-card">
+          <h3 class="card-title">주간 구독 공유</h3>
+          <p class="card-desc">판매자는 미사용 할당량을 주 단위로 등록하고 모델별 단가와 주간 한도를 설정합니다. 여러 구매자가 용량 슬롯으로 하나의 계정을 공유하며 독점 구매가 필요 없습니다.</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">5% 중계 수수료 · 주간 정산</h3>
+          <p class="card-desc">플랫폼이 구독료를 먼저 수취하고 다음 주에 배치로 판매자에게 정산하며 중계 서비스 수수료는 5%만 부과합니다. 사용량 원장은 할당량 제어, 초과 판정, 환불 근거로 활용됩니다.</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">네이티브 프로토콜 전달</h3>
+          <p class="card-desc">OpenAI Chat / Anthropic Messages / OpenAI Responses / Gemini를 그대로 전달하고 업스트림 usage로 실시간 계측 및 할당량 차감. Claude Code, Codex, AI Studio를 바로 사용할 수 있습니다.</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">자격 증명은 판매자 측 보관</h3>
+          <p class="card-desc">A 측 노드 모드로 OAuth 자격 증명을 판매자 기기에 보관합니다. 기업 릴레이는 5분 유효 HMAC 서명으로 전달하며, API Key는 RSA-OAEP 봉투 + KMS로 암호화 보관합니다.</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">위약 환불 및 분쟁 처리</h3>
+          <p class="card-desc">판매자 자격 증명 만료 시 과금을 자동 중지하고 잔여 일수 비례 환불과 위약금을 적용합니다. 구매자는 분쟁을 제기하고 관리자 화면에서 판정과 기록을 남깁니다.</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">무료 채널 가져오기</h3>
+          <p class="card-desc">28+ 무료 채널 시드(GLM-4-Flash / OpenRouter free / DuckDuckGo 등), 원클릭으로 로컬 채널 가져오기, 무료 체험.</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">등록 전 능력 검증 · 환불 보장</h3>
+          <p class="card-desc">등록 전 서버가 판매자 자격 증명으로 OpenAI Chat / Anthropic Messages / Responses / Gemini 4개 프로토콜을 실제 검증하며, 실패하면 listing이 생성되지 않고 주문·구독도 불가합니다. 구독 수익에는 T+72h 홀드백이 적용되어 기간 내 전액 환불, 이후에는 미사용 할당량 기준으로 환불됩니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<section class="section section-surface" id="faq">
+    <div class="container container-narrow">
+      <div class="section-head">
+        <span class="eyebrow">FAQ</span>
+        <h2 class="section-title">자주 묻는 질문</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary><span>SeasAGI는 LiteLLM과 어떻게 다른가요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>SeasAGI는 로컬 우선 데스크톱 클라이언트 아키텍처를 사용하여 API Key가 기기를 벗어나지 않습니다. Combo 체인, 429 페널티 페일오버, 세션 스티키 라우팅을 기본 지원하며 Go로 구축되어 더 높은 성능을 제공합니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>API Key는 정말 업로드되지 않나요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>네. SeasAGI-Client는 API Key를 OS Keychain에 저장합니다. 요청은 로컬 게이트웨이에서 Provider로 직접 전송되며, 클라우드 서버는 Key에 접근하지 않습니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>서버를 자체 호스팅할 수 있나요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>네. SeasAGI-Server Community Edition은 Go + Gin으로 구축되었으며 원클릭 빌드 스크립트, systemd/nginx 배포 가이드, SQLite/MySQL 두 가지 저장소를 제공하고 AGPL 3.0 라이선스를 따릅니다. 프로덕션에서는 시작 시 JWT_SECRET, JWT_REFRESH_SECRET, ADMIN_SECRET, SEASAGI_DATA_KEY를 검증하며(엔터프라이즈는 INTERNAL_API_TOKEN, SEASAGI_SNAPSHOT_KEY, SEASAGI_MARKET_SIGNING_KEY 추가), 누락되었거나 change-me 기본값이면 시작을 거부합니다. CORS는 CORS_ALLOWED_ORIGINS 정확 허용 목록만 통과시키고, 커뮤니티 관리 API는 ADMIN_SECRET 자격 증명을 요구하며, 엔터프라이즈 콘솔은 ADMIN_SECRET을 12시간 HttpOnly 세션 쿠키로 교환해 장기 키를 브라우저에 남기지 않습니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>어떤 Provider를 지원하나요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>18개 프로바이더 실행기: OpenAI, Azure, Anthropic, Gemini, DeepSeek, Grok, Mistral, OpenRouter, Vertex, Ollama, Relay 및 중국 프로바이더(Zhipu GLM, Moonshot Kimi, MiniMax, Xiaomi MiMo, ByteDance Doubao, Tencent Hunyuan, Alibaba Qwen). 추가로 28+ 무료 채널 시드(GLM-4-Flash, OpenRouter free 시리즈, DuckDuckGo 등).</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>어떤 무료 모델을 사용할 수 있나요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>영구 무료: GLM-4-Flash / GLM-4.5-Flash(무제한); OpenRouter free 시리즈: Nemotron 3 Ultra, GLM 5.2, Inkling, Laguna S(20 req/min, 200 req/day); Keyless 채널: DuckDuckGo AI Chat, Felo, AI Horde, OpenCode Free; 가입 보너스: DeepSeek 500만 tokens, Xiaomi $2, ByteDance 50만/모델, Alibaba 100만/모델.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>MITM 원클릭 제어란?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>MITM 원클릭 제어를 통해 IDE 설정 변경 없이 Cursor, GitHub Copilot, Claude Code, Trae, Windsurf 등 15+ AI 코딩 도구의 API 트래픽을 투명하게 가로채 로컬 게이트웨이로 라우팅할 수 있습니다. 23+ 프로바이더 도메인(중국 프로바이더 포함) 지원. CA 인증서 설치만으로 바로 사용 가능.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>세션 스티키 라우팅이란 무엇인가요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>세션 스티키 라우팅은 첫 번째 사용자 메시지의 SHA1 해시를 기반으로 같은 대화의 모든 후속 요청을 동일한 모델로 라우팅하여 컨텍스트 단절을 방지합니다. 30분 TTL이 자동 만료됩니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>경쟁 제품 대비 장점은?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>SeasAGI는 네이티브 데스크톱 클라이언트 + 로컬 게이트웨이 프록시(Provider 직접 연결)를 제공하는 유일한 솔루션입니다. 완전한 멀티테넌트 + 결제, 6종 프로토콜 트랜스레이터 + OAuth PKCE도 유일하게 지원합니다. 추가로 MITM, Token 압축, Fusion 라우팅, TLS 핑거프린트, Eval, Plugin/MCP 등의 고급 기능을 제공합니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>어떻게 시작하나요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>1. GitHub Releases에서 다운로드 → 2. Provider 채널 추가 → 3. Base URL을 http://127.0.0.1:4318/v1로 변경 → 4. 스마트 라우팅을 즐기세요!</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>오픈소스 버전에 제한이 있나요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>오픈소스 클라이언트(GPL 3.0)는 기능 제한이 없으며 영구적으로 완전 무료입니다. 커뮤니티 서버(AGPL 3.0)는 기본 컨트롤 플레인과 릴레이를 제공하여 자체 호스팅이 가능합니다. 엔터프라이즈 버전(폐쇄 소스)은 릴레이 게이트웨이, 사용량 동기화, 거버넌스, 관리 대시보드를 제공합니다. 로컬 클라이언트는 구독이 필요하지 않습니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>할당량을 초과하면 어떻게 되나요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>각 플랜에는 월간 요청 할당량이 포함됩니다. 초과분은 투명한 사용량 기반 요금으로 청구됩니다. BYOK로 요금을 피하거나 Teams/Enterprise로 업그레이드하여 더 높은 할당량을 받을 수 있습니다. Token Market에서 다른 사용자의 미사용 API Key를 구매할 수도 있습니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>Token Market이란 무엇인가요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>Token 마켓은 SeasAGI의 구독 할당량 공유 플랫폼입니다. 판매자는 미사용 할당량을 주 단위로 등록(모델별 단가 + 주간 한도)하고 여러 구매자가 용량 슬롯으로 하나의 계정을 공유합니다. 플랫폼이 구독료를 먼저 수취하고 다음 주에 판매자에게 정산하며 5% 중계 서비스 수수료를 부과합니다. OpenAI Chat / Anthropic / Responses / Gemini를 네이티브로 전달하고 업스트림 usage로 실시간 계측합니다. A 측 노드 모드로 OAuth 자격 증명은 판매자 기기에 보관되며, 만료 시 잔여 일수 비례 환불과 위약금이 적용되고 구매자 분쟁은 관리자 화면에서 판정됩니다. 등록 전 서버가 판매자 자격 증명으로 4개 프로토콜 실사용 능력을 검증하며, 실패하면 listing 생성과 주문·구독이 모두 차단됩니다. 구독 수익에는 T+72h 홀드백이 있어 기간 내 전액 환불, 이후 미사용 할당량 기준으로 환불되며, 구독은 등록 시 선언한 모델만 호출할 수 있고 클라이언트가 위조한 X-Upstream-Model은 무효입니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>서버 보안 기준은 무엇인가요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>키 fail-fast: 프로덕션에서 필수 키(커뮤니티 4개, 엔터프라이즈 7개, 배포 문서 참조)가 없거나 change-me 기본값이면 서버가 시작을 거부합니다. 커뮤니티 /api/v1/admin/*와 엔터프라이즈 /ops/* 모두 인증이 필요하며(커뮤니티는 Bearer ADMIN_SECRET, 엔터프라이즈 릴레이도 ADMIN_SECRET 검증), 엔터프라이즈 콘솔은 ADMIN_SECRET을 12시간 HttpOnly 세션 쿠키로 교환해 장기 키를 브라우저에 남기지 않습니다. CORS_ALLOWED_ORIGINS 정확 허용 목록(쉼표 구분, 기본은 루프백만, 프로덕션에서 * 거부)과 설정 가능한 요청 본문 상한(MAX_REQUEST_BODY_BYTES / RELAY_MAX_REQUEST_BODY_BYTES), 노드 등록과 다이얼 시 이중 SSRF 검증으로 사설망·루프백·클라우드 메타데이터·DNS rebinding을 거부합니다. 자금은 마이크로 USD 정수 연산과 MySQL DECIMAL(18,6)으로 처리하고, 주간 정산은 기간 중복 시간에 비례해 분배하며 환불은 판매자 정산에서 제외하고, 사용량/정산 멱등 키는 서버가 생성합니다. 구독은 등록 시 선언한 모델만 호출할 수 있어 클라이언트가 위조한 X-Upstream-Model은 무효입니다. 요청 봉투는 전송 기밀성만 제공하고 기기 바인딩은 감사 단서일 뿐이며, 둘 다 인증 경계가 아닙니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>기여하려면 어떻게 하나요?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>클라이언트는 완전한 오픈소스(GPL 3.0)입니다. 모든 기여를 환영합니다! 리포지토리에 Star와 Fork를 하고, 버그나 제안을 Issue로 등록하며, PR을 생성하여 코드를 개선해 주세요. 자세한 내용은 GitHub 리포지토리의 CONTRIBUTING.md를 참조하세요.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+<section class="section section-cta" id="download">
+    <div class="cta-glow" aria-hidden="true"></div>
+    <div class="container cta-inner">
+      <h2 class="cta-title">오늘 AI 인프라를 통합하세요</h2>
+      <p class="cta-subtitle">SeasAGI 클라이언트를 다운로드하고 5분 안에 모든 Provider를 연결하세요.</p>
+      <a class="btn btn-primary btn-lg" href="https://github.com/SeasX/SeasAGI/releases" target="_blank" rel="noopener">무료 다운로드</a>
+    </div>
+  </section>
+</main>
+
+<form class="quick-input" id="quickInput">
+  <span class="quick-label">Ask SeasAGI</span>
+  <input id="quickInputField" type="text" placeholder="SeasAGI에게 무엇이든 물어보세요…" aria-label="Ask SeasAGI">
+  <button type="submit" aria-label="Send">↑</button>
+</form>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+      <p class="footer-tagline">로컬 LLM API 스마트 게이트웨이</p>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">제품</h4>
+      <a href="features.html">기능 특성</a>
+      <a href="model-index.html">AI 모델 지수</a>
+      <a href="#download">다운로드</a>
+      <a href="pricing.html">요금제</a>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">리소스</h4>
+      <a href="https://SeasAGI.ai" target="_blank" rel="noopener">웹사이트</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span class="footer-copy">© 2026 SeasAGI. 클라이언트 GPL 3.0 · 클라우드 커뮤니티 AGPL 3.0 · 엔터프라이즈 폐쇄 소스</span>
+    <span><a href="./privacy.html">개인정보처리방침</a> · <a href="./terms.html">이용약관</a> · <a href="https://github.com/SeasX/SeasAGI/blob/main/LICENSE" target="_blank" rel="noopener">라이선스</a></span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="entModal">
+  <div class="modal-box">
+    <div class="modal-close">&times;</div>
+    <h3>엔터프라이즈 문의</h3>
+    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">아래 정보를 입력해 주세요. 담당팀이 영업일 기준 2일 이내에 연락드립니다.</p>
+    <form id="entForm">
+      <div class="form-row"><input type="text" name="contact" placeholder="이름" required/></div>
+      <div class="form-row"><input type="email" name="email" placeholder="이메일" required/></div>
+      <div class="form-row"><input type="text" name="cname" placeholder="회사명" required/></div>
+      <div class="form-row"><input type="text" name="tsize" placeholder="팀 규모"/></div>
+      <div class="form-row"><input type="text" name="ucase" placeholder="사용 사례"/></div>
+      <div class="form-row"><textarea name="msg" rows="3" placeholder="추가 메시지"></textarea></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">제출</button>
+    </form>
+  </div>
+</div>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

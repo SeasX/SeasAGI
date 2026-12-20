@@ -149,9 +149,13 @@ export interface ModelComboStep {
   step_role?: "primary" | "backup" | "last_resort";
   providers?: CandidateProvider[];
   channels?: string[];
-  selection_policy?: "stability" | "cost" | "latency" | "throughput";
+  selection_policy?: "stability" | "cost" | "latency" | "throughput" | "free_first";
   allow_provider_fallback?: boolean;
   allow_cross_provider_fallback?: boolean;
+}
+
+export interface ComboTier {
+  steps: ModelComboStep[];
 }
 
 export interface ModelCombo {
@@ -162,6 +166,7 @@ export interface ModelCombo {
   description?: string;
   tags?: string[];
   steps: ModelComboStep[];
+  tiers?: Record<string, ComboTier>;
   models?: string[];
   strategy: string;
   sticky_uses: number;

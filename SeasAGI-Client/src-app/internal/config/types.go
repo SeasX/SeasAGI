@@ -372,21 +372,22 @@ type ModelComboStep struct {
 }
 
 type ModelCombo struct {
-	ComboID       string           `json:"combo_id,omitempty"`
-	Name          string           `json:"name"`
-	LogicalName   string           `json:"logical_name,omitempty"`
-	DisplayName   string           `json:"display_name,omitempty"`
-	Description   string           `json:"description,omitempty"`
-	Tags          []string         `json:"tags,omitempty"`
-	Steps         []ModelComboStep `json:"steps,omitempty"`
-	Models        []string         `json:"models,omitempty"`
-	Strategy      string           `json:"strategy"`
-	StickyUses    int              `json:"sticky_uses"`
-	QuickStrategy string           `json:"quick_strategy,omitempty"`
-	TaskProfile   map[string]any   `json:"task_profile,omitempty"`
-	Status        string           `json:"status,omitempty"`
-	Source        string           `json:"source,omitempty"`
-	Version       int              `json:"version,omitempty"`
+	ComboID       string               `json:"combo_id,omitempty"`
+	Name          string               `json:"name"`
+	LogicalName   string               `json:"logical_name,omitempty"`
+	DisplayName   string               `json:"display_name,omitempty"`
+	Description   string               `json:"description,omitempty"`
+	Tags          []string             `json:"tags,omitempty"`
+	Steps         []ModelComboStep     `json:"steps,omitempty"`
+	Tiers         map[string]ComboTier `json:"tiers,omitempty"`
+	Models        []string             `json:"models,omitempty"`
+	Strategy      string               `json:"strategy"`
+	StickyUses    int                  `json:"sticky_uses"`
+	QuickStrategy string               `json:"quick_strategy,omitempty"`
+	TaskProfile   map[string]any       `json:"task_profile,omitempty"`
+	Status        string               `json:"status,omitempty"`
+	Source        string               `json:"source,omitempty"`
+	Version       int                  `json:"version,omitempty"`
 	// Fusion strategy (strategy=fusion) config: concurrently call each step's model, then have the reviewer model synthesize the final answer.
 	FusionJudgeModel      string `json:"fusion_judge_model,omitempty"`
 	FusionMaxParallel     int    `json:"fusion_max_parallel,omitempty"`
@@ -394,6 +395,12 @@ type ModelCombo struct {
 	// MarketPriority controls the priority of grant:// market asset steps (P3-21):
 	// nil/true = market first (try market assets first, fall back to own Key when exhausted); explicit false = ignore market assets, use only own Key.
 	MarketPriority *bool `json:"market_priority,omitempty"`
+}
+
+// ComboTier is one complexity tier of a tiered combo (strategy="tiered"):
+// a plain step chain, executed with the normal fallback semantics.
+type ComboTier struct {
+	Steps []ModelComboStep `json:"steps,omitempty"`
 }
 
 type RetryConfig struct {
@@ -418,9 +425,10 @@ type Channel struct {
 	APIKey                 string            `json:"api_key,omitempty"`
 	APIKeys                []string          `json:"api_keys,omitempty"`
 	RetryConfig            *RetryConfig      `json:"retry_config,omitempty"`
-	Weight                 int               `json:"weight,omitempty"`         // 0=default(1); higher=more traffic in WRR
-	Priority               int               `json:"priority,omitempty"`       // lower=higher priority; 0=default
-	MaxConcurrent          int               `json:"max_concurrent,omitempty"` // 0=unlimited; per-channel in-flight limit
+	Weight                 int               `json:"weight,omitempty"`             // 0=default(1); higher=more traffic in WRR
+	Priority               int               `json:"priority,omitempty"`           // lower=higher priority; 0=default
+	PricePerMTokens        float64           `json:"price_per_m_tokens,omitempty"` // optional per-channel price (USD per 1M output tokens); 0 = unknown, fall back to model price
+	MaxConcurrent          int               `json:"max_concurrent,omitempty"`     // 0=unlimited; per-channel in-flight limit
 	OAuthRefreshToken      string            `json:"oauth_refresh_token,omitempty"`
 	OAuthClientID          string            `json:"oauth_client_id,omitempty"`
 	OAuthClientSecret      string            `json:"oauth_client_secret,omitempty"`

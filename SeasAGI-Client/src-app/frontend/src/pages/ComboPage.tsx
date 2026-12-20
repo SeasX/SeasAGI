@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { parseComboSteps, serializeComboSteps } from "../utils/comboSteps";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -217,11 +218,10 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
             tags: cc.tags ? (typeof cc.tags === 'string' ? JSON.parse(cc.tags) : cc.tags) : [],
             quick_strategy: cc.quick_strategy,
             task_profile: cc.task_profile,
-            steps: (cc.steps || []).map((s: Record<string, any>) => ({
-              channel_id: s.channel_id,
-              model: s.model,
-              step_role: s.step_role,
-            })),
+            steps: parseComboSteps(cc.steps),
+            tiers: cc.tiers && typeof cc.tiers === "object"
+              ? Object.fromEntries(Object.entries(cc.tiers as Record<string, any>).map(([k, v]) => [k, { steps: parseComboSteps((v as any)?.steps) }]))
+              : undefined,
             strategy: cc.strategy || "fallback",
             sticky_uses: cc.sticky_uses || 1,
             status: cc.status,
@@ -541,20 +541,37 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
       // If logged in, also sync to cloud
       if (auth.is_logged_in) {
         try {
-          const stepsJSON = JSON.stringify(payload.steps.map((s) => ({
-            channel_id: s.channel_id,
-            model: s.model,
-          })));
-          await cmd.pushCloudCombo(
-            payload.logical_name || payload.name.toLowerCase().replace(/\s+/g, "-"),
-            payload.display_name || payload.name,
-            payload.description || "",
-            payload.strategy,
-            payload.sticky_uses,
-            payload.quick_strategy || "",
-            payload.task_profile || {},
-            stepsJSON
+          const stepsJSON = serializeComboSteps(payload.steps);
+          const logicalName = payload.logical_name || payload.name.toLowerCase().replace(/\s+/g, "-");
+          // If this combo already exists in the cloud, update it in place;
+          // pushing again would fork local and cloud copies (CB-7).
+          const existingCloud = cloudCombos.find(
+            (cc) => (cc.logical_name || cc.name) === logicalName && cc.combo_id,
           );
+          if (existingCloud?.combo_id) {
+            await cmd.updateCloudCombo(
+              existingCloud.combo_id,
+              payload.display_name || payload.name,
+              payload.description || "",
+              payload.strategy,
+              payload.sticky_uses,
+              (payload as any).status || existingCloud.status || "draft",
+              payload.quick_strategy || "",
+              payload.task_profile || {},
+              stepsJSON
+            );
+          } else {
+            await cmd.pushCloudCombo(
+              logicalName,
+              payload.display_name || payload.name,
+              payload.description || "",
+              payload.strategy,
+              payload.sticky_uses,
+              payload.quick_strategy || "",
+              payload.task_profile || {},
+              stepsJSON
+            );
+          }
         } catch {
           // Cloud sync is best-effort
         }
@@ -641,6 +658,53 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
     const [moved] = steps.splice(oldIndex, 1);
     steps.splice(newIndex, 0, moved);
     setEditing({ ...editing, steps });
+  };
+
+  // --- Tiered combo editing (CB-1): each tier is its own step chain, edited
+  // with the same step cards as the default chain. ---
+  const TIER_KEYS = ["simple", "medium", "complex"] as const;
+  const tierStepsOf = (tier: string) => editing?.tiers?.[tier]?.steps || [];
+  const setTierSteps = (tier: string, steps: ModelComboStep[]) => {
+    if (!editing) return;
+    setEditing({ ...editing, tiers: { ...(editing.tiers || {}), [tier]: { steps } } });
+  };
+  const updateTierStep = (tier: string) => (index: number, key: "channel_id" | "model", value: string) => {
+    setTierSteps(tier, tierStepsOf(tier).map((s, i) => (i === index ? { ...s, [key]: value } : s)));
+  };
+  const updateTierStepMeta = (tier: string) => (index: number, key: string, value: any) => {
+    setTierSteps(tier, tierStepsOf(tier).map((s, i) => (i === index ? { ...s, [key]: value } : s)));
+  };
+  const removeTierStep = (tier: string) => (index: number) => {
+    const next = tierStepsOf(tier).filter((_, i) => i !== index);
+    setTierSteps(tier, next.length ? next : [{ channel_id: "", model: "" }]);
+  };
+  const addTierStepProvider = (tier: string) => (stepIndex: number, provider: { channel_id: string; model: string; priority: number }) => {
+    setTierSteps(tier, tierStepsOf(tier).map((s, i) => (i === stepIndex ? { ...s, providers: [...(s.providers || []), provider] } : s)));
+  };
+  const removeTierStepProvider = (tier: string) => (stepIndex: number, providerIndex: number) => {
+    setTierSteps(tier, tierStepsOf(tier).map((s, i) => (i === stepIndex ? { ...s, providers: (s.providers || []).filter((_, pi) => pi !== providerIndex) } : s)));
+  };
+  const toggleTierStepChannel = (tier: string) => (stepIndex: number, channelId: string) => {
+    setTierSteps(
+      tier,
+      tierStepsOf(tier).map((s, i) => {
+        if (i !== stepIndex) return s;
+        const chans = s.channels || [];
+        return { ...s, channels: chans.includes(channelId) ? chans.filter((c) => c !== channelId) : [...chans, channelId] };
+      }),
+    );
+  };
+  const handleTierDragEnd = (tier: string) => (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const steps = tierStepsOf(tier);
+    const oldIndex = steps.findIndex((_, i) => `tier-${tier}-step-${i}` === active.id);
+    const newIndex = steps.findIndex((_, i) => `tier-${tier}-step-${i}` === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+    const next = [...steps];
+    const [moved] = next.splice(oldIndex, 1);
+    next.splice(newIndex, 0, moved);
+    setTierSteps(tier, next);
   };
 
   if (loading) {
@@ -974,13 +1038,25 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
                   <option value="fill_first">fill_first</option>
                   <option value="priority">priority</option>
                   <option value="fusion">fusion</option>
+                  <option value="tiered">tiered</option>
                 </select>
               </div>
               <div className="form-group">
                 <label>{t("combo.quickStrategy")}</label>
                 <select
                   value={editing.quick_strategy || ""}
-                  onChange={(e) => setEditing({ ...editing, quick_strategy: (e.target.value || undefined) as QuickStrategyAlias | undefined })}
+                  onChange={(e) => {
+                    const alias = (e.target.value || undefined) as QuickStrategyAlias | undefined;
+                    // Attach mode (CB-10): choosing a quick strategy in the
+                    // editor only sets the preference + its task profile on
+                    // the current steps; it no longer replaces the chain.
+                    const preset = alias ? quickStrategies.find((q) => q.alias === alias) : undefined;
+                    setEditing({
+                      ...editing,
+                      quick_strategy: alias,
+                      task_profile: preset ? (preset as any).task_profile || editing.task_profile : editing.task_profile,
+                    });
+                  }}
                 >
                   <option value="">{t("combo.quickStrategyAuto")}</option>
                   <option value="quality_first">{t("combo.qualityFirst")}</option>
@@ -1129,6 +1205,42 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
               {t("combo.addStep")}
             </button>
 
+            {editing.strategy === "tiered" && (
+              <div className="combo-tiers" style={{ marginTop: 16 }}>
+                <div className="section-title">{t("combo.tieredTitle")}</div>
+                <p className="hint" style={{ fontSize: 12 }}>{t("combo.tieredHint")}</p>
+                {TIER_KEYS.map((tier) => (
+                  <div key={tier} className="combo-tier-block" style={{ marginTop: 12 }}>
+                    <div className="section-title">{t(`combo.tier_${tier}`)}</div>
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleTierDragEnd(tier)}>
+                      <SortableContext items={tierStepsOf(tier).map((_, i) => `tier-${tier}-step-${i}`)} strategy={verticalListSortingStrategy}>
+                        <div className="combo-step-list">
+                          {tierStepsOf(tier).map((step, index) => (
+                            <div key={`tier-${tier}-wrap-${index}`}>
+                              <SortableStepCard id={`tier-${tier}-step-${index}`} step={step} index={index} channels={channels} grants={grants} health={providerHealth} onUpdate={updateTierStep(tier)} onRemove={removeTierStep(tier)} onUpdateMeta={updateTierStepMeta(tier)} onAddProvider={addTierStepProvider(tier)} onRemoveProvider={removeTierStepProvider(tier)} onToggleChannel={toggleTierStepChannel(tier)} t={t} />
+                              {index < tierStepsOf(tier).length - 1 && (
+                                <div className="combo-step-flow" aria-hidden="true">
+                                  <span className="combo-step-flow-line" />
+                                  <span className="combo-step-flow-arrow">▼</span>
+                                  <span className="combo-step-flow-label">{t("combo.flowFallback")}</span>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </SortableContext>
+                    </DndContext>
+                    <button
+                      onClick={() => setTierSteps(tier, [...tierStepsOf(tier), { channel_id: "", model: "" }])}
+                      className="btn-secondary"
+                    >
+                      {t("combo.addStep")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="modal-actions">
               <button onClick={closeEditor} className="btn-secondary">
                 {t("combo.cancel")}
@@ -1229,6 +1341,17 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
       <div className="combo-step-index">
         <span className={`step-role-badge ${roleColor}`}>{roleLabel}</span>
         {roleHint && <span className="step-role-hint">{roleHint}</span>}
+        <select
+          value={step.step_role || ""}
+          onChange={(e) => onUpdateMeta(index, "step_role", e.target.value)}
+          title={t("combo.stepRole")}
+          style={{ fontSize: 11, marginLeft: 6 }}
+        >
+          <option value="">{t("combo.stepRoleAuto")}</option>
+          <option value="primary">primary</option>
+          <option value="backup">backup</option>
+          <option value="last_resort">last_resort</option>
+        </select>
       </div>
       <div className="combo-step-fields">
         <div className="form-group">
@@ -1269,7 +1392,14 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
                 )}
               </select>
             ) : (
-              <input value={step.model} onChange={(e) => onUpdate(index, "model", e.target.value)} placeholder={t("combo.modelPlaceholder")} style={{ flex: 1 }} />
+              <>
+                <input value={step.model} onChange={(e) => onUpdate(index, "model", e.target.value)} placeholder={t("combo.modelPlaceholder")} style={{ flex: 1 }} list={`${id}-models`} />
+                <datalist id={`${id}-models`}>
+                  {(channels.find((c) => c.channel_id === step.channel_id)?.models || []).map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
+              </>
             )}
             {step.model && <span className={`cost-tier-badge ${costTier.cls}`} title={t("combo.costEstimator")}>{t(costTier.key)}</span>}
             {grantWarn && (
@@ -1319,6 +1449,7 @@ function SortableStepCard({ id, step, index, channels, grants, health, onUpdate,
             <option value="stability">{t("combo.selectionStability")}</option>
             <option value="cost">{t("combo.selectionCost")}</option>
             <option value="latency">{t("combo.selectionLatency")}</option>
+            <option value="free_first">{t("combo.policyFreeFirst")}</option>
             <option value="throughput">{t("combo.selectionThroughput")}</option>
           </select>
         </div>

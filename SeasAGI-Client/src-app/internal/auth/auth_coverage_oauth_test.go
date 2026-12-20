@@ -175,11 +175,20 @@ func TestPollOnce_RequestBuildError(t *testing.T) {
 	}
 }
 
-func TestPollOnce_NotConfigured(t *testing.T) {
+// TestPollOnce_ServerWithoutOAuth (2026-12-18, replaces
+// TestPollOnce_NotConfigured): with the enterprise variable unset the
+// poll falls back to the platform base; a server error surfaces as-is.
+func TestPollOnce_ServerWithoutOAuth(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"error":"boom"}`))
+	}))
+	t.Cleanup(ts.Close)
 	t.Setenv("ENTERPRISE_API_BASE_URL", "")
+	t.Setenv("PLATFORM_API_BASE_URL", ts.URL)
 	_, _, err := (&Service{}).pollOnce("s1")
-	if err == nil || err.Error() != "enterprise api base url is not configured" {
-		t.Fatalf("got %v", err)
+	if err == nil {
+		t.Fatal("expected the server error to surface")
 	}
 }
 

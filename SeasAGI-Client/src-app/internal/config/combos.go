@@ -155,10 +155,22 @@ func (s *Service) SaveModelCombo(combo ModelCombo) error {
 	if combo.Strategy == "" {
 		combo.Strategy = "fallback"
 	}
+	// Legacy spelling stored by older versions: converge to the real
+	// strategy instead of rejecting the save.
+	if combo.Strategy == "weighted" {
+		combo.Strategy = "weighted_round_robin"
+	}
 	if combo.StickyUses <= 0 {
 		combo.StickyUses = 1
 	}
 	combo.Steps = normalizeComboSteps(combo.Steps)
+	// ON-5 (2026-12-18): tier step chains get the same normalization as
+	// the main chain — untrimmed channel ids / empty models / duplicates
+	// otherwise reach the resolver and fail silently there.
+	for name, tier := range combo.Tiers {
+		tier.Steps = normalizeComboSteps(tier.Steps)
+		combo.Tiers[name] = tier
+	}
 	if len(combo.Steps) == 0 && len(combo.Models) > 0 {
 		models := normalizeModels(combo.Models)
 		combo.Steps = make([]ModelComboStep, 0, len(models))
@@ -166,9 +178,17 @@ func (s *Service) SaveModelCombo(combo ModelCombo) error {
 			combo.Steps = append(combo.Steps, ModelComboStep{Model: model})
 		}
 	}
-	combo.Models = comboModelsFromSteps(combo.Steps)
-	if len(combo.Steps) == 0 {
+	combo.Models = comboModelsWithTiers(combo)
+	// ON-4 (2026-12-18): a tiered combo may legitimately keep ALL its
+	// steps in the three tiers and leave the main chain empty (the
+	// runtime runs it fine) — the blanket "at least one model" rejection
+	// made such combos unsavable. validateComboEnums still requires a
+	// non-empty tiers map for strategy=tiered.
+	if len(combo.Steps) == 0 && !(combo.Strategy == "tiered" && len(combo.Tiers) > 0) {
 		return errors.New("combo must contain at least one model")
+	}
+	if err := validateComboEnums(combo); err != nil {
+		return err
 	}
 
 	for i := range s.config.ModelCombos {
@@ -216,6 +236,9 @@ var modelTierMap = map[string]int{
 	"o1-mini":                  9,
 	"deepseek-v4-pro":          9,
 	"glm-5.1":                  9,
+	"glm-5.3":                  10,
+	"gemini-3.1-pro":           10,
+	"gemini-3-flash":           6,
 	"claude-sonnet-4-20250514": 8,
 	"gemini-2.5-pro":           8,
 	"kimi-2.6":                 9,
@@ -245,6 +268,23 @@ var modelTierMap = map[string]int{
 	"gemini-1.5-flash":         3,
 	"minimax-m2.7":             7,
 	"minimax-m3":               9,
+}
+
+// ModelTier exposes modelTier for other packages (optimizer quality proxy).
+func ModelTier(model string) int {
+	return modelTier(model)
+}
+
+// ModelTierExact reports the tier and whether it came from an exact
+// table entry (vs prefix inheritance or the unknown default). ON-7
+// (2026-12-18): the optimizer's lightweight-variant discount must only
+// apply to inherited tiers — exact ratings like claude-haiku-4-5 or
+// o3-mini are deliberate and were being docked a second time.
+func ModelTierExact(model string) (int, bool) {
+	if tier, ok := modelTierMap[model]; ok {
+		return tier, true
+	}
+	return modelTier(model), false
 }
 
 func modelTier(model string) int {
@@ -343,12 +383,138 @@ func (s *Service) GetModelCombo(name string) (ModelCombo, bool) {
 	defer s.mu.RUnlock()
 
 	for _, combo := range s.config.ModelCombos {
-		if combo.Name == name {
+		if combo.Name == name || (combo.LogicalName != "" && combo.LogicalName == name) || (combo.ComboID != "" && combo.ComboID == name) {
 			combo = normalizeComboForRead(combo)
 			return combo, true
 		}
 	}
 	return ModelCombo{}, false
+}
+
+// GetModelComboForRuntime resolves a combo for request routing. Archived
+// combos stay listed and editable but never serve traffic.
+func (s *Service) GetModelComboForRuntime(name string) (ModelCombo, bool) {
+	combo, ok := s.GetModelCombo(name)
+	if !ok {
+		return ModelCombo{}, false
+	}
+	if combo.Status == "archived" {
+		return ModelCombo{}, false
+	}
+	return combo, true
+}
+
+// IsFreeChannel reports whether a channel is a free channel: a Token Market
+// free channel materialized locally, or an enterprise free channel.
+func IsFreeChannel(ch Channel) bool {
+	if ch.ProviderSpecificConfig != nil && ch.ProviderSpecificConfig["free_source"] == "token_market" {
+		return true
+	}
+	return ch.Source == "free" || strings.HasPrefix(ch.ChannelID, "free-")
+}
+
+// ChannelCostFor returns the effective per-1M-output-token cost signal used
+// for channel ordering: free channels cost 0, an explicit per-channel price
+// wins next, otherwise the model-level price applies.
+func ChannelCostFor(ch Channel, model string) float64 {
+	if IsFreeChannel(ch) {
+		return 0
+	}
+	if ch.PricePerMTokens > 0 {
+		return ch.PricePerMTokens
+	}
+	return modelCost(model)
+}
+
+var validComboStrategies = map[string]bool{
+	"fallback": true, "round_robin": true, "weighted_round_robin": true,
+	"fill_first": true, "priority": true, "fusion": true, "tiered": true,
+}
+
+var validQuickStrategies = map[string]bool{
+	"quality_first": true, "cost_first": true, "balanced": true,
+	"stable_first": true, "speed_first": true, "tools_first": true,
+	"quality-first": true, "cost-first": true, "stable-first": true,
+	"speed-first": true, "tools-first": true, "stability-first": true,
+}
+
+var validSelectionPolicies = map[string]bool{
+	"": true, "stability": true, "cost": true, "latency": true, "throughput": true, "free_first": true,
+}
+
+var validStepRoles = map[string]bool{
+	"": true, "primary": true, "backup": true, "last_resort": true,
+}
+
+var validComboStatuses = map[string]bool{
+	"": true, "draft": true, "active": true, "archived": true,
+}
+
+var validComboTiers = map[string]bool{
+	"simple": true, "medium": true, "complex": true,
+}
+
+// validateComboEnums rejects strategy / policy / role / status values the
+// runtime does not understand, instead of silently treating them as
+// fallback. It also enforces the combo_constraints a quick strategy carries
+// (allowed strategies, step-count bounds) at save time.
+func validateComboEnums(combo ModelCombo) error {
+	if !validComboStrategies[combo.Strategy] {
+		return fmt.Errorf("unknown combo strategy: %s", combo.Strategy)
+	}
+	if qs := strings.TrimSpace(combo.QuickStrategy); qs != "" && !validQuickStrategies[qs] {
+		return fmt.Errorf("unknown quick strategy: %s", qs)
+	}
+	if !validComboStatuses[combo.Status] {
+		return fmt.Errorf("unknown combo status: %s", combo.Status)
+	}
+	validateSteps := func(steps []ModelComboStep) error {
+		for _, step := range steps {
+			if !validSelectionPolicies[step.SelectionPolicy] {
+				return fmt.Errorf("unknown selection policy: %s", step.SelectionPolicy)
+			}
+			if !validStepRoles[step.StepRole] {
+				return fmt.Errorf("unknown step role: %s", step.StepRole)
+			}
+		}
+		return nil
+	}
+	if err := validateSteps(combo.Steps); err != nil {
+		return err
+	}
+	for tierName, tier := range combo.Tiers {
+		if !validComboTiers[tierName] {
+			return fmt.Errorf("unknown combo tier: %s (valid: simple, medium, complex)", tierName)
+		}
+		if err := validateSteps(tier.Steps); err != nil {
+			return err
+		}
+	}
+	if combo.Strategy == "tiered" && len(combo.Tiers) == 0 {
+		return errors.New("tiered combo requires at least one tier in tiers")
+	}
+	if combo.TaskProfile != nil {
+		if raw, ok := combo.TaskProfile["combo_constraints"].(map[string]any); ok {
+			if allowed, ok := raw["allowed_strategies"].([]any); ok && len(allowed) > 0 {
+				found := false
+				for _, a := range allowed {
+					if s, ok := a.(string); ok && s == combo.Strategy {
+						found = true
+					}
+				}
+				if !found {
+					return fmt.Errorf("strategy %s is not in the quick strategy's allowed_strategies", combo.Strategy)
+				}
+			}
+			if minSteps, ok := raw["min_steps"].(float64); ok && int(minSteps) > 0 && len(combo.Steps) < int(minSteps) {
+				return fmt.Errorf("combo has %d steps, quick strategy requires at least %d", len(combo.Steps), int(minSteps))
+			}
+			if maxSteps, ok := raw["max_steps"].(float64); ok && int(maxSteps) > 0 && len(combo.Steps) > int(maxSteps) {
+				return fmt.Errorf("combo has %d steps, quick strategy allows at most %d", len(combo.Steps), int(maxSteps))
+			}
+		}
+	}
+	return nil
 }
 
 // FindComboByModel finds a combo that contains the given model in its steps
@@ -490,6 +656,10 @@ func comboModelsFromSteps(steps []ModelComboStep) []string {
 
 func normalizeComboForRead(combo ModelCombo) ModelCombo {
 	combo.Steps = normalizeComboSteps(combo.Steps)
+	for name, tier := range combo.Tiers {
+		tier.Steps = normalizeComboSteps(tier.Steps)
+		combo.Tiers[name] = tier
+	}
 	combo.Description = strings.TrimSpace(combo.Description)
 	combo.Tags = normalizeTags(combo.Tags)
 	if len(combo.Steps) == 0 && len(combo.Models) > 0 {
@@ -498,8 +668,32 @@ func normalizeComboForRead(combo ModelCombo) ModelCombo {
 			combo.Steps = append(combo.Steps, ModelComboStep{Model: model})
 		}
 	}
-	combo.Models = comboModelsFromSteps(combo.Steps)
+	combo.Models = comboModelsWithTiers(combo)
 	return combo
+}
+
+// comboModelsWithTiers returns the combo's model list: main-chain models
+// first, then any models that only appear in tier chains (ON-4 — a
+// tier-only model must still be findable via the combo's model list).
+func comboModelsWithTiers(combo ModelCombo) []string {
+	models := comboModelsFromSteps(combo.Steps)
+	seen := make(map[string]bool, len(models))
+	for _, m := range models {
+		seen[m] = true
+	}
+	for _, tierName := range []string{"simple", "medium", "complex"} {
+		tier, ok := combo.Tiers[tierName]
+		if !ok {
+			continue
+		}
+		for _, step := range tier.Steps {
+			if step.Model != "" && !seen[step.Model] {
+				seen[step.Model] = true
+				models = append(models, step.Model)
+			}
+		}
+	}
+	return models
 }
 
 func normalizeTags(tags []string) []string {

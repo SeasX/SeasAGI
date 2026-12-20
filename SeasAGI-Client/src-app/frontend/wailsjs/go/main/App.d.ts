@@ -27,6 +27,8 @@ import {logging} from '../models';
 import {mitm} from '../models';
 import {context} from '../models';
 
+export function AckClientMessage(arg1:string,arg2:string):Promise<void>;
+
 export function AddMITMRule(arg1:string):Promise<void>;
 
 export function ApplyCodingToolSetup(arg1:string):Promise<toolsetup.Status>;
@@ -128,6 +130,8 @@ export function GetAuthState():Promise<auth.AuthInfo>;
 export function GetByokPolicies():Promise<Array<Record<string, any>>>;
 
 export function GetChannelSubscriptionStatus(arg1:string):Promise<providers.OAuthTokenStatus>;
+
+export function GetClientMessages():Promise<Array<main.ClientMessage>>;
 
 export function GetCloudBilling():Promise<Record<string, any>>;
 
@@ -271,11 +275,9 @@ export function GetTaskProfiles():Promise<Array<Record<string, any>>>;
 
 export function GetTotalUsage():Promise<Record<string, any>>;
 
-export function GetTunnelStatus():Promise<Record<string, any>>;
-
-export function GetTunnelURL():Promise<string>;
-
 export function GetUnknownModelPolicy():Promise<string>;
+
+export function GetUnreadClientMessageCount():Promise<number>;
 
 export function GetUsageSummary():Promise<Record<string, any>>;
 
@@ -298,8 +300,6 @@ export function InstallSkillFromLocal(arg1:string,arg2:string):Promise<void>;
 export function InterruptActiveRound(arg1:string,arg2:number):Promise<void>;
 
 export function IsMITMRunning():Promise<boolean>;
-
-export function IsTunnelRunning():Promise<boolean>;
 
 export function ListActiveRequestTraces():Promise<Array<livetrace.Snapshot>>;
 
@@ -370,11 +370,8 @@ export function RefreshEntitlement():Promise<entitlement.Snapshot>;
 export function Register(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function RegisterMarketNode(arg1:string,arg2:Array<string>,arg3:Array<string>):Promise<Record<string, any>>;
+
 export function RegisterTunnelMarketNode(arg1:Array<string>,arg2:Array<string>):Promise<Record<string, any>>;
-
-export function SetMarketNodeE2ERequired(arg1:boolean):Promise<Record<string, any>>;
-
-export function RegisterMarketNodeViaTunnel(arg1:string,arg2:Array<string>,arg3:Array<string>):Promise<Record<string, any>>;
 
 export function RemoveKeyQuota():Promise<void>;
 
@@ -424,7 +421,6 @@ export function SearchSessions(arg1:string,arg2:string,arg3:number):Promise<Arra
 
 export function SelectDirectory():Promise<string>;
 
-export function SetClientTimezone(arg1:string):Promise<void>;
 export function SetActiveOptimizationScenario(arg1:string):Promise<Record<string, any>>;
 
 export function SetAttribution(arg1:config.AttributionConfig):Promise<void>;
@@ -434,6 +430,8 @@ export function SetAutoLaunch(arg1:boolean):Promise<void>;
 export function SetBudgetGuardBlock(arg1:boolean):Promise<void>;
 
 export function SetByokPolicy(arg1:Record<string, any>):Promise<Record<string, any>>;
+
+export function SetClientTimezone(arg1:string):Promise<void>;
 
 export function SetContextCompactSettings(arg1:boolean,arg2:number,arg3:number,arg4:number):Promise<void>;
 
@@ -457,9 +455,13 @@ export function SetMITMManager(arg1:mitm.Manager):Promise<void>;
 
 export function SetMITMRoutingConfig(arg1:Record<string, any>):Promise<void>;
 
+export function SetMarketNodeE2ERequired(arg1:boolean):Promise<Record<string, any>>;
+
 export function SetOptimizationConfig(arg1:Record<string, any>):Promise<void>;
 
 export function SetPlatformAPIBaseURL(arg1:string):Promise<void>;
+
+export function SetPlatformChannelEnabled(arg1:string,arg2:boolean):Promise<void>;
 
 export function SetPricingSyncConfig(arg1:config.PricingSyncConfig):Promise<usage.PricingSyncStatus>;
 
@@ -495,13 +497,9 @@ export function StartMarketGrantWatcher(arg1:context.Context):Promise<void>;
 
 export function StartOAuthLogin(arg1:string):Promise<void>;
 
-export function StartTunnel(arg1:string):Promise<void>;
-
 export function StopLocalGateway():Promise<void>;
 
 export function StopMITM():Promise<void>;
-
-export function StopTunnel():Promise<void>;
 
 export function SyncAssetsToCloud(arg1:Array<Record<string, any>>):Promise<Record<string, any>>;
 

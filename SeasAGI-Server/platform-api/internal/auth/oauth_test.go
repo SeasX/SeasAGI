@@ -488,7 +488,7 @@ func TestFindOrCreateUserByIdentity(t *testing.T) {
 	defer func() { database.DB = prev }()
 
 	// 1. Create a new user.
-	userID1, err := findOrCreateUserByIdentity("google", "sub-1", "Alice@Example.com")
+	userID1, err := findOrCreateUserByIdentity("google", "sub-1", "Alice@Example.com", true)
 	if err != nil {
 		t.Fatalf("create failed: %v", err)
 	}
@@ -507,7 +507,7 @@ func TestFindOrCreateUserByIdentity(t *testing.T) {
 	}
 
 	// 2. Log in again with the same identity reuses the account.
-	userID2, err := findOrCreateUserByIdentity("google", "sub-1", "alice@example.com")
+	userID2, err := findOrCreateUserByIdentity("google", "sub-1", "alice@example.com", true)
 	if err != nil {
 		t.Fatalf("reuse failed: %v", err)
 	}
@@ -516,7 +516,7 @@ func TestFindOrCreateUserByIdentity(t *testing.T) {
 	}
 
 	// 3. Same email, different identity -> bind to the existing account.
-	userID3, err := findOrCreateUserByIdentity("github", "9001", "alice@example.com")
+	userID3, err := findOrCreateUserByIdentity("github", "9001", "alice@example.com", true)
 	if err != nil {
 		t.Fatalf("bind failed: %v", err)
 	}
@@ -532,7 +532,7 @@ func TestFindOrCreateUserByIdentity(t *testing.T) {
 	}
 
 	// 4. New email, new identity -> create another user.
-	if _, err := findOrCreateUserByIdentity("github", "9002", "bob@example.com"); err != nil {
+	if _, err := findOrCreateUserByIdentity("github", "9002", "bob@example.com", true); err != nil {
 		t.Fatalf("second create failed: %v", err)
 	}
 	if err := db.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&count); err != nil {
@@ -540,5 +540,77 @@ func TestFindOrCreateUserByIdentity(t *testing.T) {
 	}
 	if count != 2 {
 		t.Fatalf("expected 2 users, got %d", count)
+	}
+}
+
+// HuggingFace (2026-12-18): OIDC provider with server-side PKCE, same
+// treatment as Google.
+func TestAuthorizeOAuthHuggingFaceHasVerifier(t *testing.T) {
+	t.Setenv("HUGGINGFACE_CLIENT_ID", "hf-id")
+	t.Setenv("HUGGINGFACE_CLIENT_SECRET", "hf-secret")
+
+	sessionID, _ := authorizeViaHandler(t, "huggingface")
+	sess, ok := getOAuthSession(sessionID)
+	if !ok {
+		t.Fatal("session not saved")
+	}
+	if sess.Provider != "huggingface" || sess.CodeVerifier == "" {
+		t.Fatalf("huggingface should use PKCE: %+v", sess)
+	}
+	found := false
+	for _, p := range listConfiguredProviders() {
+		if p.Name == "huggingface" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("huggingface not in configured providers")
+	}
+}
+
+func TestStartOAuthRedirectsToHuggingFace(t *testing.T) {
+	t.Setenv("HUGGINGFACE_CLIENT_ID", "hf-id")
+	t.Setenv("HUGGINGFACE_CLIENT_SECRET", "hf-secret")
+	t.Setenv("PUBLIC_BASE_URL", "https://SeasAGI.ai")
+
+	sessionID, _ := authorizeViaHandler(t, "huggingface")
+	sess, _ := getOAuthSession(sessionID)
+
+	w := performOAuthRequest(StartOAuth, http.MethodGet, "/api/v1/auth/oauth/start?session_id="+sessionID, nil)
+	if w.Code != http.StatusFound {
+		t.Fatalf("expected 302, got %d: %s", w.Code, w.Body.String())
+	}
+	loc := w.Header().Get("Location")
+	if !strings.HasPrefix(loc, "https://huggingface.co/oauth/authorize?") {
+		t.Fatalf("unexpected redirect location: %q", loc)
+	}
+	for _, want := range []string{
+		"client_id=hf-id",
+		"response_type=code",
+		"scope=openid+profile+email",
+		"code_challenge_method=S256",
+		"code_challenge=" + oauthS256CodeChallenge(sess.CodeVerifier),
+		"state=" + sess.State,
+	} {
+		if !strings.Contains(loc, want) {
+			t.Fatalf("redirect missing %q: %q", want, loc)
+		}
+	}
+}
+
+func TestFetchUserInfoHuggingFace(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"sub":"hf-user-7","email":"hf@example.com","email_verified":true,"name":"HF User"}`))
+	}))
+	defer ts.Close()
+
+	cfg := &oauthProviderConfig{Name: "huggingface", UserInfoURL: ts.URL}
+	info, err := fetchUserInfo(cfg, "hf-token")
+	if err != nil {
+		t.Fatalf("fetch user info failed: %v", err)
+	}
+	if info.ProviderUserID != "hf-user-7" || info.Email != "hf@example.com" {
+		t.Fatalf("unexpected info: %+v", info)
 	}
 }

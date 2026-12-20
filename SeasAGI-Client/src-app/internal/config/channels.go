@@ -449,11 +449,17 @@ func (s *Service) UpsertPlatformChannels(channels []Channel) error {
 		}
 	}
 
+	// R2-D3 (2026-12-19, Neeke ruling): a platform channel the user
+	// disabled locally stays disabled across syncs. The server payload
+	// decides membership and metadata; the on/off switch is the user's.
+	localEnabled := make(map[string]bool)
 	customChannels := make([]Channel, 0, len(s.channels))
 	for _, ch := range s.channels {
 		if ch.ChannelType != "platform" {
 			customChannels = append(customChannels, ch)
+			continue
 		}
+		localEnabled[ch.ChannelID] = ch.Enabled
 	}
 
 	for _, ch := range channels {
@@ -461,10 +467,29 @@ func (s *Service) UpsertPlatformChannels(channels []Channel) error {
 		if ch.HealthStatus == "" {
 			ch.HealthStatus = "healthy"
 		}
+		if enabled, seen := localEnabled[ch.ChannelID]; seen {
+			ch.Enabled = enabled
+		}
 		customChannels = append(customChannels, ch)
 	}
 	s.channels = customChannels
 	return s.saveLocked()
+}
+
+// SetPlatformChannelEnabled flips the Enabled flag of a stored platform
+// channel (R2-D3). Platform channels are server-owned, so this is the
+// one local mutation allowed on them; UpsertPlatformChannels preserves
+// it across syncs.
+func (s *Service) SetPlatformChannelEnabled(channelID string, enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.channels {
+		if s.channels[i].ChannelID == channelID && s.channels[i].ChannelType == "platform" {
+			s.channels[i].Enabled = enabled
+			return s.saveLocked()
+		}
+	}
+	return fmt.Errorf("platform channel %s not found", channelID)
 }
 
 func (s *Service) ClearPlatformChannels() error {

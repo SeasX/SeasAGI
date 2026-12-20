@@ -16,6 +16,12 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/urlguard"
 )
 
+// SetPlatformChannelEnabled toggles a platform channel locally (R2-D3);
+// the choice survives platform syncs.
+func (a *App) SetPlatformChannelEnabled(channelID string, enabled bool) error {
+	return a.configSvc.SetPlatformChannelEnabled(channelID, enabled)
+}
+
 func (a *App) SyncPlatformChannels() error {
 	if !a.authSvc.IsLoggedIn() {
 		return fmt.Errorf("not logged in")

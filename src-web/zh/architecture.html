@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/seasagi-icon.png">
+
+<!-- Primary Meta -->
+<title>架构 — SeasAGI</title>
+<meta name="title" content="架构 — SeasAGI">
+<meta name="description" content="SeasAGI 架构与快速接入：三步接入所有 Provider，本地网关统一转发、计量与治理，客户端与云端社区版、企业版如何协同。">
+<meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,智能路由,API Key 管理,成本优化,开源 AI 网关,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
+<meta name="author" content="SeasAGI">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="language" content="zh-CN">
+<meta name="rating" content="general">
+<meta name="distribution" content="global">
+<meta name="theme-color" content="#0A0F1A">
+<link rel="canonical" href="https://SeasAGI.ai/zh/architecture.html">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://SeasAGI.ai/zh/architecture.html">
+<meta property="og:title" content="架构 — SeasAGI">
+<meta property="og:description" content="SeasAGI 架构与快速接入：三步接入所有 Provider，本地网关统一转发、计量与治理，客户端与云端社区版、企业版如何协同。">
+<meta property="og:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="SeasAGI Logo">
+<meta property="og:site_name" content="SeasAGI">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="架构 — SeasAGI">
+<meta name="twitter:description" content="SeasAGI 架构与快速接入：三步接入所有 Provider，本地网关统一转发、计量与治理，客户端与云端社区版、企业版如何协同。">
+<meta name="twitter:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta name="twitter:image:alt" content="SeasAGI Logo">
+
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://SeasAGI.ai/architecture.html">
+<link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/architecture.html">
+<link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/architecture.html">
+<link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/architecture.html">
+<link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/architecture.html">
+
+<!-- Performance -->
+<link rel="preload" href="../assets/fonts-zh.css" as="style">
+<link rel="stylesheet" href="../assets/fonts-zh.css">
+<link rel="preconnect" href="https://github.com">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="preconnect" href="https://discord.com">
+<link rel="dns-prefetch" href="https://discord.com">
+
+<!-- Structured Data -->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "架构 — SeasAGI",
+  "url": "https://SeasAGI.ai/zh/architecture.html",
+  "inLanguage": "zh-CN",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "SeasAGI",
+    "url": "https://SeasAGI.ai/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="SeasAGI">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="features.html">功能</a>
+      <a href="architecture.html" class="active" aria-current="page">架构</a>
+      <a href="compare.html">对比</a>
+      <a href="channels.html">通道</a>
+      <a href="coding-tools.html">工具接入</a>
+      <a href="model-index.html">指数</a>
+      <a href="opensource.html">开源</a>
+      <a href="pricing.html">定价</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener" aria-label="GitHub">⭐</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener" aria-label="Discord">💬</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="index.html#download">下载客户端</a>
+    <button class="lang-btn" id="langToggle">日本語</button>
+    <button class="lang-btn" id="menuToggle" type="button">Menu</button>
+  </div>
+</header>
+
+<aside class="side-panel" id="sidePanel" aria-hidden="true">
+  <h3>SeasAGI workspace</h3>
+  <p>One environment for models, channels, and the work between them.</p>
+  <div class="side-tabs"><button class="active" type="button">Today</button><button type="button">Channels</button><button type="button">Settings</button></div>
+  <div class="side-empty">Nothing needs your attention right now.</div>
+</aside>
+
+<main>
+<section class="section section-surface" id="quickstart">
+    <div class="container">
+      <div class="section-head" id="architecture">
+        <span class="eyebrow">HOW IT WORKS</span>
+        <h1 class="section-title">三步接入所有 Provider</h1>
+      </div>
+      <div class="steps-row">
+        <article class="card"><span class="step-num">01</span><h3 class="step-title">安装并启动客户端</h3><p class="card-desc">从 GitHub Releases 下载 macOS / Windows / Linux 桌面应用，一键启动本地网关。</p></article>
+        <article class="card"><span class="step-num">02</span><h3 class="step-title">配置 Provider API Key</h3><p class="card-desc">在渠道管理中添加 OpenAI、Anthropic、Gemini 等 Key。所有 Key 仅存储在本地 Keychain。</p></article>
+        <article class="card"><span class="step-num">03</span><h3 class="step-title">切换 Base URL</h3><p class="card-desc">将任意 API 客户端的 Base URL 改为 http://127.0.0.1:4318/v1，即可享受智能路由。</p></article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+      <p class="footer-tagline">本地 LLM API 智能网关</p>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">产品</h4>
+      <a href="features.html">功能特性</a>
+      <a href="model-index.html">AI 模型指数</a>
+      <a href="index.html#download">下载客户端</a>
+      <a href="pricing.html">定价方案</a>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">资源</h4>
+      <a href="https://SeasAGI.ai" target="_blank" rel="noopener">官网</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span class="footer-copy">© 2026 SeasAGI. 客户端 GPL 3.0 · 云端社区版 AGPL 3.0 · 企业版闭源</span>
+    <span><a href="./privacy.html">隐私政策</a> · <a href="./terms.html">服务条款</a> · <a href="https://github.com/SeasX/SeasAGI/blob/main/LICENSE" target="_blank" rel="noopener">许可证</a></span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="entModal">
+  <div class="modal-box">
+    <div class="modal-close">&times;</div>
+    <h3>企业版咨询</h3>
+    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">填写以下信息，我们的团队将在 2 个工作日内与您联系。</p>
+    <form id="entForm">
+      <div class="form-row"><input type="text" name="contact" placeholder="联系人" required/></div>
+      <div class="form-row"><input type="email" name="email" placeholder="邮箱" required/></div>
+      <div class="form-row"><input type="text" name="cname" placeholder="公司名称" required/></div>
+      <div class="form-row"><input type="text" name="tsize" placeholder="团队规模"/></div>
+      <div class="form-row"><input type="text" name="ucase" placeholder="使用场景"/></div>
+      <div class="form-row"><textarea name="msg" rows="3" placeholder="补充说明"></textarea></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">提交</button>
+    </form>
+  </div>
+</div>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

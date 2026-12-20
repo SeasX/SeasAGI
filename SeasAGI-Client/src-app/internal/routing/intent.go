@@ -15,6 +15,14 @@ type IntentContext struct {
 	SecurityLevel string   `json:"security_level"` // public / sensitive (sensitive forces local_only)
 	Tags          []string `json:"tags,omitempty"` // math / react / sql / svg, etc.
 	Confidence    float64  `json:"confidence"`     // Heuristic hit confidence 0.0-1.0
+	// Complexity is the request difficulty tier for tiered combos:
+	// simple / medium / complex, or "" when the classifier abstained.
+	Complexity        string   `json:"complexity,omitempty"`
+	ComplexityScore   float64  `json:"complexity_score,omitempty"`
+	ComplexityReasons []string `json:"complexity_reasons,omitempty"`
+	// SessionKey is supplied by the gateway so the resolver can lock a
+	// tier decision to the session. Never serialized.
+	SessionKey string `json:"-"`
 }
 
 // scenarioRules are ordered by priority: first hit wins (image_gen > code_logic > research > extract > creative).
@@ -109,6 +117,17 @@ func DetectIntent(messages []map[string]interface{}) *IntentContext {
 			}
 		}
 	}
+
+	// Complexity tier (messages-only pass; the gateway refines it with the
+	// raw body's tool count / structured-output flag before routing).
+	// ON-3 (2026-12-18): classified AFTER tags are filled — the
+	// classifier reads the "math" tag for its +0.15 signal, and calling
+	// it before the tag pass made that signal permanently dead on the
+	// main path.
+	cx := ClassifyComplexity(messages, intent, 0, false)
+	intent.Complexity = cx.Tier
+	intent.ComplexityScore = cx.Score
+	intent.ComplexityReasons = cx.Reasons
 
 	return intent
 }

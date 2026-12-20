@@ -60,10 +60,12 @@ export namespace config {
 	export class MarketNodeConfig {
 	    node_id?: string;
 	    node_url?: string;
+	    transport?: string;
 	    listen_port?: number;
 	    models?: string[];
 	    wire_protocols?: string[];
 	    enabled: boolean;
+	    e2e_required?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new MarketNodeConfig(source);
@@ -73,10 +75,12 @@ export namespace config {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.node_id = source["node_id"];
 	        this.node_url = source["node_url"];
+	        this.transport = source["transport"];
 	        this.listen_port = source["listen_port"];
 	        this.models = source["models"];
 	        this.wire_protocols = source["wire_protocols"];
 	        this.enabled = source["enabled"];
+	        this.e2e_required = source["e2e_required"];
 	    }
 	}
 	export class PricingSyncConfig {
@@ -429,6 +433,36 @@ export namespace config {
 		    return a;
 		}
 	}
+	export class ComboTier {
+	    steps?: ModelComboStep[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ComboTier(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.steps = this.convertValues(source["steps"], ModelComboStep);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class CandidateProvider {
 	    channel_id: string;
 	    model: string;
@@ -499,6 +533,7 @@ export namespace config {
 	    description?: string;
 	    tags?: string[];
 	    steps?: ModelComboStep[];
+	    tiers?: Record<string, ComboTier>;
 	    models?: string[];
 	    strategy: string;
 	    sticky_uses: number;
@@ -525,6 +560,7 @@ export namespace config {
 	        this.description = source["description"];
 	        this.tags = source["tags"];
 	        this.steps = this.convertValues(source["steps"], ModelComboStep);
+	        this.tiers = this.convertValues(source["tiers"], ComboTier, true);
 	        this.models = source["models"];
 	        this.strategy = source["strategy"];
 	        this.sticky_uses = source["sticky_uses"];
@@ -591,6 +627,7 @@ export namespace config {
 	    pricing_sync?: PricingSyncConfig;
 	    selected_grant_id?: string;
 	    selected_grant_relay_url?: string;
+	    device_id?: string;
 	    grant_fallback_to_byok?: boolean;
 	    agent_resilience?: AgentResilienceConfig;
 	    market_node?: MarketNodeConfig;
@@ -637,6 +674,7 @@ export namespace config {
 	        this.pricing_sync = this.convertValues(source["pricing_sync"], PricingSyncConfig);
 	        this.selected_grant_id = source["selected_grant_id"];
 	        this.selected_grant_relay_url = source["selected_grant_relay_url"];
+	        this.device_id = source["device_id"];
 	        this.grant_fallback_to_byok = source["grant_fallback_to_byok"];
 	        this.agent_resilience = this.convertValues(source["agent_resilience"], AgentResilienceConfig);
 	        this.market_node = this.convertValues(source["market_node"], MarketNodeConfig);
@@ -700,6 +738,7 @@ export namespace config {
 	    retry_config?: RetryConfig;
 	    weight?: number;
 	    priority?: number;
+	    price_per_m_tokens?: number;
 	    max_concurrent?: number;
 	    oauth_refresh_token?: string;
 	    oauth_client_id?: string;
@@ -729,6 +768,7 @@ export namespace config {
 	        this.retry_config = this.convertValues(source["retry_config"], RetryConfig);
 	        this.weight = source["weight"];
 	        this.priority = source["priority"];
+	        this.price_per_m_tokens = source["price_per_m_tokens"];
 	        this.max_concurrent = source["max_concurrent"];
 	        this.oauth_refresh_token = source["oauth_refresh_token"];
 	        this.oauth_client_id = source["oauth_client_id"];
@@ -755,6 +795,7 @@ export namespace config {
 		    return a;
 		}
 	}
+	
 	
 	
 	
@@ -1213,6 +1254,36 @@ export namespace logs {
 
 export namespace main {
 	
+	export class ClientMessage {
+	    id: string;
+	    kind: string;
+	    title: string;
+	    body: string;
+	    link_url?: string;
+	    created_at: string;
+	    expires_at?: string;
+	    delivered_at?: string;
+	    read_at?: string;
+	    dismissed_at?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ClientMessage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.kind = source["kind"];
+	        this.title = source["title"];
+	        this.body = source["body"];
+	        this.link_url = source["link_url"];
+	        this.created_at = source["created_at"];
+	        this.expires_at = source["expires_at"];
+	        this.delivered_at = source["delivered_at"];
+	        this.read_at = source["read_at"];
+	        this.dismissed_at = source["dismissed_at"];
+	    }
+	}
 	export class FreeChannelsResult {
 	    logged_in: boolean;
 	    channels: any[];

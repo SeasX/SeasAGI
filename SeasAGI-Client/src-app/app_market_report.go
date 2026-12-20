@@ -10,18 +10,16 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"github.com/SeasAGI/SeasAGI-Client/internal/buildinfo"
 	"github.com/SeasAGI/SeasAGI-Client/internal/gateway"
 )
 
-// TM-6/TM-7 (2026-12-17): every 30 seconds the client reports to the
-// enterprise platform — a presence heartbeat (always, while logged in)
-// and the accumulated Token Market activity (only when non-empty:
+// TM-6 (2026-12-17): every 30 seconds the client reports the
+// accumulated Token Market activity to the enterprise platform (only
+// when non-empty:
 // buyer consumption through grants and seller sales through the local
 // node). The platform ledger stays the metering authority; these
 // reports exist so both sides and the platform can reconcile.
@@ -117,14 +115,15 @@ func (a *App) marketReportTick() {
 	}
 	now := time.Now().UTC()
 
-	// Presence: every tick while logged in (TM-7).
-	presence, _ := json.Marshal(map[string]any{
-		"device_id":   deviceID,
-		"app_version": buildinfo.Version,
-		"os":          runtime.GOOS + "/" + runtime.GOARCH,
-		"timezone":    a.localTimezone(),
-	})
-	_, _, _ = a.authSvc.DoPlatformRequest(http.MethodPost, "/client/presence", presence)
+	// Presence moved out (MSG-4, 2026-12-18): the heartbeat is a
+	// standalone 10-minute loop in app_heartbeat.go, which also
+	// receives server→client messages. This 30s loop now only
+	// carries market activity and combo metrics.
+
+	// Combo metrics: flush the accumulated window when non-empty
+	// (2026-12-18). Runs before the activity early-return below so a
+	// combo-only window is not held back by an empty market window.
+	a.flushComboMetrics()
 
 	// Activity: only when something accumulated (TM-6).
 	entries := gateway.DrainMarketActivity()

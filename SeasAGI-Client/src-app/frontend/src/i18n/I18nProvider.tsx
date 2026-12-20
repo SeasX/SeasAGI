@@ -4,6 +4,7 @@ import zhCN from "./locales/zh-CN.json";
 import en from "./locales/en.json";
 import ja from "./locales/ja.json";
 import ko from "./locales/ko.json";
+import es from "./locales/es.json";
 import * as cmd from "../utils/commands";
 
 const LOCALE_STORAGE_KEY = "seasagi-locale";
@@ -13,6 +14,7 @@ const translations: Record<Locale, Record<string, string>> = {
   en,
   ja,
   ko,
+  es,
 };
 
 function getSavedLocale(): Locale {

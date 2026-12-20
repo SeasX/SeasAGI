@@ -541,8 +541,10 @@ func TestListTenantCombos(t *testing.T) {
 		wantNames []string
 	}{
 		{name: "默认返回平台与当前租户", target: "/combos", wantLen: 2, wantNames: []string{"a-platform", "b-tenant1"}},
-		// Historically scope=platform and an empty scope took the same branch, so this also returns platform + current tenant.
-		{name: "scope=platform 返回平台与当前租户", target: "/combos?scope=platform", wantLen: 2, wantNames: []string{"a-platform", "b-tenant1"}},
+		// CB-9 (2026-12-18): scope=platform used to share the empty-scope
+		// branch and also return the caller's tenant combos. It now means
+		// platform only, matching the parameter and the admin UI.
+		{name: "scope=platform 只返回平台", target: "/combos?scope=platform", wantLen: 1, wantNames: []string{"a-platform"}},
 		{name: "仅当前租户", target: "/combos?scope=tenant", wantLen: 1, wantNames: []string{"b-tenant1"}},
 		{name: "未知 scope 时只按状态过滤", target: "/combos?scope=other", wantLen: 4},
 	}

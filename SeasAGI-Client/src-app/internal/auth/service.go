@@ -39,6 +39,10 @@ type Service struct {
 	freeChannelMu    sync.Mutex
 	freeChannelIDs   map[string]int
 	freeChannelIDsAt time.Time
+	// freeAccess is the access snapshot of the most recent free-channel
+	// catalog fetch (R2-D5 pre-flight): provider_id -> lock/quota state.
+	freeAccessMu sync.RWMutex
+	freeAccess   map[string]freeChannelAccess
 	// firstSuccessOnce keeps the activation event to one per process.
 	firstSuccessOnce sync.Once
 }
@@ -231,6 +235,7 @@ func (s *Service) FetchFreeChannels(ctx context.Context, region ...string) ([]ma
 			if data == nil {
 				data = []map[string]interface{}{}
 			}
+			s.cacheFreeChannelAccess(data)
 			return data, nil
 		}
 		// Fall back to the platform API only when the enterprise-side request fails.
@@ -240,7 +245,64 @@ func (s *Service) FetchFreeChannels(ctx context.Context, region ...string) ([]ma
 	if !s.IsLoggedIn() {
 		return []map[string]interface{}{}, nil
 	}
-	return s.fetchFreeChannelsFrom(reqCtx, platformAPIBaseURL())
+	data, err := s.fetchFreeChannelsFrom(reqCtx, platformAPIBaseURL())
+	if err == nil {
+		s.cacheFreeChannelAccess(data)
+	}
+	return data, err
+}
+
+// freeChannelAccess is one catalog entry's gating state, as served by
+// the platform: locked entries, non-open access states, and metered
+// entries whose remaining quota hit zero all mean "do not dispatch".
+type freeChannelAccess struct {
+	locked         bool
+	state          string
+	quotaLimit     float64
+	quotaRemaining float64
+}
+
+func (a freeChannelAccess) blocked() bool {
+	if a.locked {
+		return true
+	}
+	switch a.state {
+	case "exhausted", "ended", "not_started", "region_blocked", "upgrade_required", "login_required":
+		return true
+	}
+	return a.quotaLimit > 0 && a.quotaRemaining <= 0
+}
+
+// cacheFreeChannelAccess snapshots the gating fields of a fetched
+// catalog for the gateway's pre-flight check (R2-D5).
+func (s *Service) cacheFreeChannelAccess(entries []map[string]interface{}) {
+	next := make(map[string]freeChannelAccess, len(entries))
+	for _, e := range entries {
+		provider, _ := e["provider_id"].(string)
+		if provider == "" {
+			continue
+		}
+		var acc freeChannelAccess
+		acc.locked, _ = e["locked"].(bool)
+		acc.state, _ = e["access_state"].(string)
+		acc.quotaLimit, _ = e["quota_limit"].(float64)
+		acc.quotaRemaining, _ = e["quota_remaining"].(float64)
+		next[provider] = acc
+	}
+	s.freeAccessMu.Lock()
+	s.freeAccess = next
+	s.freeAccessMu.Unlock()
+}
+
+// FreeChannelBlocked reports whether the most recent catalog snapshot
+// marks this provider's free channel unusable. Providers missing from
+// the snapshot are NOT blocked: the snapshot may be stale or never
+// fetched, and a missing entry must not break routing.
+func (s *Service) FreeChannelBlocked(providerID string) bool {
+	s.freeAccessMu.RLock()
+	defer s.freeAccessMu.RUnlock()
+	acc, ok := s.freeAccess[providerID]
+	return ok && acc.blocked()
 }
 
 // FetchEnterpriseChannels fetches the channel list from the enterprise server (including provider_type, base_url, and models).

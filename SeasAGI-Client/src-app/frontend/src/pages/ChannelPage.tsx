@@ -222,6 +222,16 @@ export function ChannelPage() {
     setSaving(false);
   };
 
+  const handleTogglePlatformEnabled = async (ch: Channel) => {
+    try {
+      await cmd.setPlatformChannelEnabled(ch.channel_id, !ch.enabled);
+      const refreshed = await cmd.listChannels();
+      setChannels(refreshed);
+    } catch (e: any) {
+      setValidationError(e?.message || String(e));
+    }
+  };
+
   const handleToggleEnabled = async (ch: Channel) => {
     try {
       await cmd.saveCustomChannel({ ...ch, enabled: !ch.enabled });
@@ -332,6 +342,11 @@ export function ChannelPage() {
             <button onClick={() => handleTest(ch)} disabled={testing === ch.channel_id} className="btn-secondary">
               {testing === ch.channel_id ? t("channel.testing") : t("channel.testConnection")}
             </button>
+            {ch.channel_type === "platform" && (
+              <button onClick={() => handleTogglePlatformEnabled(ch)} className="btn-secondary">
+                {ch.enabled ? t("channel.disable") : t("channel.enable")}
+              </button>
+            )}
             {ch.channel_type !== "platform" && (
               <>
                 <button onClick={() => handleToggleEnabled(ch)} className="btn-secondary">

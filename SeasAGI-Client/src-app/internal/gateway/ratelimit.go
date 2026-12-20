@@ -234,6 +234,9 @@ func (s *Service) checkChannelRateLimit(w http.ResponseWriter, channelID string)
 
 // recordUsageAndTokens records usage and backfills token consumption into the limiter's global and channel windows.
 func (s *Service) recordUsageAndTokens(c *usageCapture, meta usageMeta) {
+	// R2-11: free-channel traffic records at zero local cost, using
+	// the same free-channel resolution as the platform usage report.
+	meta.FreeChannel = s.freeChannelProviderFor(meta.ChannelID) != ""
 	tokens, costUSD := c.recordUsage(s.currentUsageService(), meta)
 	// Free channels imported from the Token market are client-direct, so the enterprise server
 	// only learns about their use from this report. Report once per successful request.

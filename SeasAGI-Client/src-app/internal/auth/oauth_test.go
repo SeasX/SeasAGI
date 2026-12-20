@@ -151,9 +151,39 @@ func TestFetchOAuthProviders_ServerError(t *testing.T) {
 	}
 }
 
-// TestFetchOAuthProviders_EnterpriseNotConfigured expects an empty list when the enterprise server is not configured (the frontend hides buttons based on it).
-func TestFetchOAuthProviders_EnterpriseNotConfigured(t *testing.T) {
+// TestFetchOAuthProviders_FallsBackToPlatformWhenEnterpriseUnset
+// (2026-12-18): desktop users never set ENTERPRISE_API_BASE_URL, so the
+// OAuth flow falls back to the platform base (default SeasAGI.ai, the
+// enterprise deployment). The enterprise variable still wins when set
+// (see TestFetchOAuthProviders_UsesEnterpriseNotPlatform).
+func TestFetchOAuthProviders_FallsBackToPlatformWhenEnterpriseUnset(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"providers":[{"name":"huggingface","client_id":"hf-cid"}]}`))
+	}))
+	defer ts.Close()
 	t.Setenv("ENTERPRISE_API_BASE_URL", "")
+	t.Setenv("PLATFORM_API_BASE_URL", ts.URL)
+
+	svc := &Service{}
+	providers, err := svc.FetchOAuthProviders()
+	if err != nil {
+		t.Fatalf("FetchOAuthProviders() error: %v", err)
+	}
+	if len(providers) != 1 || providers[0].Name != "huggingface" {
+		t.Fatalf("expected providers via platform fallback, got %+v", providers)
+	}
+}
+
+// TestFetchOAuthProviders_ServerWithoutOAuthReturnsEmpty: a server that
+// predates the OAuth feature answers 404; that maps to an empty list so
+// the frontend hides the buttons instead of surfacing an error.
+func TestFetchOAuthProviders_ServerWithoutOAuthReturnsEmpty(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer ts.Close()
+	t.Setenv("ENTERPRISE_API_BASE_URL", "")
+	t.Setenv("PLATFORM_API_BASE_URL", ts.URL)
 
 	svc := &Service{}
 	providers, err := svc.FetchOAuthProviders()
@@ -161,7 +191,7 @@ func TestFetchOAuthProviders_EnterpriseNotConfigured(t *testing.T) {
 		t.Fatalf("FetchOAuthProviders() error: %v", err)
 	}
 	if len(providers) != 0 {
-		t.Fatalf("expected no providers when enterprise api is not configured, got %+v", providers)
+		t.Fatalf("expected no providers from a server without OAuth, got %+v", providers)
 	}
 }
 
@@ -322,18 +352,26 @@ func TestStartOAuthLogin_AlreadyRunning(t *testing.T) {
 	}
 }
 
-// TestStartOAuthLogin_EnterpriseNotConfigured expects an error and no browser open when the enterprise server is not configured.
-func TestStartOAuthLogin_EnterpriseNotConfigured(t *testing.T) {
+// TestStartOAuthLogin_ServerWithoutOAuth (2026-12-18, replaces the old
+// EnterpriseNotConfigured test): with no enterprise variable set, the
+// flow targets the platform base; a server without the OAuth feature
+// fails the authorize call and no browser opens.
+func TestStartOAuthLogin_ServerWithoutOAuth(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":"not found"}`))
+	}))
+	defer ts.Close()
 	t.Setenv("ENTERPRISE_API_BASE_URL", "")
+	t.Setenv("PLATFORM_API_BASE_URL", ts.URL)
 	spy := stubOAuthBrowser(t, nil)
 
 	svc := &Service{}
-	err := svc.StartOAuthLogin("google")
-	if err == nil || err.Error() != "enterprise api base url is not configured" {
-		t.Fatalf("expected enterprise-not-configured error, got %v", err)
+	if err := svc.StartOAuthLogin("google"); err == nil {
+		t.Fatal("expected an error from a server without OAuth")
 	}
 	if spy.Opened {
-		t.Error("browser should not open when enterprise api is not configured")
+		t.Error("browser should not open when authorize fails")
 	}
 }
 
@@ -481,5 +519,41 @@ func TestStartOAuthLogin_PollTimeout(t *testing.T) {
 	}
 	if svc.IsLoggedIn() {
 		t.Error("expected not logged in after timeout")
+	}
+}
+
+func TestStartOAuthLogin_HuggingFace(t *testing.T) {
+	acceleratePolling(t, 5*time.Millisecond, 2*time.Second)
+
+	var ts *httptest.Server
+	ts, authorizeBody, _ := startOAuthEnterpriseStub(t,
+		func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"session_id":"sess-hf-1","authorize_url":"%s/auth/oauth/start?session_id=sess-hf-1"}`, ts.URL)
+		},
+		func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"status":"completed","access_token":"hf-jwt-789","refresh_token":"r-3","expires_in":86400}`))
+		},
+	)
+	spy := stubOAuthBrowser(t, func(authURL *url.URL) {
+		if authURL.Path != "/auth/oauth/start" {
+			t.Errorf("unexpected start page path: %s", authURL.Path)
+		}
+	})
+	t.Setenv("ENTERPRISE_API_BASE_URL", ts.URL)
+
+	svc := &Service{}
+	if err := svc.StartOAuthLogin("huggingface"); err != nil {
+		t.Fatalf("StartOAuthLogin() error: %v", err)
+	}
+	if svc.GetPlatformToken() != "hf-jwt-789" {
+		t.Fatalf("unexpected token: %q", svc.GetPlatformToken())
+	}
+	if spy.Saved != "hf-jwt-789" {
+		t.Errorf("expected keychain save of hf-jwt-789, got %q", spy.Saved)
+	}
+	if got := authorizeBody.get()["provider"]; got != "huggingface" {
+		t.Errorf("authorize payload provider = %v, want huggingface", got)
 	}
 }

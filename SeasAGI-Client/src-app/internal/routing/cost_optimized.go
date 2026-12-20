@@ -13,7 +13,10 @@ type CostCandidate struct {
 	HasPricing       bool
 }
 
-// CostOptimizedStrategy selects the target with the lowest $/request from the candidate list
+// CostOptimizedStrategy selects the target with the lowest $/request from the candidate list.
+//
+// NOTE (2026-12-18, Combo review CB-4): not wired into production routing;
+// live cost ordering is sortCandidatesByPolicy via config.ChannelCostFor.
 type CostOptimizedStrategy struct {
 	estimatedInputTokens  int
 	estimatedOutputTokens int

@@ -1,73 +1,443 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xhtml="http://www.w3.org/1999/xhtml">
-
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://SeasAGI.ai/</loc>
-    <lastmod>2026-08-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/"/>
-    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/?lang=zh"/>
-    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/?lang=ja"/>
-    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/?lang=ko"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>1.0</priority>
   </url>
-
   <url>
-    <loc>https://SeasAGI.ai/#core-features</loc>
-    <lastmod>2026-08-15</lastmod>
-    <changefreq>monthly</changefreq>
+    <loc>https://SeasAGI.ai/zh/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ja/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ko/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/features.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/features.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/features.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/features.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/features.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/features.html"/>
+    <lastmod>2026-12-19</lastmod>
     <priority>0.8</priority>
   </url>
-
   <url>
-    <loc>https://SeasAGI.ai/#compare</loc>
-    <lastmod>2026-08-15</lastmod>
-    <changefreq>monthly</changefreq>
+    <loc>https://SeasAGI.ai/zh/features.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/features.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/features.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/features.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/features.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/features.html"/>
+    <lastmod>2026-12-19</lastmod>
     <priority>0.8</priority>
   </url>
-
   <url>
-    <loc>https://SeasAGI.ai/#pricing</loc>
-    <lastmod>2026-08-15</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://SeasAGI.ai/ja/features.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/features.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/features.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/features.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/features.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/features.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
   </url>
-
   <url>
-    <loc>https://SeasAGI.ai/#channels</loc>
-    <lastmod>2026-08-15</lastmod>
-    <changefreq>weekly</changefreq>
+    <loc>https://SeasAGI.ai/ko/features.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/features.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/features.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/features.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/features.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/features.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/architecture.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/architecture.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/zh/architecture.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/architecture.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ja/architecture.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/architecture.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ko/architecture.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/architecture.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/architecture.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/compare.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/compare.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/zh/compare.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/compare.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ja/compare.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/compare.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ko/compare.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/compare.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/compare.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/channels.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/channels.html"/>
+    <lastmod>2026-12-19</lastmod>
     <priority>0.7</priority>
   </url>
-
   <url>
-    <loc>https://SeasAGI.ai/#model-index</loc>
-    <lastmod>2026-09-14</lastmod>
-    <changefreq>weekly</changefreq>
+    <loc>https://SeasAGI.ai/zh/channels.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/channels.html"/>
+    <lastmod>2026-12-19</lastmod>
     <priority>0.7</priority>
   </url>
-
   <url>
-    <loc>https://SeasAGI.ai/#faq</loc>
-    <lastmod>2026-08-15</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
+    <loc>https://SeasAGI.ai/ja/channels.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/channels.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
   </url>
-
   <url>
-    <loc>https://github.com/SeasX/SeasAGI</loc>
-    <lastmod>2026-08-15</lastmod>
-    <changefreq>weekly</changefreq>
+    <loc>https://SeasAGI.ai/ko/channels.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/channels.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/channels.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/coding-tools.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/coding-tools.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/zh/coding-tools.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/coding-tools.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ja/coding-tools.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/coding-tools.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ko/coding-tools.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/coding-tools.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/coding-tools.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/model-index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/model-index.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/zh/model-index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/model-index.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ja/model-index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/model-index.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ko/model-index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/model-index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/model-index.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/opensource.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/opensource.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/zh/opensource.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/opensource.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ja/opensource.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/opensource.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ko/opensource.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/opensource.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/opensource.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/pricing.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/pricing.html"/>
+    <lastmod>2026-12-19</lastmod>
     <priority>0.9</priority>
   </url>
-
   <url>
-    <loc>https://github.com/SeasX/SeasAGI/releases</loc>
-    <lastmod>2026-08-15</lastmod>
-    <changefreq>weekly</changefreq>
+    <loc>https://SeasAGI.ai/zh/pricing.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/pricing.html"/>
+    <lastmod>2026-12-19</lastmod>
     <priority>0.9</priority>
   </url>
-
+  <url>
+    <loc>https://SeasAGI.ai/ja/pricing.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/pricing.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ko/pricing.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/pricing.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/pricing.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/terms.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/terms.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/zh/terms.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/terms.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ja/terms.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/terms.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ko/terms.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/terms.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/terms.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/privacy.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/privacy.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/zh/privacy.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/privacy.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ja/privacy.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/privacy.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://SeasAGI.ai/ko/privacy.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://SeasAGI.ai/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/privacy.html"/>
+    <lastmod>2026-12-19</lastmod>
+    <priority>0.3</priority>
+  </url>
 </urlset>

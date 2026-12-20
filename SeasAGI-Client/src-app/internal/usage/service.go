@@ -170,6 +170,7 @@ const (
 	PricingStatusFallback = "fallback" // unknown model billed with a fallback price
 	PricingStatusSkipped  = "skipped"  // unknown model rejected; cost recorded as 0
 	PricingStatusUnpriced = "unpriced" // price unresolved and no fallback applied
+	PricingStatusFree     = "free"     // served by a free channel; cost is 0 by definition (R2-11)
 )
 
 type UnknownModelPolicy string
@@ -575,6 +576,13 @@ func (s *Service) refreshOverridesLocked() {
 	}
 }
 
+// AllPricing returns a copy of the built-in pricing catalog.
+func AllPricing() []ModelPricing {
+	out := make([]ModelPricing, len(defaultPricing))
+	copy(out, defaultPricing)
+	return out
+}
+
 // initDefaultPricing seeds the persisted table from the static defaults. A
 // table the user never saved is re-seeded, so installs that persisted an older
 // generation of the defaults pick up the current master table.
@@ -625,9 +633,12 @@ func (s *Service) lookupShadowPricingLocked(model string) (ModelPricing, bool) {
 
 // UsageDetail carries the full v2 token breakdown and metrics for a single request.
 type UsageDetail struct {
-	ChannelID    string
-	ChannelName  string
-	Model        string
+	ChannelID   string
+	ChannelName string
+	// FreeChannel marks traffic served by a Token-market free
+	// channel: the record keeps its tokens but costs 0 (R2-11).
+	FreeChannel bool
+	Model       string
 	InputTokens  int64
 	OutputTokens int64
 
@@ -693,6 +704,15 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 	if billingSkipped {
 		costMicro = 0
 	}
+	if detail.FreeChannel {
+		// R2-11 (2026-12-18): free channels are free in the local
+		// ledger too. Routing already treated them as zero-cost, but
+		// RecordUsageV2 priced them by model, so free traffic showed
+		// a phantom local cost and could trip the monthly cost hard
+		// limit and per-key quota deductions. Tokens still record.
+		costMicro = 0
+		pricingStatus = PricingStatusFree
+	}
 
 	// P0-2 price evidence: record the price snapshot actually used this time; shadow prices only compare and do not affect settlement.
 	evidence := &PriceEvidence{
@@ -736,7 +756,7 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 	// Unpriced tokens are those billed without a resolved price. They remain in
 	// the record so reconciliation can re-price them later (MAG-1).
 	unpricedTokens := int64(0)
-	if pricingStatus != PricingStatusPriced {
+	if pricingStatus != PricingStatusPriced && pricingStatus != PricingStatusFree {
 		unpricedTokens = inputTokens + outputTokens + detail.UnclassifiedTokens
 	}
 	cacheUnknown := countCacheUnknownTokens(detail, pricing)

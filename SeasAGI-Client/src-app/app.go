@@ -40,7 +40,6 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/skills"
 	"github.com/SeasAGI/SeasAGI-Client/internal/summary"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sync"
-	"github.com/SeasAGI/SeasAGI-Client/internal/tunnel"
 	"github.com/SeasAGI/SeasAGI-Client/internal/urlguard"
 	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
 )
@@ -61,7 +60,6 @@ type App struct {
 	gatewaySvc      *gateway.Service
 	logSvc          *logs.Service
 	discoverySvc    *discovery.Service
-	tunnelMgr       *tunnel.Manager
 	mcpSvc          *mcp.Service
 	promptsSvc      *prompts.Service
 	skillsSvc       *skills.Service
@@ -93,6 +91,11 @@ type App struct {
 	reporterRunning   int32
 	reportWindowStart time.Time
 	clientTimezone    string
+	// MSG-4 (2026-12-18): standalone 10-minute heartbeat loop and
+	// the server→client message inbox cache it fills.
+	heartbeatRunning int32
+	msgMu            stdsync.Mutex
+	msgInbox         []ClientMessage
 	// routerBenchStore persists RouterBench rows (P1-1); never used for live routing.
 	routerBenchStore *routerbench.Store
 }
@@ -121,7 +124,6 @@ func NewApp(
 		gatewaySvc:       gatewaySvc,
 		logSvc:           logSvc,
 		discoverySvc:     discoverySvc,
-		tunnelMgr:        tunnel.NewManager(4318),
 		mcpSvc:           mcpSvc,
 		promptsSvc:       promptsSvc,
 		skillsSvc:        skillsSvc,

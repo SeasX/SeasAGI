@@ -319,6 +319,17 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 			return res
 		}
 
+		// R2-D5 pre-flight: a free channel the latest catalog snapshot
+		// marks unusable (quota exhausted, locked, ended) is skipped
+		// before dispatch instead of burning an upstream attempt.
+		if provider := s.freeChannelProviderFor(step.Channel.ChannelID); provider != "" && s.freeChannelBlocked(provider) {
+			attempt.Status = "free_quota_exhausted"
+			attempt.Error = "free channel quota exhausted or unavailable"
+			recordAttempt()
+			res.lastErr = fmt.Errorf("free channel %s quota exhausted", provider)
+			continue
+		}
+
 		cb := s.getCircuitBreaker(step.Channel.ChannelID)
 		allowed, probe := cb.TryAcquire()
 		if !allowed {

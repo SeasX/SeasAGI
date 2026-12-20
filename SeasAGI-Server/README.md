@@ -186,6 +186,7 @@ In production (`GIN_MODE=release`), both services refuse to start when `JWT_SECR
 | `PUBLIC_BASE_URL` | Browser-reachable server base URL for OAuth start/callback | falls back to `API_BASE_URL` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials | empty (Google sign-in hidden) |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth credentials | empty (GitHub sign-in hidden) |
+| `HUGGINGFACE_CLIENT_ID` / `HUGGINGFACE_CLIENT_SECRET` | Hugging Face OAuth credentials | empty (Hugging Face sign-in hidden) |
 | `WEBHOOK_DISPATCHER_INTERVAL_SEC` | Webhook dispatcher poll interval (seconds) | `5` |
 | `WEBHOOK_MAX_RETRIES` | Webhook max retry attempts | `3` |
 
