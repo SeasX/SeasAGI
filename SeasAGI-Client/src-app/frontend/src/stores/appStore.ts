@@ -45,7 +45,7 @@ interface AppStore {
 }
 
 export const useAppStore = create<AppStore>((set) => ({
-  auth: { is_logged_in: false, user_id: null, email: null },
+  auth: { is_logged_in: false, user_id: null, email: null, last_login_at: null },
   runtime: { gateway_running: false, listen_port: 4318, default_model: null, default_channel_id: null, default_combo_name: null },
   channels: [],
   logs: [],

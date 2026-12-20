@@ -45,7 +45,7 @@ export function SettingsPage() {
   const handleLogout = async () => {
     try {
       await cmd.logout();
-      setAuth({ is_logged_in: false, user_id: null, email: null });
+      setAuth({ is_logged_in: false, user_id: null, email: null, last_login_at: null });
     } catch (e) {
       console.error(e);
     }

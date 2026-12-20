@@ -520,7 +520,14 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
       setError(t("combo.nameRequired"));
       return;
     }
-    if (!payload.steps.length) {
+    // Mirror the Go-side rule (internal/config/combos.go): a tiered combo
+    // may keep all of its steps inside tiers and legitimately have an
+    // empty flat step list.
+    const tierStepCount =
+      payload.strategy === "tiered"
+        ? Object.values(payload.tiers || {}).reduce((n, tier) => n + (tier?.steps?.length || 0), 0)
+        : 0;
+    if (!payload.steps.length && tierStepCount === 0) {
       setError(t("combo.stepsSuccessRequired"));
       return;
     }
@@ -816,6 +823,9 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
           {syncMsg && <div className="info-msg">{syncMsg}</div>}
 
           <div className="form-row combo-toolbar">
+            <button onClick={openCreate} className="btn-primary btn-sm">
+              {t("combo.createCombo")}
+            </button>
             {auth.is_logged_in && (
               <div className="combo-sync-actions">
                 <button
@@ -1240,6 +1250,8 @@ export function ComboPage({ embedded, showTemplatesTab }: { embedded?: boolean; 
                 ))}
               </div>
             )}
+
+            {error && <div className="error-msg">{error}</div>}
 
             <div className="modal-actions">
               <button onClick={closeEditor} className="btn-secondary">

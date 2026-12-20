@@ -298,6 +298,9 @@ func runDesktop() {
 			Assets: assets,
 		},
 		BackgroundColour: &options.RGBA{R: 26, G: 26, B: 46, A: 1},
+		// Right-click in the webview offers the browser's default context
+		// menu (Copy/Paste) in production builds too.
+		EnableDefaultContextMenu: true,
 		OnStartup: func(ctx context.Context) {
 			app.startup(ctx)
 			go trayMgr.Run(trayIcon)
@@ -403,11 +406,11 @@ func buildAppMenu(app *App, gw *gateway.Service) *menu.Menu {
 		runtime.Quit(app.ctx)
 	})
 
-	editMenu := appMenu.AddSubmenu("编辑")
-	editMenu.AddText("剪切", keys.CmdOrCtrl("x"), func(_ *menu.CallbackData) {})
-	editMenu.AddText("复制", keys.CmdOrCtrl("c"), func(_ *menu.CallbackData) {})
-	editMenu.AddText("粘贴", keys.CmdOrCtrl("v"), func(_ *menu.CallbackData) {})
-	editMenu.AddText("全选", keys.CmdOrCtrl("a"), func(_ *menu.CallbackData) {})
+	// Use the native Edit menu (role-based): its Cut/Copy/Paste/Select All
+	// items perform the webview's own edit actions. Hand-rolled items with
+	// empty callbacks swallow Cmd+C/V entirely — the UI had no working
+	// copy path at all.
+	appMenu.Append(menu.EditMenu())
 
 	viewMenu := appMenu.AddSubmenu("视图")
 	viewMenu.AddText("重新加载", keys.CmdOrCtrl("r"), func(_ *menu.CallbackData) {

@@ -4,6 +4,7 @@ export namespace auth {
 	    is_logged_in: boolean;
 	    user_id?: string;
 	    email?: string;
+	    last_login_at?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AuthInfo(source);
@@ -14,6 +15,7 @@ export namespace auth {
 	        this.is_logged_in = source["is_logged_in"];
 	        this.user_id = source["user_id"];
 	        this.email = source["email"];
+	        this.last_login_at = source["last_login_at"];
 	    }
 	}
 	export class OAuthProvider {
