@@ -953,6 +953,8 @@
   "settings.language": "言語",
   "settings.subtitle": "アカウント、言語、ローカル拡張、既定ルーティングを管理します。",
   "settings.metricLoginStatus": "ログイン状態",
+  "settings.metricAccount": "アカウント",
+  "settings.metricLastLogin": "最終ログイン",
   "settings.loggedIn": "ログイン済み",
   "settings.notLoggedIn": "未ログイン",
   "settings.sectionBasic": "基本設定",

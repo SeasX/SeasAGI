@@ -117,13 +117,8 @@ func (s *Service) StartOAuthLogin(providerName string) error {
 		return err
 	}
 
-	userID := s.extractUserID(token)
 	s.mu.Lock()
-	s.info = AuthInfo{
-		IsLoggedIn: true,
-		UserID:     &userID,
-	}
-	s.token = token
+	s.applyLoginLocked(token, "")
 	s.mu.Unlock()
 	_ = savePlatformToken(token)
 

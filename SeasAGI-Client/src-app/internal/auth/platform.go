@@ -80,13 +80,7 @@ func (s *Service) Register(email, password, displayName string) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	userID := s.extractUserID(result.AccessToken)
-	s.info = AuthInfo{
-		IsLoggedIn: true,
-		UserID:     &userID,
-		Email:      &email,
-	}
-	s.token = result.AccessToken
+	s.applyLoginLocked(result.AccessToken, email)
 	_ = savePlatformToken(result.AccessToken)
 
 	return nil

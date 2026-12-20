@@ -4915,3 +4915,175 @@ button.user-avatar-section.account-menu-toggle {
 .settings-tool-link:hover {
   background: rgba(127, 127, 127, 0.08);
 }
+
+/* --- Home account / usage / snapshot layout --- */
+.auth-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.user-card-name {
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-card-plan {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.user-card-last-login {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.user-card-badge {
+  margin-left: auto;
+}
+
+.usage-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.usage-mini-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  padding: 12px 14px;
+}
+
+.usage-mini-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.usage-mini-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.usage-mini-value.blue {
+  color: var(--primary);
+}
+
+.usage-mini-value.green {
+  color: var(--green);
+}
+
+.usage-mini-loading {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.usage-mini-error {
+  font-size: 13px;
+  color: var(--red);
+}
+
+.usage-mini-quota {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.quota-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-muted);
+  overflow: hidden;
+}
+
+.quota-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--primary);
+}
+
+.snapshot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px 28px;
+  margin-top: 8px;
+}
+
+.snapshot-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.snapshot-label {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.snapshot-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.snapshot-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.snapshot-price {
+  color: var(--text-secondary);
+}
+
+.snapshot-quota-bar {
+  display: inline-block;
+  width: 90px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-muted);
+  overflow: hidden;
+}
+
+.snapshot-quota-fill {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.snapshot-quota-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.snapshot-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}

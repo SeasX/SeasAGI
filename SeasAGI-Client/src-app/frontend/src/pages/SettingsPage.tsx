@@ -148,6 +148,20 @@ export function SettingsPage() {
             <span className="hero-metric-label">{t("settings.metricLoginStatus")}</span>
             <strong className="hero-metric-value">{auth.is_logged_in ? t("settings.loggedIn") : t("settings.notLoggedIn")}</strong>
           </div>
+          {auth.is_logged_in && (
+            <>
+              <div className="hero-metric-card">
+                <span className="hero-metric-label">{t("settings.metricAccount")}</span>
+                <strong className="hero-metric-value" style={{ fontSize: 14 }}>{auth.email || "—"}</strong>
+              </div>
+              <div className="hero-metric-card">
+                <span className="hero-metric-label">{t("settings.metricLastLogin")}</span>
+                <strong className="hero-metric-value" style={{ fontSize: 14 }}>
+                  {auth.last_login_at ? new Date(auth.last_login_at).toLocaleString() : "—"}
+                </strong>
+              </div>
+            </>
+          )}
         </div>
       </div>
 

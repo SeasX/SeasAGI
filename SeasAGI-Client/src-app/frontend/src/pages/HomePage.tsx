@@ -176,6 +176,11 @@ export function HomePage() {
                   ? t("home.planName", { plan: cloudBilling.plan_name })
                   : t("home.noBillingData")}
               </div>
+              {auth.last_login_at && (
+                <div className="user-card-last-login">
+                  {t("settings.metricLastLogin")}: {new Date(auth.last_login_at).toLocaleString()}
+                </div>
+              )}
             </div>
             {planTier && <div className={`plan-badge plan-badge-${planTier} user-card-badge`}>{planLabel}</div>}
           </div>

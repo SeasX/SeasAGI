@@ -970,6 +970,8 @@
   "settings.language": "Idioma",
   "settings.subtitle": "Gestiona la cuenta, el idioma, las extensiones locales y el enrutamiento predeterminado.",
   "settings.metricLoginStatus": "Estado de sesión",
+  "settings.metricAccount": "Cuenta",
+  "settings.metricLastLogin": "Último inicio de sesión",
   "settings.loggedIn": "Sesión iniciada",
   "settings.notLoggedIn": "Sin sesión iniciada",
   "settings.sectionBasic": "Preferencias básicas",

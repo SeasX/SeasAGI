@@ -248,6 +248,7 @@ export interface AuthState {
   is_logged_in: boolean;
   user_id: string | null;
   email: string | null;
+  last_login_at: string | null;
 }
 
 // SemanticCandidate is one semantic routing candidate (P1-2).

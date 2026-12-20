@@ -970,6 +970,8 @@
   "settings.language": "语言",
   "settings.subtitle": "管理账户、语言、本地扩展与默认路由策略。",
   "settings.metricLoginStatus": "登录状态",
+  "settings.metricAccount": "账号",
+  "settings.metricLastLogin": "最近登录",
   "settings.loggedIn": "已登录",
   "settings.notLoggedIn": "未登录",
   "settings.sectionBasic": "基础偏好",

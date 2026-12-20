@@ -970,6 +970,8 @@
   "settings.language": "Language",
   "settings.subtitle": "Manage account, language, local extensions, and default routing.",
   "settings.metricLoginStatus": "Login status",
+  "settings.metricAccount": "Account",
+  "settings.metricLastLogin": "Last login",
   "settings.loggedIn": "Logged in",
   "settings.notLoggedIn": "Not logged in",
   "settings.sectionBasic": "Basic preferences",

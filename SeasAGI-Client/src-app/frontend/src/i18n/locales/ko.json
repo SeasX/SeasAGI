@@ -953,6 +953,8 @@
   "settings.language": "언어",
   "settings.subtitle": "계정, 언어, 로컬 확장, 기본 라우팅을 관리합니다.",
   "settings.metricLoginStatus": "로그인 상태",
+  "settings.metricAccount": "계정",
+  "settings.metricLastLogin": "최근 로그인",
   "settings.loggedIn": "로그인됨",
   "settings.notLoggedIn": "미로그인",
   "settings.sectionBasic": "기본 설정",
