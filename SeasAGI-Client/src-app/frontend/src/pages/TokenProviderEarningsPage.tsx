@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { platformRequest, asPlatformRecord } from "../utils/commands";
+import { platformRequest, asPlatformRecord, getPayoutItemDetail, type PayoutItemDetail } from "../utils/commands";
 import { useTranslation } from "../i18n";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 
@@ -61,6 +61,9 @@ export function TokenProviderEarningsPage() {
   const [usage, setUsage] = useState<{ requests: number; input_tokens: number; output_tokens: number; cost_usd: number; by_model: { key: string; requests: number; input_tokens: number; output_tokens: number; cost_usd: number }[] } | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [detailItemId, setDetailItemId] = useState<string | null>(null);
+  const [itemDetail, setItemDetail] = useState<PayoutItemDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -112,6 +115,24 @@ export function TokenProviderEarningsPage() {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setUsageLoading(false);
+    }
+  };
+
+  const toggleItemDetail = async (itemId: string) => {
+    if (detailItemId === itemId) {
+      setDetailItemId(null);
+      setItemDetail(null);
+      return;
+    }
+    setDetailItemId(itemId);
+    setItemDetail(null);
+    setDetailLoading(true);
+    try {
+      setItemDetail(await getPayoutItemDetail(itemId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDetailLoading(false);
     }
   };
 
@@ -294,6 +315,7 @@ export function TokenProviderEarningsPage() {
                 <th>{t("tokenMarket.relayFee")}</th>
                 <th>{t("tokenMarket.net")}</th>
                 <th>{t("tokenMarket.createdAt")}</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -304,10 +326,53 @@ export function TokenProviderEarningsPage() {
                   <td>{i.relay_fee.toFixed(2)}</td>
                   <td>{i.net.toFixed(2)}</td>
                   <td>{i.created_at}</td>
+                  <td>
+                    <button className="btn btn-ghost" onClick={() => void toggleItemDetail(i.item_id)} disabled={detailLoading}>
+                      {detailItemId === i.item_id ? t("tokenMarket.payoutHideDetail") : t("tokenMarket.payoutItemDetail")}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {detailItemId && (
+            <div style={{ marginTop: 16 }}>
+              <h3>{t("tokenMarket.payoutItemDetail")} · {detailItemId}</h3>
+              {detailLoading && <p className="form-hint">{t("common.loading")}</p>}
+              {itemDetail && (
+                <>
+                  <p className="form-hint">
+                    {t("tokenMarket.gross")}: {itemDetail.gross.toFixed(4)} · {t("tokenMarket.relayFee")}: {(itemDetail.relay_fee ?? itemDetail.fees ?? 0).toFixed(4)} ·{" "}
+                    {t("tokenMarket.net")}: {itemDetail.net.toFixed(4)} · {t("tokenMarket.payoutTotalAdjustments")}: {(itemDetail.total_adjustments_usd ?? 0).toFixed(4)} ·{" "}
+                    {t("tokenMarket.payoutNetCredited")}: {(itemDetail.net_credited_usd ?? 0).toFixed(4)}
+                  </p>
+                  <h4 style={{ marginTop: 12 }}>{t("tokenMarket.payoutAdjustments")}</h4>
+                  {!itemDetail.adjustments || itemDetail.adjustments.length === 0 ? (
+                    <p className="form-hint">{t("tokenMarket.payoutNoAdjustments")}</p>
+                  ) : (
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>{t("tokenMarket.createdAt")}</th>
+                          <th>{t("tokenMarket.payoutAdjReason")}</th>
+                          <th>{t("tokenMarket.amount")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {itemDetail.adjustments.map((adj) => (
+                          <tr key={adj.id}>
+                            <td>{adj.created_at || "-"}</td>
+                            <td>{adj.reason || "-"}</td>
+                            <td>{adj.amount_usd.toFixed(4)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
       <ConfirmDialog

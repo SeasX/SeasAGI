@@ -143,6 +143,7 @@ func (a *App) marketReportTick() {
 			"requests":         e.Requests,
 			"input_tokens":     e.InputTokens,
 			"output_tokens":    e.OutputTokens,
+			"error_count":      e.Errors,
 			"window_start":     windowStart.Format(time.RFC3339),
 			"window_end":       now.Format(time.RFC3339),
 		})

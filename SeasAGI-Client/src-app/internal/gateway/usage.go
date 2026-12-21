@@ -359,6 +359,10 @@ type usageMeta struct {
 	// FreeChannel: the serving channel is a Token-market free
 	// channel; the usage record costs 0 (R2-11).
 	FreeChannel bool
+	// Token Market reconciliation attribution (P0): grant + relay
+	// billing request id for market calls; empty for local traffic.
+	GrantID        string
+	RelayRequestID string
 }
 
 // recordUsage writes the captured usage to the accounting service; it records only on successful responses (status < 400).
@@ -421,6 +425,8 @@ func (c *usageCapture) recordUsage(svc *usage.Service, meta usageMeta) (int64, f
 	// P0-3 local project/cost center attribution
 	detail.ProjectID = meta.ProjectID
 	detail.CostCenter = meta.CostCenter
+	detail.GrantID = meta.GrantID
+	detail.RelayRequestID = meta.RelayRequestID
 	// ENH-9 T4: Agent / session attribution, for aggregating usage and cost by Agent.
 	if meta.Headers != nil {
 		detail.AgentID = strings.TrimSpace(meta.Headers.Get("X-Agent-Id"))

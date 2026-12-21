@@ -83,13 +83,20 @@ func (s *Service) NodeProxy(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r = r.WithContext(context.WithValue(r.Context(), nodeAuthCtxKey{}, true))
+	// P0 reconciliation: hand the local chain the grant + relay
+	// billing request id from the signed headers so the request log
+	// and usage record carry the same ids as the platform ledger.
+	r = r.WithContext(withMarketAttribution(r.Context(), marketAttribution{
+		GrantID:        r.Header.Get("X-Grant-Id"),
+		RelayRequestID: r.Header.Get(nodeHeaderRequestID),
+	}))
 	// TM-6: count what this node served for the 30s activity report
 	// (grant + upstream model come from the relay's signed headers).
 	capture := &usageCaptureWriter{ResponseWriter: w}
 	s.handleChat(capture, r, formatForPath(path))
 	if grantID := r.Header.Get("X-Grant-Id"); grantID != "" {
 		in, out := extractUsage(capture.tail)
-		recordMarketActivity("seller", grantID, r.Header.Get(nodeHeaderModel), in, out)
+		recordMarketActivityResult("seller", grantID, r.Header.Get(nodeHeaderModel), in, out, capture.status >= 400)
 	}
 }
 
@@ -118,22 +125,34 @@ func (s *Service) serveSealedNodeRequest(w http.ResponseWriter, r *http.Request,
 	r.ContentLength = int64(len(plain))
 	r.Header.Del(e2eHeader)
 	r = r.WithContext(context.WithValue(r.Context(), nodeAuthCtxKey{}, true))
+	// P0 reconciliation: same attribution hand-off as the plain path.
+	r = r.WithContext(withMarketAttribution(r.Context(), marketAttribution{
+		GrantID:        grantID,
+		RelayRequestID: r.Header.Get(nodeHeaderRequestID),
+	}))
 
 	enc := newE2EEncryptWriter(w, respKey, grantID, env.Req)
 	capture := &usageCaptureWriter{ResponseWriter: enc}
 	s.handleChat(capture, r, formatForPath(path))
 	in, out := extractUsage(capture.tail)
 	if grantID != "" {
-		recordMarketActivity("seller", grantID, r.Header.Get(nodeHeaderModel), in, out)
+		recordMarketActivityResult("seller", grantID, r.Header.Get(nodeHeaderModel), in, out, capture.status >= 400)
 	}
 	if secret := currentNodeSecret(); secret != "" && grantID != "" {
-		enc.SetAttestation(buildUsageAttestation(secret, usageAttestation{
+		attestation := buildUsageAttestation(secret, usageAttestation{
 			RequestID:    r.Header.Get(nodeHeaderRequestID),
 			GrantID:      grantID,
 			InputTokens:  in,
 			OutputTokens: out,
 			Ts:           time.Now().Unix(),
-		}))
+		})
+		enc.SetAttestation(attestation)
+		// P0 reconciliation: keep the attestation this node produced
+		// on the local usage record, so the seller can later prove
+		// what it attested for this request id.
+		if usageSvc := s.currentUsageService(); usageSvc != nil {
+			usageSvc.AttachAttestation(r.Header.Get(nodeHeaderRequestID), attestation)
+		}
 	}
 	enc.Finish()
 }

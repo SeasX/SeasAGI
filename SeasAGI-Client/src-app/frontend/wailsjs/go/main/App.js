@@ -98,6 +98,10 @@ export function CreateEvalSuite(arg1) {
   return window['go']['main']['App']['CreateEvalSuite'](arg1);
 }
 
+export function CreateGrantDispute(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
+  return window['go']['main']['App']['CreateGrantDispute'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+}
+
 export function DeleteCloudCombo(arg1) {
   return window['go']['main']['App']['DeleteCloudCombo'](arg1);
 }
@@ -128,6 +132,10 @@ export function DeleteSession(arg1, arg2) {
 
 export function DisableMarketNode() {
   return window['go']['main']['App']['DisableMarketNode']();
+}
+
+export function DownloadEvidencePack(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['DownloadEvidencePack'](arg1, arg2, arg3, arg4);
 }
 
 export function DiscoverModels(arg1) {
@@ -266,8 +274,20 @@ export function GetFreeChannelRewards() {
   return window['go']['main']['App']['GetFreeChannelRewards']();
 }
 
+export function GetGrantActivity(arg1, arg2) {
+  return window['go']['main']['App']['GetGrantActivity'](arg1, arg2);
+}
+
+export function GetGrantDispute(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GetGrantDispute'](arg1, arg2, arg3);
+}
+
 export function GetGrantFallbackToBYOK() {
   return window['go']['main']['App']['GetGrantFallbackToBYOK']();
+}
+
+export function GetGrantUsageRequests(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
+  return window['go']['main']['App']['GetGrantUsageRequests'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
 }
 
 export function GetGuardrailHits(arg1) {
@@ -360,6 +380,10 @@ export function GetOptimizationScenarios() {
 
 export function GetOverageUsage() {
   return window['go']['main']['App']['GetOverageUsage']();
+}
+
+export function GetPayoutItemDetail(arg1) {
+  return window['go']['main']['App']['GetPayoutItemDetail'](arg1);
 }
 
 export function GetPerfAuditReport() {
@@ -570,6 +594,14 @@ export function ListEvalSuites() {
   return window['go']['main']['App']['ListEvalSuites']();
 }
 
+export function ListEvidencePacks(arg1, arg2) {
+  return window['go']['main']['App']['ListEvidencePacks'](arg1, arg2);
+}
+
+export function ListGrantDisputes(arg1, arg2) {
+  return window['go']['main']['App']['ListGrantDisputes'](arg1, arg2);
+}
+
 export function ListLogs(arg1, arg2) {
   return window['go']['main']['App']['ListLogs'](arg1, arg2);
 }
@@ -666,6 +698,10 @@ export function RebuildProjectFacts(arg1) {
   return window['go']['main']['App']['RebuildProjectFacts'](arg1);
 }
 
+export function ReconcileGrant(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ReconcileGrant'](arg1, arg2, arg3, arg4);
+}
+
 export function ReconcileProviderBill(arg1) {
   return window['go']['main']['App']['ReconcileProviderBill'](arg1);
 }
@@ -728,6 +764,10 @@ export function ResetResponseCache() {
 
 export function RevertAllCodingToolSetups() {
   return window['go']['main']['App']['RevertAllCodingToolSetups']();
+}
+
+export function RespondGrantDispute(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RespondGrantDispute'](arg1, arg2, arg3);
 }
 
 export function RevertCodingToolSetup(arg1) {

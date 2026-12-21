@@ -22,6 +22,10 @@ type MarketActivityEntry struct {
 	Requests     int64  `json:"requests"`
 	InputTokens  int64  `json:"input_tokens"`
 	OutputTokens int64  `json:"output_tokens"`
+	// Errors counts calls in the window whose final outcome was an
+	// error (final status >= 400 or the call ended in error), so the
+	// platform can compute an error rate per grant (P0 reconciliation).
+	Errors int64 `json:"error_count"`
 }
 
 type activityKey struct {
@@ -34,6 +38,13 @@ var marketActivity = struct {
 }{entries: map[activityKey]*MarketActivityEntry{}}
 
 func recordMarketActivity(role, grantID, model string, input, output int64) {
+	recordMarketActivityResult(role, grantID, model, input, output, false)
+}
+
+// recordMarketActivityResult is recordMarketActivity with the call's
+// final outcome: failed calls also count as requests and additionally
+// increment the window's error count.
+func recordMarketActivityResult(role, grantID, model string, input, output int64, failed bool) {
 	if grantID == "" {
 		return
 	}
@@ -48,6 +59,9 @@ func recordMarketActivity(role, grantID, model string, input, output int64) {
 	e.Requests++
 	e.InputTokens += input
 	e.OutputTokens += output
+	if failed {
+		e.Errors++
+	}
 }
 
 // DrainMarketActivity returns the accumulated entries and resets the
@@ -80,6 +94,7 @@ func RestoreMarketActivity(entries []MarketActivityEntry) {
 		e.Requests += in.Requests
 		e.InputTokens += in.InputTokens
 		e.OutputTokens += in.OutputTokens
+		e.Errors += in.Errors
 	}
 }
 

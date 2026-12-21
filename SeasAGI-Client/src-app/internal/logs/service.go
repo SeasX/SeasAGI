@@ -23,6 +23,12 @@ type RequestLog struct {
 	CreatedAt          string      `json:"created_at"`
 	LogicalModelName   string      `json:"logical_model_name"`
 	ChannelID          string      `json:"channel_id"`
+	// Token Market reconciliation attribution (P0): the grant this call
+	// consumed (buyer side) or served (seller node side), plus the
+	// relay's billing request id. Both sides persist the same pair so
+	// one call can be matched across buyer, seller and platform rows.
+	GrantID        string `json:"grant_id,omitempty"`
+	RelayRequestID string `json:"relay_request_id,omitempty"`
 	UpstreamModel      string      `json:"upstream_model"`
 	RouteTrace         string      `json:"route_trace"`
 	RouteSteps         []RouteStep `json:"route_steps,omitempty"`
@@ -43,6 +49,14 @@ type RequestLog struct {
 	ResolvedTarget string `json:"resolved_target,omitempty"` // final Combo name or model name it maps to
 	// MITMHeaderMismatch indicates that Target does not match the reverse lookup of Original-Host (audit-only in lenient mode).
 	MITMHeaderMismatch bool `json:"mitm_header_mismatch,omitempty"`
+	// RequestBody is the locally retained request body of a request the
+	// local gateway handled (P0 local retention). It stays on the user's
+	// own machine (their data, their retention) and is never sent to
+	// the platform. Capped at 1MB; RequestBodyTruncated marks a body
+	// cut at the cap. Like the other free-text fields it is redacted
+	// before the record is hashed or persisted.
+	RequestBody          string `json:"request_body,omitempty"`
+	RequestBodyTruncated bool   `json:"request_body_truncated,omitempty"`
 	// RequestPayload is a redacted request body snapshot of a failed request (sensitive fields already REDACTED), for troubleshooting and auditing.
 	RequestPayload string `json:"request_payload,omitempty"`
 	// PrevHash / Hash form a tamper-evident hash chain: Hash = SHA256(PrevHash + canonical record JSON).
@@ -274,6 +288,7 @@ func (s *Service) RecordLog(log RequestLog) error {
 	log.RouteTrace = logging.RedactText(log.RouteTrace)
 	log.AppliedConstraints = logging.RedactText(log.AppliedConstraints)
 	log.RequestPayload = logging.RedactText(log.RequestPayload)
+	log.RequestBody = logging.RedactText(log.RequestBody)
 	if log.ErrorMessage != nil {
 		redacted := logging.RedactText(*log.ErrorMessage)
 		log.ErrorMessage = &redacted

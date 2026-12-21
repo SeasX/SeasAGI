@@ -833,14 +833,29 @@ type grantRelayError struct {
 	StatusCode int
 	Code       string
 	Message    string
+	// RelayRequestID is the relay's billing request id for this call
+	// (X-SeasAGI-Request-Id response header), kept so the local log
+	// can be matched against the platform ledger even when the call
+	// failed (P0 reconciliation).
+	RelayRequestID string
 }
 
 func (e *grantRelayError) Error() string { return e.Message }
 
+// relayRequestIDFromErr returns the relay billing request id carried
+// by a grant relay error, or "" for any other error.
+func relayRequestIDFromErr(err error) string {
+	var gre *grantRelayError
+	if errors.As(err, &gre) && gre != nil {
+		return gre.RelayRequestID
+	}
+	return ""
+}
+
 // parseGrantRelayError parses a relay error body: {"error":"...","code":"grant_exhausted"}.
 // On parse failure it keeps the raw text and sets code to grant_relay_error.
-func parseGrantRelayError(status int, body []byte) *grantRelayError {
-	ge := &grantRelayError{StatusCode: status, Code: "grant_relay_error", Message: fmt.Sprintf("grant relay returned %d: %s", status, string(body))}
+func parseGrantRelayError(status int, body []byte, relayRequestID string) *grantRelayError {
+	ge := &grantRelayError{StatusCode: status, Code: "grant_relay_error", Message: fmt.Sprintf("grant relay returned %d: %s", status, string(body)), RelayRequestID: relayRequestID}
 	var payload struct {
 		Error string `json:"error"`
 		Code  string `json:"code"`
@@ -866,6 +881,18 @@ func parseGrantRelayError(status int, body []byte) *grantRelayError {
 func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string, sourceFormat protocol.Format,
 	upstreamModel, requestedPath string, bodyBytes []byte) (*http.Response, error) {
 	client := s.grantClient()
+
+	// The model this call is accounted under: the upstream model when
+	// the caller pinned one, else the model named in the request body.
+	// Resolved up front so failed calls can be activity-reported too.
+	model := upstreamModel
+	if model == "" {
+		var probe struct {
+			Model string `json:"model"`
+		}
+		_ = json.Unmarshal(bodyBytes, &probe)
+		model = probe.Model
+	}
 
 	body := bodyBytes
 	if upstreamModel != "" {
@@ -929,6 +956,9 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 
 	resp, err := client.Do(req)
 	if err != nil {
+		// TM-6/P0: a bought call that never got a response still counts
+		// in the activity window, as an error.
+		recordMarketActivityResult("buyer", grantID, model, 0, 0, true)
 		return nil, err
 	}
 	if resp.StatusCode >= 400 {
@@ -939,18 +969,13 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 				errBody = plain
 			}
 		}
-		return nil, parseGrantRelayError(resp.StatusCode, errBody)
+		// TM-6/P0: relay error responses count as error outcomes in
+		// the activity window (error bodies carry no usage object).
+		recordMarketActivityResult("buyer", grantID, model, 0, 0, true)
+		return nil, parseGrantRelayError(resp.StatusCode, errBody, resp.Header.Get(nodeHeaderRequestID))
 	}
 	// TM-6: count this consumption for the 30s activity report. The
 	// tail reader extracts the usage object when the body completes.
-	model := upstreamModel
-	if model == "" {
-		var probe struct {
-			Model string `json:"model"`
-		}
-		_ = json.Unmarshal(bodyBytes, &probe)
-		model = probe.Model
-	}
 	if sealed {
 		// TM-18: the tail reader must see plaintext (it extracts
 		// usage for the TM-6 buyer report), so decryption sits

@@ -1,4 +1,5 @@
 import type { Channel, DiscoveredModel, LiveTrace, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, OptimizationScenariosState, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats, SemanticRoutingConfig, UsageRecord, ModelPricing, PricingSyncStatus, PricingSyncConfig, ProjectUsage, AttributionConfig, BillReconciliationReport, ReconcileRequest } from "../utils/types";
+export type { GrantUsageTotals, GrantUsageRequestRow, GrantUsageRequestsPage, GrantActivityMatch, GrantReconcileModel, GrantReconcileResult, MarketDispute, EvidencePack, EvidencePackDownload, PayoutItemAdjustment, PayoutItemDetail } from "./marketTypes";
 
 export type LocalTokenStatus = { present: boolean; masked: string };
 
@@ -191,6 +192,16 @@ type WailsAppApi = {
   FetchActiveGrants(): Promise<ActiveGrant[]>;
   SetSelectedGrant(grantID: string, relayURL: string): Promise<void>;
   GetSelectedGrant(): Promise<Record<string, any>>;
+  GetGrantUsageRequests(grantId: string, providerView: boolean, window: string, limit: number, offset: number, model: string, errorClass: string): Promise<Record<string, any>>;
+  GetGrantActivity(grantId: string, providerView: boolean): Promise<Record<string, any>>;
+  ReconcileGrant(grantId: string, providerView: boolean, windowStart: string, windowEnd: string): Promise<Record<string, any>>;
+  CreateGrantDispute(grantId: string, claimedAmountUSD: number, periodStart: string, periodEnd: string, requestIDs: string[], reason: string, detail: string): Promise<Record<string, any>>;
+  ListGrantDisputes(grantId: string, providerView: boolean): Promise<Record<string, any>>;
+  GetGrantDispute(grantId: string, providerView: boolean, disputeId: string): Promise<Record<string, any>>;
+  RespondGrantDispute(grantId: string, disputeId: string, response: string): Promise<Record<string, any>>;
+  ListEvidencePacks(grantId: string, providerView: boolean): Promise<Record<string, any>>;
+  DownloadEvidencePack(grantId: string, providerView: boolean, packId: string, format: string): Promise<Record<string, any>>;
+  GetPayoutItemDetail(itemId: string): Promise<Record<string, any>>;
   ClearSelectedGrant(): Promise<void>;
   GetGrantFallbackToBYOK(): Promise<boolean>;
   SetGrantFallbackToBYOK(enabled: boolean): Promise<void>;
@@ -293,7 +304,7 @@ type WailsAppApi = {
   ResetResponseCache(): Promise<void>;
 };
 
-function getAppApi(): WailsAppApi {
+export function getAppApi(): WailsAppApi {
   const win = window as unknown as {
     go?: {
       main?: { App?: WailsAppApi };
@@ -909,6 +920,7 @@ export async function fetchActiveGrants(): Promise<ActiveGrant[]> {
   return getAppApi().FetchActiveGrants();
 }
 
+export { getGrantUsageRequests, getGrantActivity, reconcileGrant, createGrantDispute, listGrantDisputes, getGrantDispute, respondGrantDispute, listEvidencePacks, downloadEvidencePack, getPayoutItemDetail } from "./commands_market";
 export async function setSelectedGrant(grantID: string, relayURL: string): Promise<void> {
   return getAppApi().SetSelectedGrant(grantID, relayURL);
 }

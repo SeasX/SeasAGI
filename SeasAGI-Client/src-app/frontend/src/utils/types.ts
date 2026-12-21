@@ -342,6 +342,12 @@ export interface UsageRecord {
   billing_skipped?: boolean;
   cost_estimated?: boolean;
   price_evidence?: PriceEvidence;
+  // Token Market reconciliation attribution (P0): grant + relay
+  // billing request id for market calls; attestation is the E2E usage
+  // attestation the local node produced (seller side only).
+  grant_id?: string;
+  relay_request_id?: string;
+  attestation?: string;
 }
 
 // ProjectUsage is usage aggregated per project/cost center (P0-3).

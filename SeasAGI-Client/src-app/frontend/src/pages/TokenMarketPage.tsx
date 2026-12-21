@@ -381,6 +381,9 @@ export function TokenMarketPage() {
           <button className="btn btn-secondary" onClick={() => navigate("/token-market/provider-earnings")}>
             {t("tokenMarket.providerEarnings")}
           </button>
+          <button className="btn btn-secondary" onClick={() => navigate("/token-market/bill")}>
+            {t("tokenMarket.bill")}
+          </button>
         </div>
       </div>
 

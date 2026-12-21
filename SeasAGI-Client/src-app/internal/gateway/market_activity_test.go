@@ -30,6 +30,38 @@ func TestMarketActivityAccumulatesAndDrains(t *testing.T) {
 	}
 }
 
+// P0 reconciliation: failed calls must be counted per window so both
+// sides can see error rates, and the count must survive a
+// restore/retry merge like the other counters.
+func TestMarketActivityErrorCounting(t *testing.T) {
+	_ = DrainMarketActivity()
+	recordMarketActivityResult("buyer", "g1", "m1", 10, 5, false)
+	recordMarketActivityResult("buyer", "g1", "m1", 0, 0, true)
+	recordMarketActivityResult("seller", "g1", "m1", 3, 2, true)
+	entries := DrainMarketActivity()
+	byRole := map[string]MarketActivityEntry{}
+	for _, e := range entries {
+		byRole[e.Role] = e
+	}
+	buyer, ok := byRole["buyer"]
+	if !ok || buyer.Requests != 2 || buyer.Errors != 1 {
+		t.Fatalf("buyer entry = %+v, want requests=2 errors=1", buyer)
+	}
+	seller, ok := byRole["seller"]
+	if !ok || seller.Requests != 1 || seller.Errors != 1 {
+		t.Fatalf("seller entry = %+v, want requests=1 errors=1", seller)
+	}
+
+	RestoreMarketActivity(entries)
+	recordMarketActivityResult("buyer", "g1", "m1", 0, 0, true)
+	merged := DrainMarketActivity()
+	for _, e := range merged {
+		if e.Role == "buyer" && (e.Requests != 3 || e.Errors != 2) {
+			t.Fatalf("merged buyer entry = %+v, want requests=3 errors=2", e)
+		}
+	}
+}
+
 func TestExtractUsageShapes(t *testing.T) {
 	in, out := extractUsage([]byte(`{"usage":{"prompt_tokens":11,"completion_tokens":7},"choices":[]}`))
 	if in != 11 || out != 7 {

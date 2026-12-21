@@ -104,6 +104,18 @@ type UsageRecord struct {
 	// Local project/cost-center attribution (P0-3); written by request headers or the default config.
 	ProjectID  string `json:"project_id,omitempty"`
 	CostCenter string `json:"cost_center,omitempty"`
+
+	// Token Market reconciliation attribution (P0): the grant this
+	// record consumed (buyer side) or served (seller node side) and the
+	// relay's billing request id, so the local record can be matched
+	// against the platform ledger row for the same call.
+	GrantID        string `json:"grant_id,omitempty"`
+	RelayRequestID string `json:"relay_request_id,omitempty"`
+	// Attestation is the E2E usage attestation the local node produced
+	// for a sealed market call (seller side only); it is attached after
+	// the fact via AttachAttestation because it is computed once the
+	// local chain has finished serving the call.
+	Attestation string `json:"attestation,omitempty"`
 }
 
 // PriceEvidence is the auditable price snapshot of a single request.
@@ -639,8 +651,13 @@ type UsageDetail struct {
 	// channel: the record keeps its tokens but costs 0 (R2-11).
 	FreeChannel bool
 	Model       string
-	InputTokens  int64
-	OutputTokens int64
+
+	// Token Market reconciliation attribution (P0): grant + relay
+	// billing request id for market calls; empty for local traffic.
+	GrantID        string
+	RelayRequestID string
+	InputTokens    int64
+	OutputTokens   int64
 
 	// Token v2 breakdown
 	CacheReadTokens     int64
@@ -798,6 +815,8 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 		PriceEvidence:       evidence,
 		ProjectID:           detail.ProjectID,
 		CostCenter:          detail.CostCenter,
+		GrantID:             detail.GrantID,
+		RelayRequestID:      detail.RelayRequestID,
 	}
 
 	s.records = append(s.records, record)
@@ -1071,4 +1090,27 @@ func (s *Service) GetModelStats() []ModelStatsEntry {
 		return result[i].TotalRequests > result[j].TotalRequests
 	})
 	return result
+}
+
+// AttachAttestation stores the E2E usage attestation a seller node
+// produced for a sealed market call on the usage record that call
+// created. The attestation is only computable after the local chain
+// has served the call (and therefore after the record was written),
+// so it is attached afterwards, located by the relay's billing
+// request id. The full log is rewritten so the value survives
+// restarts. Returns false when no unattested record matches.
+func (s *Service) AttachAttestation(relayRequestID, attestation string) bool {
+	if relayRequestID == "" || attestation == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := len(s.records) - 1; i >= 0; i-- {
+		if s.records[i].RelayRequestID == relayRequestID && s.records[i].Attestation == "" {
+			s.records[i].Attestation = attestation
+			s.persist()
+			return true
+		}
+	}
+	return false
 }

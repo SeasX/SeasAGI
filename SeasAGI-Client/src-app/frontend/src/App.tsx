@@ -13,6 +13,7 @@ import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { TeamWorkspacePage } from "./pages/TeamWorkspacePage";
 import { EnterprisePortalPage } from "./pages/EnterprisePortalPage";
 import { TokenMarketHubPage, TokenListingRedirect, TokenScanTradeRedirect } from "./pages/TokenMarketHubPage";
+import { TokenBillPage } from "./pages/TokenBillPage";
 import { TranslatorPage } from "./pages/TranslatorPage";
 import { PluginsPage } from "./pages/PluginsPage";
 import { MessagesPage } from "./pages/MessagesPage";
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/playground" element={<Navigate to="/logs?tab=playground" replace />} />
             <Route path="/coding-tools" element={<CodingToolsPage />} />
             <Route path="/token-market" element={<TokenMarketHubPage />} />
+            <Route path="/token-market/bill" element={<TokenBillPage />} />
             <Route path="/model-index" element={<ModelIndexPage />} />
             <Route path="/token-market/create" element={<Navigate to="/token-market?tab=listings&create=1" replace />} />
             <Route path="/token-market/my-listings" element={<Navigate to="/token-market?tab=listings" replace />} />

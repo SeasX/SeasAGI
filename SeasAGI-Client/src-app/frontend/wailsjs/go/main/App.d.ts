@@ -75,6 +75,8 @@ export function CreateCheckoutSession(arg1:string,arg2:Array<number>):Promise<Re
 
 export function CreateEvalSuite(arg1:Record<string, any>):Promise<Record<string, any>>;
 
+export function CreateGrantDispute(arg1:string,arg2:number,arg3:string,arg4:string,arg5:Array<string>,arg6:string,arg7:string):Promise<Record<string, any>>;
+
 export function DeleteCloudCombo(arg1:string):Promise<void>;
 
 export function DeleteComboTemplate(arg1:string):Promise<void>;
@@ -92,6 +94,8 @@ export function DeleteSession(arg1:string,arg2:string):Promise<void>;
 export function DisableMarketNode():Promise<void>;
 
 export function DiscoverModels(arg1:string):Promise<Array<discovery.DiscoveredModel>>;
+
+export function DownloadEvidencePack(arg1:string,arg2:boolean,arg3:string,arg4:string):Promise<Record<string, any>>;
 
 export function ExportConfig():Promise<string>;
 
@@ -159,7 +163,13 @@ export function GetFactProjects():Promise<Array<string>>;
 
 export function GetFreeChannelRewards():Promise<Record<string, any>>;
 
+export function GetGrantActivity(arg1:string,arg2:boolean):Promise<Record<string, any>>;
+
+export function GetGrantDispute(arg1:string,arg2:boolean,arg3:string):Promise<Record<string, any>>;
+
 export function GetGrantFallbackToBYOK():Promise<boolean>;
+
+export function GetGrantUsageRequests(arg1:string,arg2:boolean,arg3:string,arg4:number,arg5:number,arg6:string,arg7:string):Promise<Record<string, any>>;
 
 export function GetGuardrailHits(arg1:number):Promise<Array<security.Finding>>;
 
@@ -206,6 +216,8 @@ export function GetOptimizationPlan(arg1:string,arg2:string):Promise<Record<stri
 export function GetOptimizationScenarios():Promise<Record<string, any>>;
 
 export function GetOverageUsage():Promise<Record<string, any>>;
+
+export function GetPayoutItemDetail(arg1:string):Promise<Record<string, any>>;
 
 export function GetPerfAuditReport():Promise<Record<string, any>>;
 
@@ -311,6 +323,10 @@ export function ListComboTemplates():Promise<Array<config.ModelCombo>>;
 
 export function ListEvalSuites():Promise<Array<Record<string, any>>>;
 
+export function ListEvidencePacks(arg1:string,arg2:boolean):Promise<Record<string, any>>;
+
+export function ListGrantDisputes(arg1:string,arg2:boolean):Promise<Record<string, any>>;
+
 export function ListLogs(arg1:number,arg2:number):Promise<Array<logs.RequestLog>>;
 
 export function ListLogsFiltered(arg1:number,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string,arg7:string):Promise<Array<logs.RequestLog>>;
@@ -359,6 +375,8 @@ export function ReadCurrentPrompt(arg1:string):Promise<string>;
 
 export function RebuildProjectFacts(arg1:string):Promise<Record<string, any>>;
 
+export function ReconcileGrant(arg1:string,arg2:boolean,arg3:string,arg4:string):Promise<Record<string, any>>;
+
 export function ReconcileProviderBill(arg1:main.ReconcileRequest):Promise<reconciliation.Report>;
 
 export function RecordUsage(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number):Promise<void>;
@@ -390,6 +408,8 @@ export function ResetOptimizationScenario(arg1:string):Promise<Record<string, an
 export function ResetResponseCache():Promise<void>;
 
 export function RevertAllCodingToolSetups():Promise<Array<toolsetup.RevertResult>>;
+
+export function RespondGrantDispute(arg1:string,arg2:string,arg3:string):Promise<Record<string, any>>;
 
 export function RevertCodingToolSetup(arg1:string):Promise<void>;
 

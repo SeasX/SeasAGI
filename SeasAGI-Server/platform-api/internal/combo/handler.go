@@ -768,19 +768,6 @@ func ListAllCombosAdmin(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": combos})
 }
 
-var validServerComboStrategies = map[string]bool{
-	"fallback": true, "round_robin": true, "weighted_round_robin": true,
-	"fill_first": true, "priority": true, "fusion": true, "tiered": true,
-}
-
-var validServerQuickStrategies = map[string]bool{
-	"":              true,
-	"quality_first": true, "cost_first": true, "balanced": true,
-	"stable_first": true, "speed_first": true, "tools_first": true,
-	"quality-first": true, "cost-first": true, "stable-first": true,
-	"speed-first": true, "tools-first": true, "stability-first": true,
-}
-
 var validServerSelectionPolicies = map[string]bool{
 	"": true, "stability": true, "cost": true, "latency": true, "throughput": true, "free_first": true,
 }

@@ -277,14 +277,17 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			_, _ = w.Write(cached)
 			// Cache hits are also written to the request log and local usage stats, so requests never "disappear" during troubleshooting (a hit incurs no upstream cost).
 			traceOutcome = livetrace.Outcome{Status: livetrace.StatusSuccess, ChannelID: "cache", UpstreamModel: "cache"}
+			cacheReqBody, cacheReqBodyTruncated := truncateLoggedRequestBody(body.bytes)
 			_ = s.logSvc.RecordLog(logs.RequestLog{
 				RequestID:        requestID,
 				CreatedAt:        time.Now().UTC().Format(time.RFC3339),
 				LogicalModelName: req.Model,
 				ChannelID:        "cache",
 				UpstreamModel:    "cache",
-				Status:           "success",
-				HTTPStatus:       http.StatusOK,
+				Status:               "success",
+				HTTPStatus:           http.StatusOK,
+				RequestBody:          cacheReqBody,
+				RequestBodyTruncated: cacheReqBodyTruncated,
 			})
 			projectID, costCenter := resolveAttribution(r, s.configSvc.GetAttribution())
 			capture.recordUsage(s.usageSvc, usageMeta{
@@ -488,6 +491,14 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		}
 	}
 
+	// Token Market reconciliation attribution (P0): the seller node
+	// entry point injects it from the relay's signed headers; the
+	// buyer grant branches below overwrite it with the grant that
+	// actually served and the relay's billing request id. The
+	// deferred log/usage writes carry the pair so local records can
+	// be matched against the platform ledger.
+	logGrantID, logRelayRequestID := marketAttributionFromContext(r.Context())
+
 	defer func() {
 		duration := float64(time.Since(start).Milliseconds())
 		intentScenario := ""
@@ -532,11 +543,17 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		if usageObj != nil {
 			traceOutcome.Usage = &livetrace.Usage{InputTokens: inputTokens, OutputTokens: outputTokens}
 		}
+		// Local retention (P0): keep the request body on the user's
+		// own machine so market calls can be reconciled against the
+		// buyer's own records; it never leaves this device.
+		reqBodyText, reqBodyTruncated := truncateLoggedRequestBody(bodyBytes)
 		_ = s.logSvc.RecordLog(logs.RequestLog{
 			RequestID:          requestID,
 			CreatedAt:          time.Now().UTC().Format(time.RFC3339),
 			LogicalModelName:   req.Model,
 			ChannelID:          selectedChannelID,
+			GrantID:            logGrantID,
+			RelayRequestID:     logRelayRequestID,
 			UpstreamModel:      selectedUpstreamModel,
 			RouteTrace:         routeTrace,
 			RouteSteps:         routeSteps,
@@ -556,17 +573,21 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			ResolvedTarget:     mitmResolved,
 			MITMHeaderMismatch: mitm.HeaderMismatch,
 			RequestPayload:     requestPayload,
+			RequestBody:        reqBodyText,
+			RequestBodyTruncated: reqBodyTruncated,
 		})
 		projectID, costCenter := resolveAttribution(r, s.configSvc.GetAttribution())
 		s.recordUsageAndTokens(capture, usageMeta{
-			ChannelID:   selectedChannelID,
-			ChannelName: selectedChannelName,
-			Model:       req.Model,
-			Provider:    selectedProvider,
-			Headers:     w.Header(),
-			Always:      true,
-			ProjectID:   projectID,
-			CostCenter:  costCenter,
+			ChannelID:      selectedChannelID,
+			ChannelName:    selectedChannelName,
+			Model:          req.Model,
+			Provider:       selectedProvider,
+			Headers:        w.Header(),
+			Always:         true,
+			ProjectID:      projectID,
+			CostCenter:     costCenter,
+			GrantID:        logGrantID,
+			RelayRequestID: logRelayRequestID,
 		})
 
 		// Plugin surface: the finished request fires onResponse (plus
@@ -762,6 +783,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			status = "success"
 			selectedChannelID = config.MarketGrantChannelPrefix + mitm.GrantID
 			selectedChannelName = "Token Market Relay"
+			logGrantID = mitm.GrantID
+			logRelayRequestID = resp.Header.Get(nodeHeaderRequestID)
 			defer resp.Body.Close()
 			s.proxyResponse(w, resp)
 			markCanceledAfterCommit()
@@ -773,6 +796,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		// P1: an explicit subscription route failure fails closed by default; silently falling back to BYOK is forbidden.
 		if !s.configSvc.GetGrantFallbackToBYOK() {
 			status = "failure"
+			logGrantID = mitm.GrantID
+			logRelayRequestID = relayRequestIDFromErr(gerr)
 			errCode, errMessage = writeGrantRelayFailure(w, gerr, "token market relay failed and BYOK fallback is disabled")
 			return
 		}
@@ -790,6 +815,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 			status = "success"
 			selectedChannelID = "grant_" + grantID
 			selectedChannelName = "Token Market Relay"
+			logGrantID = grantID
+			logRelayRequestID = resp.Header.Get(nodeHeaderRequestID)
 			defer resp.Body.Close()
 			s.proxyResponse(w, resp)
 			markCanceledAfterCommit()
@@ -801,6 +828,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		// P1: when a globally selected Grant fails, fail closed by default to avoid the user thinking they are consuming subscription quota.
 		if !s.configSvc.GetGrantFallbackToBYOK() {
 			status = "failure"
+			logGrantID = grantID
+			logRelayRequestID = relayRequestIDFromErr(err)
 			errCode, errMessage = writeGrantRelayFailure(w, err, "token market relay failed and BYOK fallback is disabled")
 			return
 		}
@@ -813,6 +842,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 	if grantSteps, rest := splitMarketGrantSteps(plan); len(grantSteps) > 0 {
 		combo, ok := s.configSvc.GetModelCombo(normalizedModel)
 		marketFirst := marketFirstForCombo(combo, ok)
+		var lastGrantID string
 		var lastGrantErr error
 		if marketFirst {
 			for _, step := range grantSteps {
@@ -825,6 +855,7 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 				}
 				resp, gerr := s.forwardViaGrantTraced(r.Context(), step.Channel.ChannelID, step.Channel.BaseURL, gid, req.SourceFormat,
 					step.UpstreamModel, r.URL.Path, bodyBytes)
+				lastGrantID = gid
 				if gerr != nil {
 					lastGrantErr = gerr
 					continue
@@ -832,6 +863,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 				status = "success"
 				selectedChannelID = step.Channel.ChannelID
 				selectedChannelName = "Token Market Relay"
+				logGrantID = gid
+				logRelayRequestID = resp.Header.Get(nodeHeaderRequestID)
 				selectedUpstreamModel = step.UpstreamModel
 				defer resp.Body.Close()
 				s.proxyResponse(w, resp)
@@ -845,6 +878,8 @@ func (s *Service) handleChat(w http.ResponseWriter, r *http.Request, forcedSourc
 		// P1: when all explicit market steps in a Combo fail, fail closed by default (own-Key is used only if the user enables fallback).
 		if marketFirst && !s.configSvc.GetGrantFallbackToBYOK() {
 			status = "failure"
+			logGrantID = lastGrantID
+			logRelayRequestID = relayRequestIDFromErr(lastGrantErr)
 			errCode, errMessage = writeGrantRelayFailure(w, lastGrantErr, "all token market grant routes failed and BYOK fallback is disabled")
 			return
 		}
@@ -979,4 +1014,18 @@ func flattenMessagesContent(messages []map[string]any) []map[string]any {
 		}
 	}
 	return messages
+}
+
+// maxLoggedRequestBodyBytes caps the request body retained in the
+// local request log (P0 local retention): 1MB.
+const maxLoggedRequestBodyBytes = 1 << 20
+
+// truncateLoggedRequestBody returns the body as text for the local
+// request log, cut at the cap with the truncated flag set when the
+// body had to be shortened.
+func truncateLoggedRequestBody(body []byte) (string, bool) {
+	if len(body) <= maxLoggedRequestBodyBytes {
+		return string(body), false
+	}
+	return string(body[:maxLoggedRequestBodyBytes]), true
 }
