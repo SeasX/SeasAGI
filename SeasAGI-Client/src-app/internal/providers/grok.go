@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"time"
 )
 
 type GrokExecutor struct{}
@@ -14,7 +13,7 @@ func (g *GrokExecutor) Name() string {
 }
 
 func (g *GrokExecutor) ChatCompletions(ctx context.Context, config *ProviderConfig, req *UpstreamRequest) (*UpstreamResponse, error) {
-	client := &http.Client{Timeout: 120 * time.Second, CheckRedirect: secureRedirectPolicy}
+	client := sharedHTTPClient
 
 	body := map[string]any{
 		"model":    req.Model,
@@ -61,7 +60,7 @@ func (g *GrokExecutor) ChatCompletions(ctx context.Context, config *ProviderConf
 }
 
 func (g *GrokExecutor) ListModels(ctx context.Context, config *ProviderConfig) ([]ModelInfo, error) {
-	client := &http.Client{Timeout: 30 * time.Second, CheckRedirect: secureRedirectPolicy}
+	client := metadataHTTPClient
 
 	baseURL := config.BaseURL
 	if baseURL == "" {

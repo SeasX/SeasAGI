@@ -4,7 +4,7 @@ package tray
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework Cocoa
+#cgo LDFLAGS: -framework Cocoa -framework UserNotifications
 
 #include <stdlib.h>
 
@@ -154,8 +154,8 @@ func setActiveChannel(id string) {
 	menuMu.Unlock()
 }
 
-// showPlatformNotification pops up a system notification via NSUserNotification
-// (P3-23).
+// showPlatformNotification pops up a system notification via the
+// UserNotifications framework (P3-23).
 func showPlatformNotification(title, body string) {
 	cTitle := C.CString(title)
 	cBody := C.CString(body)

@@ -162,6 +162,24 @@ var (
 	platformDeleteFunc = platformDelete
 )
 
+// Throwaway tooling binaries default to the in-memory store:
+// `go test` binaries and the wailsbindings generator are
+// unsigned and rebuilt on every run, so the OS keychain cannot
+// verify them against an item's ACL (macOS answers with a
+// password prompt) — and they must never read or write the
+// user's real secrets in the first place. Every consumer gets
+// this automatically; the production app binary is named
+// differently and keeps the platform store. Tests for the
+// platform stores themselves call the store functions directly
+// and are unaffected.
+func init() {
+	if runningInThrowawayBinary() {
+		platformGetFunc = memoryGet
+		platformSaveFunc = memorySave
+		platformDeleteFunc = memoryDelete
+	}
+}
+
 func getKey(keyID string) (string, error) { return platformGetFunc(keyID) }
 func saveKey(keyID, secret string) error  { return platformSaveFunc(keyID, secret) }
 func deleteKey(keyID string) error        { return platformDeleteFunc(keyID) }

@@ -27,6 +27,11 @@ export interface MarketListing {
   quota_per_slot_usd?: number;
   currency: string;
   status: "active" | "locked" | "sold" | "cancelled";
+  // PX-7 recheck state and PX-14 owner reserve, as returned by
+  // the platform API; absent on listings created before them.
+  verification_status?: string;
+  last_verified_at?: string;
+  owner_reserve_bps?: number;
   created_at: string;
   updated_at: string;
 }

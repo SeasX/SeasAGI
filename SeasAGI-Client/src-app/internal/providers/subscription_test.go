@@ -100,8 +100,8 @@ func TestResolveCredentialsWithoutOAuth(t *testing.T) {
 	}
 
 	credential, mode, err = refresher.ResolveCredentials(SubscriptionCredentials{ChannelID: "ch-2"})
-	if err != nil || credential != "" || mode != CredentialModeNone {
-		t.Fatalf("none path = %q/%q/%v", credential, mode, err)
+	if err == nil || credential != "" || mode != CredentialModeNone {
+		t.Fatalf("none path = %q/%q/%v, want an explicit error (never an empty credential with a nil error)", credential, mode, err)
 	}
 }
 

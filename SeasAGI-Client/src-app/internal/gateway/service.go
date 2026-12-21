@@ -253,7 +253,7 @@ func NewService(
 		rateLimiter:     newRateLimiter(),
 		keyQuota:        config.NewPersistentKeyQuota(config.DefaultQuotaPath()),
 		// The Grant relay HTTP client is initialized during construction to avoid data races from lazy init on the first concurrent requests (CL-09).
-		grantHTTPClient: &http.Client{Timeout: 300 * time.Second},
+		grantHTTPClient: &http.Client{Timeout: 300 * time.Second, Transport: providers.SharedTransport(), CheckRedirect: providers.SecureRedirectPolicyFunc},
 		batchMgr:        newBatchManager(),
 		liveTraces:      livetrace.NewHub(),
 	}
@@ -407,7 +407,7 @@ func (s *Service) newHTTPServer() *http.Server {
 
 	return &http.Server{
 		Addr:              fmt.Sprintf("127.0.0.1:%d", s.GetListenPort()),
-		Handler:           s.nativePassthroughGate(endpointCapabilityGate(mux)),
+		Handler:           hopLoopGate(s.nativePassthroughGate(endpointCapabilityGate(mux))),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 20,

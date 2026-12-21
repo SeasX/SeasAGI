@@ -41,13 +41,24 @@ func ClassifyComplexity(messages []map[string]any, intent *IntentContext, toolCo
 	}
 	text, _, hasToolCalls := messageScanText(messages)
 	// Lengths are rune counts: byte length would triple-count CJK text.
-	totalLen := utf8.RuneCountInString(text)
+	// The length signals measure the conversation, not the system
+	// prompt: a large system prompt alone must not push a trivial
+	// ask into the complex tier, so system-role text is excluded
+	// here (the full scan above still serves the code-block and
+	// intent signals). The last-user length goes through the same
+	// array-aware extraction as the scan — multimodal messages
+	// carry their text in content parts, not a plain string.
+	totalLen := 0
+	for _, msg := range messages {
+		if role, _ := msg["role"].(string); role == "system" {
+			continue
+		}
+		totalLen += utf8.RuneCountInString(messageContentText(msg))
+	}
 	lastUserLen := 0
 	for i := len(messages) - 1; i >= 0; i-- {
 		if role, _ := messages[i]["role"].(string); role == "user" {
-			if content, ok := messages[i]["content"].(string); ok {
-				lastUserLen = utf8.RuneCountInString(content)
-			}
+			lastUserLen = utf8.RuneCountInString(messageContentText(messages[i]))
 			break
 		}
 	}
@@ -134,4 +145,27 @@ func ClassifyComplexity(messages []map[string]any, intent *IntentContext, toolCo
 		res.Tier = ComplexityMedium
 	}
 	return res
+}
+
+// messageContentText extracts a single message's text the same
+// way messageScanText does: a plain string content, or the text
+// parts of an array (multimodal) content.
+func messageContentText(msg map[string]any) string {
+	if content, ok := msg["content"].(string); ok {
+		return content
+	}
+	arr, ok := msg["content"].([]interface{})
+	if !ok {
+		return ""
+	}
+	var b strings.Builder
+	for _, item := range arr {
+		if m, ok := item.(map[string]interface{}); ok {
+			if t, ok := m["text"].(string); ok {
+				b.WriteString(t)
+				b.WriteString(" ")
+			}
+		}
+	}
+	return b.String()
 }

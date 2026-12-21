@@ -65,3 +65,37 @@ func TestClassifyComplexityLongContext(t *testing.T) {
 		t.Fatalf("tier = %q (score %.2f), want complex for very long input", res.Tier, res.Score)
 	}
 }
+
+func TestClassifyComplexityArrayFormLastUser(t *testing.T) {
+	// Multimodal (array) content: the last user text lives in
+	// content parts. A substantial array-form ask must not be
+	// misread as near-empty (which would abstain or discount it
+	// as "short").
+	long := strings.Repeat("please analyze this screenshot and explain every element in detail ", 8)
+	msgs := []map[string]any{
+		{"role": "user", "content": []interface{}{
+			map[string]interface{}{"type": "text", "text": long},
+			map[string]interface{}{"type": "image_url", "image_url": map[string]interface{}{"url": "data:image/png;base64,xx"}},
+		}},
+	}
+	res := ClassifyComplexity(msgs, DetectIntent(msgs), 0, false)
+	if len(res.Reasons) > 0 && res.Reasons[0] == "too little content to judge; abstained" {
+		t.Fatalf("array-form long ask abstained: %v", res.Reasons)
+	}
+	if res.Tier == ComplexitySimple {
+		t.Fatalf("array-form long ask classified simple (score %.2f, reasons %v)", res.Score, res.Reasons)
+	}
+}
+
+func TestClassifyComplexitySystemPromptDoesNotInflate(t *testing.T) {
+	// A huge system prompt with a trivial user ask must not be
+	// pushed into the complex tier by the length signal alone.
+	msgs := []map[string]any{
+		{"role": "system", "content": strings.Repeat("You are a careful assistant. ", 400)},
+		{"role": "user", "content": "what's the weather like today?"},
+	}
+	res := ClassifyComplexity(msgs, DetectIntent(msgs), 0, false)
+	if res.Tier != ComplexitySimple {
+		t.Fatalf("tier = %q (score %.2f, reasons %v), want simple despite the large system prompt", res.Tier, res.Score, res.Reasons)
+	}
+}

@@ -30,7 +30,7 @@ var channelKeyProvider = keychain.GetChannelKey
 func (s *Service) grantClient() *http.Client {
 	s.grantHTTPClientOnce.Do(func() {
 		if s.grantHTTPClient == nil {
-			s.grantHTTPClient = &http.Client{Timeout: 300 * time.Second}
+			s.grantHTTPClient = &http.Client{Timeout: 300 * time.Second, Transport: providers.SharedTransport(), CheckRedirect: providers.SecureRedirectPolicyFunc}
 		}
 	})
 	return s.grantHTTPClient
@@ -649,6 +649,7 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 
 	// P2-6: subscription accounts prefer the OAuth token and fall back to the API Key if refresh fails; when neither is available, return an explicit error
 	// rather than silently sending an unauthenticated request (otherwise upstream just returns a hard-to-diagnose 401).
+	credentialMode := ""
 	if channel.OAuthRefreshToken != "" && channel.OAuthTokenURL != "" {
 		// Prefer the latest rotated refresh token in memory to avoid reusing a stale, invalidated token (CL-11).
 		refreshToken := channel.OAuthRefreshToken
@@ -666,10 +667,27 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 		if err != nil {
 			return nil, err
 		}
+		credentialMode = mode
 		if mode == providers.CredentialModeAPIKey {
 			logging.Warningf("gateway: 订阅账户令牌刷新失败，已降级到 API Key（channel %s）", channel.ChannelID)
 		}
 		apiKey = credential
+	}
+
+	providerSpecificConfig := channel.ProviderSpecificConfig
+	if credentialMode == providers.CredentialModeOAuth {
+		// Thread the Codex account id captured at login/refresh to
+		// the executor (ChatGPT-Account-Id header). Copy the map so
+		// the channel's own config is never mutated; a value stored
+		// on the channel at login wins over the cached one.
+		if cached := s.oauthRefresher.GetToken(channel.ChannelID); cached != nil && cached.ChatGPTAccountID != "" &&
+			providerSpecificConfig[providers.CodexAccountIDConfigKey] == "" {
+			providerSpecificConfig = make(map[string]string, len(channel.ProviderSpecificConfig)+1)
+			for k, v := range channel.ProviderSpecificConfig {
+				providerSpecificConfig[k] = v
+			}
+			providerSpecificConfig[providers.CodexAccountIDConfigKey] = cached.ChatGPTAccountID
+		}
 	}
 
 	return &providers.ProviderConfig{
@@ -677,8 +695,9 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 		ProviderType:           channel.ProviderType,
 		BaseURL:                channel.BaseURL,
 		APIKey:                 apiKey,
+		CredentialMode:         credentialMode,
 		PlatformToken:          s.authSvc.GetPlatformToken(),
-		ProviderSpecificConfig: channel.ProviderSpecificConfig,
+		ProviderSpecificConfig: providerSpecificConfig,
 	}, nil
 }
 

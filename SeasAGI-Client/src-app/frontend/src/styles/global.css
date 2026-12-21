@@ -688,6 +688,11 @@ body:not([data-theme="light"]) .nav-item.active {
 /* ── Main Shell ── */
 .main-shell {
   flex: 1;
+  /* Without min-width: 0 this flex item's automatic minimum size is its
+     content's min-content width, so one unbreakable string anywhere in a
+     page (e.g. a long token in a log error) inflates the whole shell and
+     pushes the centered .content-inner off the right edge of the window. */
+  min-width: 0;
   background: var(--bg-main);
   display: flex;
   flex-direction: column;
@@ -2222,6 +2227,17 @@ body[data-theme="light"] .token-market-stat-card {
   gap: 12px;
 }
 
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.form-row > .form-group {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
 .log-filter-grid {
   gap: 12px;
 }
@@ -2311,6 +2327,9 @@ body[data-theme="light"] .token-market-stat-card {
   color: #fecaca;
   font-size: 12px;
   line-height: 1.5;
+  /* Error text is uncontrolled upstream output: wrap even unbreakable
+     tokens (URLs, keys, base64) instead of letting them stretch the layout. */
+  overflow-wrap: anywhere;
 }
 
 .log-list-side {
@@ -2341,6 +2360,12 @@ body[data-theme="light"] .token-market-stat-card {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
+}
+
+.log-route-panel > .log-list-meta,
+.log-route-panel > .log-inline-error,
+.log-route-panel > .log-card-actions {
+  margin-bottom: 8px;
 }
 
 .log-route-title {
@@ -2383,6 +2408,7 @@ body[data-theme="light"] .token-market-stat-card {
   margin-top: 4px;
   color: #fecaca;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 /* ── Log page: live request traces ── */

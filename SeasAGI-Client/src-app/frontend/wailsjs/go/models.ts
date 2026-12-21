@@ -1540,6 +1540,59 @@ export namespace providers {
 		    return a;
 		}
 	}
+	export class SubscriptionUsageWindow {
+	    utilization: number;
+	    resets_at?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SubscriptionUsageWindow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.utilization = source["utilization"];
+	        this.resets_at = source["resets_at"];
+	    }
+	}
+	export class SubscriptionUsage {
+	    five_hour?: SubscriptionUsageWindow;
+	    seven_day?: SubscriptionUsageWindow;
+	    seven_day_sonnet?: SubscriptionUsageWindow;
+	    seven_day_fable?: SubscriptionUsageWindow;
+	    // Go type: time
+	    fetched_at: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new SubscriptionUsage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.five_hour = this.convertValues(source["five_hour"], SubscriptionUsageWindow);
+	        this.seven_day = this.convertValues(source["seven_day"], SubscriptionUsageWindow);
+	        this.seven_day_sonnet = this.convertValues(source["seven_day_sonnet"], SubscriptionUsageWindow);
+	        this.seven_day_fable = this.convertValues(source["seven_day_fable"], SubscriptionUsageWindow);
+	        this.fetched_at = this.convertValues(source["fetched_at"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 

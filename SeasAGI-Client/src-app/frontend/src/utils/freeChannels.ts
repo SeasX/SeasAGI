@@ -2,6 +2,8 @@
 // The free-channel session (list + freshness + funnel view flag) lives in marketStore so Token Market,
 // Playground and Home read the same snapshot instead of each fetching and re-normalizing on their own.
 
+import type { Channel } from "./types";
+
 export interface FreeChannel {
   id?: number;
   provider_id: string;
@@ -136,4 +138,49 @@ export const summarizeFreeQuota = (list: FreeChannel[]): FreeQuotaSummary => {
     if (at && (!resetAt || at < resetAt)) resetAt = at;
   }
   return { limit, remaining, used: Math.max(0, limit - remaining), resetAt, channels };
+};
+
+// --- Free channel import, shared by the Token Market manual import and
+// the home-page auto-import (UX-1, 用户旅程.12.20). ---
+
+export const freeChannelImportKey = (providerType: unknown, baseUrl: unknown): string =>
+  `${String(providerType || "").toLowerCase()}|${normalizeBaseURL(baseUrl).toLowerCase()}`;
+
+// Only keyless channels can be auto-imported: anything that needs the
+// user's own provider key still goes through the manual import, which
+// lands disabled until a key is added in Channel Management.
+export const isAutoImportableFreeChannel = (ch: FreeChannel): boolean =>
+  !ch.locked &&
+  !!ch.base_url &&
+  ch.auth_type === "noauth" &&
+  (!ch.access_state || ch.access_state === "open");
+
+export const buildFreeChannelImport = (ch: FreeChannel): Channel => {
+  const models = Array.from(
+    new Set(
+      (ch.models || [])
+        .map((m) => String(m.model_id || m.model_name || "").trim())
+        .filter(Boolean),
+    ),
+  );
+  return {
+    channel_id: "",
+    channel_type: "custom",
+    provider_type: String(ch.provider_id || "").trim(),
+    display_name: ch.display_name || ch.provider_id,
+    base_url: normalizeBaseURL(ch.base_url),
+    enabled: ch.auth_type === "noauth",
+    health_status: "unknown",
+    provider_specific_config: {
+      auth_type: ch.auth_type,
+      free_type: ch.free_type,
+      monthly_tokens: ch.monthly_tokens || "",
+      free_source: "token_market",
+      description: ch.description || "",
+      region: ch.region || "",
+      tags: ch.tags || "",
+    },
+    models,
+    api_key: "",
+  };
 };

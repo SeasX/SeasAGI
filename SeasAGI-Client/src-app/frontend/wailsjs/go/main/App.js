@@ -478,6 +478,10 @@ export function GetStandingSummary() {
   return window['go']['main']['App']['GetStandingSummary']();
 }
 
+export function GetSubscriptionUsage(arg1) {
+  return window['go']['main']['App']['GetSubscriptionUsage'](arg1);
+}
+
 export function GetSyncConfig() {
   return window['go']['main']['App']['GetSyncConfig']();
 }
@@ -924,6 +928,26 @@ export function ShowMessage(arg1, arg2) {
 
 export function SimulateIntentRouting(arg1, arg2) {
   return window['go']['main']['App']['SimulateIntentRouting'](arg1, arg2);
+}
+
+export function StartAntigravitySubscriptionLogin(arg1) {
+  return window['go']['main']['App']['StartAntigravitySubscriptionLogin'](arg1);
+}
+
+export function StartClaudeSubscriptionLogin(arg1) {
+  return window['go']['main']['App']['StartClaudeSubscriptionLogin'](arg1);
+}
+
+export function StartCodexSubscriptionLogin(arg1) {
+  return window['go']['main']['App']['StartCodexSubscriptionLogin'](arg1);
+}
+
+export function StartGeminiSubscriptionLogin(arg1, arg2) {
+  return window['go']['main']['App']['StartGeminiSubscriptionLogin'](arg1, arg2);
+}
+
+export function StartGrokSubscriptionLogin(arg1) {
+  return window['go']['main']['App']['StartGrokSubscriptionLogin'](arg1);
 }
 
 export function StartLocalGateway() {

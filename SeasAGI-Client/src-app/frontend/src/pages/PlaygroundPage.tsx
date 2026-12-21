@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "../i18n";
 import {
   chatCompletionStream, cancelChatCompletion,
@@ -93,6 +93,25 @@ function MessageContent({ content }: { content: string }) {
 
 export function PlaygroundPage() {
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The dismissal persists across visits: this hint is a one-time
+  // nudge for users who just got their first reply through.
+  const [connectHintDismissed, setConnectHintDismissed] = useState(() => {
+    try {
+      return localStorage.getItem("seasagi.playground.connectHintDismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const dismissConnectHint = () => {
+    setConnectHintDismissed(true);
+    try {
+      localStorage.setItem("seasagi.playground.connectHintDismissed", "1");
+    } catch {
+      // Private-mode storage failures just lose persistence.
+    }
+  };
 
   const [mode, setMode] = useState<PlaygroundMode>("text");
 
@@ -184,6 +203,36 @@ export function PlaygroundPage() {
       } catch {}
     })();
   }, []);
+
+  // UX-6 (用户旅程.12.20): arriving from the home start card with
+  // ?model= preselects that model and the first enabled channel that
+  // serves it, so "try one sentence" needs no setup at all.
+  const preselectDone = useRef(false);
+  useEffect(() => {
+    if (preselectDone.current || channels.length === 0) return;
+    preselectDone.current = true;
+    const wanted = new URLSearchParams(location.search).get("model");
+    if (!wanted) return;
+    const carrier = channels.find((ch) => ch.enabled && (ch.models || []).includes(wanted));
+    if (carrier) {
+      setSelectedChannel(carrier.channel_id);
+      setSelectedModel(wanted);
+    }
+  }, [channels, location.search]);
+
+  // UX-6: once a reply has actually come back through a channel, offer
+  // the next step — wire this channel into the user's coding tool.
+  // Only a success from THIS visit counts: restored history would
+  // otherwise re-show the hint on every visit, to exactly the users
+  // who already finished the journey.
+  const successCount = messages.filter(
+    (m) => m.role === "assistant" && !m.failed && !m.streaming && (m.content || "").trim().length > 0
+  ).length;
+  const successBaseline = useRef<number | null>(null);
+  if (successBaseline.current === null) {
+    successBaseline.current = successCount;
+  }
+  const hasSuccessfulReply = successCount > successBaseline.current;
 
   // Map subscription error codes to readable text; fall back to the backend message for unknown codes (R1-1).
   const localizeStreamError = (code: string | undefined, fallback?: string) => {
@@ -614,6 +663,19 @@ export function PlaygroundPage() {
                     disabled={loading}
                   />
                 </label>
+              </div>
+            </div>
+          )}
+
+          {hasSuccessfulReply && !connectHintDismissed && (
+            <div className="section-card section-card-inline" style={{ marginBottom: 12 }}>
+              <div>
+                <strong>{t("playground.connectHintTitle")}</strong>
+                <div className="text-dim">{t("playground.connectHintDesc")}</div>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button className="btn-primary btn-sm" onClick={() => navigate("/coding-tools")}>{t("playground.connectHintAction")}</button>
+                <button className="btn-secondary btn-sm" onClick={dismissConnectHint}>{t("playground.connectHintDismiss")}</button>
               </div>
             </div>
           )}

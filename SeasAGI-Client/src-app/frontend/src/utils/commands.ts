@@ -147,6 +147,12 @@ type WailsAppApi = {
   TestChannelDirect(channelId: string): Promise<Record<string, any>>;
   GetChannelSubscriptionStatus(channelId: string): Promise<ChannelSubscriptionStatus>;
   RefreshChannelSubscriptionToken(channelId: string): Promise<ChannelSubscriptionStatus>;
+  StartClaudeSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus>;
+  StartCodexSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus>;
+  StartGrokSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus>;
+  GetSubscriptionUsage(channelId: string): Promise<SubscriptionUsage>;
+  StartGeminiSubscriptionLogin(channelId: string, mode: string): Promise<ChannelSubscriptionStatus>;
+  StartAntigravitySubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus>;
   DiscoverModels(channelId: string): Promise<DiscoveredModel[]>;
   ListLogs(limit: number, offset: number): Promise<RequestLog[]>;
   ListLogsFiltered(limit: number, offset: number, status: string, channelId: string, timeFrom: string, timeTo: string, keyword: string): Promise<RequestLog[]>;
@@ -368,6 +374,57 @@ export async function getChannelSubscriptionStatus(channelId: string): Promise<C
 
 export async function refreshChannelSubscriptionToken(channelId: string): Promise<ChannelSubscriptionStatus> {
   return getAppApi().RefreshChannelSubscriptionToken(channelId);
+}
+
+// Claude subscription OAuth login (browser authorization-code + PKCE flow);
+// resolves with the subscription status once credentials are saved.
+export async function startClaudeSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartClaudeSubscriptionLogin(channelId);
+}
+
+// Codex subscription OAuth login (browser authorization-code + PKCE flow);
+// resolves with the subscription status once credentials are saved.
+export async function startCodexSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartCodexSubscriptionLogin(channelId);
+}
+
+// Gemini subscription OAuth login (browser authorization-code + PKCE flow);
+// resolves with the subscription status once credentials are saved.
+export async function startGeminiSubscriptionLogin(channelId: string, mode: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartGeminiSubscriptionLogin(channelId, mode);
+}
+
+// Antigravity subscription OAuth login (browser authorization-code + PKCE
+// flow); resolves with the subscription status once credentials are saved.
+export async function startAntigravitySubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartAntigravitySubscriptionLogin(channelId);
+}
+
+// Grok subscription OAuth login (browser authorization-code + PKCE
+// flow); resolves with the subscription status once credentials are saved.
+export async function startGrokSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartGrokSubscriptionLogin(channelId);
+}
+
+// SubscriptionUsage is a subscription plan-window snapshot
+// (percentages and reset times only, never tokens).
+export interface SubscriptionUsageWindow {
+  utilization: number;
+  resets_at?: string;
+}
+
+export interface SubscriptionUsage {
+  five_hour?: SubscriptionUsageWindow;
+  seven_day?: SubscriptionUsageWindow;
+  seven_day_sonnet?: SubscriptionUsageWindow;
+  seven_day_fable?: SubscriptionUsageWindow;
+  fetched_at: string;
+}
+
+// Probe the channel's subscription plan windows (Claude channels
+// only today); rejects with an explanatory error for other vendors.
+export async function getSubscriptionUsage(channelId: string): Promise<SubscriptionUsage> {
+  return getAppApi().GetSubscriptionUsage(channelId);
 }
 
 export async function syncPlatformChannels(): Promise<void> {

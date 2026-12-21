@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppStore } from "../stores/appStore";
 import { useTeamStore } from "../stores/teamStore";
 import * as cmd from "../utils/commands";
 import { useTranslation } from "../i18n";
 import { formatPlanTier, normalizePlanTier } from "../utils/plan";
-import { summarizeFreeQuota } from "../utils/freeChannels";
+import { summarizeFreeQuota, isAutoImportableFreeChannel, buildFreeChannelImport, freeChannelImportKey } from "../utils/freeChannels";
 import { useFreeChannels } from "../hooks/useFreeChannels";
 
 /* --- Team Cost Snapshot (local store) --- */
@@ -56,9 +56,10 @@ export function HomePage() {
   const setCloudBilling = useAppStore((s) => s.setCloudBilling);
   const setCloudUsage = useAppStore((s) => s.setCloudUsage);
   const setDefaultComboName = useAppStore((s) => s.setDefaultComboName);
+  const setChannels = useAppStore((s) => s.setChannels);
   const { t } = useTranslation();
   // Share the free-channel session with Token Market: same snapshot, no extra fetch when navigating.
-  const { freeChannels } = useFreeChannels({ autoLoad: auth.is_logged_in });
+  const { freeChannels, freeLoggedIn } = useFreeChannels({ autoLoad: auth.is_logged_in });
   const freeQuota = summarizeFreeQuota(freeChannels);
 
   const [loadingCloud, setLoadingCloud] = useState(false);
@@ -88,6 +89,63 @@ export function HomePage() {
       setCloudError("");
     }
   }, [auth.is_logged_in, setCloudBilling]);
+
+  // UX-1 (用户旅程.12.20): pull platform channels down once per
+  // Home mount (the guard resets when the user returns to Home,
+  // which also retries a swallowed failure). Before this they only
+  // synced when the user opened the
+  // Channels page, so a new user sat on zero platform channels after
+  // signing in and the home snapshot showed 0 available channels.
+  const platformSyncDone = useRef(false);
+  useEffect(() => {
+    if (!auth.is_logged_in || platformSyncDone.current) return;
+    platformSyncDone.current = true;
+    cmd
+      .syncPlatformChannels()
+      .then(() => cmd.listChannels())
+      .then((items) => setChannels(items || []))
+      .catch(() => {});
+  }, [auth.is_logged_in, setChannels]);
+
+  // UX-1 auto-import (用户旅程.12.20, iteration 3): the server already
+  // opens keyless free channels to any signed-in user, but until now
+  // they only became usable channels after a manual import click in
+  // the Token Market. Import the open noauth ones once per mount so
+  // a new user lands on usable channels without hunting for it.
+  // Channels that need the user's own provider key are NOT touched —
+  // those still go through the manual import and land disabled.
+  const freeImportDone = useRef(false);
+  useEffect(() => {
+    // Wait for the authenticated snapshot: the store still holds the
+    // guest snapshot (entries login_required) for a beat after login
+    // flips, and consuming it would import nothing while marking
+    // the one-shot done.
+    if (!auth.is_logged_in || !freeLoggedIn || freeImportDone.current || freeChannels.length === 0) return;
+    freeImportDone.current = true;
+    (async () => {
+      try {
+        const current = await cmd.listChannels();
+        const existing = new Set(
+          (current || [])
+            .filter((c) => c.channel_type !== "platform")
+            .map((c) => freeChannelImportKey(c.provider_type, c.base_url))
+        );
+        let imported = false;
+        for (const ch of freeChannels) {
+          if (!isAutoImportableFreeChannel(ch)) continue;
+          if (existing.has(freeChannelImportKey(ch.provider_id, ch.base_url))) continue;
+          await cmd.saveCustomChannel(buildFreeChannelImport(ch));
+          imported = true;
+        }
+        if (imported) {
+          const refreshed = await cmd.listChannels();
+          setChannels(refreshed || []);
+        }
+      } catch {
+        // Best effort: the manual import in the Token Market still works.
+      }
+    })();
+  }, [auth.is_logged_in, freeLoggedIn, freeChannels, setChannels]);
 
   // Load persisted default combo name from config
   useEffect(() => {
@@ -254,6 +312,57 @@ export function HomePage() {
             {t("home.freeQuotaAction")}
           </button>
         </div>
+      )}
+
+      {/* The start guide stays visible for every signed-in user. It used to
+          hide once the account had any requests in the current month
+          (UX-7), which made it flash and vanish right after sign-in;
+          Neeke directed on 2026-12-21 that it must persist. */}
+      {auth.is_logged_in && (
+        <div className="section section-card">
+          <div className="section-heading">
+            <h2>{t("home.journeyTitle")}</h2>
+            <p className="hint">
+              {channels.some((ch) => ch.enabled)
+                ? t("home.journeyDescReady")
+                : t("home.journeyDescNoChannel")}
+            </p>
+          </div>
+          <div className="action-bar" style={{ marginTop: 12 }}>
+            <button className="btn btn-primary" onClick={() => navigate("/coding-tools")}>
+              {t("home.journeyConnect")}
+            </button>
+            <button
+              className="btn btn-secondary"
+              onClick={() => {
+                const firstModel = channels.find((ch) => ch.enabled && (ch.models || []).length > 0)?.models?.[0];
+                navigate(firstModel ? `/logs?tab=playground&model=${encodeURIComponent(firstModel)}` : "/logs?tab=playground");
+              }}
+            >
+              {t("home.journeyTry")}
+            </button>
+            <button className="btn btn-secondary" onClick={() => navigate("/channels")}>
+              {t("home.journeyOwnKey")}
+            </button>
+          </div>
+          {connectedTools > 0 && (
+            <p className="hint" style={{ marginTop: 8 }}>
+              {t("home.journeyToolsConnected", { count: connectedTools })}
+            </p>
+          )}
+        </div>
+      )}
+
+      {auth.is_logged_in && (
+        <section className="section-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16 }}>
+          <div>
+            <strong>{t("home.sellerTitle")}</strong>
+            <p className="form-hint" style={{ margin: "4px 0 0" }}>{t("home.sellerDesc")}</p>
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={() => navigate("/token-market/create")}>
+            {t("home.sellerAction")}
+          </button>
+        </section>
       )}
 
       {!auth.is_logged_in && channels.length === 0 && (

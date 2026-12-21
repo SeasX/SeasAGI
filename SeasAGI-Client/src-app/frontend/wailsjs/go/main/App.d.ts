@@ -265,6 +265,8 @@ export function GetShadowPricing():Promise<Array<usage.ModelPricing>>;
 
 export function GetStandingSummary():Promise<summary.Summary>;
 
+export function GetSubscriptionUsage(arg1:string):Promise<providers.SubscriptionUsage>;
+
 export function GetSyncConfig():Promise<sync.SyncConfig>;
 
 export function GetSyncStatus():Promise<sync.SyncStatus>;
@@ -488,6 +490,16 @@ export function SetWebhookNotifyURL(arg1:string):Promise<void>;
 export function ShowMessage(arg1:string,arg2:string):Promise<void>;
 
 export function SimulateIntentRouting(arg1:string,arg2:string):Promise<Record<string, any>>;
+
+export function StartAntigravitySubscriptionLogin(arg1:string):Promise<providers.OAuthTokenStatus>;
+
+export function StartClaudeSubscriptionLogin(arg1:string):Promise<providers.OAuthTokenStatus>;
+
+export function StartCodexSubscriptionLogin(arg1:string):Promise<providers.OAuthTokenStatus>;
+
+export function StartGeminiSubscriptionLogin(arg1:string,arg2:string):Promise<providers.OAuthTokenStatus>;
+
+export function StartGrokSubscriptionLogin(arg1:string):Promise<providers.OAuthTokenStatus>;
 
 export function StartLocalGateway():Promise<void>;
 

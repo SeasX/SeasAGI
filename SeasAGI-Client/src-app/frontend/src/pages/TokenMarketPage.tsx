@@ -16,6 +16,7 @@ import type { FreeChannelRewards } from "../utils/commands";
 import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
 import type { Channel } from "../utils/types";
 import type { FreeChannel, FreeFilterTab } from "../utils/freeChannels";
+import { buildFreeChannelImport, freeChannelImportKey } from "../utils/freeChannels";
 import { useTranslation } from "../i18n";
 import { useMarketStore } from "../stores/marketStore";
 import { useAppStore } from "../stores/appStore";
@@ -334,29 +335,11 @@ export function TokenMarketPage() {
       const already = current.some(
         (c) =>
           c.channel_type !== "platform" &&
-          String(c.provider_type || "").toLowerCase() === providerId.toLowerCase() &&
-          normalizeBaseURL(c.base_url).toLowerCase() === baseUrl.toLowerCase(),
+          freeChannelImportKey(c.provider_type, c.base_url) === freeChannelImportKey(providerId, baseUrl),
       );
-      const channel: Channel = {
-        channel_id: "",
-        channel_type: "custom",
-        provider_type: providerId,
-        display_name: ch.display_name || providerId,
-        base_url: baseUrl,
-        enabled: ch.auth_type === "noauth",
-        health_status: "unknown",
-        provider_specific_config: {
-          auth_type: ch.auth_type,
-          free_type: ch.free_type,
-          monthly_tokens: ch.monthly_tokens || "",
-          free_source: "token_market",
-          description: ch.description || "",
-          region: ch.region || "",
-          tags: ch.tags || "",
-        },
-        models,
-        api_key: "",
-      };
+      // Shared with the home-page auto-import (utils/freeChannels) so the
+      // two paths can never drift into different channel shapes.
+      const channel: Channel = { ...buildFreeChannelImport(ch), models };
       await saveCustomChannel(channel);
       const refreshed = await listChannels();
       setChannels(refreshed);

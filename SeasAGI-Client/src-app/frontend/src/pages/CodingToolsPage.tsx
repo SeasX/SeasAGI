@@ -98,6 +98,30 @@ export function CodingToolsPage() {
 
   const handleApply = async (tool: string) => {
     if (busy) return;
+    // PX-15: with a local proxy channel (CC Switch / CLIProxyAPI)
+    // enabled, taking over this tool's config can loop requests if
+    // that proxy's active provider points back at the SeasAGI
+    // gateway — warn before writing anything. The check is advisory:
+    // if it cannot run, the apply proceeds as before.
+    try {
+      const channels = await cmd.listChannels();
+      // Parse instead of pattern-matching: 0.0.0.0, [::1],
+      // uppercase hosts, trailing dots and query strings are all
+      // spellings of the same loopback proxy endpoints.
+      const isLocalProxyURL = (raw: string): boolean => {
+        try {
+          const u = new URL(/^https?:\/\//i.test(raw) ? raw : `http://${raw}`);
+          const host = u.hostname.toLowerCase().replace(/\.$/, "").replace(/^\[|\]$/g, "");
+          return (host === "127.0.0.1" || host === "localhost" || host === "0.0.0.0" || host === "::1") && (u.port === "15721" || u.port === "8317");
+        } catch {
+          return false;
+        }
+      };
+      const hasLocalProxy = channels.some((ch) => ch.enabled && isLocalProxyURL(ch.base_url || ""));
+      if (hasLocalProxy && !window.confirm(t("codingTools.loopWarning"))) return;
+    } catch {
+      // advisory only
+    }
     setBusy(tool);
     setError("");
     setNotice("");
