@@ -19,16 +19,16 @@ import (
 const genesisHash = "0000000000000000000000000000000000000000000000000000000000000000"
 
 type RequestLog struct {
-	RequestID          string      `json:"request_id"`
-	CreatedAt          string      `json:"created_at"`
-	LogicalModelName   string      `json:"logical_model_name"`
-	ChannelID          string      `json:"channel_id"`
+	RequestID        string `json:"request_id"`
+	CreatedAt        string `json:"created_at"`
+	LogicalModelName string `json:"logical_model_name"`
+	ChannelID        string `json:"channel_id"`
 	// Token Market reconciliation attribution (P0): the grant this call
 	// consumed (buyer side) or served (seller node side), plus the
 	// relay's billing request id. Both sides persist the same pair so
 	// one call can be matched across buyer, seller and platform rows.
-	GrantID        string `json:"grant_id,omitempty"`
-	RelayRequestID string `json:"relay_request_id,omitempty"`
+	GrantID            string      `json:"grant_id,omitempty"`
+	RelayRequestID     string      `json:"relay_request_id,omitempty"`
 	UpstreamModel      string      `json:"upstream_model"`
 	RouteTrace         string      `json:"route_trace"`
 	RouteSteps         []RouteStep `json:"route_steps,omitempty"`
