@@ -197,8 +197,22 @@ func TestCancelActiveRequestEndsRequestAsCanceled(t *testing.T) {
 
 func TestLiveTraceBroadcastsWithoutBodies(t *testing.T) {
 	const secret = "ultra-secret-prompt-text"
+	// The upstream holds the response until the test releases it. The hub
+	// coalesces intermediate states by design (latest snapshot wins), so a
+	// request that completes instantly is only guaranteed to broadcast its
+	// terminal state; holding the request in flight is what makes the
+	// running broadcast observable here.
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseUpstream := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseUpstream()
 	upstream := newScriptedUpstream(t, func(w http.ResponseWriter, r *http.Request, _ int) {
 		_, _ = io.ReadAll(r.Body)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		for i := 0; i < 5; i++ {
 			_, _ = io.WriteString(w, "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"response-body-text\"}}]}\n\n")
@@ -214,7 +228,25 @@ func TestLiveTraceBroadcastsWithoutBodies(t *testing.T) {
 	t.Cleanup(svc.LiveTraces().Close)
 
 	body := strings.Replace(resilienceChatBody(true), "ping", secret, 1)
-	rec := postChat(t, svc, body)
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- postChat(t, svc, body) }()
+	// While the upstream holds, the request stays in the running state and
+	// the dispatcher must deliver it.
+	waitTrace(t, "running broadcast", func() bool {
+		for _, snap := range sink.all() {
+			if snap.Status == livetrace.StatusRunning {
+				return true
+			}
+		}
+		return false
+	})
+	releaseUpstream()
+	var rec *httptest.ResponseRecorder
+	select {
+	case rec = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("request did not complete after the upstream was released")
+	}
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
