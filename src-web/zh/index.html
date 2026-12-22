@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/seasagi-icon.png">
+
+<!-- Primary Meta -->
+<title>SeasAGI — 本地 LLM API 智能网关</title>
+<meta name="title" content="SeasAGI — 本地 LLM API 智能网关">
+<meta name="description" content="SeasAGI 连接你的 Agent 与全球模型市场：一键接管多种 AI 工具，智能路由 OpenAI、Anthropic、Gemini、DeepSeek、Ollama 与大量免费通道。">
+<meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,智能路由,API Key 管理,成本优化,开源 AI 网关,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
+<meta name="author" content="SeasAGI">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="language" content="zh-CN">
+<meta name="rating" content="general">
+<meta name="distribution" content="global">
+<meta name="theme-color" content="#0A0F1A">
+<link rel="canonical" href="https://SeasAGI.ai/zh/">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://SeasAGI.ai/zh/">
+<meta property="og:title" content="SeasAGI — 本地 LLM API 智能网关">
+<meta property="og:description" content="SeasAGI 连接你的 Agent 与全球模型市场：一键接管多种 AI 工具，智能路由 OpenAI、Anthropic、Gemini、DeepSeek、Ollama 与大量免费通道。">
+<meta property="og:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="SeasAGI Logo">
+<meta property="og:site_name" content="SeasAGI">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SeasAGI — 本地 LLM API 智能网关">
+<meta name="twitter:description" content="SeasAGI 连接你的 Agent 与全球模型市场：一键接管多种 AI 工具，智能路由 OpenAI、Anthropic、Gemini、DeepSeek、Ollama 与大量免费通道。">
+<meta name="twitter:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta name="twitter:image:alt" content="SeasAGI Logo">
+
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://SeasAGI.ai/">
+<link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/">
+<link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/">
+<link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/">
+<link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/">
+
+<!-- Performance -->
+<link rel="preload" href="../assets/fonts-zh.css" as="style">
+<link rel="stylesheet" href="../assets/fonts-zh.css">
+<link rel="preconnect" href="https://github.com">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="preconnect" href="https://discord.com">
+<link rel="dns-prefetch" href="https://discord.com">
+
+<!-- Structured Data -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "name": "SeasAGI",
+      "url": "https://SeasAGI.ai/",
+      "logo": "https://SeasAGI.ai/assets/seasagi-icon.png",
+      "sameAs": [
+        "https://github.com/SeasX/SeasAGI",
+        "https://discord.gg/SZNAXZ4J7M"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "name": "SeasAGI",
+      "url": "https://SeasAGI.ai/",
+      "inLanguage": "zh-CN"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "SeasAGI",
+      "operatingSystem": "macOS, Windows, Linux",
+      "applicationCategory": "DeveloperApplication",
+      "description": "SeasAGI 连接你的 Agent 与全球模型市场：一键接管多种 AI 工具，智能路由 OpenAI、Anthropic、Gemini、DeepSeek、Ollama 与大量免费通道。",
+      "url": "https://SeasAGI.ai/",
+      "downloadUrl": "https://github.com/SeasX/SeasAGI/releases",
+      "codeRepository": "https://github.com/SeasX/SeasAGI",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "availableLanguage": [
+        "zh-CN",
+        "en",
+        "ja",
+        "ko"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "zh-CN",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "SeasAGI 与 LiteLLM 有什么区别？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "SeasAGI 采用本地优先的桌面客户端架构，API Key 永不上传；同时原生支持 Combo 步骤链、429 惩罚降级、会话粘性等企业级路由策略，并以 Go 构建获得更高性能。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "API Key 是否真的不会上传？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "是的。SeasAGI-Client 将 API Key 存储在操作系统 Keychain 中，请求直接从本地网关发往 Provider，云端服务端不接触任何 Key。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "可以自部署服务端吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以。SeasAGI-Server 社区版基于 Go + Gin，提供一键构建脚本、systemd/nginx 部署方案与 SQLite/MySQL 双存储，采用 AGPL 3.0 许可证。生产环境启动时会校验 JWT_SECRET、JWT_REFRESH_SECRET、ADMIN_SECRET、SEASAGI_DATA_KEY（企业版另需 INTERNAL_API_TOKEN、SEASAGI_SNAPSHOT_KEY、SEASAGI_MARKET_SIGNING_KEY），缺失或仍为 change-me 默认值即拒绝启动；CORS 只放行 CORS_ALLOWED_ORIGINS 精确白名单，社区版管理接口需自带 ADMIN_SECRET 凭证。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "支持哪些 Provider？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "18 个 Provider 执行器：OpenAI、Azure、Anthropic、Gemini、DeepSeek、Grok、Mistral、OpenRouter、Vertex、Ollama、Relay，以及国产厂商 智谱 GLM、月之暗面 Kimi、MiniMax、小米 MiMo、字节豆包、腾讯混元、阿里通义。另有 28+ 免费通道种子（含 GLM-4-Flash 永久免费、OpenRouter free 系列、DuckDuckGo 等 keyless 通道）。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "有哪些免费模型可用？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "永久免费：GLM-4-Flash / GLM-4.5-Flash（无限制）；OpenRouter free 系列：Nemotron 3 Ultra、GLM 5.2、Inkling、Laguna S（20 req/min, 200 req/day）；Keyless 通道：DuckDuckGo AI Chat、Felo、AI Horde、OpenCode Free；注册赠送：DeepSeek 500万 tokens、小米 $2、字节 50万/模型、阿里 100万/模型。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "MITM 一键接管是什么？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "MITM 一键接管让你无需修改 IDE 配置，通过本地代理透明拦截 Cursor、GitHub Copilot、Claude Code、Trae、Windsurf 等 15+ AI 编程工具的 API 流量，将其路由到本地网关。支持 23+ 厂商域名拦截（含国产厂商），一键安装 CA 证书即可使用。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "会话粘滞是什么？为什么需要？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "会话粘滞基于首条用户消息的 SHA1 哈希，将同一对话的后续请求自动路由到同一模型，防止多轮对话中途切换模型导致上下文断裂或幻觉。30 分钟 TTL 自动过期。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "和竞品相比有什么优势？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "SeasAGI 是唯一提供桌面原生客户端 + 本地网关代理的方案，直连 Provider 无服务端瓶颈；唯一具备完整多租户 + 支付体系；唯一支持 6 种协议翻译 + OAuth PKCE。同时增加了 MITM 接管、Token 压缩、Fusion 路由、TLS 指纹、Eval、Plugin/MCP 等高级特性。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "怎样开始使用？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "1. 从 GitHub Releases 下载对应平台客户端 → 2. 安装后添加 Provider 通道 → 3. 将任何 API Client 的 Base URL 改为 http://127.0.0.1:4318/v1 → 4. 享受智能路由！"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "开源版有什么限制？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "开源客户端（GPL 3.0）无功能限制，所有特性完全免费。云端社区版（AGPL 3.0）提供基础控制面与基础中继，支持自托管。企业版（闭源）提供远程加速通道、用量同步、治理审批、管理后台等增值服务。客户端本身永久免费，不受订阅状态影响。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "配额用完后怎么办？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "各套餐均包含月度请求配额。超出部分按量计费，费用透明。建议使用 BYOK（自备 Key）避免超额费用，或升级到 Teams/Enterprise 获得更高配额。也可以在 Token 市场购买其他用户闲置的 API Key。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Token 市场是什么？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Token 市场是 SeasAGI 的订阅额度共享平台：卖家把闲置额度按周上架（模型级单价 + 周额度），多个买家通过容量位共享同一账号。平台先收订阅费、次周结算给卖家并抽取 5% 中继服务费；原生透传 OpenAI Chat / Anthropic / Responses / Gemini，按上游 usage 实时计量。A 端节点模式让 OAuth 凭证留在卖家本机；凭证失效按剩余天数比例退款并扣违约金，买家可发起争议由管理后台裁定。上架前服务端会用卖家凭证做四协议真实能力探测，未通过则不创建 listing、不可下单或订阅；订阅收入有 T+72h holdback（期内全额可退、期后按未使用额度退款），订阅仅能调用上架时声明的模型，客户端伪造 X-Upstream-Model 无效。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "服务端有哪些安全基线？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "密钥 fail-fast：生产环境缺失必需密钥（社区版 4 项、企业版 7 项，见部署文档）或仍为 change-me 默认值时拒绝启动；社区 /api/v1/admin/* 与企业 /ops/* 全部鉴权（社区用 Bearer ADMIN_SECRET，企业 relay 同样校验 ADMIN_SECRET），企业版管理后台再用 ADMIN_SECRET 换取 12 小时 HttpOnly 会话 Cookie，长期密钥不落浏览器。CORS 精确白名单（CORS_ALLOWED_ORIGINS，逗号分隔，默认仅回环来源，生产拒绝 *）与可配置请求体上限（MAX_REQUEST_BODY_BYTES / RELAY_MAX_REQUEST_BODY_BYTES），节点注册与拨号双重 SSRF 校验拒绝私网、环回、云元数据与 DNS rebinding；资金按微美元整数运算并落 MySQL DECIMAL(18,6)，周结按周期重叠时长分摊且退款不计入卖家分账，用量/结算幂等键由服务端生成。订阅只能调用上架时声明的模型，客户端伪造 X-Upstream-Model 无效；请求信封只提供传输机密性、设备绑定只是审计线索，二者都不是鉴权边界。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "如何参与贡献？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "客户端全量开源（GPL 3.0），欢迎一切形式的贡献！可以 Star、Fork 仓库，提交 Issue 报告 Bug 或建议，创建 Pull Request 改进代码。详细的贡献指南请查看 GitHub 仓库的 CONTRIBUTING.md。"
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="#top" aria-label="SeasAGI">
+      <span class="brand-logo"><img src="../assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="features.html">功能</a>
+      <a href="architecture.html">架构</a>
+      <a href="compare.html">对比</a>
+      <a href="channels.html">通道</a>
+      <a href="coding-tools.html">工具接入</a>
+      <a href="model-index.html">指数</a>
+      <a href="opensource.html">开源</a>
+      <a href="pricing.html">定价</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener" aria-label="GitHub">⭐</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener" aria-label="Discord">💬</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="#download">下载客户端</a>
+    <button class="lang-btn" id="langToggle">日本語</button>
+    <button class="lang-btn" id="menuToggle" type="button">Menu</button>
+  </div>
+</header>
+
+<aside class="side-panel" id="sidePanel" aria-hidden="true">
+  <h3>SeasAGI workspace</h3>
+  <p>One environment for models, channels, and the work between them.</p>
+  <div class="side-tabs"><button class="active" type="button">Today</button><button type="button">Channels</button><button type="button">Settings</button></div>
+  <div class="side-empty">Nothing needs your attention right now.</div>
+</aside>
+
+<main>
+<section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-sea" aria-hidden="true">
+      <svg viewBox="0 0 1600 220" preserveAspectRatio="none" focusable="false">
+        <defs><linearGradient id="seaGlow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".08"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0,70 C220,26 420,110 800,66 C1180,24 1420,108 1600,66 L1600,220 L0,220 Z" fill="url(#seaGlow)"/>
+        <path d="M0,70 C220,26 420,110 800,66 C1180,24 1420,108 1600,66" fill="none" stroke="#22d3ee" stroke-opacity=".28" stroke-width="1.2"/>
+        <path d="M0,110 C240,68 430,150 800,112 C1170,74 1430,148 1600,108" fill="none" stroke="#22c55e" stroke-opacity=".16" stroke-width="1.2"/>
+        <path d="M0,150 C260,110 440,190 800,152 C1160,116 1440,188 1600,148" fill="none" stroke="#ffffff" stroke-opacity=".06" stroke-width="1"/>
+      </svg>
+    </div>
+    <div class="container hero-inner">
+      <div class="hero-text">
+        <span class="badge"><span class="badge-dot"></span>开源 · 本地优先 · 隐私安全</span>
+        <h1 class="hero-title">本地停泊，全局航行。</h1>
+        <p class="hero-subtitle">在你的多个 Agent 与海量的全球化 Token 算力之间，SeasAGI 是一个你本地的母港——一键接管、智能路由、自动降级、免费通道，把 Token 交易市场变成每个开发者都能直接使用的 AI 基础设施。</p>
+        <div class="hero-benefits" aria-label="Developer benefits"><span class="hero-benefit"><strong>One API</strong> · 11+ tools</span><span class="hero-benefit"><strong>Free channels</strong> · lower cost</span><span class="hero-benefit"><strong>Failover</strong> · no 429 dead ends</span><span class="hero-benefit"><strong>Local keys</strong> · private by default</span></div>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="#download">免费下载客户端</a>
+          <a class="btn btn-ghost" href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">查看 GitHub</a>
+          <a class="btn btn-ghost" href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">加入 Discord</a>
+          <a href="https://www.producthunt.com/products/seasagi?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-seasagi" target="_blank" rel="noopener noreferrer"><img alt="SeasAGI - Open-source: Local LLM API Intelligent Gateway | Product Hunt" width="250" height="54" src="../assets/producthunt-badge.svg"></a>
+        </div>
+      </div>
+      <div class="hero-visual architecture-visual" aria-label="SeasAGI architecture">
+        <div class="architecture-grid">
+          <div class="architecture-column agent-column">
+            <div class="architecture-kicker">YOUR AGENTS</div>
+            <div class="architecture-node"><strong>Claude Code</strong><span>Anthropic protocol</span></div>
+            <div class="architecture-node"><strong>Cursor</strong><span>IDE agent</span></div>
+            <div class="architecture-node"><strong>Codex</strong><span>OpenAI protocol</span></div>
+            <div class="architecture-more">+ 8 more tools</div>
+          </div>
+          <div class="architecture-route">
+            <span class="route-line"></span><span class="route-packet packet-one"></span>
+            <span class="route-line"></span><span class="route-packet packet-two"></span>
+          </div>
+          <div class="architecture-core">
+            <div class="core-orbit orbit-one"></div><div class="core-orbit orbit-two"></div>
+            <div class="core-card"><span class="core-label">ONE-CLICK PORT</span><strong>SeasAGI</strong><code>127.0.0.1:4318</code></div>
+            <div class="core-services"><span>Router</span><span>Combo</span><span>Fallback</span></div>
+          </div>
+          <div class="architecture-route route-right">
+            <span class="route-line"></span><span class="route-packet packet-three"></span>
+            <span class="route-line"></span><span class="route-packet packet-four"></span>
+          </div>
+          <div class="architecture-column market-column">
+            <div class="architecture-kicker">TOKEN MARKET</div>
+            <div class="architecture-node provider-node"><strong>Paid capacity</strong><span>OpenAI · Claude · Gemini</span></div>
+            <div class="architecture-node provider-node"><strong>Shared quota</strong><span>Price · slots · concurrency</span></div>
+            <div class="architecture-node free-node"><strong>Free channels</strong><span>Available capacity · 0 cost</span></div>
+            <div class="architecture-more">Usage metering · settlement · disputes</div>
+          </div>
+        </div>
+        <div class="architecture-governance">
+          <div class="governance-card security"><strong>SECURITY GOVERNANCE</strong><span>Keychain · auth · policy · audit</span></div>
+          <div class="governance-card observe"><strong>OBSERVABILITY</strong><span>Trace · health · cost · alerts</span></div>
+        </div>
+        <div class="architecture-footer"><span class="status-pulse"></span><span>One API surface</span><i></i><span>Local keys</span><i></i><span>Best available route</span></div>
+      </div>
+      <div class="platform-strip" aria-label="Supported providers"><span>Claude Code</span><span>Cursor</span><span>Codex</span><span>OpenAI</span><span>Anthropic</span><span>Gemini</span><span>Free Channels</span></div>
+    </div>
+  </section>
+
+<section class="section section-surface" id="problem">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">PROBLEM</span>
+        <h2 class="section-title">AI 开发者每天面对的三个痛点</h2>
+        <p class="section-desc">从多 Key 管理到 429 限流，再到成本黑洞，现有工具无法同时解决这三个问题。</p>
+      </div>
+      <div class="pain-grid">
+        <article class="card">
+          <span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h8m0 0v-3m0 3v3"></path></svg></span>
+          <h3 class="card-title">多 Key 管理混乱</h3>
+          <p class="card-desc">每个 Provider 一个 Key，配置文件散落各处，团队共享时权限与审计无从谈起。</p>
+        </article>
+        <article class="card">
+          <span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span>
+          <h3 class="card-title">429 限流打断工作流</h3>
+          <p class="card-desc">模型服务商频繁返回 429，没有自动降级机制，对话中途被迫中断，体验支离破碎。</p>
+        </article>
+        <article class="card">
+          <span class="icon-box"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 00-2 2v8a2 2 0 002 2h14v-4"></path><path d="M18 12h2"></path></svg></span>
+          <h3 class="card-title">成本黑洞不可控</h3>
+          <p class="card-desc">不同模型单价差异巨大，用量分散在各平台，月末账单出来才知道超支了多少。</p>
+        </article>
+      </div>
+      <div class="solution-banner">
+        <div>
+          <h3 class="solution-title">SeasAGI 用一个桌面客户端解决所有问题</h3>
+          <p class="solution-desc">本地网关 + 智能路由 + 成本看板，三合一。开源、免费、隐私安全。</p>
+        </div>
+        <a class="btn btn-primary" href="#download">立即下载</a>
+      </div>
+      </div>
+    </div>
+  </section>
+
+<section class="section" id="free-models">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">FREE</span>
+        <h2 class="section-title">免费模型专区</h2>
+        <p class="section-desc">永久免费、注册赠送、每月 recurring、keyless 通道 — 多种免费方式零成本体验 AI</p>
+      </div>
+      <div class="feature-grid cols-4">
+        <div class="card model-card"><span class="model-tag free">永久免费</span><h3>GLM-4-Flash</h3><p class="model-meta">Zhipu · 128K ctx</p><p class="model-caps">无限制 · keyless</p></div>
+        <div class="card model-card"><span class="model-tag free">永久免费</span><h3>GLM-4.5-Flash</h3><p class="model-meta">Zhipu · 128K ctx</p><p class="model-caps">无限制 · keyless</p></div>
+        <div class="card model-card"><span class="model-tag free">Free</span><h3>Nemotron 3 Ultra</h3><p class="model-meta">OpenRouter · 1M ctx</p><p class="model-caps">20 req/min · 200 req/day</p></div>
+        <div class="card model-card"><span class="model-tag free">Free</span><h3>GLM 5.2</h3><p class="model-meta">OpenRouter · 256K ctx</p><p class="model-caps">20 req/min · 200 req/day</p></div>
+        <div class="card model-card"><span class="model-tag free">Free</span><h3>Inkling</h3><p class="model-meta">OpenRouter · 262K ctx</p><p class="model-caps">20 req/min · 200 req/day</p></div>
+        <div class="card model-card"><span class="model-tag free">Free</span><h3>Laguna S 2.1</h3><p class="model-meta">OpenRouter · 262K ctx</p><p class="model-caps">20 req/min · 200 req/day</p></div>
+        <div class="card model-card"><span class="model-tag free">注册赠送</span><h3>DeepSeek</h3><p class="model-meta">全模型 · 500万 tokens</p><p class="model-caps">one-time-initial</p></div>
+        <div class="card model-card"><span class="model-tag free">注册赠送</span><h3>Xiaomi MiMo</h3><p class="model-meta">全模型 · $2 额度</p><p class="model-caps">one-time-initial</p></div>
+        <div class="card model-card"><span class="model-tag free">Keyless</span><h3>DuckDuckGo AI</h3><p class="model-meta">web-cookie · 无限制</p><p class="model-caps">GPT-4o · Llama · Claude</p></div>
+        <div class="card model-card"><span class="model-tag free">Keyless</span><h3>Felo</h3><p class="model-meta">web-cookie · 无限制</p><p class="model-caps">多模型路由</p></div>
+        <div class="card model-card"><span class="model-tag free">每月免费</span><h3>ERNIE Speed</h3><p class="model-meta">Baidu · recurring</p><p class="model-caps">monthly recurring</p></div>
+        <div class="card model-card"><span class="model-tag free">每月免费</span><h3>Hunyuan Lite</h3><p class="model-meta">Tencent · recurring</p><p class="model-caps">monthly recurring</p></div>
+      </div>
+    </div>
+  </section>
+
+<section class="section section-surface" id="mitm">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">MITM PROXY</span>
+        <h2 class="section-title">一键接管所有 AI 编程工具</h2>
+        <p class="section-desc">无需修改 IDE 配置，MITM 代理自动拦截 Cursor、Copilot、Claude Code、Trae 等工具的 API 流量，透明路由到本地网关，实现多 Provider 切换与成本管控。</p>
+      </div>
+      <div class="feature-grid cols-3">
+        <div class="card bento-card">
+          <h3 class="card-title">15+ 接管目标</h3>
+          <p class="card-desc">Cursor / GitHub Copilot / Codex / Zed / Claude Code / Trae / Windsurf / Continue / Cline / Augment / Codeium / Cody 等</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">CA 证书信任</h3>
+          <p class="card-desc">一键安装根证书 → 自动签发域名证书 → 透明 HTTPS 代理，全程本地完成，无需手动配置。</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">23+ 域名拦截</h3>
+          <p class="card-desc">覆盖 OpenAI / Anthropic / Google / DeepSeek / 智谱 / 月之暗面 / MiniMax / 小米 / 字节 / 腾讯 / 阿里 / 百度 等全部主流厂商 API 域名。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<section class="section" id="token-market">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">MARKETPLACE</span>
+        <h2 class="section-title">开发者间的 Token 订阅共享市场</h2>
+        <p class="section-desc">把闲置订阅额度按周共享给其他开发者：模型级定价、容量位并发、平台周结与 5% 中继服务费，原生协议直通。</p>
+      </div>
+      <div class="feature-grid cols-3">
+        <div class="card bento-card">
+          <h3 class="card-title">按周订阅共享</h3>
+          <p class="card-desc">卖家将闲置订阅额度按周上架，声明模型级单价与周额度；多个买家通过容量位共享同一账号，无需独占买断。</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">5% 中继服务费 · 周结</h3>
+          <p class="card-desc">平台先收买家订阅费，次周按批次结算给卖家，仅抽取 5% 中继服务费；用量账本用于额度控制、超额判定与退款举证。</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">跨协议原生透传</h3>
+          <p class="card-desc">OpenAI Chat / Anthropic Messages / OpenAI Responses / Gemini 原样透传，按上游 usage 实时计量与额度预扣，Claude Code、Codex、AI Studio 直接可用。</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">凭证不出 A 端</h3>
+          <p class="card-desc">A 端节点模式让 OAuth 订阅凭证留在卖家本机，企业 relay 仅凭 5 分钟有效的 HMAC 签名转发；API Key 则经 RSA-OAEP 信封 + KMS 加密托管。</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">违约退款与争议</h3>
+          <p class="card-desc">卖家凭证失效自动暂停计费，按剩余天数比例退款并扣违约金；买家可发起争议，管理后台裁定并留痕。</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">免费通道导入</h3>
+          <p class="card-desc">28+ 免费通道种子（GLM-4-Flash / OpenRouter free / DuckDuckGo 等），一键导入为本地通道，零成本体验。</p>
+        </div>
+        <div class="card bento-card">
+          <h3 class="card-title">上架能力验证 · 退款保障</h3>
+          <p class="card-desc">上架前服务端用卖家凭证做一次真实能力探测（OpenAI Chat / Anthropic Messages / Responses / Gemini 四协议），未通过则不创建 listing、不可下单或订阅；订阅收入设 T+72h holdback，期内全额可退、期后按未使用额度退款。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<section class="section section-surface" id="faq">
+    <div class="container container-narrow">
+      <div class="section-head">
+        <span class="eyebrow">FAQ</span>
+        <h2 class="section-title">常见问题</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary><span>SeasAGI 与 LiteLLM 有什么区别？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>SeasAGI 采用本地优先的桌面客户端架构，API Key 永不上传；同时原生支持 Combo 步骤链、429 惩罚降级、会话粘性等企业级路由策略，并以 Go 构建获得更高性能。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>API Key 是否真的不会上传？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>是的。SeasAGI-Client 将 API Key 存储在操作系统 Keychain 中，请求直接从本地网关发往 Provider，云端服务端不接触任何 Key。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>可以自部署服务端吗？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>可以。SeasAGI-Server 社区版基于 Go + Gin，提供一键构建脚本、systemd/nginx 部署方案与 SQLite/MySQL 双存储，采用 AGPL 3.0 许可证。生产环境启动时会校验 JWT_SECRET、JWT_REFRESH_SECRET、ADMIN_SECRET、SEASAGI_DATA_KEY（企业版另需 INTERNAL_API_TOKEN、SEASAGI_SNAPSHOT_KEY、SEASAGI_MARKET_SIGNING_KEY），缺失或仍为 change-me 默认值即拒绝启动；CORS 只放行 CORS_ALLOWED_ORIGINS 精确白名单，社区版管理接口需自带 ADMIN_SECRET 凭证。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>支持哪些 Provider？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>18 个 Provider 执行器：OpenAI、Azure、Anthropic、Gemini、DeepSeek、Grok、Mistral、OpenRouter、Vertex、Ollama、Relay，以及国产厂商 智谱 GLM、月之暗面 Kimi、MiniMax、小米 MiMo、字节豆包、腾讯混元、阿里通义。另有 28+ 免费通道种子（含 GLM-4-Flash 永久免费、OpenRouter free 系列、DuckDuckGo 等 keyless 通道）。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>有哪些免费模型可用？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>永久免费：GLM-4-Flash / GLM-4.5-Flash（无限制）；OpenRouter free 系列：Nemotron 3 Ultra、GLM 5.2、Inkling、Laguna S（20 req/min, 200 req/day）；Keyless 通道：DuckDuckGo AI Chat、Felo、AI Horde、OpenCode Free；注册赠送：DeepSeek 500万 tokens、小米 $2、字节 50万/模型、阿里 100万/模型。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>MITM 一键接管是什么？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>MITM 一键接管让你无需修改 IDE 配置，通过本地代理透明拦截 Cursor、GitHub Copilot、Claude Code、Trae、Windsurf 等 15+ AI 编程工具的 API 流量，将其路由到本地网关。支持 23+ 厂商域名拦截（含国产厂商），一键安装 CA 证书即可使用。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>会话粘滞是什么？为什么需要？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>会话粘滞基于首条用户消息的 SHA1 哈希，将同一对话的后续请求自动路由到同一模型，防止多轮对话中途切换模型导致上下文断裂或幻觉。30 分钟 TTL 自动过期。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>和竞品相比有什么优势？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>SeasAGI 是唯一提供桌面原生客户端 + 本地网关代理的方案，直连 Provider 无服务端瓶颈；唯一具备完整多租户 + 支付体系；唯一支持 6 种协议翻译 + OAuth PKCE。同时增加了 MITM 接管、Token 压缩、Fusion 路由、TLS 指纹、Eval、Plugin/MCP 等高级特性。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>怎样开始使用？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>1. 从 GitHub Releases 下载对应平台客户端 → 2. 安装后添加 Provider 通道 → 3. 将任何 API Client 的 Base URL 改为 http://127.0.0.1:4318/v1 → 4. 享受智能路由！</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>开源版有什么限制？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>开源客户端（GPL 3.0）无功能限制，所有特性完全免费。云端社区版（AGPL 3.0）提供基础控制面与基础中继，支持自托管。企业版（闭源）提供远程加速通道、用量同步、治理审批、管理后台等增值服务。客户端本身永久免费，不受订阅状态影响。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>配额用完后怎么办？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>各套餐均包含月度请求配额。超出部分按量计费，费用透明。建议使用 BYOK（自备 Key）避免超额费用，或升级到 Teams/Enterprise 获得更高配额。也可以在 Token 市场购买其他用户闲置的 API Key。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>Token 市场是什么？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>Token 市场是 SeasAGI 的订阅额度共享平台：卖家把闲置额度按周上架（模型级单价 + 周额度），多个买家通过容量位共享同一账号。平台先收订阅费、次周结算给卖家并抽取 5% 中继服务费；原生透传 OpenAI Chat / Anthropic / Responses / Gemini，按上游 usage 实时计量。A 端节点模式让 OAuth 凭证留在卖家本机；凭证失效按剩余天数比例退款并扣违约金，买家可发起争议由管理后台裁定。上架前服务端会用卖家凭证做四协议真实能力探测，未通过则不创建 listing、不可下单或订阅；订阅收入有 T+72h holdback（期内全额可退、期后按未使用额度退款），订阅仅能调用上架时声明的模型，客户端伪造 X-Upstream-Model 无效。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>服务端有哪些安全基线？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>密钥 fail-fast：生产环境缺失必需密钥（社区版 4 项、企业版 7 项，见部署文档）或仍为 change-me 默认值时拒绝启动；社区 /api/v1/admin/* 与企业 /ops/* 全部鉴权（社区用 Bearer ADMIN_SECRET，企业 relay 同样校验 ADMIN_SECRET），企业版管理后台再用 ADMIN_SECRET 换取 12 小时 HttpOnly 会话 Cookie，长期密钥不落浏览器。CORS 精确白名单（CORS_ALLOWED_ORIGINS，逗号分隔，默认仅回环来源，生产拒绝 *）与可配置请求体上限（MAX_REQUEST_BODY_BYTES / RELAY_MAX_REQUEST_BODY_BYTES），节点注册与拨号双重 SSRF 校验拒绝私网、环回、云元数据与 DNS rebinding；资金按微美元整数运算并落 MySQL DECIMAL(18,6)，周结按周期重叠时长分摊且退款不计入卖家分账，用量/结算幂等键由服务端生成。订阅只能调用上架时声明的模型，客户端伪造 X-Upstream-Model 无效；请求信封只提供传输机密性、设备绑定只是审计线索，二者都不是鉴权边界。</p>
+        </details>
+        <details class="faq-item">
+          <summary><span>如何参与贡献？</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <p>客户端全量开源（GPL 3.0），欢迎一切形式的贡献！可以 Star、Fork 仓库，提交 Issue 报告 Bug 或建议，创建 Pull Request 改进代码。详细的贡献指南请查看 GitHub 仓库的 CONTRIBUTING.md。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+<section class="section section-cta" id="download">
+    <div class="cta-glow" aria-hidden="true"></div>
+    <div class="container cta-inner">
+      <h2 class="cta-title">今天就开始统一你的 AI 基础设施</h2>
+      <p class="cta-subtitle">下载 SeasAGI 客户端，5 分钟内接入所有 Provider。</p>
+      <a class="btn btn-primary btn-lg" href="https://github.com/SeasX/SeasAGI/releases" target="_blank" rel="noopener">免费下载客户端</a>
+    </div>
+  </section>
+</main>
+
+<form class="quick-input" id="quickInput">
+  <span class="quick-label">Ask SeasAGI</span>
+  <input id="quickInputField" type="text" placeholder="向 SeasAGI 提问…" aria-label="Ask SeasAGI">
+  <button type="submit" aria-label="Send">↑</button>
+</form>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="../assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+      <p class="footer-tagline">本地 LLM API 智能网关</p>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">产品</h4>
+      <a href="features.html">功能特性</a>
+      <a href="model-index.html">AI 模型指数</a>
+      <a href="#download">下载客户端</a>
+      <a href="pricing.html">定价方案</a>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">资源</h4>
+      <a href="https://SeasAGI.ai" target="_blank" rel="noopener">官网</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span class="footer-copy">© 2026 SeasAGI. 客户端 GPL 3.0 · 云端社区版 AGPL 3.0 · 企业版闭源</span>
+    <span><a href="./privacy.html">隐私政策</a> · <a href="./terms.html">服务条款</a> · <a href="https://github.com/SeasX/SeasAGI/blob/main/LICENSE" target="_blank" rel="noopener">许可证</a></span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="entModal">
+  <div class="modal-box">
+    <div class="modal-close">&times;</div>
+    <h3>企业版咨询</h3>
+    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">填写以下信息，我们的团队将在 2 个工作日内与您联系。</p>
+    <form id="entForm">
+      <div class="form-row"><input type="text" name="contact" placeholder="联系人" required/></div>
+      <div class="form-row"><input type="email" name="email" placeholder="邮箱" required/></div>
+      <div class="form-row"><input type="text" name="cname" placeholder="公司名称" required/></div>
+      <div class="form-row"><input type="text" name="tsize" placeholder="团队规模"/></div>
+      <div class="form-row"><input type="text" name="ucase" placeholder="使用场景"/></div>
+      <div class="form-row"><textarea name="msg" rows="3" placeholder="补充说明"></textarea></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">提交</button>
+    </form>
+  </div>
+</div>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

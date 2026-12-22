@@ -12,9 +12,9 @@
 
 Client sub-project, containing the desktop mainline source code and client build scripts.
 
-## One-click coding tool setup (11 tools)
+## One-click coding tool setup (12 tools)
 
-> **This is the fastest way to use SeasAGI from a coding agent.** Start the client, open **Coding Tools** in the left sidebar, then **Apply** (7 writable tools) or **Copy parameters** (4 guided tools). SeasAGI writes the correct config, backs up the original file, and can restore it with **Revert**. No proxy, no environment patching.
+> **This is the fastest way to use SeasAGI from a coding agent.** Start the client, open **Coding Tools** in the left sidebar, then **Apply** (7 writable tools) or **Copy parameters** (5 guided tools). SeasAGI writes the correct config, backs up the original file, and can restore it with **Revert**. No proxy, no environment patching.
 
 ### 60-second start
 
@@ -36,6 +36,7 @@ Client sub-project, containing the desktop mainline source code and client build
 | Trae | guided | Settings → Models → Add Model → Custom | OpenAI Chat Completions format |
 | Cline | guided | Cline Settings → API Provider → OpenAI Compatible | copy base URL + key |
 | Qoder | guided | Settings → Models → Add model → Custom | OpenAI Compatible → Chat Completions API |
+| Freebuff | guided | Freebuff CLI → `/byok` (interactive) | paste the gateway base URL + key at the `/byok` prompt |
 
 Guided tools manage models in their own GUI or encrypted storage; SeasAGI never writes their files, but copies the exact Base URL, key, and model for you.
 

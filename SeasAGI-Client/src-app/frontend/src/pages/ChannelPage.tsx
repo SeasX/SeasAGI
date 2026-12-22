@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { PROVIDER_PRESETS, detectProviderPreset, FORM_PROVIDER_BASE_URLS } from "../utils/providerPresets";
 import { useAppStore } from "../stores/appStore";
 import * as cmd from "../utils/commands";
 import type { ChannelSubscriptionStatus } from "../utils/commands";
@@ -34,12 +36,21 @@ export function ChannelPage() {
 
   const [editing, setEditing] = useState<Channel | null>(null);
   const [isNew, setIsNew] = useState(false);
+  // UX-4 quick add (用户旅程.12.20): paste one key, the provider is
+  // detected or picked from chips, base URL and models come from the
+  // preset table — the full form stays one tap away.
+  const [quickMode, setQuickMode] = useState(true);
+  const [quickKey, setQuickKey] = useState("");
+  const [quickPresetId, setQuickPresetId] = useState<string | null>(null);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickError, setQuickError] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [expandedError, setExpandedError] = useState<string | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ channelId: string; success: boolean; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const navigate = useNavigate();
   const [syncing, setSyncing] = useState(false);
   const [syncingCustom, setSyncingCustom] = useState(false);
 
@@ -48,6 +59,18 @@ export function ChannelPage() {
   // P2-6: subscription (OAuth) token status containing only timestamps and an error summary, never plaintext tokens.
   const [subStatus, setSubStatus] = useState<Record<string, ChannelSubscriptionStatus>>({});
   const [refreshingSub, setRefreshingSub] = useState<string | null>(null);
+  const [claudeLoginBusy, setClaudeLoginBusy] = useState(false);
+  const [codexLoginBusy, setCodexLoginBusy] = useState(false);
+  const [geminiLoginBusy, setGeminiLoginBusy] = useState(false);
+  const [antigravityLoginBusy, setAntigravityLoginBusy] = useState(false);
+  const [grokLoginBusy, setGrokLoginBusy] = useState(false);
+  const [usageBusy, setUsageBusy] = useState(false);
+  const [usageResult, setUsageResult] = useState<{ ok: boolean; lines: string[] } | null>(null);
+  const [grokLoginMessage, setGrokLoginMessage] = useState<{ ok: boolean; message: string } | null>(null);
+  const [antigravityLoginMessage, setAntigravityLoginMessage] = useState<{ ok: boolean; message: string } | null>(null);
+  const [geminiLoginMessage, setGeminiLoginMessage] = useState<{ ok: boolean; message: string } | null>(null);
+  const [codexLoginMessage, setCodexLoginMessage] = useState<{ ok: boolean; message: string } | null>(null);
+  const [claudeLoginMessage, setClaudeLoginMessage] = useState<{ ok: boolean; message: string } | null>(null);
   const [subMessage, setSubMessage] = useState<{ channelId: string; ok: boolean; message: string } | null>(null);
 
   // Load OAuth token status for subscription channels so the card can show refresh state.
@@ -94,6 +117,179 @@ export function ChannelPage() {
       }
     }
     setRefreshingSub(null);
+  };
+
+  // Claude subscription login: browser OAuth flow against the saved
+  // channel; credentials land in the keychain server-side, the form only
+  // ever sees the subscription status.
+  const handleClaudeLogin = async () => {
+    if (!editing || isNew || !editing.channel_id) {
+      setClaudeLoginMessage({ ok: false, message: t("channel.claudeLoginSaveFirst") });
+      return;
+    }
+    setClaudeLoginBusy(true);
+    setClaudeLoginMessage(null);
+    try {
+      const status = await cmd.startClaudeSubscriptionLogin(editing.channel_id);
+      setSubStatus((prev) => ({ ...prev, [editing.channel_id]: status }));
+      const refreshed = await cmd.listChannels();
+      setChannels(refreshed);
+      const saved = refreshed.find((ch) => ch.channel_id === editing.channel_id);
+      if (saved) {
+        setEditing({ ...editing, auth_type: "oauth", oauth_token_url: saved.oauth_token_url, oauth_client_id: saved.oauth_client_id });
+      }
+      setClaudeLoginMessage({ ok: true, message: t("channel.claudeLoginDone") });
+    } catch (e: any) {
+      setClaudeLoginMessage({ ok: false, message: e?.message || String(e) });
+    }
+    setClaudeLoginBusy(false);
+  };
+
+  // Codex subscription login: same shape as the Claude flow (browser
+  // OAuth against the saved channel, credentials land in the keychain).
+  const handleCodexLogin = async () => {
+    if (!editing || isNew || !editing.channel_id) {
+      setCodexLoginMessage({ ok: false, message: t("channel.codexLoginSaveFirst") });
+      return;
+    }
+    setCodexLoginBusy(true);
+    setCodexLoginMessage(null);
+    try {
+      const status = await cmd.startCodexSubscriptionLogin(editing.channel_id);
+      setSubStatus((prev) => ({ ...prev, [editing.channel_id]: status }));
+      const refreshed = await cmd.listChannels();
+      setChannels(refreshed);
+      const saved = refreshed.find((ch) => ch.channel_id === editing.channel_id);
+      if (saved) {
+        setEditing({ ...editing, auth_type: "oauth", oauth_token_url: saved.oauth_token_url, oauth_client_id: saved.oauth_client_id });
+      }
+      setCodexLoginMessage({ ok: true, message: t("channel.codexLoginDone") });
+    } catch (e: any) {
+      setCodexLoginMessage({ ok: false, message: e?.message || String(e) });
+    }
+    setCodexLoginBusy(false);
+  };
+
+  // Gemini subscription login: same shape; the backend additionally
+  // discovers the Code Assist project for enterprise subscriptions.
+  const handleGeminiLogin = async (mode: string) => {
+    if (!editing || isNew || !editing.channel_id) {
+      setGeminiLoginMessage({ ok: false, message: t("channel.geminiLoginSaveFirst") });
+      return;
+    }
+    setGeminiLoginBusy(true);
+    setGeminiLoginMessage(null);
+    try {
+      const status = await cmd.startGeminiSubscriptionLogin(editing.channel_id, mode);
+      setSubStatus((prev) => ({ ...prev, [editing.channel_id]: status }));
+      const refreshed = await cmd.listChannels();
+      setChannels(refreshed);
+      const saved = refreshed.find((ch) => ch.channel_id === editing.channel_id);
+      if (saved) {
+        setEditing({ ...editing, auth_type: "oauth", oauth_token_url: saved.oauth_token_url, oauth_client_id: saved.oauth_client_id });
+      }
+      setGeminiLoginMessage({ ok: true, message: t("channel.geminiLoginDone") });
+    } catch (e: any) {
+      setGeminiLoginMessage({ ok: false, message: e?.message || String(e) });
+    }
+    setGeminiLoginBusy(false);
+  };
+
+  // Antigravity subscription login: same shape; the backend also
+  // discovers the Code Assist project the Antigravity API is scoped to.
+  const handleAntigravityLogin = async () => {
+    if (!editing || isNew || !editing.channel_id) {
+      setAntigravityLoginMessage({ ok: false, message: t("channel.antigravityLoginSaveFirst") });
+      return;
+    }
+    setAntigravityLoginBusy(true);
+    setAntigravityLoginMessage(null);
+    try {
+      const status = await cmd.startAntigravitySubscriptionLogin(editing.channel_id);
+      setSubStatus((prev) => ({ ...prev, [editing.channel_id]: status }));
+      const refreshed = await cmd.listChannels();
+      setChannels(refreshed);
+      const saved = refreshed.find((ch) => ch.channel_id === editing.channel_id);
+      if (saved) {
+        setEditing({ ...editing, auth_type: "oauth", oauth_token_url: saved.oauth_token_url, oauth_client_id: saved.oauth_client_id });
+      }
+      setAntigravityLoginMessage({ ok: true, message: t("channel.antigravityLoginDone") });
+    } catch (e: any) {
+      setAntigravityLoginMessage({ ok: false, message: e?.message || String(e) });
+    }
+    setAntigravityLoginBusy(false);
+  };
+
+  // Grok subscription login: same shape; xAI rotates the refresh
+  // token on every refresh, so the stored token is single-use and
+  // the refresher persists each rotated value as it arrives.
+  const handleGrokLogin = async () => {
+    if (!editing || isNew || !editing.channel_id) {
+      setGrokLoginMessage({ ok: false, message: t("channel.grokLoginSaveFirst") });
+      return;
+    }
+    setGrokLoginBusy(true);
+    setGrokLoginMessage(null);
+    try {
+      const status = await cmd.startGrokSubscriptionLogin(editing.channel_id);
+      setSubStatus((prev) => ({ ...prev, [editing.channel_id]: status }));
+      const refreshed = await cmd.listChannels();
+      setChannels(refreshed);
+      const saved = refreshed.find((ch) => ch.channel_id === editing.channel_id);
+      if (saved) {
+        setEditing({ ...editing, auth_type: "oauth", oauth_token_url: saved.oauth_token_url, oauth_client_id: saved.oauth_client_id });
+      }
+      setGrokLoginMessage({ ok: true, message: t("channel.grokLoginDone") });
+    } catch (e: any) {
+      setGrokLoginMessage({ ok: false, message: e?.message || String(e) });
+    }
+    setGrokLoginBusy(false);
+  };
+
+  // Subscription usage probe: plan windows for the channel being
+  // edited (Claude channels only today; the backend explains
+  // itself for other vendors).
+  const handleCheckUsage = async () => {
+    if (!editing || isNew || !editing.channel_id) {
+      setUsageResult({ ok: false, lines: [t("channel.usageSaveFirst")] });
+      return;
+    }
+    setUsageBusy(true);
+    setUsageResult(null);
+    try {
+      const usage = await cmd.getSubscriptionUsage(editing.channel_id);
+      const lines: string[] = [];
+      const render = (label: string, w?: { utilization: number; resets_at?: string }) => {
+        if (!w) return;
+        const reset = w.resets_at ? ` · ${t("channel.usageResetsAt")} ${new Date(w.resets_at).toLocaleString()}` : "";
+        lines.push(`${label}: ${Math.round(w.utilization)}%${reset}`);
+      };
+      render(t("channel.usageFiveHour"), usage.five_hour);
+      render(t("channel.usageSevenDay"), usage.seven_day);
+      render(t("channel.usageSevenDaySonnet"), usage.seven_day_sonnet);
+      render(t("channel.usageSevenDayFable"), usage.seven_day_fable);
+      if (lines.length === 0) {
+        lines.push(t("channel.usageEmpty"));
+      }
+      setUsageResult({ ok: true, lines });
+    } catch (e: any) {
+      setUsageResult({ ok: false, lines: [e?.message || String(e)] });
+    }
+    setUsageBusy(false);
+  };
+
+  // AI Studio form of Google access: not an OAuth login at all — the
+  // form switches to API-key mode with the official Gemini endpoint,
+  // and the user pastes their AI Studio key (AIza…) into the key field.
+  const handleGeminiAIStudio = () => {
+    if (!editing) return;
+    setEditing({
+      ...editing,
+      auth_type: "api_key",
+      provider_type: "gemini",
+      base_url: "https://generativelanguage.googleapis.com/v1beta",
+    });
+    setGeminiLoginMessage({ ok: true, message: t("channel.geminiAIStudioHint") });
   };
 
   // Fetch model catalog from enterprise server for auto-complete (7.2.4)
@@ -188,6 +384,78 @@ export function ChannelPage() {
     setSyncingCustom(false);
   };
 
+  const openCreate = () => {
+    setQuickMode(true);
+    setQuickKey("");
+    setQuickPresetId(null);
+    setQuickError("");
+    setValidationError(null);
+    setEditing({ channel_id: "", channel_type: "custom", provider_type: "openai", display_name: "", base_url: "", api_key: "", enabled: true, models: [], health_status: "unknown", provider_specific_config: {}, auth_type: "api_key" });
+    setIsNew(true);
+  };
+
+  const handleQuickSave = async () => {
+    const preset = quickPresetId
+      ? PROVIDER_PRESETS.find((p) => p.id === quickPresetId) || null
+      : detectProviderPreset(quickKey);
+    if (!quickKey.trim()) {
+      setQuickError(t("channel.quickKeyRequired"));
+      return;
+    }
+    if (!preset) {
+      setQuickError(t("channel.quickPickProvider"));
+      return;
+    }
+    setQuickBusy(true);
+    setQuickError("");
+    try {
+      const draft: Channel = {
+        channel_id: "",
+        channel_type: "custom",
+        provider_type: preset.provider_type,
+        display_name: preset.label,
+        base_url: preset.base_url,
+        api_key: quickKey.trim(),
+        enabled: true,
+        models: [...preset.models],
+        health_status: "unknown",
+        provider_specific_config: {},
+        auth_type: "api_key",
+      };
+      const newId = await cmd.saveCustomChannel(draft);
+      // Best effort: widen the starter list with the models the
+      // provider actually serves; failure keeps the preset list.
+      try {
+        const found = await cmd.discoverModels(newId);
+        const ids = (found || []).map((m) => m.model_id).filter(Boolean);
+        if (ids.length > 0) {
+          const merged = Array.from(new Set([...preset.models, ...ids]));
+          await cmd.saveCustomChannel({ ...draft, channel_id: newId, models: merged });
+        }
+      } catch {
+        // keep preset models
+      }
+      const refreshed = await cmd.listChannels();
+      setChannels(refreshed);
+      setEditing(null);
+      setQuickKey("");
+      // Immediate health check so the user sees whether the key works.
+      try {
+        const result = await cmd.testChannelDirect(newId);
+        if (result && result.success) {
+          setTestResult({ channelId: newId, success: true, message: result.message || "connected" });
+        } else {
+          setTestResult({ channelId: newId, success: false, message: result?.error || "test failed" });
+        }
+      } catch {
+        // the channel is saved either way; the test is best effort
+      }
+    } catch (e) {
+      setQuickError(getErrorMessage(e, t("channel.error")));
+    }
+    setQuickBusy(false);
+  };
+
   const handleDelete = async (ch: Channel) => {
     setActionError(null);
     try {
@@ -220,6 +488,16 @@ export function ChannelPage() {
       setValidationError(e?.message || String(e));
     }
     setSaving(false);
+  };
+
+  const handleTogglePlatformEnabled = async (ch: Channel) => {
+    try {
+      await cmd.setPlatformChannelEnabled(ch.channel_id, !ch.enabled);
+      const refreshed = await cmd.listChannels();
+      setChannels(refreshed);
+    } catch (e: any) {
+      setValidationError(e?.message || String(e));
+    }
   };
 
   const handleToggleEnabled = async (ch: Channel) => {
@@ -332,12 +610,25 @@ export function ChannelPage() {
             <button onClick={() => handleTest(ch)} disabled={testing === ch.channel_id} className="btn-secondary">
               {testing === ch.channel_id ? t("channel.testing") : t("channel.testConnection")}
             </button>
+            {ch.channel_type === "platform" && (
+              <button onClick={() => handleTogglePlatformEnabled(ch)} className="btn-secondary">
+                {ch.enabled ? t("channel.disable") : t("channel.enable")}
+              </button>
+            )}
             {ch.channel_type !== "platform" && (
               <>
                 <button onClick={() => handleToggleEnabled(ch)} className="btn-secondary">
                   {ch.enabled ? t("channel.disable") : t("channel.enable")}
                 </button>
                 <button onClick={() => { setEditing(ch); setIsNew(false); }} className="btn-secondary">{t("channel.edit")}</button>
+                {ch.provider_specific_config?.free_source !== "token_market" && (
+                  <button
+                    onClick={() => navigate(`/token-market/create?provider=${encodeURIComponent(ch.provider_type || "")}&base=${encodeURIComponent(ch.base_url || "")}`)}
+                    className="btn-secondary"
+                  >
+                    {t("tokenMarket.sellerShareAction")}
+                  </button>
+                )}
                 <button onClick={() => handleDelete(ch)} className="btn-danger">{t("channel.delete")}</button>
               </>
             )}
@@ -384,10 +675,7 @@ export function ChannelPage() {
               </button>
             )}
             <button
-              onClick={() => {
-                setEditing({ channel_id: "", channel_type: "custom", provider_type: "openai", display_name: "", base_url: "", api_key: "", enabled: true, models: [], health_status: "unknown", provider_specific_config: {}, auth_type: "api_key" });
-                setIsNew(true);
-              }}
+              onClick={openCreate}
               className="btn-primary"
             >
               {t("channel.addChannel")}
@@ -397,6 +685,29 @@ export function ChannelPage() {
       </div>
 
       {actionError && <div className="error-msg" role="alert">{actionError}</div>}
+
+      {platformChannels.length === 0 && customChannels.length === 0 && (
+        <div className="section-card">
+          <div className="section-heading">
+            <h2>{t("channel.emptyTitle")}</h2>
+            <p className="hint">{t("channel.emptyHint")}</p>
+          </div>
+          <div className="action-bar" style={{ marginTop: 12 }}>
+            <button className="btn btn-primary" onClick={() => navigate("/token-market")}>
+              {t("channel.emptyFree")}
+            </button>
+            <button
+              className="btn btn-secondary"
+              onClick={openCreate}
+            >
+              {t("channel.emptyOwnKey")}
+            </button>
+            <button className="btn btn-secondary" onClick={() => navigate("/coding-tools")}>
+              {t("channel.emptyTools")}
+            </button>
+          </div>
+        </div>
+      )}
 
       {platformChannels.length > 0 && (
         <div className="channel-group section-card">
@@ -421,6 +732,59 @@ export function ChannelPage() {
         <div className="modal-overlay" onClick={() => setEditing(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>{isNew ? t("channel.addCustomChannel") : t("channel.editChannel")}</h2>
+            {isNew && (
+              <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                <button type="button" className={quickMode ? "btn-primary btn-sm" : "btn-secondary btn-sm"} onClick={() => setQuickMode(true)}>{t("channel.quickAdd")}</button>
+                <button type="button" className={!quickMode ? "btn-primary btn-sm" : "btn-secondary btn-sm"} onClick={() => setQuickMode(false)}>{t("channel.fullForm")}</button>
+              </div>
+            )}
+            {isNew && quickMode ? (
+              <div>
+                <div className="form-group">
+                  <label>{t("channel.quickKeyLabel")}</label>
+                  <input
+                    type="password"
+                    value={quickKey}
+                    onChange={(e) => { setQuickKey(e.target.value); setQuickPresetId(null); }}
+                    placeholder={t("channel.quickKeyPlaceholder")}
+                    autoFocus
+                  />
+                </div>
+                {(() => {
+                  const detected = detectProviderPreset(quickKey);
+                  const selectedId = quickPresetId || detected?.id || "";
+                  return (
+                    <>
+                      <p className="hint">
+                        {detected && !quickPresetId
+                          ? t("channel.quickDetected", { provider: detected.label }) + " · " + detected.base_url
+                          : t("channel.quickPickProvider")}
+                      </p>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                        {PROVIDER_PRESETS.filter((p) => p.id !== "cliproxyapi" && p.id !== "ccswitch").map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className={selectedId === p.id ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
+                            onClick={() => setQuickPresetId(p.id)}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  );
+                })()}
+                {quickError && <div className="error-msg" role="alert">{quickError}</div>}
+                <div className="modal-actions">
+                  <button onClick={() => setEditing(null)} className="btn-secondary">{t("channel.cancel")}</button>
+                  <button onClick={handleQuickSave} disabled={quickBusy || !quickKey.trim()} className="btn-primary">
+                    {quickBusy ? t("channel.quickSaving") : t("channel.quickSave")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
             
             <div className="form-group">
               <label>{t("channel.channelName")}</label>
@@ -429,7 +793,13 @@ export function ChannelPage() {
 
             <div className="form-group">
               <label>{t("channel.providerType")}</label>
-              <select value={editing.provider_type} onChange={(e) => setEditing({ ...editing, provider_type: e.target.value })}>
+              <select value={editing.provider_type} onChange={(e) => {
+                const nextType = e.target.value;
+                const presetUrl = FORM_PROVIDER_BASE_URLS[nextType];
+                const knownUrls = Object.values(FORM_PROVIDER_BASE_URLS);
+                const base_url = presetUrl && (!editing.base_url || knownUrls.includes(editing.base_url)) ? presetUrl : editing.base_url;
+                setEditing({ ...editing, provider_type: nextType, base_url });
+              }}>
                 <option value="openai">OpenAI</option>
                 <option value="azure_openai">Azure OpenAI</option>
                 <option value="anthropic">Anthropic</option>
@@ -475,6 +845,68 @@ export function ChannelPage() {
 
             {editingAuthType === "oauth" && (
               <>
+                <div className="form-group">
+                  <button type="button" className="btn-secondary" disabled={claudeLoginBusy} onClick={handleClaudeLogin}>
+                    {claudeLoginBusy ? t("channel.claudeLoginBusy") : t("channel.claudeLogin")}
+                  </button>
+                  {isNew && <p className="hint" style={{ fontSize: 12 }}>{t("channel.claudeLoginSaveFirst")}</p>}
+                  {claudeLoginMessage && (
+                    <p className="hint" style={{ fontSize: 12, color: claudeLoginMessage.ok ? undefined : "var(--danger, #c0392b)" }}>{claudeLoginMessage.message}</p>
+                  )}
+                </div>
+                <div className="form-group">
+                  <button type="button" className="btn-secondary" disabled={codexLoginBusy} onClick={handleCodexLogin}>
+                    {codexLoginBusy ? t("channel.codexLoginBusy") : t("channel.codexLogin")}
+                  </button>
+                  {isNew && <p className="hint" style={{ fontSize: 12 }}>{t("channel.codexLoginSaveFirst")}</p>}
+                  {codexLoginMessage && (
+                    <p className="hint" style={{ fontSize: 12, color: codexLoginMessage.ok ? undefined : "var(--danger, #c0392b)" }}>{codexLoginMessage.message}</p>
+                  )}
+                </div>
+                <div className="form-group">
+                  <label>{t("channel.geminiModeLabel")}</label>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button type="button" className="btn-secondary" disabled={geminiLoginBusy} onClick={() => handleGeminiLogin("google_one")}>
+                      {geminiLoginBusy ? t("channel.geminiLoginBusy") : t("channel.geminiModeOne")}
+                    </button>
+                    <button type="button" className="btn-secondary" disabled={geminiLoginBusy} onClick={() => handleGeminiLogin("code_assist")}>
+                      {t("channel.geminiModeCodeAssist")}
+                    </button>
+                    <button type="button" className="btn-secondary" onClick={handleGeminiAIStudio}>
+                      {t("channel.geminiModeAIStudio")}
+                    </button>
+                  </div>
+                  {isNew && <p className="hint" style={{ fontSize: 12 }}>{t("channel.geminiLoginSaveFirst")}</p>}
+                  {geminiLoginMessage && (
+                    <p className="hint" style={{ fontSize: 12, color: geminiLoginMessage.ok ? undefined : "var(--danger, #c0392b)" }}>{geminiLoginMessage.message}</p>
+                  )}
+                </div>
+                <div className="form-group">
+                  <button type="button" className="btn-secondary" disabled={antigravityLoginBusy} onClick={handleAntigravityLogin}>
+                    {antigravityLoginBusy ? t("channel.antigravityLoginBusy") : t("channel.antigravityLogin")}
+                  </button>
+                  {isNew && <p className="hint" style={{ fontSize: 12 }}>{t("channel.antigravityLoginSaveFirst")}</p>}
+                  {antigravityLoginMessage && (
+                    <p className="hint" style={{ fontSize: 12, color: antigravityLoginMessage.ok ? undefined : "var(--danger, #c0392b)" }}>{antigravityLoginMessage.message}</p>
+                  )}
+                </div>
+                <div className="form-group">
+                  <button type="button" className="btn-secondary" disabled={grokLoginBusy} onClick={handleGrokLogin}>
+                    {grokLoginBusy ? t("channel.grokLoginBusy") : t("channel.grokLogin")}
+                  </button>
+                  {isNew && <p className="hint" style={{ fontSize: 12 }}>{t("channel.grokLoginSaveFirst")}</p>}
+                  {grokLoginMessage && (
+                    <p className="hint" style={{ fontSize: 12, color: grokLoginMessage.ok ? undefined : "var(--danger, #c0392b)" }}>{grokLoginMessage.message}</p>
+                  )}
+                </div>
+                <div className="form-group">
+                  <button type="button" className="btn-secondary" disabled={usageBusy} onClick={handleCheckUsage}>
+                    {usageBusy ? t("channel.usageBusy") : t("channel.usageBtn")}
+                  </button>
+                  {usageResult && usageResult.lines.map((line, i) => (
+                    <p key={i} className="hint" style={{ fontSize: 12, color: usageResult.ok ? undefined : "var(--danger, #c0392b)" }}>{line}</p>
+                  ))}
+                </div>
                 <div className="form-row">
                   <div className="form-group">
                     <label>{t("channel.oauthTokenUrl")}</label>
@@ -686,6 +1118,8 @@ export function ChannelPage() {
                   <button onClick={() => handleCopyErrorMarkdown(editing, validationError)} className="btn-link">Markdown</button>
                 </div>
               </div>
+            )}
+              </>
             )}
           </div>
         </div>

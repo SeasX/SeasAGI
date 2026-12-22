@@ -37,6 +37,16 @@ func (r *Registry) addAuditLocked(pluginName, action string) {
 	}
 }
 
+// AddAudit appends a runtime audit entry (used by built-in plugins to record
+// what they observed or did, e.g. request-audit logging a completed request).
+// Lifecycle actions (register/enable/disable/unregister) are recorded
+// internally; this is the entry point for everything else.
+func (r *Registry) AddAudit(pluginName, action string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.addAuditLocked(pluginName, action)
+}
+
 // GetAuditLog returns a snapshot of the audit log (in chronological order).
 func (r *Registry) GetAuditLog() []AuditEntry {
 	r.mu.RLock()

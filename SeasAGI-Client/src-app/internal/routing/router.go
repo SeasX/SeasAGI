@@ -22,12 +22,13 @@ func (e *RoutingError) Error() string {
 }
 
 type Resolver struct {
-	mu        sync.Mutex
-	state     map[string]rotationState
-	sessions  map[string]sessionEntry
-	configSvc *config.Service
-	wrrState  *smoothWRRState
-	fillFirst *fillFirstState
+	mu           sync.Mutex
+	state        map[string]rotationState
+	sessions     map[string]sessionEntry
+	tierSessions map[string]sessionEntry
+	configSvc    *config.Service
+	wrrState     *smoothWRRState
+	fillFirst    *fillFirstState
 }
 
 type PlanStep struct {
@@ -54,11 +55,12 @@ var cleanupInterval = 10 * time.Minute
 
 func NewResolver(configSvc *config.Service) *Resolver {
 	r := &Resolver{
-		state:     map[string]rotationState{},
-		sessions:  map[string]sessionEntry{},
-		configSvc: configSvc,
-		wrrState:  newSmoothWRRState(),
-		fillFirst: newFillFirstState(),
+		state:        map[string]rotationState{},
+		sessions:     map[string]sessionEntry{},
+		tierSessions: map[string]sessionEntry{},
+		configSvc:    configSvc,
+		wrrState:     newSmoothWRRState(),
+		fillFirst:    newFillFirstState(),
 	}
 	go r.cleanupLoop()
 	return r
@@ -72,6 +74,14 @@ func (r *Resolver) cleanupLoop() {
 		for key, entry := range r.sessions {
 			if now.After(entry.ExpiresAt) {
 				delete(r.sessions, key)
+			}
+		}
+		// ON-6 (2026-12-18): tier locks live in their own map and were
+		// never swept — a long-running desktop client accumulated one
+		// entry per session x tiered combo forever.
+		for key, entry := range r.tierSessions {
+			if now.After(entry.ExpiresAt) {
+				delete(r.tierSessions, key)
 			}
 		}
 		r.mu.Unlock()
@@ -177,13 +187,21 @@ func (r *Resolver) ResolveBoundPlan(channelID, upstreamModel string) ([]PlanStep
 }
 
 func (r *Resolver) ResolveChatPlan(model string, taskType string, intent *IntentContext) (string, []PlanStep, error) {
-	if combo, ok := r.configSvc.GetModelCombo(model); ok {
-		steps := r.resolveComboSteps(combo)
+	if combo, ok := r.configSvc.GetModelComboForRuntime(model); ok {
+		sourceSteps := combo.Steps
+		strategy := combo.Strategy
+		if strategy == "tiered" {
+			// Tiered combos execute the selected tier's chain with plain
+			// fallback semantics; the tier comes from the request's
+			// complexity classification, locked per session.
+			sourceSteps = r.tierStepsFor(combo, intent)
+			strategy = "fallback"
+		}
+		steps := r.resolveSteps(sourceSteps)
 		if len(steps) == 0 {
 			return combo.Name, nil, &RoutingError{Type: "routing_error", Message: fmt.Sprintf("combo %q has no available routes", combo.Name)}
 		}
 
-		strategy := combo.Strategy
 		if strategy == "" {
 			strategy = r.configSvc.GetConfig().RoutingStrategy
 		}
@@ -280,14 +298,96 @@ func (r *Resolver) ResolveChatPlan(model string, taskType string, intent *Intent
 }
 
 func (r *Resolver) resolveComboSteps(combo config.ModelCombo) []PlanStep {
-	steps := make([]PlanStep, 0, len(combo.Steps))
-	for i, comboStep := range combo.Steps {
+	return r.resolveSteps(combo.Steps)
+}
+
+// tierStepsFor picks the step chain for a tiered combo: the locked session
+// tier wins, then this request's classification; an unconfigured tier falls
+// back to the next higher tier, then to the combo's default steps. An
+// abstained classification (or no intent) uses the default steps and locks
+// nothing.
+func (r *Resolver) tierStepsFor(combo config.ModelCombo, intent *IntentContext) []config.ModelComboStep {
+	if len(combo.Tiers) == 0 {
+		return combo.Steps
+	}
+	tier := ""
+	if intent != nil {
+		if intent.SessionKey != "" {
+			tier = r.lockedTier(intent.SessionKey, combo.Name)
+		}
+		if tier == "" && intent.Complexity != "" {
+			tier = intent.Complexity
+			if intent.SessionKey != "" {
+				r.lockTier(intent.SessionKey, combo.Name, tier)
+			}
+		}
+	}
+	if tier == "" {
+		return combo.Steps
+	}
+	for _, candidate := range tierFallbackChain(tier) {
+		if t, ok := combo.Tiers[candidate]; ok && len(t.Steps) > 0 {
+			return t.Steps
+		}
+	}
+	return combo.Steps
+}
+
+func tierFallbackChain(tier string) []string {
+	switch tier {
+	case ComplexitySimple:
+		return []string{ComplexitySimple, ComplexityMedium, ComplexityComplex}
+	case ComplexityMedium:
+		return []string{ComplexityMedium, ComplexityComplex}
+	default:
+		return []string{ComplexityComplex}
+	}
+}
+
+func (r *Resolver) lockedTier(sessionKey, comboName string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry, ok := r.tierSessions[sessionKey+"|"+comboName]
+	if !ok {
+		return ""
+	}
+	if time.Now().After(entry.ExpiresAt) {
+		delete(r.tierSessions, sessionKey+"|"+comboName)
+		return ""
+	}
+	return entry.Step.StepRole // tier name is carried in StepRole of the marker entry
+}
+
+func (r *Resolver) lockTier(sessionKey, comboName, tier string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.tierSessions[sessionKey+"|"+comboName] = sessionEntry{
+		Step:      PlanStep{StepRole: tier},
+		ExpiresAt: time.Now().Add(sessionTTL),
+	}
+}
+
+// ForgetTierSession drops a session's locked tier for a combo. The gateway
+// calls it when the user (or an MITM rule) explicitly picks the route —
+// manual choice always wins over the classifier.
+func (r *Resolver) ForgetTierSession(sessionKey, comboName string) {
+	if sessionKey == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.tierSessions, sessionKey+"|"+comboName)
+}
+
+func (r *Resolver) resolveSteps(comboSteps []config.ModelComboStep) []PlanStep {
+	steps := make([]PlanStep, 0, len(comboSteps))
+	for i, comboStep := range comboSteps {
 		role := comboStep.StepRole
 		if role == "" {
 			switch i {
 			case 0:
 				role = "primary"
-			case len(combo.Steps) - 1:
+			case len(comboSteps) - 1:
 				role = "last_resort"
 			default:
 				role = "backup"
@@ -296,6 +396,13 @@ func (r *Resolver) resolveComboSteps(combo config.ModelCombo) []PlanStep {
 
 		// Expand step-internal candidates from providers[] or channels[]
 		candidates := r.expandStepCandidates(comboStep)
+		if len(candidates) == 0 && comboStep.ChannelID == "" && len(comboStep.Providers) == 0 &&
+			len(comboStep.Channels) == 0 && comboStep.SelectionPolicy != "" && comboStep.Model != "" {
+			// A model-only step carrying a selection policy means "this
+			// model, on any of its channels, ordered by the policy" —
+			// expand to every serving channel instead of just the first.
+			candidates = r.expandAllChannelsForModel(comboStep.Model)
+		}
 		if len(candidates) == 0 {
 			// Fall back to single-channel resolution
 			_ = r.appendSingleChannelStep(&steps, comboStep, role)
@@ -402,6 +509,23 @@ func (r *Resolver) expandStepCandidates(step config.ModelComboStep) []expandedCa
 	return nil
 }
 
+// expandAllChannelsForModel expands a model-only step to every enabled
+// channel that can serve the model.
+func (r *Resolver) expandAllChannelsForModel(model string) []expandedCandidate {
+	channels, normalized := r.configSvc.ResolveChannelsForModel(model)
+	if len(channels) == 0 {
+		return nil
+	}
+	candidates := make([]expandedCandidate, 0, len(channels))
+	for _, ch := range channels {
+		if !ch.Enabled {
+			continue
+		}
+		candidates = append(candidates, expandedCandidate{channel: ch, model: normalized})
+	}
+	return candidates
+}
+
 // tryCrossProviderFallback searches the global channel pool for channels supporting the given model.
 // This is used when a step's explicit providers/channels are all unavailable and cross-provider fallback is enabled.
 func (r *Resolver) tryCrossProviderFallback(model string) []expandedCandidate {
@@ -450,10 +574,26 @@ func (r *Resolver) sortCandidatesByPolicy(candidates []expandedCandidate, policy
 			return sorted[i].channel.ChannelID < sorted[j].channel.ChannelID
 		})
 	case "cost":
-		// Sort by real unit price ascending (cheapest first). The original implementation only looked at channel type and had the comparison reversed,
-		// so "cost first" actually ranked the usually more expensive platform channels first.
+		// Sort by effective channel cost ascending (cheapest first): free
+		// channels cost 0, an explicit per-channel price wins next, and the
+		// model-level price is the fallback — so two channels serving the
+		// same model can finally be ordered cheaper-first.
 		sort.SliceStable(sorted, func(i, j int) bool {
-			ci, cj := config.ModelCost(sorted[i].model), config.ModelCost(sorted[j].model)
+			ci, cj := config.ChannelCostFor(sorted[i].channel, sorted[i].model), config.ChannelCostFor(sorted[j].channel, sorted[j].model)
+			if ci != cj {
+				return ci < cj
+			}
+			return sorted[i].channel.ChannelID < sorted[j].channel.ChannelID
+		})
+	case "free_first":
+		// Free channels as a group before paid ones; inside each group,
+		// order by effective cost.
+		sort.SliceStable(sorted, func(i, j int) bool {
+			fi, fj := config.IsFreeChannel(sorted[i].channel), config.IsFreeChannel(sorted[j].channel)
+			if fi != fj {
+				return fi
+			}
+			ci, cj := config.ChannelCostFor(sorted[i].channel, sorted[i].model), config.ChannelCostFor(sorted[j].channel, sorted[j].model)
 			if ci != cj {
 				return ci < cj
 			}
@@ -915,6 +1055,16 @@ func (r *Resolver) calculateIntentFitScore(step PlanStep, intent *IntentContext,
 	case "speed-first":
 		if strings.Contains(model, "flash") || strings.Contains(model, "mini") || strings.Contains(model, "haiku") {
 			score += 15
+		}
+	case "tools-first":
+		// Tool calling fails silently on weak models: prefer the providers
+		// with the strongest tool implementations, then tool-strong models.
+		switch step.Channel.ProviderType {
+		case "openai", "anthropic", "google":
+			score += 12
+		}
+		if strings.Contains(model, "gpt") || strings.Contains(model, "claude") || strings.Contains(model, "sonnet") {
+			score += 6
 		}
 	}
 

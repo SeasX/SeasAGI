@@ -11,18 +11,23 @@ import {entitlement} from '../models';
 import {security} from '../models';
 import {mcp} from '../models';
 import {presets} from '../models';
+import {factbase} from '../models';
 import {gateway} from '../models';
 import {routerbench} from '../models';
 import {sessions} from '../models';
+import {summary} from '../models';
 import {sync} from '../models';
+import {livetrace} from '../models';
 import {logs} from '../models';
 import {prompts} from '../models';
 import {skills} from '../models';
 import {reconciliation} from '../models';
+import {doctor} from '../models';
 import {logging} from '../models';
 import {mitm} from '../models';
 import {context} from '../models';
-import {livetrace} from '../models';
+
+export function AckClientMessage(arg1:string,arg2:string):Promise<void>;
 
 export function AddMITMRule(arg1:string):Promise<void>;
 
@@ -70,6 +75,8 @@ export function CreateCheckoutSession(arg1:string,arg2:Array<number>):Promise<Re
 
 export function CreateEvalSuite(arg1:Record<string, any>):Promise<Record<string, any>>;
 
+export function CreateGrantDispute(arg1:string,arg2:number,arg3:string,arg4:string,arg5:Array<string>,arg6:string,arg7:string):Promise<Record<string, any>>;
+
 export function DeleteCloudCombo(arg1:string):Promise<void>;
 
 export function DeleteComboTemplate(arg1:string):Promise<void>;
@@ -87,6 +94,8 @@ export function DeleteSession(arg1:string,arg2:string):Promise<void>;
 export function DisableMarketNode():Promise<void>;
 
 export function DiscoverModels(arg1:string):Promise<Array<discovery.DiscoveredModel>>;
+
+export function DownloadEvidencePack(arg1:string,arg2:boolean,arg3:string,arg4:string):Promise<Record<string, any>>;
 
 export function ExportConfig():Promise<string>;
 
@@ -126,6 +135,8 @@ export function GetByokPolicies():Promise<Array<Record<string, any>>>;
 
 export function GetChannelSubscriptionStatus(arg1:string):Promise<providers.OAuthTokenStatus>;
 
+export function GetClientMessages():Promise<Array<main.ClientMessage>>;
+
 export function GetCloudBilling():Promise<Record<string, any>>;
 
 export function GetCloudSyncStatus():Promise<Record<string, any>>;
@@ -148,9 +159,17 @@ export function GetEntitlement():Promise<entitlement.Snapshot>;
 
 export function GetEvalScorecard(arg1:string):Promise<Record<string, any>>;
 
+export function GetFactProjects():Promise<Array<string>>;
+
 export function GetFreeChannelRewards():Promise<Record<string, any>>;
 
+export function GetGrantActivity(arg1:string,arg2:boolean):Promise<Record<string, any>>;
+
+export function GetGrantDispute(arg1:string,arg2:boolean,arg3:string):Promise<Record<string, any>>;
+
 export function GetGrantFallbackToBYOK():Promise<boolean>;
+
+export function GetGrantUsageRequests(arg1:string,arg2:boolean,arg3:string,arg4:number,arg5:number,arg6:string,arg7:string):Promise<Record<string, any>>;
 
 export function GetGuardrailHits(arg1:number):Promise<Array<security.Finding>>;
 
@@ -198,6 +217,8 @@ export function GetOptimizationScenarios():Promise<Record<string, any>>;
 
 export function GetOverageUsage():Promise<Record<string, any>>;
 
+export function GetPayoutItemDetail(arg1:string):Promise<Record<string, any>>;
+
 export function GetPerfAuditReport():Promise<Record<string, any>>;
 
 export function GetPlans():Promise<Array<Record<string, any>>>;
@@ -213,6 +234,8 @@ export function GetPresetByName(arg1:string):Promise<presets.ProviderPreset>;
 export function GetPricingSyncConfig():Promise<config.PricingSyncConfig>;
 
 export function GetPricingSyncStatus():Promise<usage.PricingSyncStatus>;
+
+export function GetProjectFacts(arg1:string):Promise<Array<factbase.Fact>>;
 
 export function GetProjectUsage():Promise<Array<usage.ProjectUsage>>;
 
@@ -236,6 +259,8 @@ export function GetRouterBenchRuns():Promise<Array<routerbench.Run>>;
 
 export function GetRouterBenchTasks():Promise<Array<routerbench.Task>>;
 
+export function GetRoutingInstinct():Promise<Record<string, any>>;
+
 export function GetRuntimeStatus():Promise<Record<string, any>>;
 
 export function GetSecurityConfig():Promise<config.SecurityConfig>;
@@ -250,6 +275,10 @@ export function GetSessionMessages(arg1:string,arg2:string):Promise<Array<sessio
 
 export function GetShadowPricing():Promise<Array<usage.ModelPricing>>;
 
+export function GetStandingSummary():Promise<summary.Summary>;
+
+export function GetSubscriptionUsage(arg1:string):Promise<providers.SubscriptionUsage>;
+
 export function GetSyncConfig():Promise<sync.SyncConfig>;
 
 export function GetSyncStatus():Promise<sync.SyncStatus>;
@@ -260,11 +289,9 @@ export function GetTaskProfiles():Promise<Array<Record<string, any>>>;
 
 export function GetTotalUsage():Promise<Record<string, any>>;
 
-export function GetTunnelStatus():Promise<Record<string, any>>;
-
-export function GetTunnelURL():Promise<string>;
-
 export function GetUnknownModelPolicy():Promise<string>;
+
+export function GetUnreadClientMessageCount():Promise<number>;
 
 export function GetUsageSummary():Promise<Record<string, any>>;
 
@@ -280,15 +307,13 @@ export function ImportConfig(arg1:string):Promise<void>;
 
 export function ImportCustomPreset(arg1:Array<number>):Promise<void>;
 
-export function InterruptActiveRound(arg1:string,arg2:number):Promise<void>;
-
 export function InstallSkillFromGitHub(arg1:string,arg2:string):Promise<void>;
 
 export function InstallSkillFromLocal(arg1:string,arg2:string):Promise<void>;
 
-export function IsMITMRunning():Promise<boolean>;
+export function InterruptActiveRound(arg1:string,arg2:number):Promise<void>;
 
-export function IsTunnelRunning():Promise<boolean>;
+export function IsMITMRunning():Promise<boolean>;
 
 export function ListActiveRequestTraces():Promise<Array<livetrace.Snapshot>>;
 
@@ -297,6 +322,10 @@ export function ListChannels():Promise<Array<config.Channel>>;
 export function ListComboTemplates():Promise<Array<config.ModelCombo>>;
 
 export function ListEvalSuites():Promise<Array<Record<string, any>>>;
+
+export function ListEvidencePacks(arg1:string,arg2:boolean):Promise<Record<string, any>>;
+
+export function ListGrantDisputes(arg1:string,arg2:boolean):Promise<Record<string, any>>;
 
 export function ListLogs(arg1:number,arg2:number):Promise<Array<logs.RequestLog>>;
 
@@ -344,6 +373,10 @@ export function QuitApp():Promise<void>;
 
 export function ReadCurrentPrompt(arg1:string):Promise<string>;
 
+export function RebuildProjectFacts(arg1:string):Promise<Record<string, any>>;
+
+export function ReconcileGrant(arg1:string,arg2:boolean,arg3:string,arg4:string):Promise<Record<string, any>>;
+
 export function ReconcileProviderBill(arg1:main.ReconcileRequest):Promise<reconciliation.Report>;
 
 export function RecordUsage(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number):Promise<void>;
@@ -357,6 +390,8 @@ export function RefreshEntitlement():Promise<entitlement.Snapshot>;
 export function Register(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function RegisterMarketNode(arg1:string,arg2:Array<string>,arg3:Array<string>):Promise<Record<string, any>>;
+
+export function RegisterTunnelMarketNode(arg1:Array<string>,arg2:Array<string>):Promise<Record<string, any>>;
 
 export function RemoveKeyQuota():Promise<void>;
 
@@ -372,9 +407,15 @@ export function ResetOptimizationScenario(arg1:string):Promise<Record<string, an
 
 export function ResetResponseCache():Promise<void>;
 
+export function RevertAllCodingToolSetups():Promise<Array<toolsetup.RevertResult>>;
+
+export function RespondGrantDispute(arg1:string,arg2:string,arg3:string):Promise<Record<string, any>>;
+
 export function RevertCodingToolSetup(arg1:string):Promise<void>;
 
 export function RunDiagnostics():Promise<Record<string, any>>;
+
+export function RunDoctor():Promise<doctor.Report>;
 
 export function RunEvalSuite(arg1:string):Promise<Record<string, any>>;
 
@@ -408,7 +449,11 @@ export function SetAttribution(arg1:config.AttributionConfig):Promise<void>;
 
 export function SetAutoLaunch(arg1:boolean):Promise<void>;
 
+export function SetBudgetGuardBlock(arg1:boolean):Promise<void>;
+
 export function SetByokPolicy(arg1:Record<string, any>):Promise<Record<string, any>>;
+
+export function SetClientTimezone(arg1:string):Promise<void>;
 
 export function SetContextCompactSettings(arg1:boolean,arg2:number,arg3:number,arg4:number):Promise<void>;
 
@@ -432,9 +477,13 @@ export function SetMITMManager(arg1:mitm.Manager):Promise<void>;
 
 export function SetMITMRoutingConfig(arg1:Record<string, any>):Promise<void>;
 
+export function SetMarketNodeE2ERequired(arg1:boolean):Promise<Record<string, any>>;
+
 export function SetOptimizationConfig(arg1:Record<string, any>):Promise<void>;
 
 export function SetPlatformAPIBaseURL(arg1:string):Promise<void>;
+
+export function SetPlatformChannelEnabled(arg1:string,arg2:boolean):Promise<void>;
 
 export function SetPricingSyncConfig(arg1:config.PricingSyncConfig):Promise<usage.PricingSyncStatus>;
 
@@ -456,9 +505,21 @@ export function SetTLSFingerprintProfile(arg1:string):Promise<void>;
 
 export function SetUnknownModelPolicy(arg1:string):Promise<void>;
 
+export function SetWebhookNotifyURL(arg1:string):Promise<void>;
+
 export function ShowMessage(arg1:string,arg2:string):Promise<void>;
 
 export function SimulateIntentRouting(arg1:string,arg2:string):Promise<Record<string, any>>;
+
+export function StartAntigravitySubscriptionLogin(arg1:string):Promise<providers.OAuthTokenStatus>;
+
+export function StartClaudeSubscriptionLogin(arg1:string):Promise<providers.OAuthTokenStatus>;
+
+export function StartCodexSubscriptionLogin(arg1:string):Promise<providers.OAuthTokenStatus>;
+
+export function StartGeminiSubscriptionLogin(arg1:string,arg2:string):Promise<providers.OAuthTokenStatus>;
+
+export function StartGrokSubscriptionLogin(arg1:string):Promise<providers.OAuthTokenStatus>;
 
 export function StartLocalGateway():Promise<void>;
 
@@ -468,13 +529,9 @@ export function StartMarketGrantWatcher(arg1:context.Context):Promise<void>;
 
 export function StartOAuthLogin(arg1:string):Promise<void>;
 
-export function StartTunnel(arg1:string):Promise<void>;
-
 export function StopLocalGateway():Promise<void>;
 
 export function StopMITM():Promise<void>;
-
-export function StopTunnel():Promise<void>;
 
 export function SyncAssetsToCloud(arg1:Array<Record<string, any>>):Promise<Record<string, any>>;
 

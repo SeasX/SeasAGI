@@ -41,6 +41,11 @@ func buildDefaultPresets() []ProviderPreset {
 		{"grok-official", "grok", "https://api.x.ai/v1", "Grok (xAI) 官方", "us", "official", []string{"grok-3", "grok-3-mini"}, nil},
 		{"ollama-local", "ollama", "http://127.0.0.1:11434/v1", "Ollama 本地", "local", "local", []string{"llama3", "qwen2.5", "mistral"}, nil},
 		{"lmstudio-local", "openai", "http://127.0.0.1:1234/v1", "LM Studio 本地", "local", "local", nil, nil},
+		{"cliproxyapi-local", "openai", "http://127.0.0.1:8317/v1", "CLIProxyAPI 本地", "local", "local", nil, nil},
+		{"glm-coding-plan", "openai", "https://open.bigmodel.cn/api/coding/paas/v4", "GLM Coding Plan", "cn", "official", []string{"glm-5.4", "glm-5.3"}, nil},
+		{"kimi-code", "openai", "https://api.kimi.com/coding/v1", "Kimi Code", "cn", "official", []string{"kimi-for-coding", "k3"}, nil},
+		{"minimax-token-plan", "openai", "https://api.minimax.io/v1", "MiniMax Token Plan", "global", "official", []string{"MiniMax-M4"}, nil},
+		{"ccswitch-local", "openai", "http://127.0.0.1:15721/v1", "CC Switch 本地", "local", "local", nil, nil},
 
 		{"packyapi", "openai", "https://api.packyapi.com/v1", "PackyCode", "cn", "relay", []string{"claude-sonnet-4-20250514", "gpt-4o"}, nil},
 		{"aigocode", "openai", "https://api.aigocode.com/v1", "AIGoCode", "cn", "relay", []string{"claude-sonnet-4-20250514", "codex-mini"}, nil},

@@ -4,6 +4,9 @@
 
 # SeasAGI
 
+[![GitHub stars](https://img.shields.io/github/stars/SeasX/SeasAGI?style=flat-square)](https://github.com/SeasX/SeasAGI/stargazers) [![License](https://img.shields.io/badge/license-GPL--3.0%20%2F%20AGPL--3.0-blue?style=flat-square)](LICENSE) [![Build status](https://ci.appveyor.com/api/projects/status/4g7grmbch142stvn?svg=true)](https://ci.appveyor.com/project/Neeke/seasx-seasagi) [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/SZNAXZ4J7M)
+
+
 **Local LLM API Intelligent Gateway** — Open-source client + Server Open Core model, unified management of multiple LLM Provider channels, providing intelligent routing, session stickiness, cost optimization, full-chain observability, and team collaborative governance.
 
 > **Install SeasAGI, point Cursor / Claude Code at `http://127.0.0.1:4318/v1`, and your keys never leave your machine.**
@@ -11,15 +14,28 @@
 > One-click takeover of the LLM API behind any agent — no manual configuration.
 > Share idle subscription quota via the Token Market, and put multiple free channels to work together.
 
-<!-- TODO: add a 30-second demo GIF here showing install → add a key → Base URL change → first request in Cursor / Claude Code. No demo image exists in the repo yet, so don't link one until it's recorded. -->
+<!-- Demo GIF: record it following 推广计划/demo-gif-脚本.md, save the file as docs/demo-takeover.gif, then uncomment the line below. -->
+<!-- ![SeasAGI demo — one-click setup for Claude Code, then the first request flowing through the local gateway](docs/demo-takeover.gif) -->
 
 ## Download — v0.2.7
 
-**[Download SeasAGI v0.2.7 for macOS, Linux, and Windows](https://github.com/SeasX/SeasAGI/releases)**
+**[Download SeasAGI v0.2.7 for macOS and Windows](https://github.com/SeasX/SeasAGI/releases)**
+
+- macOS (Apple Silicon): [SeasAGI-0.2.7-darwin-arm64.dmg](https://github.com/SeasX/SeasAGI/releases/download/0.2.7/SeasAGI-0.2.7-darwin-arm64.dmg)
+- macOS (Intel): [SeasAGI-0.2.7-darwin-amd64.dmg](https://github.com/SeasX/SeasAGI/releases/download/0.2.7/SeasAGI-0.2.7-darwin-amd64.dmg)
+- Windows: the v0.2.7 Windows installer is still being built — watch the [releases page](https://github.com/SeasX/SeasAGI/releases)
 
 Latest release: v0.2.7 (2026-12-06) — One-click setup for 11 coding tools, plus client and server usability hardening.
 
+Linux desktop installers are not published yet — build the client from source with `SeasAGI-Client/scripts/build-linux.sh`. The server binaries for Linux are included in every release.
+
 The desktop client **runs on its own** — all local gateway features work without a server. The server is optional, for remote channels, usage sync, and team governance.
+
+## Documentation
+
+- [Quick Start](docs/quickstart.md) — install, connect a tool, run the first request, and read the cost panel.
+- [Security Model](docs/security-model.md) — where keys live, the MITM trust boundary, and Token Market custody.
+- [Changelog](CHANGELOG.md) — what changed in each version; [Release Process](docs/release-process.md) — the biweekly cadence and the release checklist.
 
 ## Quick Start — 2 minutes
 
@@ -30,14 +46,32 @@ The desktop client **runs on its own** — all local gateway features work witho
 
 That's it. No environment variables, no secrets to generate, no server to deploy for the client.
 
-## One-click setup for 11 coding tools
+## One-click setup for 12 coding tools
 
 Open **Coding Tools** in the client: it writes the config for you (with backup, drift detection, and revert) or gives you the exact parameters to paste.
 
-- **Written automatically (7):** Claude Code, Codex CLI, OpenCode, GitHub Copilot, Hermes Agent, OpenClaw, WorkBuddy
-- **Guided — copy the parameters (4):** Cursor, Trae, Cline, Qoder (their configs live in a GUI or encrypted store, so SeasAGI never writes them)
+| Tool | Setup | Notes |
+|---|---|---|
+| Claude Code | One-click write | Config written with managed merge, backup, revert |
+| Codex CLI | One-click write | Managed block in `config.toml` |
+| OpenCode | One-click write | Managed merge, backup, revert |
+| GitHub Copilot | One-click write | VS Code custom endpoint + CLI env |
+| Hermes Agent | One-click write | Simple `model:` block in YAML |
+| OpenClaw | One-click write | Managed merge, backup, revert |
+| WorkBuddy | One-click write | Managed merge, backup, revert |
+| Cursor | Guided | Config lives in the GUI — SeasAGI shows the exact values to paste |
+| Trae | Guided | Same — paste values, nothing is written |
+| Cline | Guided | Same — paste values, nothing is written |
+| Qoder | Guided | Same — paste values, nothing is written |
+| Freebuff | Guided | Configured in the CLI via `/byok` — SeasAGI shows the exact values |
 
-Claude Code uses the gateway root `http://127.0.0.1:4318` (the SDK appends `/v1/messages`); OpenAI-compatible tools use `http://127.0.0.1:4318/v1`. Full matrix and per-tool snippets: [Coding tools setup](SeasAGI-Client/README.md#one-click-coding-tool-setup-11-tools).
+Guided tools keep their configuration in a GUI or an encrypted store, so SeasAGI never writes those files. You get the exact base URL, key, and model id to paste instead.
+
+Claude Code uses the gateway root `http://127.0.0.1:4318` (the SDK appends `/v1/messages`); OpenAI-compatible tools use `http://127.0.0.1:4318/v1`. Full matrix and per-tool snippets: [Coding tools setup](SeasAGI-Client/README.md#one-click-coding-tool-setup-12-tools).
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=SeasX/SeasAGI&type=Date)](https://star-history.com/#SeasX/SeasAGI&Date)
 
 If the gateway fails to start, the client now says why — for example, the port is already in use — instead of silently staying offline.
 
@@ -303,6 +337,7 @@ bash SeasAGI-Server-Enterprise/scripts/build.sh
 
 ## Community
 
+- [Discord](https://discord.gg/SZNAXZ4J7M) — Release feedback, integration questions, and chat with other users
 - [GitHub Issues](https://github.com/SeasX/SeasAGI/issues) — Report bugs / Submit suggestions
 - [GitHub Releases](https://github.com/SeasX/SeasAGI/releases) — Download latest version
 

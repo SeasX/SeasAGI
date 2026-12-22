@@ -8,15 +8,12 @@ import { getErrorMessage } from "../utils/errors";
 import type { MITMStatus } from "../utils/types";
 import { MITMRoutingPanel } from "../components/MITMRoutingPanel";
 import { SemanticRoutingPanel } from "../components/SemanticRoutingPanel";
-import { RateLimitPanel } from "./settings/RateLimitPanel";
-import { PerfAuditPanel } from "./settings/PerfAuditPanel";
-import { MCPGatewayPanel } from "./settings/MCPGatewayPanel";
 import { LogRotationPanel } from "./settings/LogRotationPanel";
 import { CloudSyncPanel } from "./settings/CloudSyncPanel";
-import { MITMInterceptLog } from "./settings/MITMInterceptLog";
 import { MITMEnvHint } from "./settings/MITMEnvHint";
 import { MarketNodePanel } from "./settings/MarketNodePanel";
 import { SecurityPanel } from "./settings/SecurityPanel";
+import { TakeoverPanel } from "./settings/TakeoverPanel";
 
 export function SettingsPage() {
   const auth = useAppStore((s) => s.auth);
@@ -26,7 +23,7 @@ export function SettingsPage() {
   const { t, locale, setLocale } = useTranslation();
 
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<"account" | "routing" | "rtk" | "caveman" | "mitm" | "rate-limit" | "performance" | "mcp-gateway" | "market-node" | "security" | "advanced">("account");
+  const [activeTab, setActiveTab] = useState<"account" | "routing" | "mitm" | "market-node" | "security" | "advanced" | "tools">("account");
   const [routingStrategy, setRoutingStrategy] = useState(appConfig?.routing_strategy || "fallback");
   const [stickyUses, setStickyUses] = useState(appConfig?.sticky_channel_use || 3);
   const [platformApiURL, setPlatformApiURL] = useState("");
@@ -37,10 +34,6 @@ export function SettingsPage() {
   const [mitmError, setMitmError] = useState("");
   const [mitmToggling, setMitmToggling] = useState(false);
   const [mitmDomainTests, setMitmDomainTests] = useState<Record<string, { loading: boolean; result: Record<string, any> | null }>>({});
-  const [rtkMaxCharsInput, setRtkMaxCharsInput] = useState("");
-  const [compactMaxInput, setCompactMaxInput] = useState("");
-  const [compactUserInput, setCompactUserInput] = useState("");
-  const [compactToolInput, setCompactToolInput] = useState("");
   const [gatewayPort, setGatewayPort] = useState(String(appConfig?.listen_port ?? 4318));
   const [gatewayPortError, setGatewayPortError] = useState("");
   const [gatewayPortNotice, setGatewayPortNotice] = useState("");
@@ -49,48 +42,13 @@ export function SettingsPage() {
     setGatewayPort(String(appConfig?.listen_port ?? 4318));
   }, [appConfig?.listen_port]);
 
-  // Sync the persisted per-call tool output limit to the input (refresh after config loads or saves successfully).
-  useEffect(() => {
-    setRtkMaxCharsInput(String(appConfig?.rtk_max_output_chars || 8000));
-  }, [appConfig?.rtk_max_output_chars]);
-
-  // Keep the compaction budgets in sync with persisted config.
-  useEffect(() => {
-    setCompactMaxInput(String(appConfig?.context_compact_max_tokens || 120000));
-    setCompactUserInput(String(appConfig?.context_compact_user_tokens || 50000));
-    setCompactToolInput(String(appConfig?.context_compact_tool_tokens || 20000));
-  }, [
-    appConfig?.context_compact_max_tokens,
-    appConfig?.context_compact_user_tokens,
-    appConfig?.context_compact_tool_tokens,
-  ]);
-
   const handleLogout = async () => {
     try {
       await cmd.logout();
-      setAuth({ is_logged_in: false, user_id: null, email: null });
+      setAuth({ is_logged_in: false, user_id: null, email: null, last_login_at: null });
     } catch (e) {
       console.error(e);
     }
-  };
-
-  const commitCompactBudgets = () => {
-    const max = Number.parseInt(compactMaxInput, 10);
-    const user = Number.parseInt(compactUserInput, 10);
-    const tool = Number.parseInt(compactToolInput, 10);
-    if (!Number.isFinite(max) || max < 8000) {
-      setCompactMaxInput(String(appConfig?.context_compact_max_tokens || 120000));
-      return;
-    }
-    if (!Number.isFinite(user) || user < 1000) {
-      setCompactUserInput(String(appConfig?.context_compact_user_tokens || 50000));
-      return;
-    }
-    if (!Number.isFinite(tool) || tool < 1000) {
-      setCompactToolInput(String(appConfig?.context_compact_tool_tokens || 20000));
-      return;
-    }
-    void saveContextCompact({ max, user, tool });
   };
 
   const loadMITMState = async () => {
@@ -113,7 +71,7 @@ export function SettingsPage() {
   // P3-16: support the ?tab=mitm deep link (jumped from the log page's "create mapping rule").
   useEffect(() => {
     const tab = searchParams.get("tab");
-    const valid = ["account", "routing", "rtk", "caveman", "mitm", "rate-limit", "performance", "mcp-gateway", "market-node", "security", "advanced"];
+    const valid = ["account", "routing", "mitm", "market-node", "security", "advanced", "tools"];
     if (tab && valid.includes(tab)) {
       setActiveTab(tab as typeof activeTab);
     }
@@ -169,68 +127,6 @@ export function SettingsPage() {
     }
   };
 
-  const rtkEnabled = appConfig?.rtk_enabled ?? true;
-  const cavemanEnabled = appConfig?.caveman_enabled ?? false;
-
-  // Save RTK/Caveman settings to the backend (persist + hot-reload gateway), then update frontend state on success.
-  const saveRTKSettings = async (next: { rtk_enabled?: boolean; caveman_enabled?: boolean; caveman_style?: string; rtk_max_output_chars?: number }) => {
-    if (!appConfig) return;
-    const merged = {
-      rtk_enabled: appConfig.rtk_enabled,
-      caveman_enabled: appConfig.caveman_enabled,
-      caveman_style: appConfig.caveman_style,
-      rtk_max_output_chars: appConfig.rtk_max_output_chars || 8000,
-      ...next,
-    };
-    try {
-      await cmd.setRTKSettings(merged.rtk_enabled, merged.rtk_max_output_chars, merged.caveman_enabled, merged.caveman_style);
-      setAppConfig({ ...appConfig, ...merged });
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  // Submit the tool output limit: too small a value loses the compression benefit; values below 200 fall back to the original.
-  const commitRtkMaxChars = () => {
-    const parsed = Number.parseInt(rtkMaxCharsInput, 10);
-    if (!Number.isFinite(parsed) || parsed < 200) {
-      setRtkMaxCharsInput(String(appConfig?.rtk_max_output_chars || 8000));
-      return;
-    }
-    void saveRTKSettings({ rtk_max_output_chars: parsed });
-  };
-
-  const toggleRtkEnabled = () => {
-    void saveRTKSettings({ rtk_enabled: !rtkEnabled });
-  };
-
-  const toggleCavemanEnabled = () => {
-    void saveRTKSettings({ caveman_enabled: !cavemanEnabled });
-  };
-
-  const compactEnabled = appConfig?.context_compact_enabled ?? false;
-
-  // Persist compaction settings: partial updates keep the other budgets intact.
-  const saveContextCompact = async (next: { enabled?: boolean; max?: number; user?: number; tool?: number }) => {
-    if (!appConfig) return;
-    const max = next.max ?? (Number.parseInt(compactMaxInput, 10) || appConfig.context_compact_max_tokens || 120000);
-    const user = next.user ?? (Number.parseInt(compactUserInput, 10) || appConfig.context_compact_user_tokens || 50000);
-    const tool = next.tool ?? (Number.parseInt(compactToolInput, 10) || appConfig.context_compact_tool_tokens || 20000);
-    const enabled = next.enabled ?? compactEnabled;
-    try {
-      await cmd.setContextCompactSettings(enabled, max, user, tool);
-      setAppConfig({
-        ...appConfig,
-        context_compact_enabled: enabled,
-        context_compact_max_tokens: max,
-        context_compact_user_tokens: user,
-        context_compact_tool_tokens: tool,
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
   const handleQuitApp = async () => {
     try {
       await cmd.quitApp();
@@ -239,11 +135,6 @@ export function SettingsPage() {
     }
   };
 
-  const handleToggleCardKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, toggle: () => void) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    toggle();
-  };
 
   return (
     <div className="page settings-page">
@@ -257,21 +148,31 @@ export function SettingsPage() {
             <span className="hero-metric-label">{t("settings.metricLoginStatus")}</span>
             <strong className="hero-metric-value">{auth.is_logged_in ? t("settings.loggedIn") : t("settings.notLoggedIn")}</strong>
           </div>
+          {auth.is_logged_in && (
+            <>
+              <div className="hero-metric-card">
+                <span className="hero-metric-label">{t("settings.metricAccount")}</span>
+                <strong className="hero-metric-value" style={{ fontSize: 14 }}>{auth.email || "—"}</strong>
+              </div>
+              <div className="hero-metric-card">
+                <span className="hero-metric-label">{t("settings.metricLastLogin")}</span>
+                <strong className="hero-metric-value" style={{ fontSize: 14 }}>
+                  {auth.last_login_at ? new Date(auth.last_login_at).toLocaleString() : "—"}
+                </strong>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
       <div className="tab-bar settings-tab-bar">
         <button className={activeTab === "account" ? "active" : ""} onClick={() => setActiveTab("account")}>{t("settings.account")}</button>
         <button className={activeTab === "routing" ? "active" : ""} onClick={() => setActiveTab("routing")}>{t("settings.routing")}</button>
-        <button className={activeTab === "rtk" ? "active" : ""} onClick={() => setActiveTab("rtk")}>{t("settings.rtkTab")}</button>
-        <button className={activeTab === "caveman" ? "active" : ""} onClick={() => setActiveTab("caveman")}>{t("settings.cavemanTab")}</button>
         <button className={activeTab === "mitm" ? "active" : ""} onClick={() => setActiveTab("mitm")}>MITM</button>
-        <button className={activeTab === "rate-limit" ? "active" : ""} onClick={() => setActiveTab("rate-limit")}>{t("settings.rateLimit")}</button>
-        <button className={activeTab === "performance" ? "active" : ""} onClick={() => setActiveTab("performance")}>{t("settings.performance")}</button>
-        <button className={activeTab === "mcp-gateway" ? "active" : ""} onClick={() => setActiveTab("mcp-gateway")}>{t("settings.mcpGateway")}</button>
         <button className={activeTab === "market-node" ? "active" : ""} onClick={() => setActiveTab("market-node")}>{t("settings.marketNode")}</button>
         <button className={activeTab === "security" ? "active" : ""} onClick={() => setActiveTab("security")}>{t("settings.securityTab")}</button>
         <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>{t("settings.advanced")}</button>
+        <button className={activeTab === "tools" ? "active" : ""} onClick={() => setActiveTab("tools")}>{t("settings.tools")}</button>
       </div>
 
       {activeTab === "account" && (
@@ -392,204 +293,6 @@ export function SettingsPage() {
             <div className="settings-inline-actions">
               <span className="hint" style={{ marginBottom: 0 }}>{t("settings.quitAppDescription")}</span>
               <button onClick={handleQuitApp} className="btn-danger btn-sm">{t("settings.quitAppButton")}</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === "rtk" && (
-        <div className="settings-stack">
-          <div className="tab-content section-card">
-            <div className="section-heading">
-              <h2>{t("settings.rtkEnabled")}</h2>
-              <p className="hint">{t("settings.rtkSectionHint")}</p>
-            </div>
-            <div
-              className={`settings-toggle-card settings-toggle-card-selectable${rtkEnabled ? " is-active" : ""}`}
-              role="checkbox"
-              aria-checked={rtkEnabled}
-              tabIndex={0}
-              onClick={toggleRtkEnabled}
-              onKeyDown={(event) => handleToggleCardKeyDown(event, toggleRtkEnabled)}
-            >
-              <div>
-                <div className="settings-toggle-title">{t("settings.rtkEnabled")}</div>
-                <div className="hint">{t("settings.rtkHint")}</div>
-                <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  <span className="badge badge-blue">{t("settings.rtkBadgeCompression")}</span>
-                  <span className="badge badge-green">{t("settings.rtkBadgeRuntime")}</span>
-                </div>
-              </div>
-              <div className="form-checkbox" style={{ marginBottom: 0 }}>
-                <input
-                  type="checkbox"
-                  id="rtkEnabled"
-                  checked={rtkEnabled}
-                  onClick={(event) => event.stopPropagation()}
-                  onChange={(e) => {
-                    void saveRTKSettings({ rtk_enabled: e.target.checked });
-                  }}
-                />
-                <label htmlFor="rtkEnabled" onClick={(event) => event.stopPropagation()}>{t("settings.enable")}</label>
-              </div>
-            </div>
-
-            <div className="form-row" style={{ marginTop: 16 }}>
-              <label htmlFor="rtkMaxChars">{t("settings.rtkMaxChars")}</label>
-              <input
-                id="rtkMaxChars"
-                type="number"
-                min={200}
-                step={500}
-                value={rtkMaxCharsInput}
-                onChange={(e) => setRtkMaxCharsInput(e.target.value)}
-                onBlur={commitRtkMaxChars}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    commitRtkMaxChars();
-                  }
-                }}
-                style={{ maxWidth: 200 }}
-                disabled={!rtkEnabled}
-              />
-              <p className="hint" style={{ marginTop: 6 }}>{t("settings.rtkMaxCharsHint")}</p>
-            </div>
-          </div>
-
-          <div className="tab-content section-card">
-            <div className="section-heading">
-              <h2>{t("settings.contextCompactTitle")}</h2>
-              <p className="hint">{t("settings.contextCompactHint")}</p>
-            </div>
-            <div
-              className={`settings-toggle-card settings-toggle-card-selectable${compactEnabled ? " is-active" : ""}`}
-              role="checkbox"
-              aria-checked={compactEnabled}
-              tabIndex={0}
-              onClick={() => void saveContextCompact({ enabled: !compactEnabled })}
-              onKeyDown={(event) =>
-                handleToggleCardKeyDown(event, () => void saveContextCompact({ enabled: !compactEnabled }))
-              }
-            >
-              <div>
-                <div className="settings-toggle-title">{t("settings.contextCompactTitle")}</div>
-                <div className="hint">{t("settings.contextCompactBadge")}</div>
-              </div>
-              <div className="form-checkbox" style={{ marginBottom: 0 }}>
-                <input
-                  type="checkbox"
-                  id="compactEnabled"
-                  checked={compactEnabled}
-                  onClick={(event) => event.stopPropagation()}
-                  onChange={(e) => void saveContextCompact({ enabled: e.target.checked })}
-                />
-                <label htmlFor="compactEnabled" onClick={(event) => event.stopPropagation()}>
-                  {t("settings.enable")}
-                </label>
-              </div>
-            </div>
-
-            <div className="form-row" style={{ marginTop: 16 }}>
-              <label htmlFor="compactMax">{t("settings.contextCompactMax")}</label>
-              <input
-                id="compactMax"
-                type="number"
-                min={8000}
-                step={10000}
-                value={compactMaxInput}
-                onChange={(e) => setCompactMaxInput(e.target.value)}
-                onBlur={commitCompactBudgets}
-                style={{ maxWidth: 200 }}
-                disabled={!compactEnabled}
-              />
-              <p className="hint" style={{ marginTop: 6 }}>{t("settings.contextCompactMaxHint")}</p>
-            </div>
-            <div className="form-row">
-              <label htmlFor="compactUser">{t("settings.contextCompactUser")}</label>
-              <input
-                id="compactUser"
-                type="number"
-                min={1000}
-                step={5000}
-                value={compactUserInput}
-                onChange={(e) => setCompactUserInput(e.target.value)}
-                onBlur={commitCompactBudgets}
-                style={{ maxWidth: 200 }}
-                disabled={!compactEnabled}
-              />
-            </div>
-            <div className="form-row">
-              <label htmlFor="compactTool">{t("settings.contextCompactTool")}</label>
-              <input
-                id="compactTool"
-                type="number"
-                min={1000}
-                step={5000}
-                value={compactToolInput}
-                onChange={(e) => setCompactToolInput(e.target.value)}
-                onBlur={commitCompactBudgets}
-                style={{ maxWidth: 200 }}
-                disabled={!compactEnabled}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === "caveman" && (
-        <div className="settings-stack">
-          <div className="tab-content section-card">
-            <div className="section-heading">
-              <h2>{t("settings.cavemanEnabled")}</h2>
-              <p className="hint">{t("settings.cavemanSectionHint")}</p>
-            </div>
-            <div
-              className={`settings-toggle-card settings-toggle-card-selectable${cavemanEnabled ? " is-active" : ""}`}
-              role="checkbox"
-              aria-checked={cavemanEnabled}
-              tabIndex={0}
-              onClick={toggleCavemanEnabled}
-              onKeyDown={(event) => handleToggleCardKeyDown(event, toggleCavemanEnabled)}
-            >
-              <div>
-                <div className="settings-toggle-title">{t("settings.cavemanEnabled")}</div>
-                <div className="hint">{t("settings.cavemanHint")}</div>
-                <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  <span className="badge badge-blue">{t("settings.cavemanBadgeOutput")}</span>
-                  <span className="badge badge-yellow">{t("settings.cavemanBadgeStyle")}</span>
-                </div>
-              </div>
-              <div className="form-row">
-                <div className="form-checkbox" style={{ marginBottom: 0 }}>
-                  <input
-                    type="checkbox"
-                    id="cavemanEnabled"
-                    checked={cavemanEnabled}
-                    onClick={(event) => event.stopPropagation()}
-                    onChange={(e) => {
-                      void saveRTKSettings({ caveman_enabled: e.target.checked });
-                    }}
-                  />
-                  <label htmlFor="cavemanEnabled" onClick={(event) => event.stopPropagation()}>{t("settings.enable")}</label>
-                </div>
-                {cavemanEnabled && (
-                  <div className="form-group settings-inline-select" style={{ marginBottom: 0 }}>
-                    <select
-                      value={appConfig?.caveman_style ?? "concise"}
-                      onClick={(event) => event.stopPropagation()}
-                      onChange={(e) => {
-                        void saveRTKSettings({ caveman_style: e.target.value });
-                      }}
-                    >
-                      <option value="concise">{t("settings.cavemanStyleConcise")}</option>
-                      <option value="brief">{t("settings.cavemanStyleBrief")}</option>
-                      <option value="minimal">{t("settings.cavemanStyleMinimal")}</option>
-                      <option value="terse">{t("settings.cavemanStyleTerse")}</option>
-                    </select>
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         </div>
@@ -851,11 +554,6 @@ export function SettingsPage() {
           {/* Routing mapping editor + interception overview */}
           <MITMRoutingPanel />
 
-          {/* Interception log */}
-          {mitmStatus?.state === "running" && (
-            <MITMInterceptLog />
-          )}
-
           {/* CLI compatibility hint */}
           <div className="tab-content section-card">
             <div className="section-heading">
@@ -883,24 +581,6 @@ export function SettingsPage() {
         </div>
       )}
 
-      {activeTab === "rate-limit" && (
-        <div className="settings-stack">
-          <RateLimitPanel />
-        </div>
-      )}
-
-      {activeTab === "performance" && (
-        <div className="settings-stack">
-          <PerfAuditPanel />
-        </div>
-      )}
-
-      {activeTab === "mcp-gateway" && (
-        <div className="settings-stack">
-          <MCPGatewayPanel />
-        </div>
-      )}
-
       {activeTab === "market-node" && (
         <div className="settings-stack">
           <MarketNodePanel />
@@ -910,6 +590,7 @@ export function SettingsPage() {
       {activeTab === "security" && (
         <div className="settings-stack">
           <SecurityPanel />
+          <TakeoverPanel />
         </div>
       )}
 
@@ -917,6 +598,20 @@ export function SettingsPage() {
         <div className="settings-stack">
           <LogRotationPanel />
           <CloudSyncPanel />
+        </div>
+      )}
+
+      {activeTab === "tools" && (
+        <div className="settings-stack">
+          <div className="section-card">
+            <h3>{t("settings.tools")}</h3>
+            <p className="hint">{t("settings.toolsHint")}</p>
+            <div className="settings-tool-links">
+              <NavLink to="/access-token" className="settings-tool-link"><span>{t("nav.accessToken")}</span><span aria-hidden="true">→</span></NavLink>
+              <NavLink to="/coding-tools" className="settings-tool-link"><span>{t("nav.codingTools")}</span><span aria-hidden="true">→</span></NavLink>
+              <NavLink to="/plugins" className="settings-tool-link"><span>{t("nav.plugins")}</span><span aria-hidden="true">→</span></NavLink>
+            </div>
+          </div>
         </div>
       )}
     </div>

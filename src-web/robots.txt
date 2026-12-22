@@ -1,15 +1,20 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Crawl-delay: 1
 
-# Block API endpoints from indexing
+# AI search and assistant crawlers are welcome on this site.
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: CCBot
+User-agent: Applebot-Extended
+User-agent: Meta-ExternalAgent
+Allow: /
 Disallow: /api/
 
-# Important pages
-Allow: /$
-Allow: /index.html
-
-# Sitemap
 Sitemap: https://SeasAGI.ai/sitemap.xml
-
-# Crawl delay for polite crawling
-Crawl-delay: 1

@@ -19,7 +19,14 @@ export function MITMInterceptLog() {
   }, []);
 
   if (intercepts.length === 0) {
-    return null;
+    return (
+      <div className="tab-content section-card">
+        <div className="section-heading">
+          <h2>{t("settings.mitmInterceptLogTitle")}</h2>
+          <p className="hint">{t("logs.mitmEmpty")}</p>
+        </div>
+      </div>
+    );
   }
 
   return (

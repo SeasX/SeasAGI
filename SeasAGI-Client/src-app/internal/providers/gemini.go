@@ -20,6 +20,12 @@ func (g *GeminiExecutor) Name() string {
 }
 
 func (g *GeminiExecutor) ChatCompletions(ctx context.Context, config *ProviderConfig, req *UpstreamRequest) (*UpstreamResponse, error) {
+	// Code Assist / Antigravity subscription channels speak the
+	// v1internal envelope instead; see gemini_codeassist_adapter.go.
+	if isCloudCodeSubscriptionChannel(config) {
+		return cloudCodeChatCompletions(ctx, config, req)
+	}
+
 	client := sharedHTTPClient
 
 	geminiBody := protocol.CanonicalToGemini(&protocol.CanonicalRequest{
@@ -55,7 +61,12 @@ func (g *GeminiExecutor) ChatCompletions(ctx context.Context, config *ProviderCo
 		return nil, err
 	}
 	httpReq.Header.Set("Content-Type", contentType)
-	if apiKey != "" {
+	if config.CredentialMode == CredentialModeOAuth {
+		// Personal (Google One) subscription accounts authenticate
+		// on the standard endpoint with the OAuth access token as a
+		// Bearer token; x-goog-api-key is for AI Studio keys only.
+		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+	} else if apiKey != "" {
 		httpReq.Header.Set("x-goog-api-key", apiKey)
 	}
 	forwardProviderHeaders(httpReq, config.ProviderSpecificConfig, "header.")
@@ -107,7 +118,12 @@ func (g *GeminiExecutor) ListModels(ctx context.Context, config *ProviderConfig)
 	if err != nil {
 		return nil, err
 	}
-	if apiKey != "" {
+	if config.CredentialMode == CredentialModeOAuth {
+		// Mirror the chat path: subscription (Google One) tokens
+		// authenticate as Bearer on the standard endpoint; sending
+		// the access token in the API-key header is rejected.
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+	} else if apiKey != "" {
 		req.Header.Set("x-goog-api-key", apiKey)
 	}
 

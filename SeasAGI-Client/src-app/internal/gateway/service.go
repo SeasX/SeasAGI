@@ -61,6 +61,10 @@ type Service struct {
 	healthChecker   *providers.HealthChecker
 	healthCtx       context.Context
 	healthCancel    context.CancelFunc
+	// TM-18: per-grant E2E key info cache (seller node public key +
+	// requirement), refreshed from the platform at most every minute.
+	e2eInfoMu    sync.Mutex
+	e2eInfoCache map[string]*cachedE2EInfo
 	// Combo metrics tracking
 	comboMetrics map[string]*ComboRouteMetrics
 	metricsMu    sync.RWMutex
@@ -88,6 +92,10 @@ type Service struct {
 	// freeChannelUsageHook is called with the provider id of a free channel imported from the
 	// Token market after a successful request. The app wires it to the enterprise usage report.
 	freeChannelUsageHook func(string)
+	// freeChannelQuotaHook is the pre-flight counterpart (R2-D5): it
+	// reports whether the latest catalog snapshot marks a free channel
+	// unusable, so forwardRequest can skip it before dispatching.
+	freeChannelQuotaHook func(string) bool
 	responseCacheCfg     config.ResponseCacheConfig
 	cacheHits            int64
 	cacheMisses          int64
@@ -125,6 +133,27 @@ func (s *Service) SetPluginRegistry(registry *plugin.Registry) {
 	s.mcpMu.Lock()
 	s.pluginRegistry = registry
 	s.mcpMu.Unlock()
+}
+
+// pluginActive reports whether a built-in plugin currently governs its
+// gateway behavior. A plugin that is not registered at all (bare gateway
+// in tests, headless mode) counts as active: core behavior must never
+// silently depend on plugin registration.
+func (s *Service) pluginActive(name string) bool {
+	if s.pluginRegistry == nil {
+		return true
+	}
+	if s.pluginRegistry.GetPlugin(name) == nil {
+		return true
+	}
+	return s.pluginRegistry.IsEnabled(name)
+}
+
+// emitPlugin fires a non-blocking plugin hook, if a registry is installed.
+func (s *Service) emitPlugin(event plugin.HookEvent, ctx *plugin.PluginContext) {
+	if s.pluginRegistry != nil {
+		s.pluginRegistry.EmitHook(event, ctx)
+	}
 }
 
 // SetMCPToolProvider registers an upstream MCP tool provider.
@@ -224,7 +253,7 @@ func NewService(
 		rateLimiter:     newRateLimiter(),
 		keyQuota:        config.NewPersistentKeyQuota(config.DefaultQuotaPath()),
 		// The Grant relay HTTP client is initialized during construction to avoid data races from lazy init on the first concurrent requests (CL-09).
-		grantHTTPClient: &http.Client{Timeout: 300 * time.Second},
+		grantHTTPClient: &http.Client{Timeout: 300 * time.Second, Transport: providers.SharedTransport(), CheckRedirect: providers.SecureRedirectPolicyFunc},
 		batchMgr:        newBatchManager(),
 		liveTraces:      livetrace.NewHub(),
 	}
@@ -378,7 +407,7 @@ func (s *Service) newHTTPServer() *http.Server {
 
 	return &http.Server{
 		Addr:              fmt.Sprintf("127.0.0.1:%d", s.GetListenPort()),
-		Handler:           s.nativePassthroughGate(endpointCapabilityGate(mux)),
+		Handler:           hopLoopGate(s.nativePassthroughGate(endpointCapabilityGate(mux))),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 20,
@@ -553,6 +582,26 @@ func (s *Service) freeChannelProviderFor(channelID string) string {
 		return ""
 	}
 	return ""
+}
+
+// SetFreeChannelQuotaHook registers the pre-flight free-channel gate
+// (R2-D5). Nil (the default) means no gating.
+func (s *Service) SetFreeChannelQuotaHook(fn func(providerID string) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.freeChannelQuotaHook = fn
+}
+
+// freeChannelBlocked asks the quota hook whether this provider's free
+// channel is currently unusable (locked / quota exhausted / ended).
+func (s *Service) freeChannelBlocked(providerID string) bool {
+	if providerID == "" {
+		return false
+	}
+	s.mu.RLock()
+	hook := s.freeChannelQuotaHook
+	s.mu.RUnlock()
+	return hook != nil && hook(providerID)
 }
 
 // notifyFreeChannelUsage fires the usage hook for a free-channel-backed request (best effort).

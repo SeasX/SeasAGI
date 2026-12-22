@@ -477,6 +477,55 @@ func Revert(tool Tool, opts Options) error {
 	return clearBackup(path)
 }
 
+// RevertResult reports the outcome for one tool in a RevertAll run.
+type RevertResult struct {
+	Tool       Tool   `json:"tool"`
+	ConfigPath string `json:"configPath"`
+	Reverted   bool   `json:"reverted"`
+	Skipped    bool   `json:"skipped"`
+	Error      string `json:"error,omitempty"`
+}
+
+// RevertAll restores every writable tool that Apply previously connected, in
+// display order. A tool that is not connected is skipped. A tool whose file
+// drifted after Apply (or whose backup is unreadable) is reported with its
+// error and does not stop the others, so the operator sees exactly which
+// files were restored and which were left untouched.
+func RevertAll(opts Options) ([]RevertResult, error) {
+	opts, err := normalize(opts, false)
+	if err != nil {
+		return nil, err
+	}
+	results := make([]RevertResult, 0, len(Tools()))
+	for _, tool := range Tools() {
+		if !isWritable(tool) {
+			continue
+		}
+		res := RevertResult{Tool: tool}
+		if path, pathErr := resolvePath(tool, opts); pathErr == nil {
+			res.ConfigPath = path
+		}
+		st, inspectErr := Inspect(tool, opts)
+		if inspectErr != nil {
+			res.Error = inspectErr.Error()
+			results = append(results, res)
+			continue
+		}
+		if !st.Connected {
+			res.Skipped = true
+			results = append(results, res)
+			continue
+		}
+		if revertErr := Revert(tool, opts); revertErr != nil {
+			res.Error = revertErr.Error()
+		} else {
+			res.Reverted = true
+		}
+		results = append(results, res)
+	}
+	return results, nil
+}
+
 // Snippet returns the display form of a tool snippet (token replaced by a
 // placeholder). It is safe to send to the rendering layer.
 func Snippet(tool Tool, opts Options) (string, error) {

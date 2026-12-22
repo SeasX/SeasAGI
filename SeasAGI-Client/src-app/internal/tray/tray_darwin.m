@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <UserNotifications/UserNotifications.h>
 #import <dispatch/dispatch.h>
 #import <objc/runtime.h>
 #import <stdlib.h>
@@ -104,12 +105,41 @@ void showTrayNotification(const char *title, const char *body) {
 		NSString *b = nil;
 		if (tCopy != NULL) { t = [NSString stringWithUTF8String:tCopy]; free(tCopy); }
 		if (bCopy != NULL) { b = [NSString stringWithUTF8String:bCopy]; free(bCopy); }
-		NSUserNotification *n = [[NSUserNotification alloc] init];
-		n.title = (t != nil ? t : @"SeasAGI");
-		if (b != nil) {
-			n.informativeText = b;
+		// UserNotifications (the NSUserNotification replacement,
+		// deprecated since macOS 11) requires a bundle identifier:
+		// currentNotificationCenter raises without one, so skip
+		// silently in unbundled contexts such as test binaries.
+		// The framework exists since macOS 10.14 while the app's
+		// deployment target is 10.13, hence the @available guard:
+		// it keeps the compiler honest about the version split.
+		// (cgo's flag policy rejects -weak_framework in both its
+		// bare and -Wl forms, so the framework is strong-linked;
+		// macOS 10.13 is from 2017 and below the practical floor
+		// of the Wails webview anyway.)
+		if (@available(macOS 10.14, *)) {
+			if ([[NSBundle mainBundle] bundleIdentifier] == nil) {
+				return;
+			}
+			UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
+			// Authorization is a one-time system prompt; the request
+			// is only added from the completion handler so the first
+			// notification is not raced ahead of the user's answer.
+			[center requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)
+			                      completionHandler:^(BOOL granted, NSError *error) {
+				if (!granted) {
+					return;
+				}
+				UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
+				content.title = (t != nil ? t : @"SeasAGI");
+				if (b != nil) {
+					content.body = b;
+				}
+				UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:[[NSUUID UUID] UUIDString]
+				                                                                        content:content
+				                                                                        trigger:nil];
+				[center addNotificationRequest:request withCompletionHandler:nil];
+			}];
 		}
-		[[NSUserNotificationCenter defaultUserNotificationCenter] deliverNotification:n];
 	});
 }
 

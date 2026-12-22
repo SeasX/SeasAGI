@@ -171,6 +171,30 @@ func (s *Service) ensureSecurityConfig() {
 	}
 }
 
+// defaultPlatformAPIBaseURL is the platform API address shipped with the
+// current release.
+const defaultPlatformAPIBaseURL = "https://SeasAGI.ai/api/v1"
+
+// legacyPlatformAPIBaseURL is the platform API address shipped before the
+// move to the seasagi.ai domain. That domain no longer serves, so a stored
+// value equal to the old default would leave upgraded users pointing at a
+// dead address forever. load() rewrites exactly that one value to the
+// current default; any other stored value is a deliberate user setting and
+// is left untouched.
+const legacyPlatformAPIBaseURL = "https://seasagi.seasx.ai/api/v1"
+
+// migrateLegacyPlatformAPIBaseURL rewrites the retired default platform API
+// address in cfg to the current default. It reports whether it changed
+// anything.
+func migrateLegacyPlatformAPIBaseURL(cfg *AppConfig) bool {
+	stored := strings.TrimRight(strings.TrimSpace(cfg.PlatformAPIBaseURL), "/")
+	if !strings.EqualFold(stored, legacyPlatformAPIBaseURL) {
+		return false
+	}
+	cfg.PlatformAPIBaseURL = defaultPlatformAPIBaseURL
+	return true
+}
+
 func LoadOrDefault() (AppConfig, error) {
 	svc := NewService(AppConfig{
 		ListenPort:         4318,
@@ -180,7 +204,7 @@ func LoadOrDefault() (AppConfig, error) {
 		AutoUpdate:         true,
 		LogRetentionDays:   30,
 		AnalyticsEnabled:   false,
-		PlatformAPIBaseURL: "https://SeasAGI.ai/api/v1",
+		PlatformAPIBaseURL: defaultPlatformAPIBaseURL,
 		// The RTK/Caveman defaults must match the frontend fallbacks (SettingsPage: rtk_enabled ?? true,
 		// caveman_style ?? "concise"), otherwise on a fresh install the backend is off while the UI shows on,
 		// so the first toggle click has no effect. Existing config files are overridden by load() and are unaffected.
@@ -215,6 +239,12 @@ func (s *Service) load() error {
 	s.channels = state.Channels
 	s.moduleConfig = nil
 	s.restoreChannelSecretsLocked()
+	if migrateLegacyPlatformAPIBaseURL(&s.config) {
+		// Persist the rewrite so the retired address does not come back on
+		// the next start. Best effort, like the other load-time backfills:
+		// the in-memory value is already fixed for this run.
+		_ = s.saveLocked()
+	}
 	return nil
 }
 

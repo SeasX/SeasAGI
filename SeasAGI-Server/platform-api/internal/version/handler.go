@@ -10,7 +10,7 @@ import (
 
 func Check(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
-		"version":         "0.2.7",
+		"version":         "0.3.0",
 		"minimum_version": "0.1.0",
 		"force_upgrade":   false,
 	})

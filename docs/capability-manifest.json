@@ -1,0 +1,61 @@
+{
+  "name": "SeasAGI",
+  "version": "0.3.0",
+  "description": "Local LLM API gateway: one local endpoint for every coding tool, smart routing, failover, cost accounting; keys stay in the local OS keychain.",
+  "homepage": "https://seasagi.ai",
+  "repository": "https://github.com/SeasX/SeasAGI",
+  "license": {
+    "client": "GPL-3.0",
+    "server": "AGPL-3.0"
+  },
+  "gateway": {
+    "base_url": "http://127.0.0.1:4318",
+    "protocols": [
+      {
+        "name": "openai-chat",
+        "path": "/v1/chat/completions"
+      },
+      {
+        "name": "openai-responses",
+        "path": "/v1/responses"
+      },
+      {
+        "name": "anthropic-messages",
+        "path": "/v1/messages"
+      },
+      {
+        "name": "gemini",
+        "path": "/v1beta/models/{model}:generateContent"
+      }
+    ]
+  },
+  "pricing_table": {
+    "file": "pricing/model-prices.yaml",
+    "version": 1,
+    "models": 205,
+    "unit": "USD per 1M tokens"
+  },
+  "features": [
+    "one-click takeover of 12 coding tools with backup and full revert",
+    "smart routing, combos, automatic failover on 429",
+    "session stickiness (30 minutes)",
+    "free channels",
+    "token market (API-key allowance only)",
+    "local key custody (OS keychain), full request/cost observability"
+  ],
+  "platforms": {
+    "desktop_installers": [
+      "macos-arm64",
+      "macos-amd64",
+      "windows-amd64"
+    ],
+    "linux_client": "build from source: SeasAGI-Client/scripts/build-linux.sh",
+    "server_binaries": [
+      "darwin-amd64",
+      "darwin-arm64",
+      "linux-amd64",
+      "linux-arm64",
+      "windows-amd64"
+    ]
+  }
+}

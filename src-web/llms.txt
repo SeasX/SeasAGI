@@ -1,0 +1,43 @@
+# SeasAGI
+
+> SeasAGI is an open-source local LLM API intelligent gateway. A desktop
+> client runs on the user's own machine and unifies many LLM providers
+> behind one local endpoint, with smart routing, session stickiness,
+> cost optimization, full observability and team governance. API keys
+> stay on the user's machine and are never uploaded.
+
+## Key facts
+
+- Local endpoint: http://127.0.0.1:4318/v1 (OpenAI-compatible)
+- One-click takeover for 11 coding tools, including Claude Code, Codex,
+  OpenCode, GitHub Copilot, Cursor, Trae, Cline and Qoder
+- Smart routing: combo step chains, 429 penalty downgrade, automatic
+  failover, session stickiness (30 minutes)
+- Free channels plus a Token Market where API-key allowance (never
+  consumer subscriptions) can be listed and bought
+- Client license: GPL 3.0. Server (community edition): AGPL 3.0
+- Source code: https://github.com/SeasX/SeasAGI
+- Community: https://discord.gg/SZNAXZ4J7M
+
+## Pages (English)
+
+- [Home](https://SeasAGI.ai/): what SeasAGI is, Token Market, FAQ, downloads
+- [Features](https://SeasAGI.ai/features.html): core capabilities, plugins
+- [Architecture](https://SeasAGI.ai/architecture.html): how the local gateway, community server and enterprise edition fit together
+- [Compare](https://SeasAGI.ai/compare.html): SeasAGI vs 9Router, cc-switch and FreeLLMAPI
+- [Channels](https://SeasAGI.ai/channels.html): provider channels, health and value, free channels, model catalog
+- [Coding Tools](https://SeasAGI.ai/coding-tools.html): connecting 11 coding tools through the local gateway
+- [AI Model Index](https://SeasAGI.ai/model-index.html): consensus ranking aggregated from major public model benchmarks
+- [Open Source](https://SeasAGI.ai/opensource.html): licenses and edition boundaries
+- [Pricing](https://SeasAGI.ai/pricing.html): free community edition, enterprise options
+
+## Other languages
+
+- Chinese: https://SeasAGI.ai/zh/
+- Japanese: https://SeasAGI.ai/ja/
+- Korean: https://SeasAGI.ai/ko/
+
+## Legal
+
+- [Terms of Service](https://SeasAGI.ai/terms.html)
+- [Privacy Policy](https://SeasAGI.ai/privacy.html)

@@ -43,7 +43,16 @@ type transportHolder struct {
 }
 
 func (h *transportHolder) RoundTrip(req *http.Request) (*http.Response, error) {
-	return h.current.Load().RoundTrip(req)
+	// Stamp the gateway hop marker on a clone (PX-15): if this
+	// request ever loops back into this same gateway process, the
+	// inbound loop gate recognizes its own instance id and
+	// rejects it instead of proxying forever.
+	clone := req.Clone(req.Context())
+	if clone.Header == nil {
+		clone.Header = make(http.Header)
+	}
+	stampHopHeader(clone)
+	return h.current.Load().RoundTrip(clone)
 }
 
 // sharedTransportSwitch is the swappable Transport shared by all outbound requests.
@@ -100,16 +109,41 @@ func NewOutboundHTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{Transport: sharedTransportSwitch, Timeout: timeout, CheckRedirect: secureRedirectPolicy}
 }
 
+// SharedHTTPClient returns the shared outbound client (hop-stamped
+// transport, unified redirect policy) for gateway-side callers
+// that cannot go through an executor — e.g. the multipart audio
+// path. New ad-hoc clients bypass the hop marker, so gateway
+// egress must come from here or from an executor.
+func SharedHTTPClient() *http.Client { return sharedHTTPClient }
+
+// SharedTransport returns the shared (hop-stamping) transport for
+// callers that need their own client settings (timeouts) but must
+// keep the hop marker and connection pool.
+func SharedTransport() http.RoundTripper { return sharedTransportSwitch }
+
+// SecureRedirectPolicyFunc exposes the unified outbound redirect
+// policy for clients built outside this package.
+func SecureRedirectPolicyFunc(req *http.Request, via []*http.Request) error {
+	return secureRedirectPolicy(req, via)
+}
+
 // secureRedirectPolicy is the unified outbound redirect policy: strip credentials on cross-host redirects and forbid https downgrades (CL-S10).
 func secureRedirectPolicy(req *http.Request, via []*http.Request) error {
 	return urlguard.SecureRedirect(req, via)
 }
 
 type ProviderConfig struct {
-	ChannelType            string
-	ProviderType           string
-	BaseURL                string
-	APIKey                 string
+	ChannelType  string
+	ProviderType string
+	BaseURL      string
+	APIKey       string
+	// CredentialMode records how APIKey was resolved for this call:
+	// CredentialModeOAuth when it is a subscription OAuth access
+	// token, CredentialModeAPIKey for a plain API key, "" when the
+	// caller did not say. Subscription endpoints (Claude, Codex,
+	// Gemini Code Assist, Antigravity) speak different wire formats
+	// per mode, so executors branch on it.
+	CredentialMode         string
 	PlatformToken          string
 	ProviderSpecificConfig map[string]string
 }
@@ -191,6 +225,22 @@ func (a *OpenAIExecutor) Name() string {
 
 func (a *OpenAIExecutor) ChatCompletions(ctx context.Context, config *ProviderConfig, req *UpstreamRequest) (*UpstreamResponse, error) {
 	client := sharedHTTPClient
+
+	// Antigravity channels created as OpenAI-compatible land here;
+	// their calls belong on the Code Assist host. This check runs
+	// first: its identification is positive (vendor stamp or a
+	// stored project id), while the Codex fallback below also
+	// matches OpenAI-shaped OAuth channels.
+	if isCloudCodeSubscriptionChannel(config) {
+		return cloudCodeChatCompletions(ctx, config, req)
+	}
+
+	// Codex subscription tokens only work against the ChatGPT
+	// backend in Responses format; see codex_oauth_adapter.go.
+	// API-key channels fall through to the plain path unchanged.
+	if isCodexSubscriptionChannel(config) {
+		return codexChatCompletions(ctx, config, req)
+	}
 
 	body := map[string]any{
 		"model":    req.Model,
@@ -400,6 +450,27 @@ func (a *AzureOpenAIExecutor) ListModels(_ context.Context, config *ProviderConf
 	}, nil
 }
 
+// Claude Code subscription (OAuth) traffic has to look like the
+// official CLI, or Anthropic treats the request as a third-party
+// app and bills it against "extra usage" instead of the plan (the
+// beta set is the tell: it is what the real CLI sends). The values
+// below mirror verified Claude Code traffic (cross-checked against
+// the sub2api gateway sources on 2026-12-20).
+const (
+	claudeCodeBetaWithTools  = "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,fine-grained-tool-streaming-2025-05-14"
+	claudeCodeBetaNoTools    = "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14"
+	claudeCodeIdentityPrompt = "You are Claude Code, Anthropic's official CLI for Claude."
+	// The version only needs the official shape (claude-cli/x.y.z);
+	// bump it when the published CLI moves.
+	claudeCodeUserAgent = "claude-cli/2.1.0 (external, cli)"
+)
+
+// claudeOAuthMode reports whether this call carries a Claude
+// subscription OAuth access token rather than an API key.
+func claudeOAuthMode(config *ProviderConfig) bool {
+	return config != nil && config.CredentialMode == CredentialModeOAuth
+}
+
 func (a *AnthropicExecutor) Name() string {
 	return "anthropic"
 }
@@ -413,7 +484,17 @@ func (a *AnthropicExecutor) ChatCompletions(ctx context.Context, config *Provide
 		"stream":     req.Stream,
 		"max_tokens": anthropicMaxTokens(req.Extra),
 	}
-	if systemPrompt := extractSystemPrompt(req.Messages); systemPrompt != "" {
+	systemPrompt := extractSystemPrompt(req.Messages)
+	if claudeOAuthMode(config) {
+		// The upstream checks that the first system block is the
+		// Claude Code identity; the caller's own system prompt
+		// follows as the second block.
+		blocks := []any{map[string]any{"type": "text", "text": claudeCodeIdentityPrompt}}
+		if systemPrompt != "" {
+			blocks = append(blocks, map[string]any{"type": "text", "text": systemPrompt})
+		}
+		body["system"] = blocks
+	} else if systemPrompt != "" {
 		body["system"] = systemPrompt
 	}
 
@@ -445,7 +526,18 @@ func (a *AnthropicExecutor) ChatCompletions(ctx context.Context, config *Provide
 	}
 	httpReq.Header.Set("Content-Type", contentType)
 	httpReq.Header.Set("anthropic-version", anthropicVersion(config))
-	if config.APIKey != "" {
+	if claudeOAuthMode(config) {
+		// OAuth access tokens authenticate with Bearer only (no
+		// x-api-key), plus the Claude Code header set.
+		httpReq.Header.Set("Authorization", "Bearer "+config.APIKey)
+		beta := claudeCodeBetaNoTools
+		if _, hasTools := body["tools"]; hasTools {
+			beta = claudeCodeBetaWithTools
+		}
+		httpReq.Header.Set("anthropic-beta", beta)
+		httpReq.Header.Set("User-Agent", claudeCodeUserAgent)
+		httpReq.Header.Set("x-app", "cli")
+	} else if config.APIKey != "" {
 		httpReq.Header.Set("x-api-key", config.APIKey)
 		httpReq.Header.Set("Authorization", "Bearer "+config.APIKey)
 	}
@@ -490,7 +582,12 @@ func (a *AnthropicExecutor) ListModels(ctx context.Context, config *ProviderConf
 		return nil, err
 	}
 	req.Header.Set("anthropic-version", anthropicVersion(config))
-	if config.APIKey != "" {
+	if claudeOAuthMode(config) {
+		req.Header.Set("Authorization", "Bearer "+config.APIKey)
+		req.Header.Set("anthropic-beta", claudeCodeBetaNoTools)
+		req.Header.Set("User-Agent", claudeCodeUserAgent)
+		req.Header.Set("x-app", "cli")
+	} else if config.APIKey != "" {
 		req.Header.Set("x-api-key", config.APIKey)
 		req.Header.Set("Authorization", "Bearer "+config.APIKey)
 	}
@@ -635,6 +732,10 @@ var anthropicBlockedFields = map[string]struct{}{
 	"messages": {},
 	"model":    {},
 	"stream":   {},
+	// The executor derives system from the messages (and, in
+	// OAuth mode, prepends the Claude Code identity block); a
+	// stray top-level system extra must not overwrite it.
+	"system": {},
 }
 
 func anthropicVersion(config *ProviderConfig) string {

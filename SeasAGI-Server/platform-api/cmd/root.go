@@ -44,6 +44,12 @@ import (
 var adminAssets embed.FS
 
 func Execute() error {
+	// Check secrets before anything else and return the problem as an error:
+	// the file logger is not initialized yet, so ValidateStartup's fatal log
+	// alone would leave the process exiting silently with no visible reason.
+	if err := secpolicy.CheckStartupSecrets(); err != nil {
+		return err
+	}
 	secpolicy.ValidateStartup()
 
 	dbPath := os.Getenv("DB_PATH")
@@ -235,10 +241,17 @@ func BuildRouter() (*gin.Engine, error) {
 
 			adminGroup.GET("/users/:id/custom-channels", admin.ListUserCustomChannels)
 
-			adminGroup.GET("/combos", combo.ListUserCombos)
-			adminGroup.POST("/combos", combo.CreateUserCombo)
+			adminGroup.GET("/combos", combo.ListTenantCombos)
+			adminGroup.GET("/combos/platform", combo.ListOfficialTemplates)
+			adminGroup.POST("/combos", combo.AdminCreateCombo)
 			adminGroup.PUT("/combos/:id", combo.UpdateUserCombo)
 			adminGroup.DELETE("/combos/:id", combo.DeleteUserCombo)
+			adminGroup.GET("/users/:id/custom-combos", combo.ListUserCombosByAdmin)
+			adminGroup.GET("/combos/all", combo.ListAllCombosAdmin)
+			adminGroup.POST("/combos/:combo_id/releases", combo.PublishComboRelease)
+			adminGroup.GET("/combos/:combo_id/releases", combo.ListComboReleases)
+			adminGroup.POST("/combos/:combo_id/releases/:release_id/rollback", combo.RollbackComboRelease)
+			adminGroup.POST("/combos/:combo_id/deploy", combo.DeployComboToTenant)
 
 			adminGroup.GET("/usage/stats", admin.GetUsageStats)
 			adminGroup.GET("/usage/records", admin.ListAllUsage)

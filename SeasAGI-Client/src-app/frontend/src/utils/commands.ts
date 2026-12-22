@@ -1,4 +1,5 @@
 import type { Channel, DiscoveredModel, LiveTrace, RequestLog, RuntimeStatus, AuthState, AppConfig, ModelCombo, CloudUsage, CloudBilling, CloudCombo, OptimizationPlan, OptimizationConfig, OptimizationScenariosState, ModelStatsEntry, UsageSummary, ProviderHealthMetric, ProviderHealthSummary, BYOKPolicy, QuickStrategy, TaskProfile, MITMStatus, MITMRoutingConfig, OverageRecord, Invoice, OAuthProvider, SecurityConfig, GuardrailHit, ResponseCacheConfig, ResponseCacheStats, SemanticRoutingConfig, UsageRecord, ModelPricing, PricingSyncStatus, PricingSyncConfig, ProjectUsage, AttributionConfig, BillReconciliationReport, ReconcileRequest } from "../utils/types";
+export type { GrantUsageTotals, GrantUsageRequestRow, GrantUsageRequestsPage, GrantActivityMatch, GrantReconcileModel, GrantReconcileResult, MarketDispute, EvidencePack, EvidencePackDownload, PayoutItemAdjustment, PayoutItemDetail } from "./marketTypes";
 
 export type LocalTokenStatus = { present: boolean; masked: string };
 
@@ -29,6 +30,15 @@ export interface CodingToolStatus {
   language: "json" | "toml" | "yaml" | "text";
   configSnippet: string;
   envSnippet?: string;
+}
+
+// CodingToolRevertResult is one tool's outcome in a restore-all run.
+export interface CodingToolRevertResult {
+  tool: string;
+  configPath: string;
+  reverted: boolean;
+  skipped: boolean;
+  error?: string;
 }
 
 // EntitlementSnapshot is the capability entitlement currently in effect on the client:
@@ -115,6 +125,11 @@ type WailsAppApi = {
   GetComboRouteMetrics(): Promise<any[]>;
   SimulateIntentRouting(prompt: string, model: string): Promise<any>;
   GetIntentScenarioStats(): Promise<any[]>;
+  GetRoutingInstinct(): Promise<Record<string, any>>;
+  GetStandingSummary(): Promise<Record<string, any>>;
+  GetFactProjects(): Promise<string[]>;
+  GetProjectFacts(project: string): Promise<any[]>;
+  RebuildProjectFacts(app: string): Promise<Record<string, any>>;
   GetDefaultComboName(): Promise<string>;
   SetDefaultComboName(name: string): Promise<void>;
   GetComboByName(name: string): Promise<ModelCombo>;
@@ -133,6 +148,12 @@ type WailsAppApi = {
   TestChannelDirect(channelId: string): Promise<Record<string, any>>;
   GetChannelSubscriptionStatus(channelId: string): Promise<ChannelSubscriptionStatus>;
   RefreshChannelSubscriptionToken(channelId: string): Promise<ChannelSubscriptionStatus>;
+  StartClaudeSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus>;
+  StartCodexSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus>;
+  StartGrokSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus>;
+  GetSubscriptionUsage(channelId: string): Promise<SubscriptionUsage>;
+  StartGeminiSubscriptionLogin(channelId: string, mode: string): Promise<ChannelSubscriptionStatus>;
+  StartAntigravitySubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus>;
   DiscoverModels(channelId: string): Promise<DiscoveredModel[]>;
   ListLogs(limit: number, offset: number): Promise<RequestLog[]>;
   ListLogsFiltered(limit: number, offset: number, status: string, channelId: string, timeFrom: string, timeTo: string, keyword: string): Promise<RequestLog[]>;
@@ -143,6 +164,7 @@ type WailsAppApi = {
   GetCodingToolSetups(): Promise<CodingToolStatus[]>;
   ApplyCodingToolSetup(tool: string): Promise<CodingToolStatus>;
   RevertCodingToolSetup(tool: string): Promise<void>;
+  RevertAllCodingToolSetups(): Promise<CodingToolRevertResult[]>;
   CopyCodingToolSnippet(tool: string): Promise<void>;
   OpenLogsDirectory(): Promise<void>;
   ResetLocalAccessToken(): Promise<LocalTokenStatus>;
@@ -170,6 +192,16 @@ type WailsAppApi = {
   FetchActiveGrants(): Promise<ActiveGrant[]>;
   SetSelectedGrant(grantID: string, relayURL: string): Promise<void>;
   GetSelectedGrant(): Promise<Record<string, any>>;
+  GetGrantUsageRequests(grantId: string, providerView: boolean, window: string, limit: number, offset: number, model: string, errorClass: string): Promise<Record<string, any>>;
+  GetGrantActivity(grantId: string, providerView: boolean): Promise<Record<string, any>>;
+  ReconcileGrant(grantId: string, providerView: boolean, windowStart: string, windowEnd: string): Promise<Record<string, any>>;
+  CreateGrantDispute(grantId: string, claimedAmountUSD: number, periodStart: string, periodEnd: string, requestIDs: string[], reason: string, detail: string): Promise<Record<string, any>>;
+  ListGrantDisputes(grantId: string, providerView: boolean): Promise<Record<string, any>>;
+  GetGrantDispute(grantId: string, providerView: boolean, disputeId: string): Promise<Record<string, any>>;
+  RespondGrantDispute(grantId: string, disputeId: string, response: string): Promise<Record<string, any>>;
+  ListEvidencePacks(grantId: string, providerView: boolean): Promise<Record<string, any>>;
+  DownloadEvidencePack(grantId: string, providerView: boolean, packId: string, format: string): Promise<Record<string, any>>;
+  GetPayoutItemDetail(itemId: string): Promise<Record<string, any>>;
   ClearSelectedGrant(): Promise<void>;
   GetGrantFallbackToBYOK(): Promise<boolean>;
   SetGrantFallbackToBYOK(enabled: boolean): Promise<void>;
@@ -193,16 +225,12 @@ type WailsAppApi = {
   ClearLogs(): Promise<void>;
   DeleteSession(app: string, sessionID: string): Promise<void>;
   SyncPlatformChannels(): Promise<void>;
+  SetPlatformChannelEnabled(channelID: string, enabled: boolean): Promise<void>;
   SyncLocalDataToCloud(): Promise<void>;
   OpenInBrowser(url: string): Promise<void>;
   CreateCheckoutSession(planId: string, quantity?: number): Promise<Record<string, any>>;
   GetPlatformAPIBaseURL(): Promise<string>;
   SetPlatformAPIBaseURL(url: string): Promise<void>;
-  StartTunnel(tunnelType: string): Promise<void>;
-  StopTunnel(): Promise<void>;
-  IsTunnelRunning(): Promise<boolean>;
-  GetTunnelStatus(): Promise<Record<string, unknown>>;
-  GetTunnelURL(): Promise<string>;
   GetProviderHealthMetrics(providerId?: string): Promise<ProviderHealthMetric[]>;
   GetProviderHealthSummary(): Promise<ProviderHealthSummary[]>;
   GetByokPolicies(): Promise<BYOKPolicy[]>;
@@ -220,6 +248,7 @@ type WailsAppApi = {
   GetMITMEnvHint(): Promise<Record<string, string>>;
   TestMITMDomain(domain: string): Promise<Record<string, any>>;
   RunDiagnostics(): Promise<Record<string, any>>;
+  RunDoctor(): Promise<Record<string, any>>;
   SetTLSFingerprintProfile(profile: string): Promise<void>;
   ListEvalSuites(): Promise<Record<string, any>[]>;
   CreateEvalSuite(suite: Record<string, any>): Promise<Record<string, any>>;
@@ -227,6 +256,8 @@ type WailsAppApi = {
   GetEvalScorecard(suiteID: string): Promise<Record<string, any>>;
   ListPlugins(): Promise<Record<string, any>[]>;
   TogglePlugin(pluginName: string, enabled: boolean): Promise<boolean>;
+  SetBudgetGuardBlock(block: boolean): Promise<void>;
+  SetWebhookNotifyURL(url: string): Promise<void>;
   GetPluginHooks(): Promise<Record<string, any>[]>;
   GetPluginAuditLog(): Promise<Record<string, any>[]>;
   GetMITMTargets(): Promise<Record<string, any>[]>;
@@ -254,6 +285,12 @@ type WailsAppApi = {
   GetRateLimitConfig(): Promise<Record<string, any>>;
   SetRateLimitConfig(config: Record<string, any>): Promise<void>;
   RegisterMarketNode(nodeURL: string, models: string[], protocols: string[]): Promise<Record<string, any>>;
+  RegisterTunnelMarketNode(models: string[], protocols: string[]): Promise<Record<string, any>>;
+  SetMarketNodeE2ERequired(required: boolean): Promise<Record<string, any>>;
+  SetClientTimezone(tz: string): Promise<void>;
+  GetClientMessages(): Promise<ClientMessageItem[]>;
+  GetUnreadClientMessageCount(): Promise<number>;
+  AckClientMessage(id: string, action: string): Promise<void>;
   GetMarketNodeStatus(): Promise<Record<string, any>>;
   DisableMarketNode(): Promise<void>;
   GetSecurityConfig(): Promise<SecurityConfig>;
@@ -267,7 +304,7 @@ type WailsAppApi = {
   ResetResponseCache(): Promise<void>;
 };
 
-function getAppApi(): WailsAppApi {
+export function getAppApi(): WailsAppApi {
   const win = window as unknown as {
     go?: {
       main?: { App?: WailsAppApi };
@@ -350,8 +387,63 @@ export async function refreshChannelSubscriptionToken(channelId: string): Promis
   return getAppApi().RefreshChannelSubscriptionToken(channelId);
 }
 
+// Claude subscription OAuth login (browser authorization-code + PKCE flow);
+// resolves with the subscription status once credentials are saved.
+export async function startClaudeSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartClaudeSubscriptionLogin(channelId);
+}
+
+// Codex subscription OAuth login (browser authorization-code + PKCE flow);
+// resolves with the subscription status once credentials are saved.
+export async function startCodexSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartCodexSubscriptionLogin(channelId);
+}
+
+// Gemini subscription OAuth login (browser authorization-code + PKCE flow);
+// resolves with the subscription status once credentials are saved.
+export async function startGeminiSubscriptionLogin(channelId: string, mode: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartGeminiSubscriptionLogin(channelId, mode);
+}
+
+// Antigravity subscription OAuth login (browser authorization-code + PKCE
+// flow); resolves with the subscription status once credentials are saved.
+export async function startAntigravitySubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartAntigravitySubscriptionLogin(channelId);
+}
+
+// Grok subscription OAuth login (browser authorization-code + PKCE
+// flow); resolves with the subscription status once credentials are saved.
+export async function startGrokSubscriptionLogin(channelId: string): Promise<ChannelSubscriptionStatus> {
+  return getAppApi().StartGrokSubscriptionLogin(channelId);
+}
+
+// SubscriptionUsage is a subscription plan-window snapshot
+// (percentages and reset times only, never tokens).
+export interface SubscriptionUsageWindow {
+  utilization: number;
+  resets_at?: string;
+}
+
+export interface SubscriptionUsage {
+  five_hour?: SubscriptionUsageWindow;
+  seven_day?: SubscriptionUsageWindow;
+  seven_day_sonnet?: SubscriptionUsageWindow;
+  seven_day_fable?: SubscriptionUsageWindow;
+  fetched_at: string;
+}
+
+// Probe the channel's subscription plan windows (Claude channels
+// only today); rejects with an explanatory error for other vendors.
+export async function getSubscriptionUsage(channelId: string): Promise<SubscriptionUsage> {
+  return getAppApi().GetSubscriptionUsage(channelId);
+}
+
 export async function syncPlatformChannels(): Promise<void> {
   return getAppApi().SyncPlatformChannels();
+}
+
+export async function setPlatformChannelEnabled(channelID: string, enabled: boolean): Promise<void> {
+  return getAppApi().SetPlatformChannelEnabled(channelID, enabled);
 }
 
 export async function syncCustomChannelsToCloud(channels: Record<string, any>[]): Promise<{ message: string; count: number }> {
@@ -606,6 +698,10 @@ export async function revertCodingToolSetup(tool: string): Promise<void> {
   return getAppApi().RevertCodingToolSetup(tool);
 }
 
+export async function revertAllCodingToolSetups(): Promise<CodingToolRevertResult[]> {
+  return getAppApi().RevertAllCodingToolSetups();
+}
+
 export async function copyCodingToolSnippet(tool: string): Promise<void> {
   return getAppApi().CopyCodingToolSnippet(tool);
 }
@@ -735,26 +831,6 @@ export async function getLocale(): Promise<string> {
   return getAppApi().GetLocale();
 }
 
-export async function startTunnel(tunnelType: string): Promise<void> {
-  return getAppApi().StartTunnel(tunnelType);
-}
-
-export async function stopTunnel(): Promise<void> {
-  return getAppApi().StopTunnel();
-}
-
-export async function isTunnelRunning(): Promise<boolean> {
-  return getAppApi().IsTunnelRunning();
-}
-
-export async function getTunnelStatus(): Promise<Record<string, unknown>> {
-  return getAppApi().GetTunnelStatus();
-}
-
-export async function getTunnelURL(): Promise<string> {
-  return getAppApi().GetTunnelURL();
-}
-
 export async function getOfficialComboTemplates(): Promise<ModelCombo[]> {
   return getAppApi().GetOfficialComboTemplates();
 }
@@ -844,6 +920,7 @@ export async function fetchActiveGrants(): Promise<ActiveGrant[]> {
   return getAppApi().FetchActiveGrants();
 }
 
+export { getGrantUsageRequests, getGrantActivity, reconcileGrant, createGrantDispute, listGrantDisputes, getGrantDispute, respondGrantDispute, listEvidencePacks, downloadEvidencePack, getPayoutItemDetail } from "./commands_market";
 export async function setSelectedGrant(grantID: string, relayURL: string): Promise<void> {
   return getAppApi().SetSelectedGrant(grantID, relayURL);
 }
@@ -930,6 +1007,26 @@ export async function simulateIntentRouting(prompt: string, model: string): Prom
 
 export async function getIntentScenarioStats(): Promise<any[]> {
   return getAppApi().GetIntentScenarioStats();
+}
+
+export async function getRoutingInstinct(): Promise<Record<string, any>> {
+  return getAppApi().GetRoutingInstinct();
+}
+
+export async function getStandingSummary(): Promise<Record<string, any>> {
+  return getAppApi().GetStandingSummary();
+}
+
+export async function getFactProjects(): Promise<string[]> {
+  return getAppApi().GetFactProjects();
+}
+
+export async function getProjectFacts(project: string): Promise<any[]> {
+  return getAppApi().GetProjectFacts(project);
+}
+
+export async function rebuildProjectFacts(app: string): Promise<Record<string, any>> {
+  return getAppApi().RebuildProjectFacts(app);
 }
 
 export async function getDefaultComboName(): Promise<string> {
@@ -1020,6 +1117,10 @@ export async function runDiagnostics(): Promise<Record<string, any>> {
   return getAppApi().RunDiagnostics();
 }
 
+export async function runDoctor(): Promise<Record<string, any>> {
+  return getAppApi().RunDoctor();
+}
+
 export async function setTLSFingerprintProfile(profile: string): Promise<void> {
   return getAppApi().SetTLSFingerprintProfile(profile);
 }
@@ -1042,6 +1143,14 @@ export async function getEvalScorecard(suiteID: string): Promise<Record<string, 
 
 export async function listPlugins(): Promise<Record<string, any>[]> {
   return getAppApi().ListPlugins();
+}
+
+export async function setBudgetGuardBlock(block: boolean): Promise<void> {
+  return getAppApi().SetBudgetGuardBlock(block);
+}
+
+export async function setWebhookNotifyURL(url: string): Promise<void> {
+  return getAppApi().SetWebhookNotifyURL(url);
 }
 
 export async function togglePlugin(pluginName: string, enabled: boolean): Promise<boolean> {
@@ -1203,6 +1312,50 @@ export async function registerMarketNode(
   protocols: string[],
 ): Promise<Record<string, any>> {
   return getAppApi().RegisterMarketNode(nodeURL, models, protocols);
+}
+
+export async function registerTunnelMarketNode(
+  models: string[],
+  protocols: string[],
+): Promise<Record<string, any>> {
+  return getAppApi().RegisterTunnelMarketNode(models, protocols);
+}
+
+export async function setMarketNodeE2ERequired(
+  required: boolean,
+): Promise<Record<string, any>> {
+  return getAppApi().SetMarketNodeE2ERequired(required);
+}
+
+export async function setClientTimezone(tz: string): Promise<void> {
+  return getAppApi().SetClientTimezone(tz);
+}
+
+// ClientMessageItem is one server→client message (private message or
+// ad) as delivered by the heartbeat (MSG-4/5, 2026-12-18).
+export interface ClientMessageItem {
+  id: string;
+  kind: string; // dm | ad
+  title: string;
+  body: string;
+  link_url?: string;
+  created_at: string;
+  expires_at?: string;
+  delivered_at?: string;
+  read_at?: string;
+  dismissed_at?: string;
+}
+
+export async function getClientMessages(): Promise<ClientMessageItem[]> {
+  return getAppApi().GetClientMessages();
+}
+
+export async function getUnreadClientMessageCount(): Promise<number> {
+  return getAppApi().GetUnreadClientMessageCount();
+}
+
+export async function ackClientMessage(id: string, action: "read" | "dismiss"): Promise<void> {
+  return getAppApi().AckClientMessage(id, action);
 }
 
 export async function getMarketNodeStatus(): Promise<Record<string, any>> {

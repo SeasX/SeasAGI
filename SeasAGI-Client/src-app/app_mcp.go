@@ -118,6 +118,10 @@ func (d *appMCPDataSource) SessionSnapshot() (map[string]interface{}, error) {
 	}, nil
 }
 
+func (d *appMCPDataSource) ListPlugins() ([]map[string]interface{}, error) {
+	return d.app.ListPlugins(), nil
+}
+
 func (d *appMCPDataSource) DBHealthCheck() (map[string]interface{}, error) {
 	return d.app.RunDiagnostics(), nil
 }

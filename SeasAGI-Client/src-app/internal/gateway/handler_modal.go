@@ -430,7 +430,9 @@ func (s *Service) forwardMultipartSTT(r *http.Request, providerCfg *providers.Pr
 		httpReq.Header.Set("Authorization", "Bearer "+providerCfg.APIKey)
 	}
 
-	return http.DefaultClient.Do(httpReq)
+	// Shared outbound client: the hop marker and redirect policy
+	// apply to this path like every other gateway egress.
+	return providers.SharedHTTPClient().Do(httpReq)
 }
 
 // writeUnsupportedEndpoint returns a stable unsupported_endpoint error code so clients can degrade accordingly (ENH-8 T5).

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/seasagi-icon.png">
+
+<!-- Primary Meta -->
+<title>比較 — SeasAGI</title>
+<meta name="title" content="比較 — SeasAGI">
+<meta name="description" content="SeasAGI vs 9Router / cc-switch / FreeLLMAPI：機能と位置づけを項目ごとに比較。利点のみ、明確な比較。">
+<meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,智能路由,API Key 管理,成本优化,开源 AI 网关,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
+<meta name="author" content="SeasAGI">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="language" content="ja">
+<meta name="rating" content="general">
+<meta name="distribution" content="global">
+<meta name="theme-color" content="#0A0F1A">
+<link rel="canonical" href="https://SeasAGI.ai/ja/compare.html">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://SeasAGI.ai/ja/compare.html">
+<meta property="og:title" content="比較 — SeasAGI">
+<meta property="og:description" content="SeasAGI vs 9Router / cc-switch / FreeLLMAPI：機能と位置づけを項目ごとに比較。利点のみ、明確な比較。">
+<meta property="og:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="SeasAGI Logo">
+<meta property="og:site_name" content="SeasAGI">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="ko_KR">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="比較 — SeasAGI">
+<meta name="twitter:description" content="SeasAGI vs 9Router / cc-switch / FreeLLMAPI：機能と位置づけを項目ごとに比較。利点のみ、明確な比較。">
+<meta name="twitter:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta name="twitter:image:alt" content="SeasAGI Logo">
+
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://SeasAGI.ai/compare.html">
+<link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/compare.html">
+<link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/compare.html">
+<link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/compare.html">
+<link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/compare.html">
+
+<!-- Performance -->
+<link rel="preload" href="../assets/fonts-ja.css" as="style">
+<link rel="stylesheet" href="../assets/fonts-ja.css">
+<link rel="preconnect" href="https://github.com">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="preconnect" href="https://discord.com">
+<link rel="dns-prefetch" href="https://discord.com">
+
+<!-- Structured Data -->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "比較 — SeasAGI",
+  "url": "https://SeasAGI.ai/ja/compare.html",
+  "inLanguage": "ja",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "SeasAGI",
+    "url": "https://SeasAGI.ai/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="SeasAGI">
+      <span class="brand-logo"><img src="../assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="features.html">機能</a>
+      <a href="architecture.html">アーキテクチャ</a>
+      <a href="compare.html" class="active" aria-current="page">比較</a>
+      <a href="channels.html">チャネル</a>
+      <a href="coding-tools.html">ツール接続</a>
+      <a href="model-index.html">指数</a>
+      <a href="opensource.html">オープンソース</a>
+      <a href="pricing.html">料金</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener" aria-label="GitHub">⭐</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener" aria-label="Discord">💬</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="index.html#download">ダウンロード</a>
+    <button class="lang-btn" id="langToggle">한국어</button>
+    <button class="lang-btn" id="menuToggle" type="button">Menu</button>
+  </div>
+</header>
+
+<aside class="side-panel" id="sidePanel" aria-hidden="true">
+  <h3>SeasAGI workspace</h3>
+  <p>One environment for models, channels, and the work between them.</p>
+  <div class="side-tabs"><button class="active" type="button">Today</button><button type="button">Channels</button><button type="button">Settings</button></div>
+  <div class="side-empty">Nothing needs your attention right now.</div>
+</aside>
+
+<main>
+<section class="section" id="compare">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">COMPARISON</span>
+        <h1 class="section-title">競争優位性</h1>
+        <p class="section-desc">SeasAGI vs 9Router / cc-switch / FreeLLMAPI — 利点のみ、明確な比較</p>
+      </div>
+      <div class="cmp-grid">
+        <article class="cmp-card" data-featured>
+          <div class="cmp-card-head"><span class="cmp-card-icon"><img src="../assets/seasagi-icon.png" alt="SeasAGI Logo" width="32" height="32"></span><div><div class="cmp-card-name">SeasAGI</div><span class="cmp-card-tag">Go</span><span class="cmp-card-tag">TypeScript</span></div></div>
+          <p class="cmp-card-desc">階層型 AI ゲートウェイ：オープンソースクライアント + コミュニティ + エンタープライズサーバー</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> ネイティブデスクトップアプリ（Wails + トレイ + 自動更新）</li>
+            <li><span class="adv-mark">✓</span> クライアントサイドプロキシ、Provider 直結、サーバーボトルネックなし</li>
+            <li><span class="adv-mark">✓</span> セッション粘着ルーティング（SHA1 + 30分 TTL）</li>
+            <li><span class="adv-mark">✓</span> 動的 429 ペナルティ + ソートプリセット</li>
+            <li><span class="adv-mark">✓</span> 完全なマルチテナント + 決済 + プランゲーティング</li>
+            <li><span class="adv-mark">✓</span> 18 実行器 + 6 変換器 + コンテンツフラット化</li>
+            <li><span class="adv-mark">✓</span> AI API トラフィックのワンクリック MITM プロキシ</li>
+            <li><span class="adv-mark">✓</span> RTK/Caveman Token 圧縮 + セマンティックキャッシュ</li>
+            <li><span class="adv-mark">✓</span> Fusion ルーティング + モデルファミリーフォールバック + Reasoning Replay</li>
+            <li><span class="adv-mark">✓</span> 診断センター + TLS フィンガープリント + スマートブレーカー</li>
+            <li><span class="adv-mark">✓</span> Eval + Plugin Hook + MCP Gateway</li>
+            <li><span class="adv-mark">✓</span> 監査/リスク/アラート + 4 言語 i18n</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">9️⃣</span><div><div class="cmp-card-name">9Router</div><span class="cmp-card-tag">Rust</span></div></div>
+          <p class="cmp-card-desc">Rust による高性能 LLM API ルーター</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Rust ネイティブの高性能、メモリセーフ</li>
+            <li><span class="adv-mark">✓</span> 軽量シングルバイナリデプロイ</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> デスクトップクライアントなし、ローカルゲートウェイプロキシなし</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> マルチテナント/課金/決済なし</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> セッション粘着/ペナルティ/ヘルスチェックなし</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> プロトコル変換/OAuth なし</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">⚡</span><div><div class="cmp-card-name">cc-switch</div><span class="cmp-card-tag">Go</span></div></div>
+          <p class="cmp-card-desc">Go による LLM API 切り替えプロキシ</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Go 実装、シンプルなデプロイ</li>
+            <li><span class="adv-mark">✓</span> 基本的なモデル切り替えとプロキシ</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> デスクトップクライアントなし、ローカルゲートウェイなし</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> マルチテナント/課金/決済なし</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> スマートルーティング/Combo/セッション粘着なし</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 可視化/分析/コスト推定なし</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">🆓</span><div><div class="cmp-card-name">FreeLLMAPI</div><span class="cmp-card-tag">Node.js</span><span class="cmp-card-tag">TypeScript</span></div></div>
+          <p class="cmp-card-desc">セルフホスト LLM API ゲートウェイ、フルスタック TypeScript</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> フルスタック TypeScript、高い開発効率</li>
+            <li><span class="adv-mark">✓</span> 動的 429 ペナルティ + Fallback ソートプリセット</li>
+            <li><span class="adv-mark">✓</span> 豊富な分析可視化 + Playground</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> デスクトップクライアントなし、サーバープロキシ単一障害点ボトルネック</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> マルチテナント/課金/決済なし</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> プロトコル変換/OAuth/Keychain なし</li>
+          </ul>
+        </article>
+      </div>
+      <div class="cmp-table-wrap">
+        <table class="cmp-table">
+          <thead><tr>
+            <th>機能</th>
+            <th>SeasAGI</th><th>9Router</th><th>cc-switch</th><th>FreeLLMAPI</th>
+          </tr></thead>
+          <tbody>
+            <tr><td>ネイティブデスクトップクライアント</td><td class="cmp-yes">✓ Wails</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>ローカルゲートウェイプロキシ</td><td class="cmp-yes">✓ 直接</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-partial">△ サーバー</td></tr>
+            <tr><td>セッション粘着ルーティング</td><td class="cmp-yes">✓ SHA1</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓ SHA1</td></tr>
+            <tr><td>動的 429 ペナルティ</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Key ヘルスチェック</td><td class="cmp-yes">✓ 5min</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Per-key Cooldown</td><td class="cmp-yes">✓ 120s</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>マルチテナント + 決済</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>プロトコル変換</td><td class="cmp-yes">✓ 6 種</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>OAuth PKCE</td><td class="cmp-yes">✓ 4 Provider</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Keychain ストレージ</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>コスト推定</td><td class="cmp-yes">✓ GPT-4o</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>エラー分類</td><td class="cmp-yes">✓ 7 種類</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>リクエストタイムライン</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Playground</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Combo ドラッグソート</td><td class="cmp-yes">✓ @dnd-kit</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓ @dnd-kit</td></tr>
+            <tr><td>Token マーケット</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>管理面認証 / 本番キー fail-fast</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Token 圧縮 / セマンティックキャッシュ</td><td class="cmp-yes">✓ RTK + Caveman</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Fusion ルーティング / ファミリーフォールバック</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Responses API 変換</td><td class="cmp-yes">✓ 双方向</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>A2A / Per-key Quota / CLI</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>監査/リスク/アラート</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>診断 / プロキシヘルス</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>TLS フィンガープリント / スマートブレーカー</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Eval / パフォーマンス監査</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Plugin Hook / MCP Gateway</td><td class="cmp-yes">✓ 14+20</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>i18n</td><td class="cmp-yes">✓ 4 言語</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="../assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+      <p class="footer-tagline">ローカル LLM API スマートゲートウェイ</p>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">プロダクト</h4>
+      <a href="features.html">機能特性</a>
+      <a href="model-index.html">AI モデル指数</a>
+      <a href="index.html#download">ダウンロード</a>
+      <a href="pricing.html">料金プラン</a>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">リソース</h4>
+      <a href="https://SeasAGI.ai" target="_blank" rel="noopener">公式サイト</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span class="footer-copy">© 2026 SeasAGI. クライアント GPL 3.0 · クラウドコミュニティ版 AGPL 3.0 · エンタープライズ版クローズドソース</span>
+    <span><a href="./privacy.html">プライバシーポリシー</a> · <a href="./terms.html">利用規約</a> · <a href="https://github.com/SeasX/SeasAGI/blob/main/LICENSE" target="_blank" rel="noopener">ライセンス</a></span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="entModal">
+  <div class="modal-box">
+    <div class="modal-close">&times;</div>
+    <h3>エンタープライズ版お問い合わせ</h3>
+    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">以下の情報をご入力ください。担当チームが 2 営業日以内にご連絡いたします。</p>
+    <form id="entForm">
+      <div class="form-row"><input type="text" name="contact" placeholder="お名前" required/></div>
+      <div class="form-row"><input type="email" name="email" placeholder="メールアドレス" required/></div>
+      <div class="form-row"><input type="text" name="cname" placeholder="会社名" required/></div>
+      <div class="form-row"><input type="text" name="tsize" placeholder="チーム規模"/></div>
+      <div class="form-row"><input type="text" name="ucase" placeholder="ユースケース"/></div>
+      <div class="form-row"><textarea name="msg" rows="3" placeholder="追加メッセージ"></textarea></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">送信</button>
+    </form>
+  </div>
+</div>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

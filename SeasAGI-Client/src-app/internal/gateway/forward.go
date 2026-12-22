@@ -17,6 +17,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/keychain"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
+	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 	"github.com/SeasAGI/SeasAGI-Client/internal/providers"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
@@ -29,7 +30,7 @@ var channelKeyProvider = keychain.GetChannelKey
 func (s *Service) grantClient() *http.Client {
 	s.grantHTTPClientOnce.Do(func() {
 		if s.grantHTTPClient == nil {
-			s.grantHTTPClient = &http.Client{Timeout: 300 * time.Second}
+			s.grantHTTPClient = &http.Client{Timeout: 300 * time.Second, Transport: providers.SharedTransport(), CheckRedirect: providers.SecureRedirectPolicyFunc}
 		}
 	})
 	return s.grantHTTPClient
@@ -148,7 +149,7 @@ func holdWait(backoff time.Duration, nextReady, deadline time.Time) time.Duratio
 // orderCandidates applies session stickiness, health filtering, enterprise-first ordering and
 // penalty sorting to the routing plan.
 func (s *Service) orderCandidates(candidates []routing.PlanStep, sessionKey string, optCfg config.OptimizationConfig) []routing.PlanStep {
-	if optCfg.StickyEnabled {
+	if optCfg.StickyEnabled && s.pluginActive(plugin.NameSessionSticky) {
 		candidates = s.resolver.ReorderBySession(candidates, sessionKey)
 	}
 
@@ -316,6 +317,17 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 		if err := ctx.Err(); err != nil {
 			res.fatal = clientCanceledError(err)
 			return res
+		}
+
+		// R2-D5 pre-flight: a free channel the latest catalog snapshot
+		// marks unusable (quota exhausted, locked, ended) is skipped
+		// before dispatch instead of burning an upstream attempt.
+		if provider := s.freeChannelProviderFor(step.Channel.ChannelID); provider != "" && s.freeChannelBlocked(provider) {
+			attempt.Status = "free_quota_exhausted"
+			attempt.Error = "free channel quota exhausted or unavailable"
+			recordAttempt()
+			res.lastErr = fmt.Errorf("free channel %s quota exhausted", provider)
+			continue
 		}
 
 		cb := s.getCircuitBreaker(step.Channel.ChannelID)
@@ -537,7 +549,27 @@ func (s *Service) forwardPass(ctx context.Context, sorted []routing.PlanStep, re
 		attempt.Error = s.sanitizeClientError(errMsg)
 		res.lastErr = execErr
 
+		// Plugin surface: an upstream 429 fires onRateLimit, and the
+		// failover-429 plugin's switch decides whether it may fail over
+		// to the next candidate at all.
+		var pe429 *providers.ProviderError
+		is429 := errors.As(execErr, &pe429) && pe429.StatusCode == http.StatusTooManyRequests
+		if is429 {
+			s.emitPlugin(plugin.HookOnRateLimit, &plugin.PluginContext{
+				RequestID: "",
+				Model:     req.Model,
+				Provider:  step.Channel.ProviderType,
+				Metadata:  map[string]interface{}{"channel_id": step.Channel.ChannelID},
+			})
+		}
 		outcome := policy.judge(execErr)
+		if outcome.retry && is429 && !s.pluginActive(plugin.NameFailover429) {
+			attempt.Status = "failure"
+			recordAttempt()
+			res.fatal = execErr
+			res.step = &step
+			return res
+		}
 		if outcome.retry {
 			attempt.Status = "retryable_failure"
 			var pe *providers.ProviderError
@@ -617,6 +649,7 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 
 	// P2-6: subscription accounts prefer the OAuth token and fall back to the API Key if refresh fails; when neither is available, return an explicit error
 	// rather than silently sending an unauthenticated request (otherwise upstream just returns a hard-to-diagnose 401).
+	credentialMode := ""
 	if channel.OAuthRefreshToken != "" && channel.OAuthTokenURL != "" {
 		// Prefer the latest rotated refresh token in memory to avoid reusing a stale, invalidated token (CL-11).
 		refreshToken := channel.OAuthRefreshToken
@@ -634,10 +667,27 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 		if err != nil {
 			return nil, err
 		}
+		credentialMode = mode
 		if mode == providers.CredentialModeAPIKey {
 			logging.Warningf("gateway: 订阅账户令牌刷新失败，已降级到 API Key（channel %s）", channel.ChannelID)
 		}
 		apiKey = credential
+	}
+
+	providerSpecificConfig := channel.ProviderSpecificConfig
+	if credentialMode == providers.CredentialModeOAuth {
+		// Thread the Codex account id captured at login/refresh to
+		// the executor (ChatGPT-Account-Id header). Copy the map so
+		// the channel's own config is never mutated; a value stored
+		// on the channel at login wins over the cached one.
+		if cached := s.oauthRefresher.GetToken(channel.ChannelID); cached != nil && cached.ChatGPTAccountID != "" &&
+			providerSpecificConfig[providers.CodexAccountIDConfigKey] == "" {
+			providerSpecificConfig = make(map[string]string, len(channel.ProviderSpecificConfig)+1)
+			for k, v := range channel.ProviderSpecificConfig {
+				providerSpecificConfig[k] = v
+			}
+			providerSpecificConfig[providers.CodexAccountIDConfigKey] = cached.ChatGPTAccountID
+		}
 	}
 
 	return &providers.ProviderConfig{
@@ -645,8 +695,9 @@ func (s *Service) providerConfigForChannel(channel config.Channel) (*providers.P
 		ProviderType:           channel.ProviderType,
 		BaseURL:                channel.BaseURL,
 		APIKey:                 apiKey,
+		CredentialMode:         credentialMode,
 		PlatformToken:          s.authSvc.GetPlatformToken(),
-		ProviderSpecificConfig: channel.ProviderSpecificConfig,
+		ProviderSpecificConfig: providerSpecificConfig,
 	}, nil
 }
 
@@ -782,14 +833,29 @@ type grantRelayError struct {
 	StatusCode int
 	Code       string
 	Message    string
+	// RelayRequestID is the relay's billing request id for this call
+	// (X-SeasAGI-Request-Id response header), kept so the local log
+	// can be matched against the platform ledger even when the call
+	// failed (P0 reconciliation).
+	RelayRequestID string
 }
 
 func (e *grantRelayError) Error() string { return e.Message }
 
+// relayRequestIDFromErr returns the relay billing request id carried
+// by a grant relay error, or "" for any other error.
+func relayRequestIDFromErr(err error) string {
+	var gre *grantRelayError
+	if errors.As(err, &gre) && gre != nil {
+		return gre.RelayRequestID
+	}
+	return ""
+}
+
 // parseGrantRelayError parses a relay error body: {"error":"...","code":"grant_exhausted"}.
 // On parse failure it keeps the raw text and sets code to grant_relay_error.
-func parseGrantRelayError(status int, body []byte) *grantRelayError {
-	ge := &grantRelayError{StatusCode: status, Code: "grant_relay_error", Message: fmt.Sprintf("grant relay returned %d: %s", status, string(body))}
+func parseGrantRelayError(status int, body []byte, relayRequestID string) *grantRelayError {
+	ge := &grantRelayError{StatusCode: status, Code: "grant_relay_error", Message: fmt.Sprintf("grant relay returned %d: %s", status, string(body)), RelayRequestID: relayRequestID}
 	var payload struct {
 		Error string `json:"error"`
 		Code  string `json:"code"`
@@ -816,6 +882,18 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 	upstreamModel, requestedPath string, bodyBytes []byte) (*http.Response, error) {
 	client := s.grantClient()
 
+	// The model this call is accounted under: the upstream model when
+	// the caller pinned one, else the model named in the request body.
+	// Resolved up front so failed calls can be activity-reported too.
+	model := upstreamModel
+	if model == "" {
+		var probe struct {
+			Model string `json:"model"`
+		}
+		_ = json.Unmarshal(bodyBytes, &probe)
+		model = probe.Model
+	}
+
 	body := bodyBytes
 	if upstreamModel != "" {
 		var payload map[string]any
@@ -827,12 +905,43 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 		}
 	}
 
+	// TM-18: seal the request when the seller's node publishes an
+	// E2E key. The relay then handles only the envelope; the seller
+	// requires-E2E case fails closed when no key is available.
+	// TM-21 (review): E2E v1 is carried by the chat completions
+	// endpoint only — the relay rejects sealed envelopes elsewhere.
+	// Non-chat grant calls keep their plaintext behavior unless the
+	// seller requires E2E, which fails here with a clear error
+	// instead of sending a call the relay would reject anyway.
+	sealed := false
+	var sealRespKey []byte
+	var sealReqID string
+	sealable := grantRelayPath(sourceFormat, requestedPath) == "/relay/chat/completions"
+	if info := s.e2eInfoForGrant(grantID); info != nil {
+		switch {
+		case sealable && info.PubKey != "":
+			envBytes, respKey, reqID, serr := sealE2ERequest(info.PubKey, grantID, body)
+			if serr != nil {
+				return nil, fmt.Errorf("sealing market request failed: %w", serr)
+			}
+			body = envBytes
+			sealed, sealRespKey, sealReqID = true, respKey, reqID
+		case info.Required && !sealable:
+			return nil, fmt.Errorf("seller requires end-to-end encryption, which this endpoint cannot carry yet (chat completions only)")
+		case info.Required:
+			return nil, fmt.Errorf("seller requires end-to-end encryption but no node key is available for this grant")
+		}
+	}
+
 	url := strings.TrimRight(relayURL, "/") + grantRelayPath(sourceFormat, requestedPath)
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if sealed {
+		req.Header.Set(e2eHeader, "1")
+	}
 	req.Header.Set("Authorization", "Bearer "+s.authSvc.GetPlatformToken())
 	req.Header.Set("X-Grant-Id", grantID)
 	if upstreamModel != "" {
@@ -847,14 +956,78 @@ func (s *Service) forwardViaGrant(ctx context.Context, relayURL, grantID string,
 
 	resp, err := client.Do(req)
 	if err != nil {
+		// TM-6/P0: a bought call that never got a response still counts
+		// in the activity window, as an error.
+		recordMarketActivityResult("buyer", grantID, model, 0, 0, true)
 		return nil, err
 	}
 	if resp.StatusCode >= 400 {
-		bodyBytes, _ := io.ReadAll(resp.Body)
+		errBody, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		return nil, parseGrantRelayError(resp.StatusCode, bodyBytes)
+		if sealed {
+			if plain, perr := io.ReadAll(newE2EDecryptReader(io.NopCloser(bytes.NewReader(errBody)), sealRespKey, grantID, sealReqID)); perr == nil && len(plain) > 0 {
+				errBody = plain
+			}
+		}
+		// TM-6/P0: relay error responses count as error outcomes in
+		// the activity window (error bodies carry no usage object).
+		recordMarketActivityResult("buyer", grantID, model, 0, 0, true)
+		return nil, parseGrantRelayError(resp.StatusCode, errBody, resp.Header.Get(nodeHeaderRequestID))
 	}
+	// TM-6: count this consumption for the 30s activity report. The
+	// tail reader extracts the usage object when the body completes.
+	if sealed {
+		// TM-18: the tail reader must see plaintext (it extracts
+		// usage for the TM-6 buyer report), so decryption sits
+		// directly on the wire body.
+		resp.Body = newE2EDecryptReader(resp.Body, sealRespKey, grantID, sealReqID)
+	}
+	resp.Body = &usageTailReader{ReadCloser: resp.Body, grantID: grantID, model: model}
 	return resp, nil
+}
+
+// grantE2EInfo mirrors the platform's per-grant E2E view
+// (GET /token-market/grants/:id/e2e-key).
+type grantE2EInfo struct {
+	Available bool   `json:"available"`
+	Required  bool   `json:"e2e_required"`
+	PubKey    string `json:"e2e_pubkey"`
+	NodeID    string `json:"node_id"`
+}
+
+type cachedE2EInfo struct {
+	info *grantE2EInfo
+	at   time.Time
+}
+
+// e2eInfoForGrant fetches (and briefly caches) the seller node's
+// E2E parameters for a grant. A fetch error serves the last known
+// value when one exists — a seller's require-E2E stance must not be
+// forgotten just because the platform hiccuped.
+func (s *Service) e2eInfoForGrant(grantID string) *grantE2EInfo {
+	s.e2eInfoMu.Lock()
+	defer s.e2eInfoMu.Unlock()
+	if s.e2eInfoCache == nil {
+		s.e2eInfoCache = make(map[string]*cachedE2EInfo)
+	}
+	if hit, ok := s.e2eInfoCache[grantID]; ok && time.Since(hit.at) < time.Minute {
+		return hit.info
+	}
+	status, raw, err := s.authSvc.DoPlatformRequest(http.MethodGet, "/token-market/grants/"+grantID+"/e2e-key", nil)
+	if err == nil && status < 400 {
+		var payload struct {
+			Data grantE2EInfo `json:"data"`
+		}
+		if json.Unmarshal(raw, &payload) == nil {
+			info := payload.Data
+			s.e2eInfoCache[grantID] = &cachedE2EInfo{info: &info, at: time.Now()}
+			return &info
+		}
+	}
+	if hit, ok := s.e2eInfoCache[grantID]; ok {
+		return hit.info
+	}
+	return nil
 }
 
 // grantRelayPath selects the relay endpoint by source protocol.

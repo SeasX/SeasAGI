@@ -1,15 +1,16 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAppStore } from "../stores/appStore";
 import { useTranslation } from "../i18n";
-import { getAppConfig, getCloudBilling, getRuntimeStatus, fetchFreeChannels, platformRequest } from "../utils/commands";
+import { getAppConfig, getCloudBilling, getRuntimeStatus, fetchFreeChannels, platformRequest, setClientTimezone, getUnreadClientMessageCount, type ClientMessageItem } from "../utils/commands";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { useConfigSync } from "../hooks/useConfigSync";
 import { useMarketStore } from "../stores/marketStore";
 import { normalizeFreeChannels } from "../utils/freeChannels";
 import seasagiIcon from "../assets/seasagi-icon.png";
 
 // Injected at build time from scripts/version.txt via VITE_APP_VERSION; falls back to the source default when not injected.
-const appVersion = import.meta.env.VITE_APP_VERSION || "0.2.7";
+const appVersion = import.meta.env.VITE_APP_VERSION || "0.3.0";
 
 type AppIconName =
   | "home"
@@ -30,35 +31,24 @@ type AppIconName =
   | "trophy"
   | "diagnostics"
   | "plugin"
+  | "mail"
   | "chevron";
 
-type NavEntry =
-  | { kind: "item"; to: string; label: string; icon: AppIconName; cloudOnly?: boolean; paidOnly?: boolean }
-  | { kind: "group"; id: string; label: string; icon: AppIconName; children: Array<{ to: string; label: string; icon: AppIconName; cloudOnly?: boolean; paidOnly?: boolean }> };
+type NavEntry = { kind: "item"; to: string; label: string; icon: AppIconName; cloudOnly?: boolean; paidOnly?: boolean };
 
+// NAV slim-down (2026-12-18): the sidebar keeps only the seven daily
+// entries. The rest moved to where it belongs — subscription / usage /
+// team / enterprise live in the account menu in the sidebar footer,
+// the access token / coding tools / plugins pages are linked from a
+// Settings tab, the model index is an entry card on Home, and the
+// playground is a tab in the logs hub. All routes stay unchanged.
 const navEntries: NavEntry[] = [
   { kind: "item", to: "/", label: "nav.home", icon: "home" },
   { kind: "item", to: "/channels", label: "nav.channels", icon: "channels" },
   { kind: "item", to: "/combo-workbench", label: "nav.comboWorkbench", icon: "layers" },
-  { kind: "item", to: "/playground", label: "nav.playground", icon: "playground" },
-  { kind: "item", to: "/coding-tools", label: "nav.codingTools", icon: "terminal" },
+  { kind: "item", to: "/token-market", label: "nav.tokenMarket", icon: "store", paidOnly: true },
+  { kind: "item", to: "/messages", label: "nav.messages", icon: "mail" },
   { kind: "item", to: "/logs", label: "nav.logs", icon: "logs" },
-  { kind: "item", to: "/diagnostics", label: "nav.diagnostics", icon: "diagnostics" },
-  { kind: "item", to: "/model-index", label: "nav.modelIndex", icon: "trophy" },
-  { kind: "group", id: "data-security", label: "nav.dataSecurity", icon: "key", children: [
-    { to: "/access-token", label: "nav.accessToken", icon: "key" },
-  ]},
-  { kind: "group", id: "data-compliance", label: "nav.dataCompliance", icon: "combo", children: [
-    { to: "/enterprise", label: "nav.enterprise", icon: "combo", paidOnly: true },
-  ]},
-  { kind: "group", id: "budget-control", label: "nav.budgetControl", icon: "subscription", children: [
-    { to: "/subscription", label: "nav.subscription", icon: "subscription", paidOnly: true },
-    { to: "/usage", label: "nav.usage", icon: "usage" },
-    { to: "/token-market", label: "nav.tokenMarket", icon: "store", paidOnly: true },
-  ]},
-  { kind: "group", id: "audit-governance", label: "nav.auditGovernance", icon: "logs", children: [
-    { to: "/plugins", label: "nav.plugins", icon: "plugin" },
-  ]},
   { kind: "item", to: "/settings", label: "nav.settings", icon: "settings" },
 ];
 
@@ -124,6 +114,8 @@ function AppIcon({ name, className = "" }: { name: AppIconName; className?: stri
       return <svg {...props}><path d="M12 2a10 10 0 100 20 10 10 0 000-20z" /><path d="M12 6v6l4 2" /></svg>;
     case "plugin":
       return <svg {...props}><path d="M9 3v4M15 3v4M7 7h10v4a3 3 0 01-3 3h-4a3 3 0 01-3-3V7z" /><path d="M12 14v4M10 21h4" /></svg>;
+    case "mail":
+      return <svg {...props}><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M4 7.5l8 6 8-6" /></svg>;
     case "chevron":
       return <svg {...props}><path d="M6 9l6 6 6-6" /></svg>;
     default:
@@ -142,37 +134,66 @@ export function Layout({ children }: { children: ReactNode }) {
   const setPaidCapabilities = useAppStore((s) => s.setPaidCapabilities);
   const location = useLocation();
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
-  const toggleGroup = (id: string) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  // Auto-expand group containing current route
+  // TM-7: hand the exact IANA timezone to the backend for the
+  // presence heartbeat's geography derivation.
   useEffect(() => {
-    for (const entry of navEntries) {
-      if (entry.kind === "group") {
-        for (const child of entry.children) {
-          if (location.pathname === child.to || (child.to !== "/" && location.pathname.startsWith(child.to))) {
-            setExpandedGroups((prev) => new Set(prev).add(entry.id));
-            return;
-          }
-        }
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz) void setClientTimezone(tz).catch(() => undefined);
+    } catch {
+      // Intl unavailable — the backend falls back to OS detection.
+    }
+  }, []);
+
+  // MSG-5 (2026-12-18): unread-message badge + arrival toast. The
+  // count lives in the backend inbox cache; the heartbeat event
+  // refreshes it the moment new messages land.
+  const navigate = useNavigate();
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [messageToast, setMessageToast] = useState<ClientMessageItem | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const n = await getUnreadClientMessageCount();
+        if (!cancelled) setUnreadMessages(n || 0);
+      } catch {
+        // Logged out or offline — the badge just stays as it is.
       }
-    }
-    // Also check enterprise route
-    if (location.pathname === "/enterprise") {
-      setExpandedGroups((prev) => new Set(prev).add("data-compliance"));
-    }
+    };
+    void refresh();
+    const timer = setInterval(refresh, 60_000);
+    const off = EventsOn("client-messages-received", (fresh: ClientMessageItem[]) => {
+      void refresh();
+      if (Array.isArray(fresh) && fresh.length > 0) {
+        setMessageToast(fresh[0]);
+      }
+    });
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      if (typeof off === "function") off();
+    };
+  }, []);
+
+  useEffect(() => {
+    void getUnreadClientMessageCount()
+      .then((n) => setUnreadMessages(n || 0))
+      .catch(() => undefined);
   }, [location.pathname]);
+
+  useEffect(() => {
+    setAccountMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!messageToast) return;
+    const timer = setTimeout(() => setMessageToast(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [messageToast]);
 
   const isAuthPage = location.pathname === "/auth";
   useEffect(() => {
@@ -322,77 +343,55 @@ export function Layout({ children }: { children: ReactNode }) {
                   >
                     <span className="nav-icon"><AppIcon name={entry.icon} /></span>
                     <span className="nav-label">{t(entry.label)}</span>
+                    {entry.to === "/messages" && unreadMessages > 0 && (
+                      <span className="nav-badge">{unreadMessages > 99 ? "99+" : unreadMessages}</span>
+                    )}
                   </NavLink>
                 );
               }
-              // Group: skip data-compliance if not enterprise
-              if (entry.id === "data-compliance" && !(auth.is_logged_in && cloudBilling?.plan_id === "enterprise")) {
-                return null;
-              }
-              // Community server has no paid modules: hide paid-only children (and the group if empty).
-              const visibleChildren = entry.children.filter((child) => !(child.paidOnly && paidCapabilities === false));
-              if (visibleChildren.length === 0) return null;
-              const isExpanded = expandedGroups.has(entry.id);
-              return (
-                <div key={entry.id} className="nav-group">
-                  <button type="button" className="nav-group-header" onClick={() => toggleGroup(entry.id)}>
-                    <span className="nav-icon"><AppIcon name={entry.icon} /></span>
-                    <span className="nav-label">{t(entry.label)}</span>
-                    <span className={`nav-chevron ${isExpanded ? "expanded" : ""}`}><AppIcon name="chevron" /></span>
-                  </button>
-                  {isExpanded && (
-                    <div className="nav-group-children">
-                      {visibleChildren.map((child) => {
-                        const childDisabled = !!child.cloudOnly && !auth.is_logged_in;
-                        if (childDisabled) {
-                          return (
-                            <div key={child.to} className="nav-item nav-item-disabled nav-sub-item" aria-disabled="true" title={t("tokenMarket.loginToUse")} onClick={() => window.location.assign("#/auth")}>
-                              <span className="nav-icon"><AppIcon name={child.icon} /></span>
-                              <span className="nav-label">{t(child.label)}</span>
-                              <span className="nav-cloud-lock" title={t("tokenMarket.loginToUse")}><AppIcon name="lock" /></span>
-                            </div>
-                          );
-                        }
-                        return (
-                          <NavLink
-                            key={child.to}
-                            to={child.to}
-                            end={child.to === "/"}
-                            className={({ isActive }) => `nav-item nav-sub-item ${isActive ? "active" : ""}`}
-                          >
-                            <span className="nav-icon"><AppIcon name={child.icon} /></span>
-                            <span className="nav-label">{t(child.label)}</span>
-                          </NavLink>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
             })}
-            {auth.is_logged_in && (cloudBilling?.plan_id === "teams" || cloudBilling?.plan_id === "enterprise") && (
-              <NavLink
-                to="/team"
-                className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
-              >
-                <span className="nav-icon"><AppIcon name="combo" /></span>
-                <span className="nav-label">{t("nav.team")}</span>
-              </NavLink>
-            )}
           </nav>
           
           <div className="sidebar-footer">
             <div className="user-profile-bar">
               {auth.is_logged_in ? (
-                <div className="user-avatar-section">
-                  <div className="user-avatar-container">
-                    <div className="user-avatar">{auth.email?.[0]?.toUpperCase() || "U"}</div>
-                    <div className="status-indicator online" />
-                  </div>
-                  <div className="user-info-text">
-                    <div className="user-name">{auth.email?.split("@")[0] || t("layout.loggedIn")}</div>
-                    <div className="user-status-text">{t("layout.online")}</div>
-                  </div>
+                <div className="account-menu-wrap">
+                  {accountMenuOpen && (
+                    <div className="account-menu">
+                      {paidCapabilities !== false && (
+                        <NavLink to="/subscription" className="account-menu-item">
+                          <AppIcon name="subscription" />
+                          <span>{t("nav.subscription")}</span>
+                        </NavLink>
+                      )}
+                      <NavLink to="/usage" className="account-menu-item">
+                        <AppIcon name="usage" />
+                        <span>{t("nav.usage")}</span>
+                      </NavLink>
+                      {(cloudBilling?.plan_id === "teams" || cloudBilling?.plan_id === "enterprise") && (
+                        <NavLink to="/team" className="account-menu-item">
+                          <AppIcon name="combo" />
+                          <span>{t("nav.team")}</span>
+                        </NavLink>
+                      )}
+                      {cloudBilling?.plan_id === "enterprise" && paidCapabilities !== false && (
+                        <NavLink to="/enterprise" className="account-menu-item">
+                          <AppIcon name="combo" />
+                          <span>{t("nav.enterprise")}</span>
+                        </NavLink>
+                      )}
+                    </div>
+                  )}
+                  <button type="button" className="user-avatar-section account-menu-toggle" onClick={() => setAccountMenuOpen((v) => !v)}>
+                    <div className="user-avatar-container">
+                      <div className="user-avatar">{auth.email?.[0]?.toUpperCase() || "U"}</div>
+                      <div className="status-indicator online" />
+                    </div>
+                    <div className="user-info-text">
+                      <div className="user-name">{auth.email?.split("@")[0] || t("layout.loggedIn")}</div>
+                      <div className="user-status-text">{t("layout.online")}</div>
+                    </div>
+                  </button>
                 </div>
               ) : (
                 <NavLink to="/auth" className="user-avatar-section guest">
@@ -430,6 +429,35 @@ export function Layout({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
+      {messageToast && (
+        <div
+          className="message-toast"
+          role="button"
+          onClick={() => {
+            setMessageToast(null);
+            navigate("/messages");
+          }}
+        >
+          <span className="message-toast-icon"><AppIcon name="mail" /></span>
+          <span className="message-toast-text">
+            <strong>
+              {messageToast.kind === "ad" ? `${t("messages.adTag")} · ` : ""}
+              {messageToast.title}
+            </strong>
+            <span className="message-toast-body">{messageToast.body}</span>
+          </span>
+          <button
+            type="button"
+            className="message-toast-close"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMessageToast(null);
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }

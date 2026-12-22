@@ -201,3 +201,63 @@ func TestWeakSecretReason(t *testing.T) {
 		t.Fatalf("strong secret reported weak: %q", reason)
 	}
 }
+
+// CheckStartupSecrets must name every missing secret so the operator sees
+// exactly what to configure (regression test for the silent exit on startup).
+func TestCheckStartupSecretsProductionAllMissing(t *testing.T) {
+	t.Setenv("GIN_MODE", "release")
+	t.Setenv("SEASAGI_ALLOW_DEV_SECRETS", "")
+	clearRequiredSecrets(t)
+
+	err := CheckStartupSecrets()
+	if err == nil {
+		t.Fatal("expected an error when all secrets are missing")
+	}
+	for _, name := range requiredSecrets {
+		if !strings.Contains(err.Error(), name) {
+			t.Fatalf("error should name %s, got: %v", name, err)
+		}
+	}
+}
+
+// A weak secret must be reported by name, together with the missing ones.
+func TestCheckStartupSecretsProductionWeakAndMissing(t *testing.T) {
+	t.Setenv("GIN_MODE", "release")
+	t.Setenv("SEASAGI_ALLOW_DEV_SECRETS", "")
+	clearRequiredSecrets(t)
+	t.Setenv("JWT_SECRET", "short")
+
+	err := CheckStartupSecrets()
+	if err == nil {
+		t.Fatal("expected an error for a weak secret")
+	}
+	if !strings.Contains(err.Error(), "JWT_SECRET") {
+		t.Fatalf("error should name the weak JWT_SECRET, got: %v", err)
+	}
+	if !strings.Contains(err.Error(), "ADMIN_SECRET") {
+		t.Fatalf("error should name the missing ADMIN_SECRET, got: %v", err)
+	}
+}
+
+// Strong secrets pass the check.
+func TestCheckStartupSecretsProductionStrong(t *testing.T) {
+	t.Setenv("GIN_MODE", "release")
+	t.Setenv("SEASAGI_ALLOW_DEV_SECRETS", "")
+	for _, name := range requiredSecrets {
+		t.Setenv(name, strongSecret(strings.ToLower(name)))
+	}
+
+	if err := CheckStartupSecrets(); err != nil {
+		t.Fatalf("expected nil for strong secrets, got: %v", err)
+	}
+}
+
+// Development mode never blocks startup: secrets are auto-generated instead.
+func TestCheckStartupSecretsDevMode(t *testing.T) {
+	t.Setenv("GIN_MODE", "debug")
+	clearRequiredSecrets(t)
+
+	if err := CheckStartupSecrets(); err != nil {
+		t.Fatalf("expected nil in dev mode, got: %v", err)
+	}
+}

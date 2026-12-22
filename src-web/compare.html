@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="./assets/favicon.png">
+<link rel="apple-touch-icon" href="./assets/seasagi-icon.png">
+
+<!-- Primary Meta -->
+<title>Compare — SeasAGI</title>
+<meta name="title" content="Compare — SeasAGI">
+<meta name="description" content="SeasAGI vs 9Router, cc-switch and FreeLLMAPI: a side-by-side comparison of features and positioning, advantages only, clearly laid out.">
+<meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
+<meta name="author" content="SeasAGI">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="language" content="en">
+<meta name="rating" content="general">
+<meta name="distribution" content="global">
+<meta name="theme-color" content="#0A0F1A">
+<link rel="canonical" href="https://SeasAGI.ai/compare.html">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://SeasAGI.ai/compare.html">
+<meta property="og:title" content="Compare — SeasAGI">
+<meta property="og:description" content="SeasAGI vs 9Router, cc-switch and FreeLLMAPI: a side-by-side comparison of features and positioning, advantages only, clearly laid out.">
+<meta property="og:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="SeasAGI Logo">
+<meta property="og:site_name" content="SeasAGI">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Compare — SeasAGI">
+<meta name="twitter:description" content="SeasAGI vs 9Router, cc-switch and FreeLLMAPI: a side-by-side comparison of features and positioning, advantages only, clearly laid out.">
+<meta name="twitter:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta name="twitter:image:alt" content="SeasAGI Logo">
+
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://SeasAGI.ai/compare.html">
+<link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/compare.html">
+<link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/compare.html">
+<link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/compare.html">
+<link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/compare.html">
+
+<!-- Performance -->
+<link rel="preload" href="./assets/fonts-en.css" as="style">
+<link rel="stylesheet" href="./assets/fonts-en.css">
+<link rel="preconnect" href="https://github.com">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="preconnect" href="https://discord.com">
+<link rel="dns-prefetch" href="https://discord.com">
+
+<!-- Structured Data -->
+
+
+<link rel="stylesheet" href="./assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Compare — SeasAGI",
+  "url": "https://SeasAGI.ai/compare.html",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "SeasAGI",
+    "url": "https://SeasAGI.ai/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="SeasAGI">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="features.html">Features</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="compare.html" class="active" aria-current="page">Compare</a>
+      <a href="channels.html">Channels</a>
+      <a href="coding-tools.html">Coding Tools</a>
+      <a href="model-index.html">Index</a>
+      <a href="opensource.html">Open Source</a>
+      <a href="pricing.html">Pricing</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener" aria-label="GitHub">⭐</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener" aria-label="Discord">💬</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="index.html#download">Download</a>
+    <button class="lang-btn" id="langToggle">中文</button>
+    <button class="lang-btn" id="menuToggle" type="button">Menu</button>
+  </div>
+</header>
+
+<aside class="side-panel" id="sidePanel" aria-hidden="true">
+  <h3>SeasAGI workspace</h3>
+  <p>One environment for models, channels, and the work between them.</p>
+  <div class="side-tabs"><button class="active" type="button">Today</button><button type="button">Channels</button><button type="button">Settings</button></div>
+  <div class="side-empty">Nothing needs your attention right now.</div>
+</aside>
+
+<main>
+<section class="section" id="compare">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">COMPARISON</span>
+        <h1 class="section-title">Competitive Advantages</h1>
+        <p class="section-desc">SeasAGI vs 9Router / cc-switch / FreeLLMAPI — advantages only, clear comparison</p>
+      </div>
+      <div class="cmp-grid">
+        <article class="cmp-card" data-featured>
+          <div class="cmp-card-head"><span class="cmp-card-icon"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="32" height="32"></span><div><div class="cmp-card-name">SeasAGI</div><span class="cmp-card-tag">Go</span><span class="cmp-card-tag">TypeScript</span></div></div>
+          <p class="cmp-card-desc">Layered AI gateway: open-source client + community + enterprise server</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Native desktop app (Wails + tray + auto-update)</li>
+            <li><span class="adv-mark">✓</span> Client-side proxy, direct to providers, no server bottleneck</li>
+            <li><span class="adv-mark">✓</span> Session sticky routing (SHA1 + 30min TTL)</li>
+            <li><span class="adv-mark">✓</span> Dynamic 429 penalty + sort presets</li>
+            <li><span class="adv-mark">✓</span> Full multi-tenant + payment + plan gating</li>
+            <li><span class="adv-mark">✓</span> 18 executors + 6 translators + content flattening</li>
+            <li><span class="adv-mark">✓</span> One-click MITM proxy for AI API traffic</li>
+            <li><span class="adv-mark">✓</span> RTK/Caveman token compression + semantic cache</li>
+            <li><span class="adv-mark">✓</span> Fusion routing + model-family fallback + reasoning replay</li>
+            <li><span class="adv-mark">✓</span> Diagnostics center + TLS fingerprint + smart breaker</li>
+            <li><span class="adv-mark">✓</span> Eval + Plugin Hook + MCP Gateway</li>
+            <li><span class="adv-mark">✓</span> Audit/risk/alert + 4-language i18n</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">9️⃣</span><div><div class="cmp-card-name">9Router</div><span class="cmp-card-tag">Rust</span></div></div>
+          <p class="cmp-card-desc">High-performance LLM API router in Rust</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Rust native performance, memory-safe</li>
+            <li><span class="adv-mark">✓</span> Lightweight single binary deployment</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No desktop client, no local gateway proxy</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No multi-tenant/billing/payment</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No session sticky/penalty/health check</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No protocol translation/OAuth</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">⚡</span><div><div class="cmp-card-name">cc-switch</div><span class="cmp-card-tag">Go</span></div></div>
+          <p class="cmp-card-desc">LLM API switching proxy in Go</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Go implementation, simple deployment</li>
+            <li><span class="adv-mark">✓</span> Basic model switching and proxy</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No desktop client, no local gateway</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No multi-tenant/billing/payment</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No smart routing/combo/session sticky</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No visualization/analytics/cost estimation</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">🆓</span><div><div class="cmp-card-name">FreeLLMAPI</div><span class="cmp-card-tag">Node.js</span><span class="cmp-card-tag">TypeScript</span></div></div>
+          <p class="cmp-card-desc">Self-hosted LLM API gateway, full-stack TypeScript</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Full-stack TypeScript, high dev efficiency</li>
+            <li><span class="adv-mark">✓</span> Dynamic 429 penalty + fallback sort presets</li>
+            <li><span class="adv-mark">✓</span> Rich analytics visualization + Playground</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No desktop client, server proxy single-point bottleneck</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No multi-tenant/billing/payment</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> No protocol translation/OAuth/Keychain</li>
+          </ul>
+        </article>
+      </div>
+      <div class="cmp-table-wrap">
+        <table class="cmp-table">
+          <thead><tr>
+            <th>Capability</th>
+            <th>SeasAGI</th><th>9Router</th><th>cc-switch</th><th>FreeLLMAPI</th>
+          </tr></thead>
+          <tbody>
+            <tr><td>Native Desktop Client</td><td class="cmp-yes">✓ Wails</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Local Gateway Proxy</td><td class="cmp-yes">✓ direct</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-partial">△ server</td></tr>
+            <tr><td>Session Sticky Routing</td><td class="cmp-yes">✓ SHA1</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓ SHA1</td></tr>
+            <tr><td>Dynamic 429 Penalty</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Key Health Check</td><td class="cmp-yes">✓ 5min</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Per-key Cooldown</td><td class="cmp-yes">✓ 120s</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Multi-tenant + Payment</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Protocol Translation</td><td class="cmp-yes">✓ 6 types</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>OAuth PKCE</td><td class="cmp-yes">✓ 4 Provider</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Keychain Storage</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Cost Estimation</td><td class="cmp-yes">✓ GPT-4o</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Error Distribution</td><td class="cmp-yes">✓ 7 types</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Request Timeline</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Playground</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Combo Drag Sort</td><td class="cmp-yes">✓ @dnd-kit</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓ @dnd-kit</td></tr>
+            <tr><td>Token Market</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Admin Auth / Production Key Fail-fast</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Token Compression / Semantic Cache</td><td class="cmp-yes">✓ RTK + Caveman</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Fusion Routing / Family Fallback</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Responses API Translation</td><td class="cmp-yes">✓ bidirectional</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>A2A / Per-key Quota / CLI</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Audit/Risk/Alert</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Diagnostics / Proxy Health</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>TLS Fingerprint / Smart Breaker</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Eval / Performance Audit</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Plugin Hook / MCP Gateway</td><td class="cmp-yes">✓ 14+20</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>i18n</td><td class="cmp-yes">✓ 4 languages</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="./assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+      <p class="footer-tagline">Local LLM API Smart Gateway</p>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">Product</h4>
+      <a href="features.html">Features</a>
+      <a href="model-index.html">AI Model Index</a>
+      <a href="index.html#download">Download</a>
+      <a href="pricing.html">Pricing</a>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">Resources</h4>
+      <a href="https://SeasAGI.ai" target="_blank" rel="noopener">Website</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span class="footer-copy">© 2026 SeasAGI. Client GPL 3.0 · Cloud Community AGPL 3.0 · Enterprise Closed Source</span>
+    <span><a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="https://github.com/SeasX/SeasAGI/blob/main/LICENSE" target="_blank" rel="noopener">License</a></span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="entModal">
+  <div class="modal-box">
+    <div class="modal-close">&times;</div>
+    <h3>Enterprise Inquiry</h3>
+    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">Fill out the form and our team will contact you within 2 business days.</p>
+    <form id="entForm">
+      <div class="form-row"><input type="text" name="contact" placeholder="Your name" required/></div>
+      <div class="form-row"><input type="email" name="email" placeholder="Email" required/></div>
+      <div class="form-row"><input type="text" name="cname" placeholder="Company" required/></div>
+      <div class="form-row"><input type="text" name="tsize" placeholder="Team size"/></div>
+      <div class="form-row"><input type="text" name="ucase" placeholder="Use case"/></div>
+      <div class="form-row"><textarea name="msg" rows="3" placeholder="Additional message"></textarea></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Submit</button>
+    </form>
+  </div>
+</div>
+
+<script src="./assets/app.js"></script>
+</body>
+</html>

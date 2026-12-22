@@ -572,16 +572,28 @@ export function LogPage() {
                       <div className="log-list-meta">
                         <span>{formatDateTime(log.created_at)}</span>
                         <span>HTTP {log.http_status || "-"}</span>
+                        <span>{log.channel_id || "-"}</span>
+                      </div>
+                    </div>
+                    <div className="log-list-side">
+                      <span className="log-duration-pill">{formatDuration(log.duration_ms)}</span>
+                      <div className="log-card-actions">
+                        <button onClick={() => setExpandedRoute(isExpanded ? null : log.request_id)} className="btn-secondary btn-sm">
+                          {isExpanded ? t("log.hideDetails") : t("log.details")}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="log-route-panel">
+                      <div className="log-list-meta">
                         <span>{t("log.ttft")} {log.ttft_ms ? formatDuration(log.ttft_ms) : "-"}</span>
                         <span>{t("log.tokens")} {(log.input_tokens || 0) + (log.output_tokens || 0)}</span>
-                        <span>{log.channel_id || "-"}</span>
                         <span>{log.upstream_model || "-"}</span>
                         <code>{log.route_trace || "-"}</code>
                       </div>
                       {log.error_message && <div className="log-inline-error">{log.error_message}</div>}
-                    </div>
-                    <div className="log-list-side">
-                      <span className="log-duration-pill">{formatDuration(log.duration_ms)}</span>
                       <div className="log-card-actions">
                         {/* P3-16: intercepted requests that matched no rule can create a mapping rule in one click */}
                         {log.mitm_target && !log.resolved_target && (
@@ -593,9 +605,6 @@ export function LogPage() {
                             {t("log.createRule")}
                           </button>
                         )}
-                        <button onClick={() => setExpandedRoute(isExpanded ? null : log.request_id)} className="btn-secondary btn-sm">
-                          {isExpanded ? t("log.hideRoute") : t("log.route")}
-                        </button>
                         {log.error_message && (
                           <>
                             <button onClick={() => handleCopyError(log, "text")} className="btn-secondary btn-sm">
@@ -610,11 +619,6 @@ export function LogPage() {
                           </>
                         )}
                       </div>
-                    </div>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="log-route-panel">
                       <div className="log-route-title">{t("log.stepByStepRoute")}</div>
                       {log.route_steps?.length ? (
                         <div className="log-route-list">

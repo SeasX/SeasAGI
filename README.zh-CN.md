@@ -13,9 +13,11 @@
 
 ## 下载 — v0.2.7
 
-**[下载 SeasAGI v0.2.7（macOS / Linux / Windows）](https://github.com/SeasX/SeasAGI/releases)**
+**[下载 SeasAGI v0.2.7（macOS / Windows）](https://github.com/SeasX/SeasAGI/releases)**
 
 最新版本：v0.2.7（2026-12-06）— 11 种编码工具一键接入，客户端与服务端易用性全面加固。
+
+Linux 桌面安装包尚未发布，可用 `SeasAGI-Client/scripts/build-linux.sh` 从源码构建客户端；服务端的 Linux 二进制每个版本都有。
 
 桌面客户端**可以独立运行** —— 所有本地网关功能无需服务端即可使用。服务端是可选的，用于远程渠道、用量同步与团队治理。
 

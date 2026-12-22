@@ -186,6 +186,7 @@ In production (`GIN_MODE=release`), both services refuse to start when `JWT_SECR
 | `PUBLIC_BASE_URL` | Browser-reachable server base URL for OAuth start/callback | falls back to `API_BASE_URL` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials | empty (Google sign-in hidden) |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth credentials | empty (GitHub sign-in hidden) |
+| `HUGGINGFACE_CLIENT_ID` / `HUGGINGFACE_CLIENT_SECRET` | Hugging Face OAuth credentials | empty (Hugging Face sign-in hidden) |
 | `WEBHOOK_DISPATCHER_INTERVAL_SEC` | Webhook dispatcher poll interval (seconds) | `5` |
 | `WEBHOOK_MAX_RETRIES` | Webhook max retry attempts | `3` |
 
@@ -206,6 +207,10 @@ In production (`GIN_MODE=release`), both services refuse to start when `JWT_SECR
 | `METRICS_TOKEN` | `/metrics` bearer token (falls back to `ADMIN_SECRET`) | — |
 | `CORS_ALLOWED_ORIGINS` | CORS allowed origins (comma-separated, exact match; `*` is rejected in production) | loopback only (`localhost` / `127.0.0.1` / `[::1]`) |
 | `RELAY_MAX_REQUEST_BODY_BYTES` | Maximum request body size in bytes (relay gateway) | `67108864` (64MB) |
+| `RELAY_POLICY_MODE` | Relay policy guard mode: `warn` flags risky requests in the `X-SeasAGI-Policy-Warnings` response header and lets them proceed | `warn` |
+| `RELAY_POLICY_BLOCK_SENSITIVE` | Set to `1` to block requests whose body carries credential-like material (API keys, private key blocks); by default such requests are only warned about | `0` |
+| `RELAY_POLICY_WARN_BODY_BYTES` | Policy warning threshold for request body size in bytes | `262144` |
+| `RELAY_POLICY_WARN_MAX_TOKENS` | Policy warning threshold for `max_tokens` | `32000` |
 | `TRACE_RETENTION_DAYS` | Trace retention in days (`<=0` disables purging; platform-api and relay-gateway) | `30` |
 | `TRACE_PURGE_INTERVAL_HOURS` | Trace purge interval in hours (`<1` is treated as `1`) | `6` |
 | `SEASAGI_HOOKS_ENABLED` | Master switch for the relay request-chain hook registry (off keeps existing trace/usage behavior) | `false` |

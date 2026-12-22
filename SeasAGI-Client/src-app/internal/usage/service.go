@@ -104,6 +104,18 @@ type UsageRecord struct {
 	// Local project/cost-center attribution (P0-3); written by request headers or the default config.
 	ProjectID  string `json:"project_id,omitempty"`
 	CostCenter string `json:"cost_center,omitempty"`
+
+	// Token Market reconciliation attribution (P0): the grant this
+	// record consumed (buyer side) or served (seller node side) and the
+	// relay's billing request id, so the local record can be matched
+	// against the platform ledger row for the same call.
+	GrantID        string `json:"grant_id,omitempty"`
+	RelayRequestID string `json:"relay_request_id,omitempty"`
+	// Attestation is the E2E usage attestation the local node produced
+	// for a sealed market call (seller side only); it is attached after
+	// the fact via AttachAttestation because it is computed once the
+	// local chain has finished serving the call.
+	Attestation string `json:"attestation,omitempty"`
 }
 
 // PriceEvidence is the auditable price snapshot of a single request.
@@ -170,6 +182,7 @@ const (
 	PricingStatusFallback = "fallback" // unknown model billed with a fallback price
 	PricingStatusSkipped  = "skipped"  // unknown model rejected; cost recorded as 0
 	PricingStatusUnpriced = "unpriced" // price unresolved and no fallback applied
+	PricingStatusFree     = "free"     // served by a free channel; cost is 0 by definition (R2-11)
 )
 
 type UnknownModelPolicy string
@@ -575,6 +588,13 @@ func (s *Service) refreshOverridesLocked() {
 	}
 }
 
+// AllPricing returns a copy of the built-in pricing catalog.
+func AllPricing() []ModelPricing {
+	out := make([]ModelPricing, len(defaultPricing))
+	copy(out, defaultPricing)
+	return out
+}
+
 // initDefaultPricing seeds the persisted table from the static defaults. A
 // table the user never saved is re-seeded, so installs that persisted an older
 // generation of the defaults pick up the current master table.
@@ -625,11 +645,19 @@ func (s *Service) lookupShadowPricingLocked(model string) (ModelPricing, bool) {
 
 // UsageDetail carries the full v2 token breakdown and metrics for a single request.
 type UsageDetail struct {
-	ChannelID    string
-	ChannelName  string
-	Model        string
-	InputTokens  int64
-	OutputTokens int64
+	ChannelID   string
+	ChannelName string
+	// FreeChannel marks traffic served by a Token-market free
+	// channel: the record keeps its tokens but costs 0 (R2-11).
+	FreeChannel bool
+	Model       string
+
+	// Token Market reconciliation attribution (P0): grant + relay
+	// billing request id for market calls; empty for local traffic.
+	GrantID        string
+	RelayRequestID string
+	InputTokens    int64
+	OutputTokens   int64
 
 	// Token v2 breakdown
 	CacheReadTokens     int64
@@ -693,6 +721,15 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 	if billingSkipped {
 		costMicro = 0
 	}
+	if detail.FreeChannel {
+		// R2-11 (2026-12-18): free channels are free in the local
+		// ledger too. Routing already treated them as zero-cost, but
+		// RecordUsageV2 priced them by model, so free traffic showed
+		// a phantom local cost and could trip the monthly cost hard
+		// limit and per-key quota deductions. Tokens still record.
+		costMicro = 0
+		pricingStatus = PricingStatusFree
+	}
 
 	// P0-2 price evidence: record the price snapshot actually used this time; shadow prices only compare and do not affect settlement.
 	evidence := &PriceEvidence{
@@ -736,7 +773,7 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 	// Unpriced tokens are those billed without a resolved price. They remain in
 	// the record so reconciliation can re-price them later (MAG-1).
 	unpricedTokens := int64(0)
-	if pricingStatus != PricingStatusPriced {
+	if pricingStatus != PricingStatusPriced && pricingStatus != PricingStatusFree {
 		unpricedTokens = inputTokens + outputTokens + detail.UnclassifiedTokens
 	}
 	cacheUnknown := countCacheUnknownTokens(detail, pricing)
@@ -778,6 +815,8 @@ func (s *Service) RecordUsageV2(detail UsageDetail) float64 {
 		PriceEvidence:       evidence,
 		ProjectID:           detail.ProjectID,
 		CostCenter:          detail.CostCenter,
+		GrantID:             detail.GrantID,
+		RelayRequestID:      detail.RelayRequestID,
 	}
 
 	s.records = append(s.records, record)
@@ -1051,4 +1090,27 @@ func (s *Service) GetModelStats() []ModelStatsEntry {
 		return result[i].TotalRequests > result[j].TotalRequests
 	})
 	return result
+}
+
+// AttachAttestation stores the E2E usage attestation a seller node
+// produced for a sealed market call on the usage record that call
+// created. The attestation is only computable after the local chain
+// has served the call (and therefore after the record was written),
+// so it is attached afterwards, located by the relay's billing
+// request id. The full log is rewritten so the value survives
+// restarts. Returns false when no unattested record matches.
+func (s *Service) AttachAttestation(relayRequestID, attestation string) bool {
+	if relayRequestID == "" || attestation == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := len(s.records) - 1; i >= 0; i-- {
+		if s.records[i].RelayRequestID == relayRequestID && s.records[i].Attestation == "" {
+			s.records[i].Attestation = attestation
+			s.persist()
+			return true
+		}
+	}
+	return false
 }

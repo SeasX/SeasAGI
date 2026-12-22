@@ -3,11 +3,13 @@ package auth
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -23,9 +25,10 @@ var (
 )
 
 type AuthInfo struct {
-	IsLoggedIn bool    `json:"is_logged_in"`
-	UserID     *string `json:"user_id"`
-	Email      *string `json:"email"`
+	IsLoggedIn  bool    `json:"is_logged_in"`
+	UserID      *string `json:"user_id"`
+	Email       *string `json:"email"`
+	LastLoginAt *string `json:"last_login_at"`
 }
 
 type Service struct {
@@ -39,6 +42,10 @@ type Service struct {
 	freeChannelMu    sync.Mutex
 	freeChannelIDs   map[string]int
 	freeChannelIDsAt time.Time
+	// freeAccess is the access snapshot of the most recent free-channel
+	// catalog fetch (R2-D5 pre-flight): provider_id -> lock/quota state.
+	freeAccessMu sync.RWMutex
+	freeAccess   map[string]freeChannelAccess
 	// firstSuccessOnce keeps the activation event to one per process.
 	firstSuccessOnce sync.Once
 }
@@ -58,10 +65,26 @@ func NewService() *Service {
 		token: token,
 	}
 	if token != "" {
-		userID := svc.extractUserID(token)
+		claims := decodeTokenClaims(token)
+		userID := claims.UserID
+		if userID == "" {
+			userID = svc.extractUserID(token)
+		}
 		svc.info = AuthInfo{
 			IsLoggedIn: true,
 			UserID:     &userID,
+		}
+		persisted := loadPersistedAuthState()
+		email := claims.Email
+		if email == "" {
+			email = persisted.Email
+		}
+		if email != "" {
+			svc.info.Email = &email
+		}
+		if persisted.LastLoginAt != "" {
+			last := persisted.LastLoginAt
+			svc.info.LastLoginAt = &last
 		}
 	}
 	return svc
@@ -76,13 +99,7 @@ func (s *Service) Login(email, password string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	userID := s.extractUserID(token)
-	s.info = AuthInfo{
-		IsLoggedIn: true,
-		UserID:     &userID,
-		Email:      &email,
-	}
-	s.token = token
+	s.applyLoginLocked(token, email)
 	_ = savePlatformToken(token)
 
 	return nil
@@ -94,6 +111,7 @@ func (s *Service) Logout() error {
 	s.info = AuthInfo{IsLoggedIn: false}
 	s.token = ""
 	_ = clearPlatformToken()
+	clearPersistedAuthState()
 	return nil
 }
 
@@ -153,6 +171,115 @@ func (s *Service) callPlatformLogin(email, password string) (string, error) {
 		return "", errors.New("platform returned empty access token")
 	}
 	return result.AccessToken, nil
+}
+
+// tokenClaims carries the display-relevant claims of a platform JWT.
+type tokenClaims struct {
+	UserID string `json:"user_id"`
+	Email  string `json:"email"`
+}
+
+// decodeTokenClaims best-effort parses a JWT payload WITHOUT verifying the
+// signature. It only feeds display state (which account is signed in); the
+// server verifies the token on every request, so a forged payload gains
+// nothing beyond a wrong label in the UI.
+func decodeTokenClaims(token string) tokenClaims {
+	var claims tokenClaims
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return claims
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		payload, err = base64.URLEncoding.DecodeString(parts[1])
+		if err != nil {
+			return claims
+		}
+	}
+	_ = json.Unmarshal(payload, &claims)
+	return claims
+}
+
+// persistedAuthState is the non-secret display state kept next to the
+// keychain token: who is signed in and when they last signed in, so the
+// settings and home pages can show both after a restart. The token itself
+// never touches this file — it stays in the system keychain.
+type persistedAuthState struct {
+	Email       string `json:"email"`
+	LastLoginAt string `json:"last_login_at"`
+}
+
+// authStateFilePath resolves the persistence file; a package var so tests
+// can redirect it (mirrors savePlatformToken).
+var authStateFilePath = defaultAuthStateFilePath
+
+func defaultAuthStateFilePath() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".seasagi", "auth_state.json")
+}
+
+func loadPersistedAuthState() persistedAuthState {
+	var st persistedAuthState
+	path := authStateFilePath()
+	if path == "" {
+		return st
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return st
+	}
+	_ = json.Unmarshal(data, &st)
+	return st
+}
+
+func savePersistedAuthState(st persistedAuthState) {
+	path := authStateFilePath()
+	if path == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return
+	}
+	data, err := json.Marshal(st)
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(path, data, 0o600)
+}
+
+func clearPersistedAuthState() {
+	if path := authStateFilePath(); path != "" {
+		_ = os.Remove(path)
+	}
+}
+
+// applyLoginLocked records a successful login: it fills s.info from the
+// token claims (an explicit email wins), stamps the login time and persists
+// the display state. The caller must hold s.mu.
+func (s *Service) applyLoginLocked(token, email string) {
+	claims := decodeTokenClaims(token)
+	userID := claims.UserID
+	if userID == "" {
+		userID = s.extractUserID(token)
+	}
+	if email == "" {
+		email = claims.Email
+	}
+	now := time.Now().Format(time.RFC3339)
+	info := AuthInfo{
+		IsLoggedIn:  true,
+		UserID:      &userID,
+		LastLoginAt: &now,
+	}
+	if email != "" {
+		info.Email = &email
+	}
+	s.info = info
+	s.token = token
+	savePersistedAuthState(persistedAuthState{Email: email, LastLoginAt: now})
 }
 
 func (s *Service) extractUserID(token string) string {
@@ -231,6 +358,7 @@ func (s *Service) FetchFreeChannels(ctx context.Context, region ...string) ([]ma
 			if data == nil {
 				data = []map[string]interface{}{}
 			}
+			s.cacheFreeChannelAccess(data)
 			return data, nil
 		}
 		// Fall back to the platform API only when the enterprise-side request fails.
@@ -240,7 +368,64 @@ func (s *Service) FetchFreeChannels(ctx context.Context, region ...string) ([]ma
 	if !s.IsLoggedIn() {
 		return []map[string]interface{}{}, nil
 	}
-	return s.fetchFreeChannelsFrom(reqCtx, platformAPIBaseURL())
+	data, err := s.fetchFreeChannelsFrom(reqCtx, platformAPIBaseURL())
+	if err == nil {
+		s.cacheFreeChannelAccess(data)
+	}
+	return data, err
+}
+
+// freeChannelAccess is one catalog entry's gating state, as served by
+// the platform: locked entries, non-open access states, and metered
+// entries whose remaining quota hit zero all mean "do not dispatch".
+type freeChannelAccess struct {
+	locked         bool
+	state          string
+	quotaLimit     float64
+	quotaRemaining float64
+}
+
+func (a freeChannelAccess) blocked() bool {
+	if a.locked {
+		return true
+	}
+	switch a.state {
+	case "exhausted", "ended", "not_started", "region_blocked", "upgrade_required", "login_required":
+		return true
+	}
+	return a.quotaLimit > 0 && a.quotaRemaining <= 0
+}
+
+// cacheFreeChannelAccess snapshots the gating fields of a fetched
+// catalog for the gateway's pre-flight check (R2-D5).
+func (s *Service) cacheFreeChannelAccess(entries []map[string]interface{}) {
+	next := make(map[string]freeChannelAccess, len(entries))
+	for _, e := range entries {
+		provider, _ := e["provider_id"].(string)
+		if provider == "" {
+			continue
+		}
+		var acc freeChannelAccess
+		acc.locked, _ = e["locked"].(bool)
+		acc.state, _ = e["access_state"].(string)
+		acc.quotaLimit, _ = e["quota_limit"].(float64)
+		acc.quotaRemaining, _ = e["quota_remaining"].(float64)
+		next[provider] = acc
+	}
+	s.freeAccessMu.Lock()
+	s.freeAccess = next
+	s.freeAccessMu.Unlock()
+}
+
+// FreeChannelBlocked reports whether the most recent catalog snapshot
+// marks this provider's free channel unusable. Providers missing from
+// the snapshot are NOT blocked: the snapshot may be stale or never
+// fetched, and a missing entry must not break routing.
+func (s *Service) FreeChannelBlocked(providerID string) bool {
+	s.freeAccessMu.RLock()
+	defer s.freeAccessMu.RUnlock()
+	acc, ok := s.freeAccess[providerID]
+	return ok && acc.blocked()
 }
 
 // FetchEnterpriseChannels fetches the channel list from the enterprise server (including provider_type, base_url, and models).

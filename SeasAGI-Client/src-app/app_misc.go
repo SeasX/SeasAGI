@@ -11,9 +11,13 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	"github.com/SeasAGI/SeasAGI-Client/internal/builtins"
+	"github.com/SeasAGI/SeasAGI-Client/internal/doctor"
 	"github.com/SeasAGI/SeasAGI-Client/internal/eval"
+	"github.com/SeasAGI/SeasAGI-Client/internal/factbase"
 	"github.com/SeasAGI/SeasAGI-Client/internal/integration"
 	"github.com/SeasAGI/SeasAGI-Client/internal/mcp"
 	"github.com/SeasAGI/SeasAGI-Client/internal/mitm"
@@ -27,7 +31,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/skills"
 	"github.com/SeasAGI/SeasAGI-Client/internal/sync"
 	tlsfp "github.com/SeasAGI/SeasAGI-Client/internal/tls"
-	"github.com/SeasAGI/SeasAGI-Client/internal/tunnel"
+	"github.com/SeasAGI/SeasAGI-Client/internal/toolsetup"
 	"github.com/SeasAGI/SeasAGI-Client/internal/updater"
 )
 
@@ -242,40 +246,92 @@ func (a *App) pluginReg() *plugin.Registry {
 	return a.pluginRegistry
 }
 
-// ListPlugins lists all registered plugins.
+// ListPlugins lists all registered plugins, merged with the built-in
+// catalog metadata (config editor kind, hook list, default state) the
+// Plugin Management page needs to render each plugin's card.
 func (a *App) ListPlugins() []map[string]any {
 	plugins := a.pluginReg().ListPlugins()
+	catalog := make(map[string]builtins.Info, len(builtins.Catalog()))
+	for _, info := range builtins.Catalog() {
+		catalog[info.Name] = info
+	}
 	result := make([]map[string]any, 0, len(plugins))
 	for _, p := range plugins {
-		result = append(result, map[string]any{
+		entry := map[string]any{
 			"name":     p.Name,
 			"priority": p.Priority,
 			"enabled":  p.Enabled,
-		})
+			"builtin":  false,
+		}
+		if info, ok := catalog[p.Name]; ok {
+			entry["builtin"] = true
+			entry["config_kind"] = info.ConfigKind
+			entry["hooks"] = info.Hooks
+			entry["default_enabled"] = info.DefaultEnabled
+		}
+		result = append(result, entry)
 	}
 	return result
 }
 
-// TogglePlugin enables/disables a plugin.
+// TogglePlugin enables/disables a plugin and persists the choice. For
+// context-compact / output-trim the toggle also drives the RTK / Caveman
+// execution config, so the gateway pipeline and the plugin switch can
+// never disagree.
 func (a *App) TogglePlugin(pluginName string, enabled bool) bool {
 	registry := a.pluginReg()
+	ok := false
 	if enabled {
-		return registry.Enable(pluginName)
+		ok = registry.Enable(pluginName)
+	} else {
+		ok = registry.Disable(pluginName)
 	}
-	return registry.Disable(pluginName)
+	if !ok {
+		return false
+	}
+	if a.configSvc != nil {
+		_ = a.configSvc.SetPluginEnabled(pluginName, enabled)
+		cfg := a.configSvc.GetConfig()
+		switch pluginName {
+		case plugin.NameContextCompact:
+			_ = a.SetRTKSettings(enabled, cfg.RTKMaxOutputChars, cfg.CavemanEnabled, cfg.CavemanStyle)
+			// The context-compact plugin covers both context mechanisms:
+			// RTK tool-result compression and session compaction.
+			_ = a.SetContextCompactSettings(enabled, cfg.ContextCompactMaxTokens, cfg.ContextCompactUserTokens, cfg.ContextCompactToolTokens)
+		case plugin.NameOutputTrim:
+			_ = a.SetRTKSettings(cfg.RTKEnabled, cfg.RTKMaxOutputChars, enabled, cfg.CavemanStyle)
+		}
+	}
+	return true
 }
 
-// GetPluginHooks gets the registered Hook events.
+// SetBudgetGuardBlock persists the budget-guard plugin's blocking mode.
+func (a *App) SetBudgetGuardBlock(block bool) error {
+	return a.configSvc.SetBudgetGuardBlock(block)
+}
+
+// SetWebhookNotifyURL persists the webhook-notify plugin's target URL.
+func (a *App) SetWebhookNotifyURL(rawURL string) error {
+	return a.configSvc.SetWebhookNotifyURL(rawURL)
+}
+
+// GetPluginHooks lists every built-in Hook event with its registered
+// handler count and handler plugin names (events with no handlers are
+// included, so the page can show the full 14-event surface).
 func (a *App) GetPluginHooks() []map[string]any {
 	registry := a.pluginReg()
 
-	events := registry.GetActiveEvents()
-	result := make([]map[string]any, 0, len(events))
-	for _, event := range events {
+	result := make([]map[string]any, 0, len(plugin.BuiltinEvents))
+	for _, event := range plugin.BuiltinEvents {
 		hooks := registry.GetHooks(event)
+		names := make([]string, 0, len(hooks))
+		for _, h := range hooks {
+			names = append(names, h.PluginName)
+		}
 		result = append(result, map[string]any{
 			"event":      string(event),
 			"hook_count": len(hooks),
+			"plugins":    names,
 		})
 	}
 	return result
@@ -445,29 +501,9 @@ func (a *App) SetLocale(locale string) error {
 func (a *App) GetLocale() string {
 	val := a.configSvc.GetSetting("locale")
 	if val == "" {
-		return "zh-CN"
+		return "en"
 	}
 	return val
-}
-
-func (a *App) StartTunnel(tunnelType string) error {
-	return a.tunnelMgr.Start(a.ctx, tunnel.TunnelType(tunnelType))
-}
-
-func (a *App) StopTunnel() error {
-	return a.tunnelMgr.Stop()
-}
-
-func (a *App) IsTunnelRunning() bool {
-	return a.tunnelMgr.IsRunning()
-}
-
-func (a *App) GetTunnelStatus() map[string]any {
-	return a.tunnelMgr.GetStatus()
-}
-
-func (a *App) GetTunnelURL() string {
-	return a.tunnelMgr.GetURL()
 }
 
 func (a *App) ListMCPServers() []mcp.MCPServer {
@@ -746,4 +782,123 @@ func (a *App) SearchSessions(app, query string, limit int) ([]sessions.Session, 
 
 func (a *App) DeleteSession(app, sessionID string) error {
 	return a.sessionsSvc.DeleteSession(app, sessionID)
+}
+
+// RunDoctor runs the config/security self-audit (internal/doctor): key
+// storage, keychain directory permissions, MITM CA state, plaintext
+// secrets in the request log, and takeover reversibility. Facts are
+// collected from the real installation; the checks themselves are pure.
+func (a *App) RunDoctor() doctor.Report {
+	var facts doctor.Facts
+
+	// Key storage facts (path rule mirrors internal/keychain's root:
+	// $SEASAGI_KEYCHAIN_DIR or ~/.seasagi/keychain).
+	keychainRoot := os.Getenv("SEASAGI_KEYCHAIN_DIR")
+	if keychainRoot == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			keychainRoot = filepath.Join(home, ".seasagi", "keychain")
+		}
+	}
+	if keychainRoot != "" {
+		if info, err := os.Stat(keychainRoot); err == nil && info.IsDir() {
+			mode := info.Mode()
+			facts.KeychainDirMode = &mode
+		}
+		if info, err := os.Stat(filepath.Join(keychainRoot, "master.key")); err == nil {
+			facts.MasterKeyExists = true
+			facts.MasterKeyMode = info.Mode()
+		}
+	}
+
+	// MITM CA facts.
+	if a.mitmMgr != nil {
+		status := a.mitmMgr.GetStatus()
+		facts.CAInstalled = status.CAInstalled
+		facts.CATrusted = status.CATrusted
+	}
+
+	// Plaintext secrets in the persisted request log (post-#10 redaction
+	// this should always be zero; the doctor verifies that claim).
+	if a.logSvc != nil {
+		if entries, err := os.ReadDir(a.logSvc.Dir()); err == nil {
+			for _, e := range entries {
+				name := e.Name()
+				if e.IsDir() || !(strings.HasSuffix(name, ".jsonl") || strings.HasSuffix(name, ".log")) {
+					continue
+				}
+				if n, err := doctor.ScanFileForSecrets(filepath.Join(a.logSvc.Dir(), name), 8<<20); err == nil && n > 0 {
+					facts.LogSecretFindings = append(facts.LogSecretFindings, fmt.Sprintf("%s (%d)", name, n))
+				}
+			}
+		}
+	}
+
+	// Takeover reversibility facts.
+	if statuses, err := toolsetup.InspectAll(a.codingToolOptions()); err == nil {
+		for _, st := range statuses {
+			if st.Connected {
+				facts.TakeoverConnected++
+			}
+			if st.Drifted {
+				facts.TakeoverDrifted++
+			}
+		}
+	}
+
+	return doctor.Run(facts)
+}
+
+// --- Project fact base (session sedimentation, narrow version) ---
+
+var (
+	factStore    *factbase.Store
+	factStoreSet atomic.Bool
+)
+
+// factbaseStore lazily opens ~/.seasagi/factbase.json.
+func (a *App) factbaseStore() *factbase.Store {
+	if factStoreSet.CompareAndSwap(false, true) {
+		path := ""
+		if home, err := os.UserHomeDir(); err == nil {
+			path = filepath.Join(home, ".seasagi", "factbase.json")
+		}
+		factStore = factbase.NewStore(path)
+		_ = factStore.Load()
+	}
+	return factStore
+}
+
+// RebuildProjectFacts distils facts from the coding tool's recent
+// sessions into the project fact base and persists it. Project key:
+// for Claude Code the per-project session directory; for other tools
+// the tool name (their session stores are flat).
+func (a *App) RebuildProjectFacts(app string) map[string]any {
+	store := a.factbaseStore()
+	list, err := a.sessionsSvc.ListSessions(app, 50)
+	if err != nil {
+		return map[string]any{"projects": store.Projects(), "error": err.Error()}
+	}
+	for _, sess := range list {
+		msgs, err := a.sessionsSvc.GetMessages(app, sess.ID)
+		if err != nil || len(msgs) == 0 {
+			continue
+		}
+		project := app
+		if app == "claude" && sess.Path != "" {
+			project = filepath.Base(filepath.Dir(sess.Path))
+		}
+		store.Merge(factbase.Extract(project, sess.ID, msgs))
+	}
+	_ = store.Save()
+	return map[string]any{"projects": store.Projects()}
+}
+
+// GetProjectFacts returns the visible facts for one project.
+func (a *App) GetProjectFacts(project string) []factbase.Fact {
+	return a.factbaseStore().List(project)
+}
+
+// GetFactProjects lists projects present in the fact base.
+func (a *App) GetFactProjects() []string {
+	return a.factbaseStore().Projects()
 }

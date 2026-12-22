@@ -581,7 +581,7 @@ func (s *Service) GetPlatformAPIBaseURL() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.config.PlatformAPIBaseURL == "" {
-		return "https://SeasAGI.ai/api/v1"
+		return defaultPlatformAPIBaseURL
 	}
 	return s.config.PlatformAPIBaseURL
 }
@@ -633,6 +633,21 @@ func (s *Service) GetSelectedGrantRelayURL() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.config.SelectedGrantRelayURL
+}
+
+// GetDeviceID returns the persistent installation id used for
+// presence and activity reporting (TM-6/TM-7); empty until set.
+func (s *Service) GetDeviceID() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.config.DeviceID
+}
+
+func (s *Service) SetDeviceID(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.DeviceID = id
+	return s.saveLocked()
 }
 
 // SetMarketGrantStatuses updates the latest known status of Token market Grants, so routing maps channel health based on it (R2-2).
@@ -796,4 +811,31 @@ func (s *Service) GetSetting(key string) string {
 		return fmt.Sprintf("%d", s.config.LogRetentionDays)
 	}
 	return ""
+}
+
+// SetPluginEnabled persists one plugin's enable override (Plugin Management page).
+func (s *Service) SetPluginEnabled(name string, enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.config.PluginEnabled == nil {
+		s.config.PluginEnabled = make(map[string]bool)
+	}
+	s.config.PluginEnabled[name] = enabled
+	return s.saveLocked()
+}
+
+// SetBudgetGuardBlock persists the budget-guard plugin's blocking mode.
+func (s *Service) SetBudgetGuardBlock(block bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.BudgetGuardBlock = block
+	return s.saveLocked()
+}
+
+// SetWebhookNotifyURL persists the webhook-notify plugin's target URL.
+func (s *Service) SetWebhookNotifyURL(rawURL string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.config.WebhookNotifyURL = strings.TrimSpace(rawURL)
+	return s.saveLocked()
 }

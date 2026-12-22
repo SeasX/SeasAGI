@@ -375,6 +375,11 @@ func encryptWithPublicKey(pub *rsa.PublicKey, plain string) (string, error) {
 // marketNodeSecretName is the key name of the A-side node shared secret in the system keychain (never written to a config file).
 const marketNodeSecretName = "market_node_secret"
 
+// marketNodeE2EKeyName is the keychain entry holding the node's
+// X25519 private key for end-to-end encrypted market calls (TM-18).
+// Only the public half ever leaves this machine (node registration).
+const marketNodeE2EKeyName = "market_node_e2e_key"
+
 // nodeHeartbeatRunning ensures only one node heartbeat goroutine runs per process.
 var nodeHeartbeatRunning int32
 
@@ -391,7 +396,18 @@ func (a *App) RegisterMarketNode(nodeURL string, models, protocols []string) (ma
 		return nil, fmt.Errorf("node URL must start with http:// or https://")
 	}
 
-	data, err := a.registerNodeOnPlatform(nodeURL, models, protocols)
+	return a.registerMarketNodeCommon(nodeURL, "url", models, protocols)
+}
+
+// RegisterTunnelMarketNode registers the node in TM-4 outbound-tunnel
+// mode: no public URL is needed — this client dials out to the relay
+// and serves market requests over that connection.
+func (a *App) RegisterTunnelMarketNode(models, protocols []string) (map[string]any, error) {
+	return a.registerMarketNodeCommon("", "tunnel", models, protocols)
+}
+
+func (a *App) registerMarketNodeCommon(nodeURL, transport string, models, protocols []string) (map[string]any, error) {
+	data, err := a.registerNodeOnPlatform(nodeURL, transport, models, protocols)
 	if err != nil {
 		return nil, err
 	}
@@ -399,16 +415,19 @@ func (a *App) RegisterMarketNode(nodeURL string, models, protocols []string) (ma
 		cfg := config.MarketNodeConfig{
 			NodeID:        nodeID,
 			NodeURL:       nodeURL,
+			Transport:     transport,
 			ListenPort:    a.gatewaySvc.GetListenPort(),
 			Models:        models,
 			WireProtocols: protocols,
 			Enabled:       true,
+			E2ERequired:   a.configSvc.GetMarketNodeConfig().E2ERequired,
 		}
 		if err := a.configSvc.SetMarketNodeConfig(cfg); err != nil {
 			return nil, err
 		}
 	}
 	a.startNodeHeartbeat()
+	a.startNodeTunnel()
 	return a.GetMarketNodeStatus(), nil
 }
 
@@ -419,10 +438,13 @@ func (a *App) GetMarketNodeStatus() map[string]any {
 		"enabled":         cfg.Enabled && gateway.NodeSecretConfigured(),
 		"node_id":         cfg.NodeID,
 		"node_url":        cfg.NodeURL,
+		"transport":       cfg.Transport,
 		"models":          cfg.Models,
 		"wire_protocols":  cfg.WireProtocols,
 		"listen_port":     a.gatewaySvc.GetListenPort(),
 		"gateway_running": a.gatewaySvc.IsRunning(),
+		"e2e_required":    cfg.E2ERequired,
+		"e2e_pubkey":      gateway.NodeE2EPublicKey(),
 	}
 	if a.authSvc.IsLoggedIn() {
 		if status, body, err := a.authSvc.DoPlatformRequest(http.MethodGet, "/nodes/me", nil); err == nil && status < 400 {
@@ -438,14 +460,35 @@ func (a *App) GetMarketNodeStatus() map[string]any {
 	return out
 }
 
+// SetMarketNodeE2ERequired flips the seller's require-E2E stance
+// and pushes it to the platform immediately (registration doubles
+// as the update channel); the relay enforces it from the next
+// snapshot refresh.
+func (a *App) SetMarketNodeE2ERequired(required bool) (map[string]any, error) {
+	cfg := a.configSvc.GetMarketNodeConfig()
+	cfg.E2ERequired = required
+	if err := a.configSvc.SetMarketNodeConfig(cfg); err != nil {
+		return nil, err
+	}
+	if cfg.Enabled && a.authSvc.IsLoggedIn() {
+		if _, err := a.registerNodeOnPlatform(cfg.NodeURL, cfg.Transport, cfg.Models, cfg.WireProtocols); err != nil {
+			return nil, err
+		}
+	}
+	return a.GetMarketNodeStatus(), nil
+}
+
 // DisableMarketNode deregisters the node: stops the heartbeat and clears the local key and configuration.
 func (a *App) DisableMarketNode() error {
 	if a.authSvc.IsLoggedIn() {
 		// A platform-side deregistration failure does not block the local shutdown, avoiding a residual key staying usable.
 		_, _, _ = a.authSvc.DoPlatformRequest(http.MethodDelete, "/nodes/me", nil)
 	}
+	a.stopNodeTunnel()
 	_ = keychain.DeleteSecret(marketNodeSecretName)
+	_ = keychain.DeleteSecret(marketNodeE2EKeyName)
 	gateway.SetNodeSecret("")
+	gateway.SetNodeE2EPrivateKey("")
 	cfg := a.configSvc.GetMarketNodeConfig()
 	cfg.NodeID = ""
 	cfg.Enabled = false
@@ -455,20 +498,26 @@ func (a *App) DisableMarketNode() error {
 // restoreMarketNode restores the node key at startup and resumes the heartbeat; if the key is missing it attempts to register again.
 func (a *App) restoreMarketNode() {
 	cfg := a.configSvc.GetMarketNodeConfig()
-	if !cfg.Enabled || strings.TrimSpace(cfg.NodeURL) == "" {
+	if !cfg.Enabled {
+		return
+	}
+	if cfg.Transport != "tunnel" && strings.TrimSpace(cfg.NodeURL) == "" {
 		return
 	}
 	if secret, err := keychain.GetSecret(marketNodeSecretName); err == nil && secret != "" {
 		gateway.SetNodeSecret(secret)
+		a.ensureNodeE2EKey()
 		a.startNodeHeartbeat()
+		a.startNodeTunnel()
 		return
 	}
 	go func() {
 		if !a.authSvc.IsLoggedIn() {
 			return
 		}
-		if _, err := a.registerNodeOnPlatform(cfg.NodeURL, cfg.Models, cfg.WireProtocols); err == nil {
+		if _, err := a.registerNodeOnPlatform(cfg.NodeURL, cfg.Transport, cfg.Models, cfg.WireProtocols); err == nil {
 			a.startNodeHeartbeat()
+			a.startNodeTunnel()
 		}
 	}()
 }
@@ -487,26 +536,62 @@ func (a *App) startNodeHeartbeat() {
 				return
 			case <-ticker.C:
 				cfg := a.configSvc.GetMarketNodeConfig()
-				if !cfg.Enabled || strings.TrimSpace(cfg.NodeURL) == "" {
+				if !cfg.Enabled || (cfg.Transport != "tunnel" && strings.TrimSpace(cfg.NodeURL) == "") {
 					return
 				}
-				_, _ = a.registerNodeOnPlatform(cfg.NodeURL, cfg.Models, cfg.WireProtocols)
+				_, _ = a.registerNodeOnPlatform(cfg.NodeURL, cfg.Transport, cfg.Models, cfg.WireProtocols)
+				a.startNodeTunnel()
 			}
 		}
 	}()
 }
 
+// ensureNodeE2EKey returns the node's E2E public key, generating
+// and persisting the keypair in the system keychain on first use
+// and installing the private half into the gateway. A keychain
+// failure disables the capability quietly (registration proceeds
+// without E2E) rather than breaking node registration itself.
+func (a *App) ensureNodeE2EKey() string {
+	if pub := gateway.NodeE2EPublicKey(); pub != "" {
+		return pub
+	}
+	if priv, err := keychain.GetSecret(marketNodeE2EKeyName); err == nil && priv != "" {
+		gateway.SetNodeE2EPrivateKey(priv)
+		if pub := gateway.NodeE2EPublicKey(); pub != "" {
+			return pub
+		}
+	}
+	priv, pub, err := gateway.GenerateNodeE2EKeyPair()
+	if err != nil {
+		return ""
+	}
+	_ = keychain.SaveSecret(marketNodeE2EKeyName, priv)
+	gateway.SetNodeE2EPrivateKey(priv)
+	return pub
+}
+
 // registerNodeOnPlatform calls the platform registration API and writes the returned shared secret to the keychain and gateway.
-func (a *App) registerNodeOnPlatform(nodeURL string, models, protocols []string) (map[string]any, error) {
+func (a *App) registerNodeOnPlatform(nodeURL, transport string, models, protocols []string) (map[string]any, error) {
 	if !a.authSvc.IsLoggedIn() {
 		return nil, fmt.Errorf("not logged in")
 	}
-	payload, err := json.Marshal(map[string]any{
+	if transport != "tunnel" {
+		transport = "url"
+	}
+	payloadMap := map[string]any{
 		"node_url":       nodeURL,
+		"transport":      transport,
 		"display_name":   "SeasAGI Client Node",
 		"models":         models,
 		"wire_protocols": protocols,
-	})
+	}
+	// TM-18: advertise the node's E2E public key and the seller's
+	// require-E2E stance on every registration/heartbeat.
+	if pub := a.ensureNodeE2EKey(); pub != "" {
+		payloadMap["e2e_pubkey"] = pub
+		payloadMap["e2e_required"] = a.configSvc.GetMarketNodeConfig().E2ERequired
+	}
+	payload, err := json.Marshal(payloadMap)
 	if err != nil {
 		return nil, err
 	}

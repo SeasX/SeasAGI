@@ -1,21 +1,35 @@
 package config
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/SeasAGI/SeasAGI-Client/internal/usage"
+)
 
 // TestModelCostBranches covers the lookup branches of ModelCost / modelCost
 // against the unified pricing table generated from pricing/model-prices.yaml.
+// Expected values are read from the table itself: list prices drift with
+// every verification pass (claude-sonnet-5's output price moved 15 -> 10 in
+// the 2026-12-10 pass), so hardcoding prices makes this test fail on data
+// updates that change no code.
 func TestModelCostBranches(t *testing.T) {
-	// Hit in the usage pricing table (output price 10 USD/1M).
-	if got := ModelCost("gpt-4o"); got != 10.0 {
-		t.Fatalf("ModelCost(gpt-4o) = %v, want 10", got)
+	tablePrice := func(model string) float64 {
+		p, ok := usage.LookupPricing(model)
+		if !ok {
+			t.Fatalf("model %s missing from the pricing table; pick a listed model", model)
+		}
+		return p.OutputPriceUSDPer1M()
 	}
-	// Exact hit in the usage table (o3 list price is 2/8 since June 2025).
-	if got := ModelCost("o3"); got != 8.0 {
-		t.Fatalf("ModelCost(o3) = %v, want 8", got)
+	// Exact hits in the usage pricing table.
+	if got, want := ModelCost("gpt-4o"), tablePrice("gpt-4o"); got != want {
+		t.Fatalf("ModelCost(gpt-4o) = %v, want %v", got, want)
 	}
-	// Prefix hit in the usage table (longest prefix: claude-sonnet-5, list output 10).
-	if got := ModelCost("claude-sonnet-5-20260101"); got != 10.0 {
-		t.Fatalf("ModelCost(claude-sonnet-5-20260101) = %v, want 10", got)
+	if got, want := ModelCost("o3"), tablePrice("o3"); got != want {
+		t.Fatalf("ModelCost(o3) = %v, want %v", got, want)
+	}
+	// Prefix hit: a dated snapshot resolves through its base model entry.
+	if got, want := ModelCost("claude-sonnet-5-20260101"), tablePrice("claude-sonnet-5"); got != want {
+		t.Fatalf("ModelCost(claude-sonnet-5-20260101) = %v, want base entry %v", got, want)
 	}
 	// All miss -> default 1.0.
 	if got := ModelCost("totally-unknown-model"); got != 1.0 {

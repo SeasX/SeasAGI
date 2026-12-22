@@ -1083,6 +1083,48 @@ func TestPlatformAPIBaseURL(t *testing.T) {
 	}
 }
 
+// TestLoadMigratesLegacyPlatformAPIBaseURL covers the upgrade path for users
+// whose config file still holds the retired seasagi.seasx.ai default: load
+// rewrites it to the current default and persists the rewrite.
+func TestLoadMigratesLegacyPlatformAPIBaseURL(t *testing.T) {
+	for _, stored := range []string{
+		"https://seasagi.seasx.ai/api/v1",
+		"https://seasagi.seasx.ai/api/v1/",
+		"https://SeasAGI.seasx.ai/api/v1",
+	} {
+		path := filepath.Join(t.TempDir(), "config.json")
+		existing := []byte(`{"config":{"platform_api_base_url":"` + stored + `"}}`)
+		if err := os.WriteFile(path, existing, 0o644); err != nil {
+			t.Fatalf("write config: %v", err)
+		}
+		svc := NewServiceWithPath(AppConfig{}, path)
+		if got := svc.GetPlatformAPIBaseURL(); got != "https://SeasAGI.ai/api/v1" {
+			t.Errorf("stored %q: PlatformAPIBaseURL = %q, want migrated default", stored, got)
+		}
+		var state persistedState
+		if err := json.Unmarshal(mustReadFile(t, path), &state); err != nil {
+			t.Fatalf("stored %q: unmarshal persisted config: %v", stored, err)
+		}
+		if state.Config.PlatformAPIBaseURL != "https://SeasAGI.ai/api/v1" {
+			t.Errorf("stored %q: persisted PlatformAPIBaseURL = %q, want migrated default", stored, state.Config.PlatformAPIBaseURL)
+		}
+	}
+}
+
+// TestLoadKeepsCustomPlatformAPIBaseURL ensures the load-time migration only
+// touches the retired default: a value the user set deliberately survives.
+func TestLoadKeepsCustomPlatformAPIBaseURL(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	existing := []byte(`{"config":{"platform_api_base_url":"https://api.example.com/v1"}}`)
+	if err := os.WriteFile(path, existing, 0o644); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	svc := NewServiceWithPath(AppConfig{}, path)
+	if got := svc.GetPlatformAPIBaseURL(); got != "https://api.example.com/v1" {
+		t.Errorf("PlatformAPIBaseURL = %q, want untouched custom value", got)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // FindComboByModel tests
 // ---------------------------------------------------------------------------

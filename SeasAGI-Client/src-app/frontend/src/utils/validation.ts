@@ -56,12 +56,16 @@ export const channelFormSchema = z.object({
 
 export const comboFormSchema = z.object({
   name: comboNameSchema,
-  strategy: z.enum(["fallback", "round_robin"]),
+  // Keep in sync with validComboStrategies in internal/config/combos.go.
+  strategy: z.enum(["fallback", "round_robin", "weighted_round_robin", "fill_first", "priority", "fusion", "tiered"]),
   sticky_uses: z.number().int().min(1).max(100),
+  // min is 0 here on purpose: the "at least one step" rule is tier-aware
+  // (a tiered combo may keep every step inside tiers) and is enforced in
+  // ComboPage.handleSave, mirroring the Go-side validation.
   steps: z.array(z.object({
     model: modelNameSchema,
     channel_id: z.string().optional(),
-  })).min(1, "At least one step is required"),
+  })),
 });
 
 export const loginFormSchema = z.object({

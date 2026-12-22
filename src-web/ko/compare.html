@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/seasagi-icon.png">
+
+<!-- Primary Meta -->
+<title>비교 — SeasAGI</title>
+<meta name="title" content="비교 — SeasAGI">
+<meta name="description" content="SeasAGI vs 9Router / cc-switch / FreeLLMAPI: 기능과 포지셔닝을 항목별로 비교합니다. 장점만, 명확한 비교.">
+<meta name="keywords" content="SeasAGI,LLM Gateway,API Gateway,AI Router,OpenAI proxy,Claude proxy,Gemini proxy,智能路由,API Key 管理,成本优化,开源 AI 网关,local LLM gateway,session sticky routing,circuit breaker,failover fallback">
+<meta name="author" content="SeasAGI">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="language" content="ko">
+<meta name="rating" content="general">
+<meta name="distribution" content="global">
+<meta name="theme-color" content="#0A0F1A">
+<link rel="canonical" href="https://SeasAGI.ai/ko/compare.html">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://SeasAGI.ai/ko/compare.html">
+<meta property="og:title" content="비교 — SeasAGI">
+<meta property="og:description" content="SeasAGI vs 9Router / cc-switch / FreeLLMAPI: 기능과 포지셔닝을 항목별로 비교합니다. 장점만, 명확한 비교.">
+<meta property="og:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="SeasAGI Logo">
+<meta property="og:site_name" content="SeasAGI">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="ja_JP">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="비교 — SeasAGI">
+<meta name="twitter:description" content="SeasAGI vs 9Router / cc-switch / FreeLLMAPI: 기능과 포지셔닝을 항목별로 비교합니다. 장점만, 명확한 비교.">
+<meta name="twitter:image" content="https://SeasAGI.ai/assets/og-image.jpg">
+<meta name="twitter:image:alt" content="SeasAGI Logo">
+
+<!-- hreflang -->
+<link rel="alternate" hreflang="en" href="https://SeasAGI.ai/compare.html">
+<link rel="alternate" hreflang="zh-CN" href="https://SeasAGI.ai/zh/compare.html">
+<link rel="alternate" hreflang="ja" href="https://SeasAGI.ai/ja/compare.html">
+<link rel="alternate" hreflang="ko" href="https://SeasAGI.ai/ko/compare.html">
+<link rel="alternate" hreflang="x-default" href="https://SeasAGI.ai/compare.html">
+
+<!-- Performance -->
+<link rel="preload" href="../assets/fonts-ko.css" as="style">
+<link rel="stylesheet" href="../assets/fonts-ko.css">
+<link rel="preconnect" href="https://github.com">
+<link rel="dns-prefetch" href="https://github.com">
+<link rel="preconnect" href="https://discord.com">
+<link rel="dns-prefetch" href="https://discord.com">
+
+<!-- Structured Data -->
+
+
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "비교 — SeasAGI",
+  "url": "https://SeasAGI.ai/ko/compare.html",
+  "inLanguage": "ko",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "SeasAGI",
+    "url": "https://SeasAGI.ai/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="SeasAGI">
+      <span class="brand-logo"><img src="../assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="features.html">기능</a>
+      <a href="architecture.html">아키텍처</a>
+      <a href="compare.html" class="active" aria-current="page">비교</a>
+      <a href="channels.html">채널</a>
+      <a href="coding-tools.html">도구 연결</a>
+      <a href="model-index.html">지수</a>
+      <a href="opensource.html">오픈소스</a>
+      <a href="pricing.html">요금</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener" aria-label="GitHub">⭐</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener" aria-label="Discord">💬</a>
+    </nav>
+    <a class="btn btn-primary btn-sm header-cta" href="index.html#download">다운로드</a>
+    <button class="lang-btn" id="langToggle">English</button>
+    <button class="lang-btn" id="menuToggle" type="button">Menu</button>
+  </div>
+</header>
+
+<aside class="side-panel" id="sidePanel" aria-hidden="true">
+  <h3>SeasAGI workspace</h3>
+  <p>One environment for models, channels, and the work between them.</p>
+  <div class="side-tabs"><button class="active" type="button">Today</button><button type="button">Channels</button><button type="button">Settings</button></div>
+  <div class="side-empty">Nothing needs your attention right now.</div>
+</aside>
+
+<main>
+<section class="section" id="compare">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">COMPARISON</span>
+        <h1 class="section-title">경쟁 우위</h1>
+        <p class="section-desc">SeasAGI vs 9Router / cc-switch / FreeLLMAPI — 장점만, 명확한 비교</p>
+      </div>
+      <div class="cmp-grid">
+        <article class="cmp-card" data-featured>
+          <div class="cmp-card-head"><span class="cmp-card-icon"><img src="../assets/seasagi-icon.png" alt="SeasAGI Logo" width="32" height="32"></span><div><div class="cmp-card-name">SeasAGI</div><span class="cmp-card-tag">Go</span><span class="cmp-card-tag">TypeScript</span></div></div>
+          <p class="cmp-card-desc">계층형 AI 게이트웨이: 오픈소스 클라이언트 + 커뮤니티 + 엔터프라이즈 서버</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> 네이티브 데스크톱 앱 (Wails + 트레이 + 자동 업데이트)</li>
+            <li><span class="adv-mark">✓</span> 클라이언트 사이드 프록시, Provider 직접 연결, 서버 병목 없음</li>
+            <li><span class="adv-mark">✓</span> 세션 스티키 라우팅 (SHA1 + 30분 TTL)</li>
+            <li><span class="adv-mark">✓</span> 동적 429 페널티 + 정렬 프리셋</li>
+            <li><span class="adv-mark">✓</span> 완전한 멀티테넌트 + 결제 + 플랜 게이팅</li>
+            <li><span class="adv-mark">✓</span> 18 실행기 + 6 변환기 + 콘텐츠 평탄화</li>
+            <li><span class="adv-mark">✓</span> AI API 트래픽 원클릭 MITM 프록시</li>
+            <li><span class="adv-mark">✓</span> RTK/Caveman Token 압축 + 시맨틱 캐시</li>
+            <li><span class="adv-mark">✓</span> Fusion 라우팅 + 모델 패밀리 폴백 + Reasoning Replay</li>
+            <li><span class="adv-mark">✓</span> 진단 센터 + TLS 핑거프린트 + 스마트 브레이커</li>
+            <li><span class="adv-mark">✓</span> Eval + Plugin Hook + MCP Gateway</li>
+            <li><span class="adv-mark">✓</span> 감사/리스크/알림 + 4 언어 i18n</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">9️⃣</span><div><div class="cmp-card-name">9Router</div><span class="cmp-card-tag">Rust</span></div></div>
+          <p class="cmp-card-desc">Rust 기반 고성능 LLM API 라우터</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Rust 네이티브 고성능, 메모리 안전</li>
+            <li><span class="adv-mark">✓</span> 경량 단일 바이너리 배포</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 데스크톱 클라이언트 없음, 로컬 게이트웨이 프록시 없음</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 멀티테넌트/과금/결제 없음</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 세션 스티키/페널티/헬스 체크 없음</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 프로토콜 변환/OAuth 없음</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">⚡</span><div><div class="cmp-card-name">cc-switch</div><span class="cmp-card-tag">Go</span></div></div>
+          <p class="cmp-card-desc">Go 기반 LLM API 전환 프록시</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> Go 구현, 간단한 배포</li>
+            <li><span class="adv-mark">✓</span> 기본 모델 전환 및 프록시</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 데스크톱 클라이언트 없음, 로컬 게이트웨이 없음</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 멀티테넌트/과금/결제 없음</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 스마트 라우팅/Combo/세션 스티키 없음</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 시각화/분석/비용 추정 없음</li>
+          </ul>
+        </article>
+        <article class="cmp-card">
+          <div class="cmp-card-head"><span class="cmp-card-icon">🆓</span><div><div class="cmp-card-name">FreeLLMAPI</div><span class="cmp-card-tag">Node.js</span><span class="cmp-card-tag">TypeScript</span></div></div>
+          <p class="cmp-card-desc">셀프호스트 LLM API 게이트웨이, 풀스택 TypeScript</p>
+          <ul class="adv-list">
+            <li><span class="adv-mark">✓</span> 풀스택 TypeScript, 높은 개발 효율</li>
+            <li><span class="adv-mark">✓</span> 동적 429 페널티 + Fallback 정렬 프리셋</li>
+            <li><span class="adv-mark">✓</span> 풍부한 분석 시각화 + Playground</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 데스크톱 클라이언트 없음, 서버 프록시 단일 장애점 병목</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 멀티테넌트/과금/결제 없음</li>
+            <li style="color:var(--text-muted)"><span style="color:var(--accent-cyan)">△</span> 프로토콜 변환/OAuth/Keychain 없음</li>
+          </ul>
+        </article>
+      </div>
+      <div class="cmp-table-wrap">
+        <table class="cmp-table">
+          <thead><tr>
+            <th>기능</th>
+            <th>SeasAGI</th><th>9Router</th><th>cc-switch</th><th>FreeLLMAPI</th>
+          </tr></thead>
+          <tbody>
+            <tr><td>네이티브 데스크톱 클라이언트</td><td class="cmp-yes">✓ Wails</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>로컬 게이트웨이 프록시</td><td class="cmp-yes">✓ 직접</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-partial">△ 서버</td></tr>
+            <tr><td>세션 스티키 라우팅</td><td class="cmp-yes">✓ SHA1</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓ SHA1</td></tr>
+            <tr><td>동적 429 페널티</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Key 헬스 체크</td><td class="cmp-yes">✓ 5min</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Per-key Cooldown</td><td class="cmp-yes">✓ 120s</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>멀티테넌트 + 결제</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>프로토콜 변환</td><td class="cmp-yes">✓ 6 종류</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>OAuth PKCE</td><td class="cmp-yes">✓ 4 Provider</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Keychain 스토리지</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>비용 추정</td><td class="cmp-yes">✓ GPT-4o</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>에러 분류</td><td class="cmp-yes">✓ 7 종류</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>요청 타임라인</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Playground</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓</td></tr>
+            <tr><td>Combo 드래그 정렬</td><td class="cmp-yes">✓ @dnd-kit</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-yes">✓ @dnd-kit</td></tr>
+            <tr><td>Token 마켓</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>관리면 인증 / 프로덕션 키 fail-fast</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Token 압축 / 시맨틱 캐시</td><td class="cmp-yes">✓ RTK + Caveman</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Fusion 라우팅 / 패밀리 폴백</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Responses API 변환</td><td class="cmp-yes">✓ 양방향</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>A2A / Per-key Quota / CLI</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>감사/리스크/알림</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>진단 / 프록시 헬스</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>TLS 핑거프린트 / 스마트 브레이커</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Eval / 성능 감사</td><td class="cmp-yes">✓</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>Plugin Hook / MCP Gateway</td><td class="cmp-yes">✓ 14+20</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+            <tr><td>i18n</td><td class="cmp-yes">✓ 4 언어</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td><td class="cmp-no">✗</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="../assets/seasagi-icon.png" alt="SeasAGI Logo" width="40" height="40"></span>
+      <span class="brand-name">SeasAGI</span>
+      <p class="footer-tagline">로컬 LLM API 스마트 게이트웨이</p>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">제품</h4>
+      <a href="features.html">기능 특성</a>
+      <a href="model-index.html">AI 모델 지수</a>
+      <a href="index.html#download">다운로드</a>
+      <a href="pricing.html">요금제</a>
+    </div>
+    <div class="footer-col">
+      <h4 class="footer-col-title">리소스</h4>
+      <a href="https://SeasAGI.ai" target="_blank" rel="noopener">웹사이트</a>
+      <a href="https://github.com/SeasX/SeasAGI" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/SZNAXZ4J7M" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span class="footer-copy">© 2026 SeasAGI. 클라이언트 GPL 3.0 · 클라우드 커뮤니티 AGPL 3.0 · 엔터프라이즈 폐쇄 소스</span>
+    <span><a href="./privacy.html">개인정보처리방침</a> · <a href="./terms.html">이용약관</a> · <a href="https://github.com/SeasX/SeasAGI/blob/main/LICENSE" target="_blank" rel="noopener">라이선스</a></span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="entModal">
+  <div class="modal-box">
+    <div class="modal-close">&times;</div>
+    <h3>엔터프라이즈 문의</h3>
+    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">아래 정보를 입력해 주세요. 담당팀이 영업일 기준 2일 이내에 연락드립니다.</p>
+    <form id="entForm">
+      <div class="form-row"><input type="text" name="contact" placeholder="이름" required/></div>
+      <div class="form-row"><input type="email" name="email" placeholder="이메일" required/></div>
+      <div class="form-row"><input type="text" name="cname" placeholder="회사명" required/></div>
+      <div class="form-row"><input type="text" name="tsize" placeholder="팀 규모"/></div>
+      <div class="form-row"><input type="text" name="ucase" placeholder="사용 사례"/></div>
+      <div class="form-row"><textarea name="msg" rows="3" placeholder="추가 메시지"></textarea></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">제출</button>
+    </form>
+  </div>
+</div>
+
+<script src="../assets/app.js"></script>
+</body>
+</html>

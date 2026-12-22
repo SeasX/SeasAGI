@@ -4,6 +4,7 @@ export namespace auth {
 	    is_logged_in: boolean;
 	    user_id?: string;
 	    email?: string;
+	    last_login_at?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AuthInfo(source);
@@ -14,6 +15,7 @@ export namespace auth {
 	        this.is_logged_in = source["is_logged_in"];
 	        this.user_id = source["user_id"];
 	        this.email = source["email"];
+	        this.last_login_at = source["last_login_at"];
 	    }
 	}
 	export class OAuthProvider {
@@ -35,13 +37,37 @@ export namespace auth {
 
 export namespace config {
 	
+	export class AgentResilienceConfig {
+	    enabled: boolean;
+	    hold_on_all_failed?: boolean;
+	    max_wait_sec?: number;
+	    retry_interval_ms?: number;
+	    max_retry_interval_ms?: number;
+	    failover_on_channel_errors?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentResilienceConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.hold_on_all_failed = source["hold_on_all_failed"];
+	        this.max_wait_sec = source["max_wait_sec"];
+	        this.retry_interval_ms = source["retry_interval_ms"];
+	        this.max_retry_interval_ms = source["max_retry_interval_ms"];
+	        this.failover_on_channel_errors = source["failover_on_channel_errors"];
+	    }
+	}
 	export class MarketNodeConfig {
 	    node_id?: string;
 	    node_url?: string;
+	    transport?: string;
 	    listen_port?: number;
 	    models?: string[];
 	    wire_protocols?: string[];
 	    enabled: boolean;
+	    e2e_required?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new MarketNodeConfig(source);
@@ -51,10 +77,30 @@ export namespace config {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.node_id = source["node_id"];
 	        this.node_url = source["node_url"];
+	        this.transport = source["transport"];
 	        this.listen_port = source["listen_port"];
 	        this.models = source["models"];
 	        this.wire_protocols = source["wire_protocols"];
 	        this.enabled = source["enabled"];
+	        this.e2e_required = source["e2e_required"];
+	    }
+	}
+	export class PricingSyncConfig {
+	    enabled: boolean;
+	    interval_hours: number;
+	    url?: string;
+	    timeout_seconds?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PricingSyncConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.interval_hours = source["interval_hours"];
+	        this.url = source["url"];
+	        this.timeout_seconds = source["timeout_seconds"];
 	    }
 	}
 	export class AttributionConfig {
@@ -69,24 +115,6 @@ export namespace config {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.default_project_id = source["default_project_id"];
 	        this.default_cost_center = source["default_cost_center"];
-	    }
-	}
-	export class PricingSyncConfig {
-	    enabled: boolean;
-	    interval_hours: number;
-	    url?: string;
-	    timeout_seconds?: number;
-
-	    static createFrom(source: any = {}) {
-	        return new PricingSyncConfig(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.enabled = source["enabled"];
-	        this.interval_hours = source["interval_hours"];
-	        this.url = source["url"];
-	        this.timeout_seconds = source["timeout_seconds"];
 	    }
 	}
 	export class SemanticCandidate {
@@ -407,6 +435,36 @@ export namespace config {
 		    return a;
 		}
 	}
+	export class ComboTier {
+	    steps?: ModelComboStep[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ComboTier(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.steps = this.convertValues(source["steps"], ModelComboStep);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class CandidateProvider {
 	    channel_id: string;
 	    model: string;
@@ -477,6 +535,7 @@ export namespace config {
 	    description?: string;
 	    tags?: string[];
 	    steps?: ModelComboStep[];
+	    tiers?: Record<string, ComboTier>;
 	    models?: string[];
 	    strategy: string;
 	    sticky_uses: number;
@@ -503,6 +562,7 @@ export namespace config {
 	        this.description = source["description"];
 	        this.tags = source["tags"];
 	        this.steps = this.convertValues(source["steps"], ModelComboStep);
+	        this.tiers = this.convertValues(source["tiers"], ComboTier, true);
 	        this.models = source["models"];
 	        this.strategy = source["strategy"];
 	        this.sticky_uses = source["sticky_uses"];
@@ -566,10 +626,16 @@ export namespace config {
 	    mitm_routing?: MITMRoutingConfig;
 	    semantic_routing?: SemanticRoutingConfig;
 	    attribution?: AttributionConfig;
+	    pricing_sync?: PricingSyncConfig;
 	    selected_grant_id?: string;
 	    selected_grant_relay_url?: string;
+	    device_id?: string;
 	    grant_fallback_to_byok?: boolean;
+	    agent_resilience?: AgentResilienceConfig;
 	    market_node?: MarketNodeConfig;
+	    plugin_enabled?: Record<string, boolean>;
+	    budget_guard_block?: boolean;
+	    webhook_notify_url?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppConfig(source);
@@ -607,10 +673,16 @@ export namespace config {
 	        this.mitm_routing = this.convertValues(source["mitm_routing"], MITMRoutingConfig);
 	        this.semantic_routing = this.convertValues(source["semantic_routing"], SemanticRoutingConfig);
 	        this.attribution = this.convertValues(source["attribution"], AttributionConfig);
+	        this.pricing_sync = this.convertValues(source["pricing_sync"], PricingSyncConfig);
 	        this.selected_grant_id = source["selected_grant_id"];
 	        this.selected_grant_relay_url = source["selected_grant_relay_url"];
+	        this.device_id = source["device_id"];
 	        this.grant_fallback_to_byok = source["grant_fallback_to_byok"];
+	        this.agent_resilience = this.convertValues(source["agent_resilience"], AgentResilienceConfig);
 	        this.market_node = this.convertValues(source["market_node"], MarketNodeConfig);
+	        this.plugin_enabled = source["plugin_enabled"];
+	        this.budget_guard_block = source["budget_guard_block"];
+	        this.webhook_notify_url = source["webhook_notify_url"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -668,6 +740,7 @@ export namespace config {
 	    retry_config?: RetryConfig;
 	    weight?: number;
 	    priority?: number;
+	    price_per_m_tokens?: number;
 	    max_concurrent?: number;
 	    oauth_refresh_token?: string;
 	    oauth_client_id?: string;
@@ -697,6 +770,7 @@ export namespace config {
 	        this.retry_config = this.convertValues(source["retry_config"], RetryConfig);
 	        this.weight = source["weight"];
 	        this.priority = source["priority"];
+	        this.price_per_m_tokens = source["price_per_m_tokens"];
 	        this.max_concurrent = source["max_concurrent"];
 	        this.oauth_refresh_token = source["oauth_refresh_token"];
 	        this.oauth_client_id = source["oauth_client_id"];
@@ -736,6 +810,8 @@ export namespace config {
 	
 	
 	
+	
+	
 
 }
 
@@ -758,6 +834,59 @@ export namespace discovery {
 	        this.model_name = source["model_name"];
 	        this.discovered_at = source["discovered_at"];
 	    }
+	}
+
+}
+
+export namespace doctor {
+	
+	export class Result {
+	    name: string;
+	    status: string;
+	    detail: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Result(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.status = source["status"];
+	        this.detail = source["detail"];
+	    }
+	}
+	export class Report {
+	    results: Result[];
+	    worst: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Report(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.results = this.convertValues(source["results"], Result);
+	        this.worst = source["worst"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
@@ -797,6 +926,55 @@ export namespace entitlement {
 
 }
 
+export namespace factbase {
+	
+	export class Fact {
+	    project: string;
+	    kind: string;
+	    text: string;
+	    evidence: number;
+	    sessions: number;
+	    // Go type: time
+	    first_seen: any;
+	    // Go type: time
+	    last_seen: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new Fact(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.project = source["project"];
+	        this.kind = source["kind"];
+	        this.text = source["text"];
+	        this.evidence = source["evidence"];
+	        this.sessions = source["sessions"];
+	        this.first_seen = this.convertValues(source["first_seen"], null);
+	        this.last_seen = this.convertValues(source["last_seen"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace gateway {
 	
 	export class ResponseCacheStats {
@@ -827,7 +1005,51 @@ export namespace gateway {
 }
 
 export namespace livetrace {
-
+	
+	export class Usage {
+	    input_tokens: number;
+	    output_tokens: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Usage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.input_tokens = source["input_tokens"];
+	        this.output_tokens = source["output_tokens"];
+	    }
+	}
+	export class Step {
+	    round: number;
+	    channel_id: string;
+	    upstream_model: string;
+	    target_protocol?: string;
+	    step_role?: string;
+	    within_step?: boolean;
+	    status: string;
+	    error?: string;
+	    started_at: string;
+	    latency_ms: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Step(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.round = source["round"];
+	        this.channel_id = source["channel_id"];
+	        this.upstream_model = source["upstream_model"];
+	        this.target_protocol = source["target_protocol"];
+	        this.step_role = source["step_role"];
+	        this.within_step = source["within_step"];
+	        this.status = source["status"];
+	        this.error = source["error"];
+	        this.started_at = source["started_at"];
+	        this.latency_ms = source["latency_ms"];
+	    }
+	}
 	export class Snapshot {
 	    request_id: string;
 	    seq: number;
@@ -851,11 +1073,11 @@ export namespace livetrace {
 	    http_status?: number;
 	    usage?: Usage;
 	    error?: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Snapshot(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.request_id = source["request_id"];
@@ -881,7 +1103,7 @@ export namespace livetrace {
 	        this.usage = this.convertValues(source["usage"], Usage);
 	        this.error = source["error"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -900,50 +1122,7 @@ export namespace livetrace {
 		    return a;
 		}
 	}
-	export class Step {
-	    round: number;
-	    channel_id: string;
-	    upstream_model: string;
-	    target_protocol?: string;
-	    step_role?: string;
-	    within_step?: boolean;
-	    status: string;
-	    error?: string;
-	    started_at: string;
-	    latency_ms: number;
-
-	    static createFrom(source: any = {}) {
-	        return new Step(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.round = source["round"];
-	        this.channel_id = source["channel_id"];
-	        this.upstream_model = source["upstream_model"];
-	        this.target_protocol = source["target_protocol"];
-	        this.step_role = source["step_role"];
-	        this.within_step = source["within_step"];
-	        this.status = source["status"];
-	        this.error = source["error"];
-	        this.started_at = source["started_at"];
-	        this.latency_ms = source["latency_ms"];
-	    }
-	}
-	export class Usage {
-	    input_tokens: number;
-	    output_tokens: number;
-
-	    static createFrom(source: any = {}) {
-	        return new Usage(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.input_tokens = source["input_tokens"];
-	        this.output_tokens = source["output_tokens"];
-	    }
-	}
+	
 
 }
 
@@ -1077,6 +1256,36 @@ export namespace logs {
 
 export namespace main {
 	
+	export class ClientMessage {
+	    id: string;
+	    kind: string;
+	    title: string;
+	    body: string;
+	    link_url?: string;
+	    created_at: string;
+	    expires_at?: string;
+	    delivered_at?: string;
+	    read_at?: string;
+	    dismissed_at?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ClientMessage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.kind = source["kind"];
+	        this.title = source["title"];
+	        this.body = source["body"];
+	        this.link_url = source["link_url"];
+	        this.created_at = source["created_at"];
+	        this.expires_at = source["expires_at"];
+	        this.delivered_at = source["delivered_at"];
+	        this.read_at = source["read_at"];
+	        this.dismissed_at = source["dismissed_at"];
+	    }
+	}
 	export class FreeChannelsResult {
 	    logged_in: boolean;
 	    channels: any[];
@@ -1311,6 +1520,59 @@ export namespace providers {
 	        this.last_refresh_at = this.convertValues(source["last_refresh_at"], null);
 	        this.last_attempt_at = this.convertValues(source["last_attempt_at"], null);
 	        this.last_error = source["last_error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class SubscriptionUsageWindow {
+	    utilization: number;
+	    resets_at?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SubscriptionUsageWindow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.utilization = source["utilization"];
+	        this.resets_at = source["resets_at"];
+	    }
+	}
+	export class SubscriptionUsage {
+	    five_hour?: SubscriptionUsageWindow;
+	    seven_day?: SubscriptionUsageWindow;
+	    seven_day_sonnet?: SubscriptionUsageWindow;
+	    seven_day_fable?: SubscriptionUsageWindow;
+	    // Go type: time
+	    fetched_at: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new SubscriptionUsage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.five_hour = this.convertValues(source["five_hour"], SubscriptionUsageWindow);
+	        this.seven_day = this.convertValues(source["seven_day"], SubscriptionUsageWindow);
+	        this.seven_day_sonnet = this.convertValues(source["seven_day_sonnet"], SubscriptionUsageWindow);
+	        this.seven_day_fable = this.convertValues(source["seven_day_fable"], SubscriptionUsageWindow);
+	        this.fetched_at = this.convertValues(source["fetched_at"], null);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1687,6 +1949,120 @@ export namespace skills {
 
 }
 
+export namespace summary {
+	
+	export class ChannelHealth {
+	    channel_id: string;
+	    status: string;
+	    samples: number;
+	    success_rate: number;
+	    rate_limit_rate: number;
+	    avg_duration_ms: number;
+	    last_seen_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChannelHealth(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.channel_id = source["channel_id"];
+	        this.status = source["status"];
+	        this.samples = source["samples"];
+	        this.success_rate = source["success_rate"];
+	        this.rate_limit_rate = source["rate_limit_rate"];
+	        this.avg_duration_ms = source["avg_duration_ms"];
+	        this.last_seen_at = source["last_seen_at"];
+	    }
+	}
+	export class CountedItem {
+	    name: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new CountedItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.count = source["count"];
+	    }
+	}
+	export class PreferenceProfile {
+	    top_models: CountedItem[];
+	    top_scenarios: CountedItem[];
+	    scenario_picks: Record<string, string>;
+	
+	    static createFrom(source: any = {}) {
+	        return new PreferenceProfile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.top_models = this.convertValues(source["top_models"], CountedItem);
+	        this.top_scenarios = this.convertValues(source["top_scenarios"], CountedItem);
+	        this.scenario_picks = source["scenario_picks"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Summary {
+	    // Go type: time
+	    generated_at: any;
+	    evidence_samples: number;
+	    channels: ChannelHealth[];
+	    preferences: PreferenceProfile;
+	
+	    static createFrom(source: any = {}) {
+	        return new Summary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.generated_at = this.convertValues(source["generated_at"], null);
+	        this.evidence_samples = source["evidence_samples"];
+	        this.channels = this.convertValues(source["channels"], ChannelHealth);
+	        this.preferences = this.convertValues(source["preferences"], PreferenceProfile);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace sync {
 	
 	export class SyncConfig {
@@ -1734,6 +2110,26 @@ export namespace sync {
 
 export namespace toolsetup {
 	
+	export class RevertResult {
+	    tool: string;
+	    configPath: string;
+	    reverted: boolean;
+	    skipped: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RevertResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.tool = source["tool"];
+	        this.configPath = source["configPath"];
+	        this.reverted = source["reverted"];
+	        this.skipped = source["skipped"];
+	        this.error = source["error"];
+	    }
+	}
 	export class Status {
 	    tool: string;
 	    strategy: string;
@@ -1952,11 +2348,11 @@ export namespace usage {
 	    online_model_count: number;
 	    static_model_count: number;
 	    override_model_count: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new PricingSyncStatus(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.auto_sync_enabled = source["auto_sync_enabled"];

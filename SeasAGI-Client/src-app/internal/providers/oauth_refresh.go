@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
@@ -24,6 +25,11 @@ type OAuthTokenInfo struct {
 	ExpiresAt     time.Time
 	TokenType     string
 	LastRefreshAt time.Time
+	// ChatGPTAccountID is the Codex account id from the id_token
+	// auth claim, when the vendor issued one. It is an account
+	// identifier, not a credential, and the Codex backend expects
+	// it as the ChatGPT-Account-Id header.
+	ChatGPTAccountID string
 }
 
 // OAuthTokenStatus is a token status snapshot safe to show in the UI: it contains only timestamps and error summaries, never token or secret plaintext.
@@ -187,16 +193,34 @@ func (r *OAuthTokenRefresher) ResolveCredentials(cfg SubscriptionCredentials) (c
 		if cfg.APIKeyFallback != "" {
 			return cfg.APIKeyFallback, CredentialModeAPIKey, nil
 		}
-		return "", CredentialModeNone, nil
+		// Never hand back an empty credential with a nil error:
+		// an unguarded caller would send the empty key upstream
+		// and surface a confusing upstream 401 instead of the
+		// real configuration problem.
+		return "", CredentialModeNone, fmt.Errorf("channel %s has no refresh token or token endpoint configured", cfg.ChannelID)
 	}
 
-	if cached := r.GetToken(cfg.ChannelID); cached != nil && !cached.ShouldRefresh(r.margin) {
+	cached := r.GetToken(cfg.ChannelID)
+	if cached != nil && !cached.ShouldRefresh(r.margin) {
+		return cached.AccessToken, CredentialModeOAuth, nil
+	}
+
+	// Claude failure negative cache (see refresh_policy.go): a
+	// refresh that failed moments ago is not retried while the
+	// cached token is still inside its real validity window.
+	if VendorForTokenURL(cfg.TokenURL) == VendorClaude && cachedTokenStillValid(cached) && r.recentlyFailed(cfg.ChannelID, claudeRefreshFailureCache) {
 		return cached.AccessToken, CredentialModeOAuth, nil
 	}
 
 	token, refreshErr := r.refreshShared(cfg.ChannelID, cfg.RefreshToken, cfg.ClientID, cfg.ClientSecret, cfg.TokenURL)
 	if refreshErr == nil && token != nil && token.AccessToken != "" {
 		return token.AccessToken, CredentialModeOAuth, nil
+	}
+	// Per-vendor failure policy: Claude and Codex degrade to the
+	// still-valid cached token; Google and Grok fail hard (their
+	// error path continues below).
+	if refreshErr != nil && refreshDegradesToCached(cfg.TokenURL) && cachedTokenStillValid(cached) {
+		return cached.AccessToken, CredentialModeOAuth, nil
 	}
 	if cfg.APIKeyFallback != "" {
 		return cfg.APIKeyFallback, CredentialModeAPIKey, nil
@@ -205,6 +229,18 @@ func (r *OAuthTokenRefresher) ResolveCredentials(cfg SubscriptionCredentials) (c
 		refreshErr = fmt.Errorf("token endpoint returned empty access_token")
 	}
 	return "", CredentialModeOAuth, fmt.Errorf("订阅账户令牌刷新失败，且未配置可降级的 API Key：%w", refreshErr)
+}
+
+// recentlyFailed reports whether the last recorded refresh
+// attempt for the channel failed within the given window.
+func (r *OAuthTokenRefresher) recentlyFailed(channelID string, window time.Duration) bool {
+	r.mu.RLock()
+	state, ok := r.status[channelID]
+	r.mu.RUnlock()
+	if !ok || state.lastError == "" || state.lastAttemptAt.IsZero() {
+		return false
+	}
+	return time.Since(state.lastAttemptAt) < window
 }
 
 // Status returns a token status snapshot for the channel (without token plaintext). The caller fills in mode based on the channel config.
@@ -255,11 +291,15 @@ func (r *OAuthTokenRefresher) refreshShared(channelID, refreshToken, clientID, c
 
 	newToken, err := r.refreshToken(channelID, refreshToken, clientID, clientSecret, tokenURL)
 
+	// Publish the result and wake the waiters BEFORE removing the
+	// map entry: a caller arriving between the delete and the
+	// close would otherwise start a second refresh with its own
+	// (possibly just-rotated, now stale) refresh token.
+	call.token, call.err = newToken, err
+	close(call.done)
 	r.refreshMu.Lock()
 	delete(r.refreshing, channelID)
 	r.refreshMu.Unlock()
-	call.token, call.err = newToken, err
-	close(call.done)
 
 	if err != nil {
 		return nil, err
@@ -269,6 +309,13 @@ func (r *OAuthTokenRefresher) refreshShared(channelID, refreshToken, clientID, c
 
 // refreshToken performs an RFC 6749 §6 refresh_token exchange.
 func (r *OAuthTokenRefresher) refreshToken(channelID, refreshToken, clientID, clientSecret, tokenURL string) (*OAuthTokenInfo, error) {
+	// Google's token endpoint requires the client secret on
+	// refresh too. Channels saved before the bundled secrets
+	// shipped (or whose stored secret was cleared) fall back to
+	// the bundled installed-app value for the Google clients;
+	// every other vendor is unaffected (see
+	// google_client_secret.go).
+	clientSecret = googleClientSecretOrBundled(clientID, clientSecret)
 	info, err := r.exchangeRefreshToken(refreshToken, clientID, clientSecret, tokenURL)
 	r.recordStatus(channelID, err)
 	if err != nil {
@@ -276,6 +323,13 @@ func (r *OAuthTokenRefresher) refreshToken(channelID, refreshToken, clientID, cl
 	}
 
 	info.LastRefreshAt = time.Now()
+	// Refresh responses do not always carry an id_token; keep the
+	// account id captured earlier instead of dropping it.
+	if info.ChatGPTAccountID == "" {
+		if cached := r.GetToken(channelID); cached != nil {
+			info.ChatGPTAccountID = cached.ChatGPTAccountID
+		}
+	}
 	r.SetToken(channelID, info)
 	// The provider rotated the refresh token: write it back to the keychain so the old token is not used after a restart (CL-11).
 	if rt := info.RefreshToken; rt != refreshToken {
@@ -283,7 +337,15 @@ func (r *OAuthTokenRefresher) refreshToken(channelID, refreshToken, clientID, cl
 		fn := r.persistFn
 		r.mu.RUnlock()
 		if fn != nil {
-			_ = fn(channelID, rt)
+			if perr := fn(channelID, rt); perr != nil {
+				// The in-memory token keeps this process working,
+				// but after a restart the channel would reload the
+				// rotated-away (now invalid) refresh token and
+				// strand. Surface that in the channel status
+				// instead of swallowing it, so the user knows a
+				// re-login may be needed.
+				r.recordStatus(channelID, fmt.Errorf("refreshed token could not be saved to the keychain (%v); if this channel stops working after a restart, sign in again", perr))
+			}
 		}
 	}
 	return info, nil
@@ -305,25 +367,57 @@ func (r *OAuthTokenRefresher) recordStatus(channelID string, err error) {
 }
 
 // exchangeRefreshToken performs an RFC 6749 §6 refresh_token exchange.
+// Claude's platform endpoint takes a JSON body (with the API scope list,
+// org:create_api_key dropped) instead of form encoding; every other
+// endpoint keeps the form-encoded exchange.
 func (r *OAuthTokenRefresher) exchangeRefreshToken(refreshToken, clientID, clientSecret, tokenURL string) (*OAuthTokenInfo, error) {
-	form := url.Values{
-		"grant_type":    {"refresh_token"},
-		"refresh_token": {refreshToken},
-		"client_id":     {clientID},
+	var resp *http.Response
+	var err error
+	if isClaudeTokenURL(tokenURL) {
+		payload := map[string]string{
+			"grant_type":    "refresh_token",
+			"refresh_token": refreshToken,
+			"client_id":     clientID,
+			"scope":         ClaudeOAuthAPIScopes,
+		}
+		raw, marshalErr := json.Marshal(payload)
+		if marshalErr != nil {
+			return nil, marshalErr
+		}
+		var req *http.Request
+		req, err = http.NewRequest(http.MethodPost, tokenURL, strings.NewReader(string(raw)))
+		if err == nil {
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json")
+			resp, err = r.httpClient.Do(req)
+		}
+	} else {
+		form := url.Values{
+			"grant_type":    {"refresh_token"},
+			"refresh_token": {refreshToken},
+			"client_id":     {clientID},
+		}
+		if clientSecret != "" {
+			form.Set("client_secret", clientSecret)
+		}
+		resp, err = r.httpClient.PostForm(tokenURL, form)
 	}
-	if clientSecret != "" {
-		form.Set("client_secret", clientSecret)
-	}
-
-	resp, err := r.httpClient.PostForm(tokenURL, form)
 	if err != nil {
 		return nil, fmt.Errorf("token endpoint request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
-	body, _ := io.ReadAll(resp.Body)
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("token endpoint returned %d: %s", resp.StatusCode, string(body))
+		if isClaudeTokenURL(tokenURL) {
+			// Claude error bodies can echo submitted material; surface
+			// only the status and the plain OAuth error code.
+			return nil, sanitizeOAuthError(resp.StatusCode, body)
+		}
+		// Sanitized for every vendor (not just Claude): the raw
+		// body can echo submitted material, and this error lands
+		// in the UI status surface via recordStatus.
+		return nil, sanitizeOAuthError(resp.StatusCode, body)
 	}
 
 	var result struct {
@@ -331,6 +425,7 @@ func (r *OAuthTokenRefresher) exchangeRefreshToken(refreshToken, clientID, clien
 		RefreshToken string `json:"refresh_token"`
 		ExpiresIn    int    `json:"expires_in"`
 		TokenType    string `json:"token_type"`
+		IDToken      string `json:"id_token"`
 	}
 	if err := json.Unmarshal(body, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse token response: %w", err)
@@ -347,10 +442,11 @@ func (r *OAuthTokenRefresher) exchangeRefreshToken(refreshToken, clientID, clien
 	}
 
 	info := &OAuthTokenInfo{
-		AccessToken:  result.AccessToken,
-		RefreshToken: rt,
-		ExpiresAt:    time.Now().Add(time.Duration(result.ExpiresIn) * time.Second),
-		TokenType:    result.TokenType,
+		AccessToken:      result.AccessToken,
+		RefreshToken:     rt,
+		ExpiresAt:        time.Now().Add(time.Duration(result.ExpiresIn) * time.Second),
+		TokenType:        result.TokenType,
+		ChatGPTAccountID: extractCodexAccountID(result.IDToken),
 	}
 	if info.TokenType == "" {
 		info.TokenType = "Bearer"

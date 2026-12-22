@@ -146,6 +146,7 @@ var modelQualities = map[string]int{
 	"deepseek-v4-flash": 7,
 	"glm-5":             8,
 	"glm-5.1":           9,
+	"glm-5.3":           10,
 	"kimi-2.5":          8,
 	"kimi-2.6":          9,
 	"minimax-m2.7":      7,
@@ -170,6 +171,39 @@ func initModelPricing() map[string]ModelPriceInfo {
 			info.OutputPricePer1M = p.OutputPriceUSDPer1M()
 		}
 		out[model] = info
+	}
+	// Models with pricing but no hand-rated quality still join the
+	// candidate pool, with the model tier as the quality proxy — otherwise
+	// every newly priced model (glm-5.3 was one) is invisible to the
+	// optimizer until someone edits the table above.
+	for _, p := range usage.AllPricing() {
+		if _, exists := out[p.Model]; exists {
+			continue
+		}
+		quality, exact := config.ModelTierExact(p.Model)
+		// Prefix inheritance overrates lightweight variants (glm-5.3-flash
+		// would inherit glm-5.3's flagship tier): discount them when the
+		// tier came from a prefix rather than an exact rating. ON-7
+		// (2026-12-18): exact-rated models (claude-haiku-4-5, o3-mini)
+		// keep their deliberate rating — the discount previously applied
+		// to every name containing a lightweight substring.
+		if !exact {
+			lower := strings.ToLower(p.Model)
+			for _, suffix := range []string{"flash", "mini", "nano", "lite", "haiku", "small"} {
+				if strings.Contains(lower, suffix) {
+					quality -= 2
+					break
+				}
+			}
+		}
+		if quality < 3 {
+			quality = 3
+		}
+		out[p.Model] = ModelPriceInfo{
+			Quality:          quality,
+			InputPricePer1M:  p.InputPriceUSDPer1M(),
+			OutputPricePer1M: p.OutputPriceUSDPer1M(),
+		}
 	}
 	return out
 }
@@ -309,6 +343,13 @@ func (s *Service) findBestAlternative(modelName string, currentPrice ModelPriceI
 	var candidates []candidate
 	for name, price := range s.pricing {
 		if name == modelName {
+			continue
+		}
+		// No pricing data means "unknown", not "free": a zero price would
+		// win every cost comparison and produce bogus recommendations
+		// (this bit when glm-5.3 joined the quality table before its
+		// pricing landed).
+		if price.InputPricePer1M <= 0 && price.OutputPricePer1M <= 0 {
 			continue
 		}
 		candidates = append(candidates, candidate{name: name, price: price})

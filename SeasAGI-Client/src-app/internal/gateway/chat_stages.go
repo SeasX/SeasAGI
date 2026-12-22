@@ -19,6 +19,7 @@ import (
 	"github.com/SeasAGI/SeasAGI-Client/internal/config"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logging"
 	"github.com/SeasAGI/SeasAGI-Client/internal/logs"
+	"github.com/SeasAGI/SeasAGI-Client/internal/plugin"
 	"github.com/SeasAGI/SeasAGI-Client/internal/protocol"
 	"github.com/SeasAGI/SeasAGI-Client/internal/routing"
 	"github.com/SeasAGI/SeasAGI-Client/internal/rtk"
@@ -146,19 +147,21 @@ func (s *Service) prepareChatRequest(w http.ResponseWriter, r *http.Request, req
 		}
 	}
 
-	if cfg.CavemanEnabled {
+	if cfg.CavemanEnabled && s.pluginActive(plugin.NameOutputTrim) {
 		req.Messages = rtk.CavemanInjectIntoCanonical(req.Messages, true, cfg.CavemanStyle)
 	}
 
 	// RTK：压缩请求中回传的工具结果（role=tool），降低上游 token 消耗
 	rtkPipeline := s.currentRTKPipeline()
-	if rtkPipeline != nil && rtkPipeline.Enabled {
+	if rtkPipeline != nil && rtkPipeline.Enabled && s.pluginActive(plugin.NameContextCompact) {
 		req.Messages = rtk.ApplyPipelineToMessages(req.Messages, rtkPipeline)
 	}
 
 	// 会话上下文压缩（P1-2）：按 token 预算与 prompt cache 过期双触发，只改写历史消息，
 	// 保留 system 与最新一轮 user 原文，图片默认保留。
-	req.Messages = s.applyContextCompaction(req.Messages)
+	if s.pluginActive(plugin.NameContextCompact) {
+		req.Messages = s.applyContextCompaction(req.Messages)
+	}
 
 	// Caveman/RTK 只改 canonical messages；这里把修改后的 messages 回写 raw 并重新
 	// 序列化 bytes，使 Grant 中继（直接转发 bytes）与 Passthrough（转发 raw）
@@ -194,6 +197,27 @@ func extractRouteHints(body *chatBody, req *protocol.CanonicalRequest, mitm mitm
 	}
 	// v0.2.0: 场景化意图识别（Fast Path 启发式），驱动 Combo 按需适配路由
 	intent := routing.DetectIntent(req.Messages)
+	// Refine the complexity tier with what only the raw body shows: tool
+	// definitions and structured-output requirements (both bar the simple
+	// tier — see routing.ClassifyComplexity).
+	{
+		toolCount := 0
+		structured := false
+		if rawBody != nil {
+			if tools, ok := rawBody["tools"].([]any); ok {
+				toolCount = len(tools)
+			}
+			if _, ok := rawBody["response_format"]; ok {
+				structured = true
+			}
+		}
+		if toolCount > 0 || structured {
+			cx := routing.ClassifyComplexity(req.Messages, intent, toolCount, structured)
+			intent.Complexity = cx.Tier
+			intent.ComplexityScore = cx.Score
+			intent.ComplexityReasons = cx.Reasons
+		}
+	}
 	if taskType == "" || taskType == "chat" {
 		// Auto-detect task type from message content when not explicitly set
 		if intent.TaskType != "chat" {

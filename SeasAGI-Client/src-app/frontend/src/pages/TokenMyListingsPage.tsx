@@ -137,6 +137,19 @@ export function TokenMyListingsPage() {
                   </td>
                   <td>
                     <span className={`status-badge status-${listing.status}`}>{statusLabel(listing.status)}</span>
+                    {listing.verification_status === "recheck_failed" && (
+                      <div className="form-error" style={{ fontSize: 12, marginTop: 4 }}>{t("tokenMarket.sellerRecheckFailedNote")}</div>
+                    )}
+                    {listing.last_verified_at && listing.verification_status !== "recheck_failed" && (
+                      <div className="text-muted" style={{ fontSize: 12, marginTop: 4 }}>
+                        {t("tokenMarket.sellerLastVerified")}: {String(listing.last_verified_at).slice(0, 10)}
+                      </div>
+                    )}
+                    {typeof listing.owner_reserve_bps === "number" && listing.owner_reserve_bps > 0 && (
+                      <div className="text-muted" style={{ fontSize: 12, marginTop: 4 }}>
+                        {t("tokenMarket.sellerReserveNote")}: {(listing.owner_reserve_bps / 100).toFixed(0)}%
+                      </div>
+                    )}
                   </td>
                   <td>{listing.created_at}</td>
                   <td>

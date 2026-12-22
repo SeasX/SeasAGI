@@ -149,9 +149,13 @@ export interface ModelComboStep {
   step_role?: "primary" | "backup" | "last_resort";
   providers?: CandidateProvider[];
   channels?: string[];
-  selection_policy?: "stability" | "cost" | "latency" | "throughput";
+  selection_policy?: "stability" | "cost" | "latency" | "throughput" | "free_first";
   allow_provider_fallback?: boolean;
   allow_cross_provider_fallback?: boolean;
+}
+
+export interface ComboTier {
+  steps: ModelComboStep[];
 }
 
 export interface ModelCombo {
@@ -162,6 +166,7 @@ export interface ModelCombo {
   description?: string;
   tags?: string[];
   steps: ModelComboStep[];
+  tiers?: Record<string, ComboTier>;
   models?: string[];
   strategy: string;
   sticky_uses: number;
@@ -231,6 +236,9 @@ export interface AppConfig {
   context_compact_tool_tokens?: number;
   caveman_enabled: boolean;
   caveman_style: string;
+  plugin_enabled?: Record<string, boolean>;
+  budget_guard_block?: boolean;
+  webhook_notify_url?: string;
   model_combos: ModelCombo[];
   combo_templates: ModelCombo[];
   platform_api_base_url: string;
@@ -240,6 +248,7 @@ export interface AuthState {
   is_logged_in: boolean;
   user_id: string | null;
   email: string | null;
+  last_login_at: string | null;
 }
 
 // SemanticCandidate is one semantic routing candidate (P1-2).
@@ -333,6 +342,12 @@ export interface UsageRecord {
   billing_skipped?: boolean;
   cost_estimated?: boolean;
   price_evidence?: PriceEvidence;
+  // Token Market reconciliation attribution (P0): grant + relay
+  // billing request id for market calls; attestation is the E2E usage
+  // attestation the local node produced (seller side only).
+  grant_id?: string;
+  relay_request_id?: string;
+  attestation?: string;
 }
 
 // ProjectUsage is usage aggregated per project/cost center (P0-3).

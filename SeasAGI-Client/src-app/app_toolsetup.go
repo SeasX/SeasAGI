@@ -66,6 +66,13 @@ func (a *App) RevertCodingToolSetup(tool string) error {
 	return toolsetup.Revert(toolsetup.Tool(tool), a.codingToolOptions())
 }
 
+// RevertAllCodingToolSetups restores every connected tool at once and
+// reports the per-tool outcome, so Settings can show exactly which files
+// were restored and which were left untouched (for example after drift).
+func (a *App) RevertAllCodingToolSetups() ([]toolsetup.RevertResult, error) {
+	return toolsetup.RevertAll(a.codingToolOptions())
+}
+
 // CopyCodingToolSnippet writes the ready-to-paste snippet (with the real token)
 // straight to the clipboard so the renderer never sees the credential (CL-S5).
 func (a *App) CopyCodingToolSnippet(tool string) error {

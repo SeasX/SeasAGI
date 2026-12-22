@@ -12,14 +12,14 @@ func TestRecordComboMetricsAggregation(t *testing.T) {
 	s := &Service{comboMetrics: make(map[string]*ComboRouteMetrics)}
 
 	// An empty combo name must be ignored
-	s.recordComboMetrics("", 1, true)
+	s.recordComboMetrics("", 1, true, 0)
 	if len(s.comboMetrics) != 0 {
 		t.Fatalf("empty combo name must be ignored, got %+v", s.comboMetrics)
 	}
 
-	s.recordComboMetrics("combo-a", 1, true)  // hit on first step
-	s.recordComboMetrics("combo-a", 3, true)  // hit on last step
-	s.recordComboMetrics("combo-a", 2, false) // failure
+	s.recordComboMetrics("combo-a", 1, true, 120)  // hit on first step
+	s.recordComboMetrics("combo-a", 3, true, 300)  // hit on last step
+	s.recordComboMetrics("combo-a", 2, false, 200) // failure
 
 	s.metricsMu.RLock()
 	m := s.comboMetrics["combo-a"]
@@ -43,7 +43,7 @@ func TestRecordComboMetricsAggregation(t *testing.T) {
 
 func TestGetComboRouteMetricsReturnsCopies(t *testing.T) {
 	s := &Service{comboMetrics: make(map[string]*ComboRouteMetrics)}
-	s.recordComboMetrics("combo-b", 1, true)
+	s.recordComboMetrics("combo-b", 1, true, 0)
 
 	got := s.GetComboRouteMetrics()
 	if len(got) != 1 || got[0].ComboName != "combo-b" {
@@ -58,7 +58,7 @@ func TestGetComboRouteMetricsReturnsCopies(t *testing.T) {
 
 func TestResetComboRouteMetrics(t *testing.T) {
 	s := &Service{comboMetrics: make(map[string]*ComboRouteMetrics)}
-	s.recordComboMetrics("combo-c", 1, true)
+	s.recordComboMetrics("combo-c", 1, true, 0)
 
 	s.ResetComboRouteMetrics()
 	if got := s.GetComboRouteMetrics(); len(got) != 0 {
@@ -103,5 +103,34 @@ func TestGetConcurrencyInflight(t *testing.T) {
 	lim.Release("ch-inflight")
 	if got := s.GetConcurrencyInflight("ch-inflight"); got != 0 {
 		t.Fatalf("inflight after release = %d, want 0", got)
+	}
+}
+
+func TestComboMetricsDrainAndRestore(t *testing.T) {
+	s := &Service{comboMetrics: make(map[string]*ComboRouteMetrics)}
+	s.recordComboMetrics("combo-drain", 1, true, 100)
+	s.recordComboMetrics("combo-drain", 2, false, 300)
+
+	drained := s.DrainComboRouteMetrics()
+	if len(drained) != 1 {
+		t.Fatalf("drained %d entries, want 1", len(drained))
+	}
+	d := drained[0]
+	if d.TotalRequests != 2 || d.Errors != 1 || d.ErrorRate != 0.5 {
+		t.Fatalf("drained counters wrong: %+v", d)
+	}
+	if d.AvgLatencyMs != 200 {
+		t.Fatalf("avg latency = %v, want 200", d.AvgLatencyMs)
+	}
+	if got := s.GetComboRouteMetrics(); len(got) != 0 {
+		t.Fatalf("accumulator not empty after drain: %v", got)
+	}
+
+	// A failed upload restores the window; new activity merges on top.
+	s.RestoreComboRouteMetrics(drained)
+	s.recordComboMetrics("combo-drain", 1, true, 100)
+	got := s.GetComboRouteMetrics()
+	if len(got) != 1 || got[0].TotalRequests != 3 || got[0].TotalLatencyMs != 500 {
+		t.Fatalf("restored+merged metrics wrong: %+v", got)
 	}
 }

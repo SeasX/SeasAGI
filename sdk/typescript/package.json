@@ -1,0 +1,1 @@
+{"description":"Thin client for the SeasAGI local LLM gateway (OpenAI-compatible, keys stay local)","devDependencies":{"typescript":"^5.0.0"},"license":"GPL-3.0-or-later","main":"seasagi.ts","name":"seasagi","scripts":{"typecheck":"tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler seasagi.ts"},"type":"module","types":"seasagi.ts","version":"0.3.0"}

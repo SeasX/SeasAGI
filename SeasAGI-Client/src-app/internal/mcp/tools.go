@@ -32,9 +32,10 @@ type DataSource interface {
 	SetRoutingStrategy(args map[string]interface{}) (map[string]interface{}, error)
 	SetResilienceProfile(args map[string]interface{}) (map[string]interface{}, error)
 	TestCombo(comboID string) (map[string]interface{}, error)
+	ListPlugins() ([]map[string]interface{}, error)
 }
 
-// registerBuiltinTools registers the 19 core MCP tools.
+// registerBuiltinTools registers the 20 core MCP tools.
 func (s *GatewayServer) registerBuiltinTools() {
 	tools := []MCPTool{
 		{
@@ -151,6 +152,12 @@ func (s *GatewayServer) registerBuiltinTools() {
 			InputSchema: map[string]interface{}{"type": "object"},
 			Handler:     s.toolDBHealthCheck,
 		},
+		{
+			Name:        "list_plugins",
+			Description: "列出已注册插件及其启停状态",
+			InputSchema: map[string]interface{}{"type": "object"},
+			Handler:     s.toolListPlugins,
+		},
 	}
 
 	for _, tool := range tools {
@@ -182,6 +189,14 @@ func (s *GatewayServer) toolGetHealth(args map[string]interface{}) (interface{},
 		return nil, err
 	}
 	return ds.Health()
+}
+
+func (s *GatewayServer) toolListPlugins(args map[string]interface{}) (interface{}, error) {
+	ds, err := s.requireDataSource()
+	if err != nil {
+		return nil, err
+	}
+	return ds.ListPlugins()
 }
 
 func (s *GatewayServer) toolListCombos(args map[string]interface{}) (interface{}, error) {

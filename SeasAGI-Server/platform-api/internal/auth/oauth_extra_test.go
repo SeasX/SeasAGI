@@ -34,7 +34,7 @@ func withRandFailAfter(t *testing.T, success int) {
 func stubOAuthCalls(t *testing.T,
 	exchange func(*oauthProviderConfig, string, string, string) (string, error),
 	fetch func(*oauthProviderConfig, string) (*oauthUserInfo, error),
-	find func(string, string, string) (string, error),
+	find func(string, string, string, bool) (string, error),
 ) {
 	t.Helper()
 	prevE, prevF, prevI := exchangeAuthorizationCodeFn, fetchUserInfoFn, findOrCreateUserByIdentityFn
@@ -227,7 +227,7 @@ func TestOAuthCallbackExternalErrors(t *testing.T) {
 		name       string
 		exchange   func(*oauthProviderConfig, string, string, string) (string, error)
 		fetch      func(*oauthProviderConfig, string) (*oauthUserInfo, error)
-		find       func(string, string, string) (string, error)
+		find       func(string, string, string, bool) (string, error)
 		wantErrKey string
 	}{
 		{
@@ -245,9 +245,9 @@ func TestOAuthCallbackExternalErrors(t *testing.T) {
 			name:     "identity-error",
 			exchange: func(*oauthProviderConfig, string, string, string) (string, error) { return "tok", nil },
 			fetch: func(*oauthProviderConfig, string) (*oauthUserInfo, error) {
-				return &oauthUserInfo{ProviderUserID: "sub", Email: "e@example.com"}, nil
+				return &oauthUserInfo{ProviderUserID: "sub", Email: "e@example.com", EmailVerified: true}, nil
 			},
-			find:       func(string, string, string) (string, error) { return "", fmt.Errorf("boom") },
+			find:       func(string, string, string, bool) (string, error) { return "", fmt.Errorf("boom") },
 			wantErrKey: "auth.tokenGenerationFailed",
 		},
 	}
@@ -286,7 +286,7 @@ func TestOAuthCallbackSuccess(t *testing.T) {
 	stubOAuthCalls(t,
 		func(*oauthProviderConfig, string, string, string) (string, error) { return "provider-token", nil },
 		func(*oauthProviderConfig, string) (*oauthUserInfo, error) {
-			return &oauthUserInfo{ProviderUserID: "sub-success", Email: "Oauth@Example.com"}, nil
+			return &oauthUserInfo{ProviderUserID: "sub-success", Email: "Oauth@Example.com", EmailVerified: true}, nil
 		},
 		nil,
 	)
@@ -447,17 +447,17 @@ func TestFindOrCreateUserByIdentityErrorBranches(t *testing.T) {
 		prev := database.DB
 		database.DB = nil
 		defer func() { database.DB = prev }()
-		if _, err := findOrCreateUserByIdentity("google", "sub", "e@example.com"); err == nil {
+		if _, err := findOrCreateUserByIdentity("google", "sub", "e@example.com", true); err == nil {
 			t.Fatal("expected error without database")
 		}
 	})
 
 	t.Run("missing-args", func(t *testing.T) {
 		initAuthHandlerDB(t)
-		if _, err := findOrCreateUserByIdentity("google", "", "e@example.com"); err == nil {
+		if _, err := findOrCreateUserByIdentity("google", "", "e@example.com", true); err == nil {
 			t.Fatal("expected error for empty provider user id")
 		}
-		if _, err := findOrCreateUserByIdentity("google", "sub", ""); err == nil {
+		if _, err := findOrCreateUserByIdentity("google", "sub", "", true); err == nil {
 			t.Fatal("expected error for empty email")
 		}
 	})
@@ -465,7 +465,7 @@ func TestFindOrCreateUserByIdentityErrorBranches(t *testing.T) {
 	t.Run("random-token-error", func(t *testing.T) {
 		initAuthHandlerDB(t)
 		withRandFailAfter(t, 0)
-		if _, err := findOrCreateUserByIdentity("google", "sub-rand", "rand@example.com"); err == nil {
+		if _, err := findOrCreateUserByIdentity("google", "sub-rand", "rand@example.com", true); err == nil {
 			t.Fatal("expected random token error")
 		}
 	})

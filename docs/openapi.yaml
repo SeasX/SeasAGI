@@ -1,0 +1,640 @@
+openapi: 3.1.0
+info:
+  title: SeasAGI Platform API
+  version: 1.0.0
+  description: |
+    The SeasAGI platform API is the external API of the SeasAGI enterprise
+    server, hosted at https://SeasAGI.ai/api/v1. It is the control plane
+    behind the SeasAGI client and Token Market: account registration and
+    login, the model catalog, the caller's channels and routing combos,
+    subscription plans and entitlement, usage records, and Token Market
+    grants.
+
+    Most endpoints require a platform account. Register or log in to get an
+    access token, then send it as a Bearer token. Access tokens are account
+    credentials — treat them like passwords.
+
+    This spec covers the public developer surface of the API. Administrative
+    and internal endpoints are not documented here.
+
+    Model inference is served through this base when the deployment has
+    the public inference entry enabled: chat completions
+    (OpenAI-compatible), the Responses API, and the Anthropic-shaped
+    Messages API are proxied to the co-deployed SeasAGI relay, which
+    meters usage against the caller's plan, API key policy, or Token
+    Market grant.
+
+    Rate limits are layered. The public catalog is limited per client IP
+    for anonymous callers (120 requests/minute). Inference calls are
+    limited by the caller's plan (requests and tokens per minute; the
+    free plan defaults to 20 RPM and 40,000 TPM) and, when set, by the
+    API key's own rate limit (requests per second) and budget. Paid plans
+    raise the plan-level limits; the exact figures are part of each
+    plan's entitlement and are enforced identically for every caller on
+    that plan.
+  contact:
+    name: SeasAGI
+    url: https://github.com/SeasX/SeasAGI
+  license:
+    name: AGPL-3.0
+    url: https://github.com/SeasX/SeasAGI/blob/main/LICENSE
+servers:
+  - url: https://SeasAGI.ai/api/v1
+    description: SeasAGI platform API (production)
+tags:
+  - name: auth
+    description: Account registration, login and token refresh
+  - name: catalog
+    description: The platform model catalog
+  - name: account
+    description: The authenticated account's channels, combos, plans and usage
+  - name: market
+    description: Token Market grants held by the authenticated account
+  - name: inference
+    description: OpenAI-compatible inference endpoints
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Register a platform account
+      operationId: registerAccount
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                display_name:
+                  type: string
+            example:
+              email: dev@example.com
+              password: choose-a-strong-password
+              display_name: Dev Example
+      responses:
+        '200':
+          description: Account created; returns the session token pair
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Log in to a platform account
+      operationId: loginAccount
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+            example:
+              email: dev@example.com
+              password: choose-a-strong-password
+      responses:
+        '200':
+          description: Logged in; returns the session token pair
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Refresh an access token
+      operationId: refreshToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token:
+                  type: string
+      responses:
+        '200':
+          description: New session token pair
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /models:
+    get:
+      tags: [catalog]
+      summary: List the platform model catalog
+      operationId: listModels
+      security:
+        - {}
+        - bearerAuth: []
+      description: |
+        Public endpoint; no token required. Anonymous callers receive the
+        public catalog: active models with display metadata, context limits
+        and USD list prices. Authenticated callers (platform token or API
+        key) receive the full catalog view. Anonymous calls are rate
+        limited per client IP.
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: ETag from a previous response; returns 304 when the catalog is unchanged
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The model catalog
+          headers:
+            ETag:
+              description: Strong validator for this exact catalog payload
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          description: Model identifier, e.g. glm-5.3-flash
+                        object:
+                          type: string
+                          example: model
+        '304':
+          description: Catalog unchanged (If-None-Match matched the current ETag)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Rate limit exceeded (anonymous callers)
+  /models/{name}:
+    get:
+      tags: [catalog]
+      summary: Get one model from the catalog
+      operationId: getModel
+      security:
+        - {}
+        - bearerAuth: []
+      description: |
+        Public endpoint; no token required. Anonymous callers receive the
+        public projection of one active model (display metadata, context
+        limits and USD list prices); models that are not active return
+        404, as do unknown names. Supports ETag / If-None-Match like the
+        list endpoint. Authenticated callers receive the full view.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: Model identifier, e.g. glm-5.3-flash
+          schema:
+            type: string
+        - name: If-None-Match
+          in: header
+          required: false
+          description: ETag from a previous response; returns 304 when unchanged
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The model
+          headers:
+            ETag:
+              description: Strong validator for this exact model payload
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  display_name:
+                    type: string
+                  context_window:
+                    type: integer
+                  input_price_usd_per_1m:
+                    type: number
+                  output_price_usd_per_1m:
+                    type: number
+        '304':
+          description: Model unchanged (If-None-Match matched the current ETag)
+        '404':
+          description: Model not found or not publicly visible
+  /health:
+    get:
+      tags: [catalog]
+      summary: Public health check
+      operationId: getHealth
+      security:
+        - {}
+      description: |
+        Liveness of the platform API surface. No credentials required.
+      responses:
+        '200':
+          description: The API is up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: platform-api
+                  version:
+                    type: string
+  /chat/completions:
+    post:
+      tags: [inference]
+      summary: Create a chat completion (OpenAI-compatible)
+      operationId: createChatCompletion
+      description: |
+        OpenAI-compatible chat completions served by the platform relay.
+        Authenticate with a platform API key (sk-seasagi-...) or an account
+        access token. To consume Token Market capacity, send the grant id
+        as the X-Grant-Id header; usage is metered and visible under
+        /usage. Set "stream": true for server-sent events. Errors use the
+        OpenAI error shape.
+      parameters:
+        - name: X-Grant-Id
+          in: header
+          required: false
+          description: Token Market grant to consume for this request
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model, messages]
+              properties:
+                model:
+                  type: string
+                  description: Model identifier from /models, e.g. glm-5.3-flash
+                messages:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        example: user
+                      content:
+                        type: string
+                stream:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: Chat completion, or an SSE stream of completion chunks when stream is true
+          content:
+            application/json:
+              schema:
+                type: object
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '402':
+          description: Plan quota exhausted or grant budget insufficient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '403':
+          description: Account blocked or model not allowed for this key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '429':
+          description: Rate limited or upstream capacity exhausted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '502':
+          description: Relay unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '503':
+          description: Public inference entry not enabled or not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+  /responses:
+    post:
+      tags: [inference]
+      summary: Create a response (OpenAI Responses API)
+      operationId: createResponse
+      description: |
+        OpenAI Responses API served by the platform relay, through the
+        same entry, credentials and metering as chat completions. Send
+        the grant id as the X-Grant-Id header to consume Token Market
+        capacity. Errors use the OpenAI error shape.
+      parameters:
+        - name: X-Grant-Id
+          in: header
+          required: false
+          description: Token Market grant to consume for this request
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model]
+              properties:
+                model:
+                  type: string
+                  description: Model identifier from /models
+                input:
+                  type: string
+                  description: Text input (the full Responses input shapes are accepted)
+                stream:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: Response object, or an SSE stream when stream is true
+          content:
+            application/json:
+              schema:
+                type: object
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '402':
+          description: Plan quota exhausted or grant budget insufficient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '429':
+          description: Rate limited or upstream capacity exhausted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '503':
+          description: Public inference entry not enabled or not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+  /messages:
+    post:
+      tags: [inference]
+      summary: Create a message (Anthropic-shaped Messages API)
+      operationId: createMessage
+      description: |
+        Anthropic-shaped Messages API served by the platform relay,
+        through the same entry, credentials and metering as chat
+        completions. Send the grant id as the X-Grant-Id header to
+        consume Token Market capacity.
+      parameters:
+        - name: X-Grant-Id
+          in: header
+          required: false
+          description: Token Market grant to consume for this request
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model, messages, max_tokens]
+              properties:
+                model:
+                  type: string
+                  description: Model identifier from /models
+                messages:
+                  type: array
+                  items:
+                    type: object
+                max_tokens:
+                  type: integer
+                stream:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: Message object, or an SSE stream when stream is true
+          content:
+            application/json:
+              schema:
+                type: object
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '402':
+          description: Plan quota exhausted or grant budget insufficient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '429':
+          description: Rate limited or upstream capacity exhausted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '503':
+          description: Public inference entry not enabled or not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+  /channels:
+    get:
+      tags: [account]
+      summary: List the account's channels
+      operationId: listChannels
+      description: The provider channels configured on the authenticated account.
+      responses:
+        '200':
+          description: Channel list (JSON)
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /combos:
+    get:
+      tags: [account]
+      summary: List the account's routing combos
+      operationId: listCombos
+      description: Routing combos (ordered channel chains with a routing strategy) owned by the authenticated account.
+      responses:
+        '200':
+          description: Combo list (JSON)
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /plans:
+    get:
+      tags: [account]
+      summary: List subscription plans
+      operationId: listPlans
+      responses:
+        '200':
+          description: Plan list (JSON)
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /usage:
+    get:
+      tags: [account]
+      summary: Get the account's usage records
+      operationId: getUsage
+      description: Usage and spend records for the authenticated account, as metered by the platform.
+      responses:
+        '200':
+          description: Usage summary (JSON)
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /token-market/grants/active:
+    get:
+      tags: [market]
+      summary: List the account's active Token Market grants
+      operationId: listActiveGrants
+      description: |
+        Active grants are the market capacity the account currently holds
+        (purchased or subscribed). A grant is what authorizes the account's
+        traffic on the serving relay; the grant id travels with inference
+        requests as the X-Grant-Id header, including on /chat/completions
+        on this API.
+      responses:
+        '200':
+          description: Active grant list (JSON)
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: A platform account access token (from /auth/login or /auth/register), or a platform API key (sk-seasagi-...) on inference endpoints.
+  schemas:
+    TokenPair:
+      type: object
+      properties:
+        access_token:
+          type: string
+          description: Bearer token for authenticated endpoints
+        refresh_token:
+          type: string
+          description: Token for /auth/refresh
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+    OpenAIError:
+      type: object
+      description: Error shape returned by inference endpoints (OpenAI-compatible)
+      properties:
+        error:
+          type: object
+          properties:
+            message:
+              type: string
+            type:
+              type: string
+              example: authentication_error
+            code:
+              type: string
+              example: invalid_api_key
+  responses:
+    BadRequest:
+      description: The request body is missing required fields or fails validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing or invalid access token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: authorization required
